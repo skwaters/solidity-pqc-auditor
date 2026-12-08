@@ -1,0 +1,27 @@
+# Solidity Cryptographic Dependency Auditor — Agent Operating Rules
+
+These rules apply to all work on this project across sessions.
+
+## 1. Architecture Split
+
+Keep **deterministic static analysis** completely separate from **non-deterministic LLM calls**.
+
+- The scanner module (`src/scanner/`) must remain fully deterministic.
+- Never mix LLM SDK imports into the scanner module.
+- LLM integration lives only under `src/llm/`.
+- Shared data contracts live under `src/schemas/`.
+
+## 2. Ticket-Driven Execution
+
+Only implement the exact ticket assigned.
+
+- Do not scaffold unrequested UIs, databases, or extra features.
+- Do not expand scope beyond the current ticket's acceptance criteria.
+- Wait for review and the next ticket assignment before continuing.
+
+## 3. Code Quality
+
+- Use Python 3.11+ with **strict type hints on all functions**.
+- Prefer small, modular functions over large monolithic ones.
+- Use `pytest` for unit tests.
+- Keep tests under `tests/` and evaluation fixtures under `evals/golden_dataset/`.
