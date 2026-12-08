@@ -1,0 +1,84 @@
+# solidity-pqc-auditor
+
+**A hybrid static-analysis and LLM auditing tool that detects quantum-vulnerable cryptographic dependencies in Solidity smart contracts and maps migration paths for Ethereum's Post-Quantum transition.**
+
+[![License: MIT](https://shields.io)](LICENSE)
+[![Python 3.11+](https://shields.io)](https://python.org)
+
+## Overview
+
+As Ethereum prepares for Post-Quantum Cryptography (PQC) upgrades—including account abstraction migrations, `leanXMSS`, and `leanSPHINCS`—application and protocol developers need automated tooling to identify where existing smart contracts rely on quantum-vulnerable primitives (`secp256k1`/`ecrecover`, `P256`, `RSA`, and `BN254`/`BLS12-381` pairings).
+
+Rather than passing entire repositories into an LLM, `solidity-pqc-auditor` enforces a strict two-stage pipeline:
+1. **Deterministic Sink Detection:** Pure-Python static rules scan Solidity files, strip comments while preserving line numbers, locate exact cryptographic sinks and EVM precompile calls (`0x01`, `0x05`–`0x08`, `0x0b`–`0x11`), and extract isolated context windows.
+2. **Constrained Semantic Classification:** An LLM constrained by strict Pydantic schemas classifies each isolated context window by business-logic usage (e.g., user authentication vs. ZK proof verification) and recommends concrete remediation paths.
+
+## Architecture
+
+```text
+[Solidity Repo / .sol]
+        │
+        ▼
+┌───────────────────────────────────────────┐
+│  1. Deterministic Scanner (Pure Python)   │ ──► 100% recall on known sinks, \$0 token cost
+│     • Comment stripping & line tracking   │
+│     • Regex/AST sink & precompile match   │
+│     • +/- 15-line context slicing         │
+└───────────────────────────────────────────┘
+        │
+        ▼
+┌───────────────────────────────────────────┐
+│  2. Semantic Classifier (LLM + Pydantic)  │ ──► Enforces domain enums & model routing
+│     • Usage & coupling classification     │
+│     • PQC migration difficulty scoring    │
+└───────────────────────────────────────────┘
+        │
+        ▼
+┌───────────────────────────────────────────┐
+│  3. Deterministic Guardrails              │ ──► Blocks fabricated line numbers/snippets
+│     • Verbatim snippet & line validation  │
+└───────────────────────────────────────────┘
+```
+
+## Quick Start
+
+```bash
+# 1. Clone the repository
+git clone https://github.com
+cd solidity-pqc-auditor
+
+# 2. Set up a virtual environment and install dependencies
+python -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+
+# 3. Configure environment variables
+cp .env.example .env
+# Add your LLM_API_KEY inside .env
+
+# 4. Run unit tests
+pytest
+```
+
+## Evaluation Benchmarks
+
+Tested against real-world contracts in `evals/golden_dataset/` (OpenZeppelin `ECDSA.sol`, `SignatureChecker.sol`, Safe `Safe.sol`, Groth16 Verifier, and standard `ERC20.sol` control):
+
+| Metric | Target | Current |
+| :--- | :--- | :--- |
+| Deterministic sink recall | 100% | In progress |
+| Control contract false positives | 0% | In progress |
+| Citation line-number accuracy | 100% | Planned |
+
+## Documentation & Decisions
+
+* **[ADR-001](ADR-001-deterministic-slicing-before-llm-classification.md):** Architectural rationale for deterministic context slicing prior to LLM classification.
+* **[Learning Notes](docs/adr/learning-notes.md):** Reference notes on EVM precompiles, elliptic curve pairings, and Ethereum PQC primitives.
+
+## Contributing
+
+Contributions are welcome. Please open an issue to discuss major changes before submitting a Pull Request, and ensure all new scanner rules include `pytest` unit tests.
+
+## License
+
+This project is licensed under the MIT License.
