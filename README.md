@@ -66,14 +66,14 @@ Tested against real-world contracts in `evals/golden_dataset/` (OpenZeppelin `EC
 
 | Metric | Target | Current |
 | :--- | :--- | :--- |
-| Deterministic Sink Recall | 100% | *In Progress (Ticket #1)* |
-| Control Contract False Positives | 0% | *In Progress (Ticket #1)* |
-| Citation Line-Number Accuracy | 100% | *In Progress (Ticket #4)* |
+| Deterministic sink recall | 100% | In progress |
+| Control contract false positives | 0% | In progress |
+| Citation line-number accuracy | 100% | Planned |
 
 ## Documentation & Decisions
 
-* **[ADR-001](ADR.md):** Architectural rationale for deterministic context slicing prior to LLM classification.
-* **[Learning Notes](docs/learning-notes.md):** Reference notes on EVM precompiles, elliptic curve pairings, and Ethereum PQC primitives.
+* **[ADR-001](ADR-001-deterministic-slicing-before-llm-classification.md):** Architectural rationale for deterministic context slicing prior to LLM classification.
+* **[Learning Notes](docs/adr/learning-notes.md):** Reference notes on EVM precompiles, elliptic curve pairings, and Ethereum PQC primitives.
 
 ## Contributing
 
