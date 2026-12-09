@@ -6,7 +6,7 @@ classifier. No LLM SDK imports belong in this module.
 
 from __future__ import annotations
 
-from enum import Enum
+from enum import StrEnum
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
@@ -17,7 +17,7 @@ class StrictAuditModel(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
 
-class PrimitiveType(str, Enum):
+class PrimitiveType(StrEnum):
     """Quantum-vulnerable cryptographic primitive detected in Solidity."""
 
     ECRECOVER = "ECRECOVER"
@@ -30,7 +30,7 @@ class PrimitiveType(str, Enum):
     MODEXP_PRECOMPILE = "MODEXP_PRECOMPILE"
 
 
-class UsageCategory(str, Enum):
+class UsageCategory(StrEnum):
     """Business-logic usage of a detected cryptographic sink."""
 
     AUTH_SIGNER_CHECK = "AUTH_SIGNER_CHECK"
@@ -40,7 +40,7 @@ class UsageCategory(str, Enum):
     OTHER = "OTHER"
 
 
-class MigrationDifficulty(str, Enum):
+class MigrationDifficulty(StrEnum):
     """Estimated effort to migrate the sink off quantum-vulnerable primitives."""
 
     LOW = "LOW"

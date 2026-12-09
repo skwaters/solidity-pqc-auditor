@@ -112,9 +112,7 @@ def test_empty_required_strings_raise_validation_error(field_name: str) -> None:
 
 def test_unknown_enum_value_raises_validation_error() -> None:
     with pytest.raises(ValidationError):
-        CryptographicFinding.model_validate(
-            _valid_finding(primitive_type="NOT_A_REAL_PRIMITIVE")
-        )
+        CryptographicFinding.model_validate(_valid_finding(primitive_type="NOT_A_REAL_PRIMITIVE"))
 
 
 def test_missing_required_field_raises_validation_error() -> None:
