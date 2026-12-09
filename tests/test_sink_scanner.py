@@ -4,8 +4,6 @@ from __future__ import annotations
 
 from pathlib import Path
 
-import pytest
-
 from scanner.sink_scanner import scan_solidity_file, strip_solidity_comments
 
 
@@ -175,9 +173,11 @@ def test_strip_comments_preserves_line_numbers() -> None:
 
 
 def test_context_window_bounds(tmp_path: Path) -> None:
-    lines = ["pragma solidity ^0.8.0;\n", "\n"] + [
-        f"// line {i}\n" for i in range(3)
-    ] + ["address a = ecrecover(0, 0, 0, 0);\n"]
+    lines = (
+        ["pragma solidity ^0.8.0;\n", "\n"]
+        + [f"// line {i}\n" for i in range(3)]
+        + ["address a = ecrecover(0, 0, 0, 0);\n"]
+    )
     path = _write_sol(tmp_path, "Bounds.sol", "".join(lines))
     findings = scan_solidity_file(str(path), window_size=2)
 
