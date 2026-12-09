@@ -25,3 +25,8 @@ Only implement the exact ticket assigned.
 - Prefer small, modular functions over large monolithic ones.
 - Use `pytest` for unit tests.
 - Keep tests under `tests/` and evaluation fixtures under `evals/golden_dataset/`.
+
+## 4. Learning Notes
+
+- Record concept Q&A (e.g., “what is a lexer?”) in `docs/adr/learning-notes.md` on `main`.
+- That file is the project glossary; feature branches may not include it until rebased/merged with `main`.
