@@ -158,7 +158,7 @@ def _scan_line_for_sinks(line: str) -> list[str]:
     return _find_library_matches(line) + _find_precompile_matches(line)
 
 
-def scan_solidity_file(file_path: str, window_size: int = 15) -> list[dict]:
+def scan_solidity_file(file_path: str, window_size: int = 15) -> list[dict[str, str | int]]:
     """Scan a Solidity file for quantum-vulnerable cryptographic sinks.
 
     Args:
@@ -180,7 +180,7 @@ def scan_solidity_file(file_path: str, window_size: int = 15) -> list[dict]:
     while len(stripped_lines) < len(original_lines):
         stripped_lines.append("")
 
-    findings: list[dict] = []
+    findings: list[dict[str, str | int]] = []
     for index, stripped_line in enumerate(stripped_lines):
         for matched_pattern in _scan_line_for_sinks(stripped_line):
             findings.append(
@@ -189,9 +189,7 @@ def scan_solidity_file(file_path: str, window_size: int = 15) -> list[dict]:
                     "line_number": index + 1,
                     "matched_pattern": matched_pattern,
                     "sink_line": original_lines[index].rstrip("\n\r"),
-                    "context_window": _extract_context_window(
-                        original_lines, index, window_size
-                    ),
+                    "context_window": _extract_context_window(original_lines, index, window_size),
                 }
             )
     return findings

@@ -49,3 +49,25 @@ Issue acceptance criteria are a **floor**, not a ceiling. Prefer extensive, fail
 * **Issue Creation:** When creating issues via `gh issue create`, always use Conventional Commit titles (`feat:`, `fix:`, `docs:`, `chore:`) and assign appropriate labels (`architecture`, `scanner`, `llm-pipeline`, `evals`, `good first issue`).
 * **Issue Structure:** Every issue body must contain three sections: `## Context`, `## Technical Requirements`, and `## Acceptance Criteria` (including `pytest` verification).
 * **Pull Requests:** Never push directly to `main`. Every PR must link to an issue using `Closes #<number>` in the description.
+
+## 6. CI & Release Workflow (dev → staging → prod)
+
+Map environments to quality gates (this repo is a library/CLI, not a long-lived game server):
+
+* **Dev:** feature branch + local `pytest` / Ruff / mypy.
+* **Staging:** pull request into `main`. GitHub Actions CI must be green before merge.
+* **Prod:** `main` is releasable. Intentional releases use git tags (`vX.Y.Z`). Full golden evals are a production health signal (see Issue #10 / `evals` workflow).
+
+Required CI on PRs (`.github/workflows/ci.yml`):
+
+* Ruff lint + format check
+* mypy on `src/`
+* pytest (including architecture boundary tests)
+* Secrets scan (Gitleaks)
+
+Rules:
+
+* Never bypass a failed CI check without an explicit developer OK for that merge.
+* Unit tests must mock LLM/network calls; no live paid API calls in default CI.
+* Do the budget arithmetic before adding metered live-LLM jobs.
+* Prefer branch protection on `main` requiring the CI workflow to pass.
