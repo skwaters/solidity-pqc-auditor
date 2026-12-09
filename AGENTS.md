@@ -26,6 +26,19 @@ Only implement the exact ticket assigned.
 - Use `pytest` for unit tests.
 - Keep tests under `tests/` and evaluation fixtures under `evals/golden_dataset/`.
 
+## 3.1 Testing Standards (harden beyond the happy path)
+
+Issue acceptance criteria are a **floor**, not a ceiling. Prefer extensive, failure-oriented tests.
+
+- **Test every constraint you declare:** For each `Field(...)` limit, custom validator, or invariant, add at least one failing-case test (empty string, `0`, negative, `None`, malformed type).
+- **Round-trip serialized contracts:** Models that will parse LLM/API JSON must cover `model_dump_json()` → `model_validate_json()` (or equivalent) and assert equality.
+- **Forbid unknown fields on LLM-facing schemas:** Use Pydantic `extra="forbid"` (or equivalent) and test that unexpected keys raise `ValidationError`.
+- **Parametrize invalid inputs** where the same rule has multiple bad values (e.g. line numbers `0`, `-1`).
+- **Cover defaults and omission:** Optional fields should be tested both when present and when omitted.
+- **Protect architecture boundaries:** Assert scanner/schema modules do not import LLM SDKs.
+- **Regression for bugs:** Every fixed bug gets a reproducing unit test before or with the fix.
+- **Keep tests deterministic:** No live network/LLM calls in unit tests; mock non-deterministic boundaries.
+
 ## 4. Learning Notes
 
 - Record concept Q&A (e.g., “what is a lexer?”) in `docs/adr/learning-notes.md` on `main`.

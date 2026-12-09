@@ -8,6 +8,9 @@ Living glossary for concepts learned while building this project.
 * **Static Analysis "Sinks":** A sink is the exact line of code where sensitive or risky operations execute (such as a cryptographic verification call). Deterministic scanners locate sinks and slice surrounding context windows so LLMs do not suffer from context rot.
 * **Pydantic & Structured Outputs:** Pydantic is an open-source Python data-validation library. Defining a Pydantic `BaseModel` forces an LLM to return valid JSON matching exact field names and types, eliminating unstructured conversational hallucinations.
 * **Domain-Specific Enums:** Restricting schema fields to hardcoded Ethereum categories (e.g., `AUTH_SIGNER`, `ZK_PROOF`) prevents the LLM from inventing vague or inconsistent labels.
+* **`extra="forbid"`:** Pydantic config that rejects JSON keys not declared on the model. Critical for LLM outputs so hallucinated fields cannot silently pass validation.
+* **JSON round-trip testing:** Serialize a model to JSON and parse it back (`model_dump_json` → `model_validate_json`). If equality breaks, the schema is not safe for LLM/API boundaries yet.
+* **Acceptance criteria are a floor:** Ticket checklists prove minimum behavior; hardened suites also prove empty strings, invalid citations, unknown enums, omitted defaults, and architecture import boundaries.
 
 ## 2. Ethereum & Post-Quantum Cryptography
 * **EOA (Externally Owned Account):** A standard user wallet controlled by a single private key (e.g., MetaMask), unlike a smart contract wallet (e.g., Safe) controlled by code.
