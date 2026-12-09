@@ -1,5 +1,8 @@
 # PQAI Ethereum & AI Engineering Learning Notes
 
+Living glossary for concepts learned while building this project.  
+**Path:** `docs/adr/learning-notes.md` (on `main`; not present on feature-only branches like `feat/issue-1-sink-scanner`).
+
 ## 1. AI System Architecture
 * **Deterministic vs. Non-Deterministic Code:** Deterministic code (traditional Python/TS, regex, AST parsers, database queries) always produces the exact same output for a given input at zero token cost. Non-deterministic code (LLM calls) relies on probabilities and is reserved for semantic reasoning, classification, and summarization.
 * **Static Analysis "Sinks":** A sink is the exact line of code where sensitive or risky operations execute (such as a cryptographic verification call). Deterministic scanners locate sinks and slice surrounding context windows so LLMs do not suffer from context rot.
@@ -16,3 +19,10 @@
 ## 3. Target Repositories for Golden Dataset
 * **OpenZeppelin (`OpenZeppelin/openzeppelin-contracts`):** `contracts/utils/cryptography/ECDSA.sol`, `SignatureChecker.sol`, `P256.sol`, `RSA.sol`, and `contracts/token/ERC20/extensions/ERC20Permit.sol`.
 * **Safe (`safe-global/safe-smart-account`):** `contracts/Safe.sol` (`checkSignatures` / `checkNSignatures`) and `contracts/handler/CompatibilityFallbackHandler.sol`.
+
+## 4. Parsing & Scanner Internals
+* **Lexer (lexical analyzer):** A lexer reads source text character by character and classifies spans into categories (“kinds of text”) such as code, string literal, line comment, or block comment. It does **not** yet understand full language grammar (that’s a parser). Think of it as: “What *kind* of character run am I inside right now?”
+* **Parser vs. Lexer:** A lexer produces tokens/regions; a parser consumes those tokens to build structure (an AST — abstract syntax tree). Our Ticket #1 scanner uses a small hand-written lexer-style state machine, then regex — not a full Solidity parser.
+* **Why our scanner needs a lexer-style pass:** Matching `ecrecover` with regex on raw files would also hit comments (`// ecrecover`) and import strings (`".../ECDSA.sol"`). `_transform_source` in `sink_scanner.py` walks the file, tracks states (`in_block_comment`, `string_delimiter`), blanks comments/strings, and **keeps newlines** so original line numbers stay aligned for citations.
+* **State machine:** Logic that is always in exactly one mode (e.g., normal code vs. inside `/* */`) and switches modes when it sees markers like `//`, `/*`, `*/`, `"`, or `'`.
+* **Context window / slicing:** After a sink is found on line N, copy lines `[N-window, N+window]` from the **original** file. That isolated snippet is what a later LLM stage should see, instead of the whole repo (ADR-001).
