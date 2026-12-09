@@ -80,18 +80,34 @@ def test_cryptographic_finding_accepts_enum_string_values() -> None:
     assert finding.migration_difficulty is MigrationDifficulty.HIGH
 
 
-def test_line_number_zero_raises_validation_error() -> None:
+def test_optional_text_fields_default_when_omitted() -> None:
+    payload = _valid_finding()
+    del payload["rationale"]
+    del payload["migration_guidance"]
+
+    finding = CryptographicFinding.model_validate(payload)
+
+    assert finding.rationale == ""
+    assert finding.migration_guidance == ""
+
+
+@pytest.mark.parametrize("line_number", [0, -1, -3])
+def test_invalid_line_numbers_raise_validation_error(line_number: int) -> None:
     with pytest.raises(ValidationError) as exc_info:
-        CryptographicFinding.model_validate(_valid_finding(line_number=0))
+        CryptographicFinding.model_validate(_valid_finding(line_number=line_number))
 
     assert "line_number" in str(exc_info.value)
 
 
-def test_line_number_negative_raises_validation_error() -> None:
+@pytest.mark.parametrize(
+    "field_name",
+    ["file_path", "matched_pattern", "sink_line", "context_window"],
+)
+def test_empty_required_strings_raise_validation_error(field_name: str) -> None:
     with pytest.raises(ValidationError) as exc_info:
-        CryptographicFinding.model_validate(_valid_finding(line_number=-3))
+        CryptographicFinding.model_validate(_valid_finding(**{field_name: ""}))
 
-    assert "line_number" in str(exc_info.value)
+    assert field_name in str(exc_info.value)
 
 
 def test_unknown_enum_value_raises_validation_error() -> None:
@@ -109,6 +125,31 @@ def test_missing_required_field_raises_validation_error() -> None:
         CryptographicFinding.model_validate(payload)
 
     assert "sink_line" in str(exc_info.value)
+
+
+def test_extra_fields_are_forbidden_on_finding() -> None:
+    with pytest.raises(ValidationError) as exc_info:
+        CryptographicFinding.model_validate(
+            _valid_finding(confidence=0.99, hallucinated_key="nope")
+        )
+
+    message = str(exc_info.value)
+    assert "confidence" in message or "extra" in message.lower()
+
+
+def test_json_round_trip_preserves_finding() -> None:
+    original = CryptographicFinding.model_validate(_valid_finding())
+    restored = CryptographicFinding.model_validate_json(original.model_dump_json())
+
+    assert restored == original
+
+
+def test_audit_report_defaults_to_empty_findings() -> None:
+    report = AuditReport()
+
+    assert report.findings == []
+    assert report.finding_count == 0
+    assert report.summary == ""
 
 
 def test_audit_report_aggregates_findings() -> None:
@@ -140,6 +181,28 @@ def test_audit_report_rejects_invalid_nested_finding() -> None:
                 "summary": "should fail",
             }
         )
+
+
+def test_audit_report_forbids_extra_fields() -> None:
+    with pytest.raises(ValidationError):
+        AuditReport.model_validate(
+            {
+                "findings": [],
+                "summary": "ok",
+                "unexpected_meta": {"foo": 1},
+            }
+        )
+
+
+def test_audit_report_json_round_trip() -> None:
+    report = AuditReport(
+        findings=[CryptographicFinding.model_validate(_valid_finding())],
+        summary="One finding.",
+    )
+    restored = AuditReport.model_validate_json(report.model_dump_json())
+
+    assert restored == report
+    assert restored.finding_count == 1
 
 
 def test_schemas_module_has_no_llm_imports() -> None:

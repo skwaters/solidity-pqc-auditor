@@ -8,7 +8,13 @@ from __future__ import annotations
 
 from enum import Enum
 
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator
+
+
+class StrictAuditModel(BaseModel):
+    """Base model that rejects unknown fields (important for LLM JSON)."""
+
+    model_config = ConfigDict(extra="forbid")
 
 
 class PrimitiveType(str, Enum):
@@ -43,7 +49,7 @@ class MigrationDifficulty(str, Enum):
     UNKNOWN = "UNKNOWN"
 
 
-class CryptographicFinding(BaseModel):
+class CryptographicFinding(StrictAuditModel):
     """One audited cryptographic sink with classification metadata."""
 
     file_path: str = Field(..., min_length=1)
@@ -69,7 +75,7 @@ class CryptographicFinding(BaseModel):
         return value
 
 
-class AuditReport(BaseModel):
+class AuditReport(StrictAuditModel):
     """Structured audit output for one or more Solidity sources."""
 
     findings: list[CryptographicFinding] = Field(default_factory=list)
