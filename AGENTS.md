@@ -30,3 +30,9 @@ Only implement the exact ticket assigned.
 
 - Record concept Q&A (e.g., “what is a lexer?”) in `docs/adr/learning-notes.md` on `main`.
 - That file is the project glossary; feature branches may not include it until rebased/merged with `main`.
+
+## 5. GitHub Issue & PR Standards
+
+* **Issue Creation:** When creating issues via `gh issue create`, always use Conventional Commit titles (`feat:`, `fix:`, `docs:`, `chore:`) and assign appropriate labels (`architecture`, `scanner`, `llm-pipeline`, `evals`, `good first issue`).
+* **Issue Structure:** Every issue body must contain three sections: `## Context`, `## Technical Requirements`, and `## Acceptance Criteria` (including `pytest` verification).
+* **Pull Requests:** Never push directly to `main`. Every PR must link to an issue using `Closes #<number>` in the description.
