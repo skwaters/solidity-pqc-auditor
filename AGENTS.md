@@ -13,7 +13,7 @@ Keep **deterministic static analysis** completely separate from **non-determinis
 
 ## 2. Ticket-Driven Execution
 
-Only implement the exact ticket assigned.
+Only implement the exact ticket assigned. Each assigned issue is delivered in its own pull request.
 
 - Do not scaffold unrequested UIs, databases, or extra features.
 - Do not expand scope beyond the current ticket's acceptance criteria.
@@ -49,6 +49,8 @@ Issue acceptance criteria are a **floor**, not a ceiling. Prefer extensive, fail
 * **Issue Creation:** When creating issues via `gh issue create`, always use Conventional Commit titles (`feat:`, `fix:`, `docs:`, `chore:`) and assign appropriate labels (`architecture`, `scanner`, `llm-pipeline`, `evals`, `good first issue`).
 * **Issue Structure:** Every issue body must contain three sections: `## Context`, `## Technical Requirements`, and `## Acceptance Criteria` (including `pytest` verification).
 * **Pull Requests:** Never push directly to `main`. Every PR must link to an issue using `Closes #<number>` in the description.
+* **One issue per pull request:** Each pull request closes exactly one issue and contains only the changes for that issue. Do not batch unrelated or separately reviewable issues into one pull request.
+* **Dependent issues:** If an issue depends on another issue that is not yet on `main`, branch from that predecessor, open the pull request against the predecessor branch, and retarget it to `main` after the predecessor merges. The pull request still closes only its own issue.
 
 ## 6. CI & Release Workflow (dev → staging → prod)
 
