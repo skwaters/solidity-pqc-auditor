@@ -1,0 +1,341 @@
+{
+  "BLS12Verifier.sol": {
+    "findings": [
+      {
+        "file_path": "website/samples/BLS12Verifier.sol",
+        "line_number": 6,
+        "primitive_type": "BLS12_PRECOMPILE",
+        "usage_category": "OTHER",
+        "migration_difficulty": "UNKNOWN",
+        "matched_pattern": "0x0b",
+        "sink_line": "        (ok, ) = address(0x0b).staticcall(\"\");",
+        "context_window": "// SPDX-License-Identifier: MIT\npragma solidity ^0.8.20;\n\ncontract BLS12Verifier {\n    function verifyPairing() external view returns (bool ok) {\n        (ok, ) = address(0x0b).staticcall(\"\");\n        (bool mapOk, ) = address(0x10).staticcall(\"\");\n        return ok && mapOk;\n    }\n\n    function ignoredAddress() external pure returns (string memory) {\n        return \"staticcall 0x0b\";\n    }\n}\n",
+        "rationale": "",
+        "migration_guidance": "",
+        "reference_note_ids": [],
+        "notes_attached": false,
+        "similar_finding_ids": []
+      },
+      {
+        "file_path": "website/samples/BLS12Verifier.sol",
+        "line_number": 7,
+        "primitive_type": "BLS12_PRECOMPILE",
+        "usage_category": "OTHER",
+        "migration_difficulty": "UNKNOWN",
+        "matched_pattern": "0x10",
+        "sink_line": "        (bool mapOk, ) = address(0x10).staticcall(\"\");",
+        "context_window": "// SPDX-License-Identifier: MIT\npragma solidity ^0.8.20;\n\ncontract BLS12Verifier {\n    function verifyPairing() external view returns (bool ok) {\n        (ok, ) = address(0x0b).staticcall(\"\");\n        (bool mapOk, ) = address(0x10).staticcall(\"\");\n        return ok && mapOk;\n    }\n\n    function ignoredAddress() external pure returns (string memory) {\n        return \"staticcall 0x0b\";\n    }\n}\n",
+        "rationale": "",
+        "migration_guidance": "",
+        "reference_note_ids": [],
+        "notes_attached": false,
+        "similar_finding_ids": []
+      }
+    ],
+    "summary": "scan-only: 2 cryptographic sink(s); semantic fields unset (OTHER / UNKNOWN)"
+  },
+  "CompatibilityFallbackHandler.sol": {
+    "findings": [
+      {
+        "file_path": "website/samples/CompatibilityFallbackHandler.sol",
+        "line_number": 9,
+        "primitive_type": "ECRECOVER",
+        "usage_category": "OTHER",
+        "migration_difficulty": "UNKNOWN",
+        "matched_pattern": "ecrecover",
+        "sink_line": "        address recovered = ecrecover(dataHash, 27, bytes32(0), bytes32(0));",
+        "context_window": "// SPDX-License-Identifier: MIT\npragma solidity ^0.8.20;\n\ncontract CompatibilityFallbackHandler {\n    function isValidSignature(bytes32 dataHash, bytes memory signature) external pure returns (bytes4) {\n        string memory note = \"ecrecover\";\n        note;\n        // ecrecover(dataHash, 27, bytes32(0), bytes32(0));\n        address recovered = ecrecover(dataHash, 27, bytes32(0), bytes32(0));\n        require(recovered != address(0) || signature.length == 0, \"invalid\");\n        return 0x1626ba7e;\n    }\n}\n",
+        "rationale": "",
+        "migration_guidance": "",
+        "reference_note_ids": [],
+        "notes_attached": false,
+        "similar_finding_ids": []
+      }
+    ],
+    "summary": "scan-only: 1 cryptographic sink(s); semantic fields unset (OTHER / UNKNOWN)"
+  },
+  "ECDSA.sol": {
+    "findings": [
+      {
+        "file_path": "website/samples/ECDSA.sol",
+        "line_number": 148,
+        "primitive_type": "ECRECOVER",
+        "usage_category": "OTHER",
+        "migration_difficulty": "UNKNOWN",
+        "matched_pattern": "ecrecover",
+        "sink_line": "        address signer = ecrecover(hash, v, r, s);",
+        "context_window": "    ) internal pure returns (address recovered, RecoverError err, bytes32 errArg) {\n        // EIP-2 still allows signature malleability for ecrecover(). Remove this possibility and make the signature\n        // unique. Appendix F in the Ethereum Yellow paper (https://ethereum.github.io/yellowpaper/paper.pdf), defines\n        // the valid range for s in (301): 0 < s < secp256k1n \u00f7 2 + 1, and for v in (302): v \u2208 {27, 28}. Most\n        // signatures from current libraries generate a unique signature with an s-value in the lower half order.\n        //\n        // If your library generates malleable signatures, such as s-values in the upper range, calculate a new s-value\n        // with 0xFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFEBAAEDCE6AF48A03BBFD25E8CD0364141 - s1 and flip v from 27 to 28 or\n        // vice versa. If your library also generates signatures with 0/1 for v instead 27/28, add 27 to v to accept\n        // these malleable signatures as well.\n        if (uint256(s) > 0x7FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF5D576E7357A4501DDFE92F46681B20A0) {\n            return (address(0), RecoverError.InvalidSignatureS, s);\n        }\n\n        // If the signature is valid (and not malleable), return the signer address\n        address signer = ecrecover(hash, v, r, s);\n        if (signer == address(0)) {\n            return (address(0), RecoverError.InvalidSignature, bytes32(0));\n        }\n\n        return (signer, RecoverError.NoError, bytes32(0));\n    }\n\n    /**\n     * @dev Overload of {ECDSA-recover} that receives the `v`,\n     * `r` and `s` signature fields separately.\n     */\n    function recover(bytes32 hash, uint8 v, bytes32 r, bytes32 s) internal pure returns (address) {\n        (address recovered, RecoverError error, bytes32 errorArg) = tryRecover(hash, v, r, s);\n        _throwError(error, errorArg);\n        return recovered;\n",
+        "rationale": "",
+        "migration_guidance": "",
+        "reference_note_ids": [],
+        "notes_attached": false,
+        "similar_finding_ids": []
+      }
+    ],
+    "summary": "scan-only: 1 cryptographic sink(s); semantic fields unset (OTHER / UNKNOWN)"
+  },
+  "ERC20.sol": {
+    "findings": [],
+    "summary": "scan-only: 0 cryptographic sink(s); semantic fields unset (OTHER / UNKNOWN)"
+  },
+  "ERC20Permit.sol": {
+    "findings": [
+      {
+        "file_path": "website/samples/ERC20Permit.sol",
+        "line_number": 15,
+        "primitive_type": "ECDSA",
+        "usage_category": "OTHER",
+        "migration_difficulty": "UNKNOWN",
+        "matched_pattern": "ECDSA.",
+        "sink_line": "        return ECDSA.recover(digest, signature);",
+        "context_window": "// SPDX-License-Identifier: MIT\npragma solidity ^0.8.20;\n\nlibrary ECDSA {\n    function recover(bytes32 hash, bytes memory signature) internal pure returns (address) {\n        return address(0);\n    }\n}\n\ncontract ERC20Permit {\n    function permit(address owner, bytes32 digest, bytes memory signature) external pure returns (address) {\n        string memory note = \"ECDSA.recover\";\n        note;\n        // ECDSA.recover(digest, signature);\n        return ECDSA.recover(digest, signature);\n    }\n}\n",
+        "rationale": "",
+        "migration_guidance": "",
+        "reference_note_ids": [],
+        "notes_attached": false,
+        "similar_finding_ids": []
+      }
+    ],
+    "summary": "scan-only: 1 cryptographic sink(s); semantic fields unset (OTHER / UNKNOWN)"
+  },
+  "Groth16Verifier.sol": {
+    "findings": [
+      {
+        "file_path": "website/samples/Groth16Verifier.sol",
+        "line_number": 6,
+        "primitive_type": "BN254_PRECOMPILE",
+        "usage_category": "OTHER",
+        "migration_difficulty": "UNKNOWN",
+        "matched_pattern": "0x06",
+        "sink_line": "        (ok, ) = address(0x06).staticcall(\"\");",
+        "context_window": "// SPDX-License-Identifier: MIT\npragma solidity ^0.8.20;\n\ncontract Groth16Verifier {\n    function verifyProof() external view returns (bool ok) {\n        (ok, ) = address(0x06).staticcall(\"\");\n        (bool mulOk, ) = address(0x07).staticcall(\"\");\n        (bool pairOk, ) = address(0x08).staticcall(\"\");\n        return ok && mulOk && pairOk;\n    }\n\n    function ignoredAddress() external pure returns (string memory) {\n        return \"staticcall 0x08\";\n    }\n}\n",
+        "rationale": "",
+        "migration_guidance": "",
+        "reference_note_ids": [],
+        "notes_attached": false,
+        "similar_finding_ids": []
+      },
+      {
+        "file_path": "website/samples/Groth16Verifier.sol",
+        "line_number": 7,
+        "primitive_type": "BN254_PRECOMPILE",
+        "usage_category": "OTHER",
+        "migration_difficulty": "UNKNOWN",
+        "matched_pattern": "0x07",
+        "sink_line": "        (bool mulOk, ) = address(0x07).staticcall(\"\");",
+        "context_window": "// SPDX-License-Identifier: MIT\npragma solidity ^0.8.20;\n\ncontract Groth16Verifier {\n    function verifyProof() external view returns (bool ok) {\n        (ok, ) = address(0x06).staticcall(\"\");\n        (bool mulOk, ) = address(0x07).staticcall(\"\");\n        (bool pairOk, ) = address(0x08).staticcall(\"\");\n        return ok && mulOk && pairOk;\n    }\n\n    function ignoredAddress() external pure returns (string memory) {\n        return \"staticcall 0x08\";\n    }\n}\n",
+        "rationale": "",
+        "migration_guidance": "",
+        "reference_note_ids": [],
+        "notes_attached": false,
+        "similar_finding_ids": []
+      },
+      {
+        "file_path": "website/samples/Groth16Verifier.sol",
+        "line_number": 8,
+        "primitive_type": "BN254_PRECOMPILE",
+        "usage_category": "OTHER",
+        "migration_difficulty": "UNKNOWN",
+        "matched_pattern": "0x08",
+        "sink_line": "        (bool pairOk, ) = address(0x08).staticcall(\"\");",
+        "context_window": "// SPDX-License-Identifier: MIT\npragma solidity ^0.8.20;\n\ncontract Groth16Verifier {\n    function verifyProof() external view returns (bool ok) {\n        (ok, ) = address(0x06).staticcall(\"\");\n        (bool mulOk, ) = address(0x07).staticcall(\"\");\n        (bool pairOk, ) = address(0x08).staticcall(\"\");\n        return ok && mulOk && pairOk;\n    }\n\n    function ignoredAddress() external pure returns (string memory) {\n        return \"staticcall 0x08\";\n    }\n}\n",
+        "rationale": "",
+        "migration_guidance": "",
+        "reference_note_ids": [],
+        "notes_attached": false,
+        "similar_finding_ids": []
+      }
+    ],
+    "summary": "scan-only: 3 cryptographic sink(s); semantic fields unset (OTHER / UNKNOWN)"
+  },
+  "Modexp.sol": {
+    "findings": [
+      {
+        "file_path": "website/samples/Modexp.sol",
+        "line_number": 6,
+        "primitive_type": "MODEXP_PRECOMPILE",
+        "usage_category": "OTHER",
+        "migration_difficulty": "UNKNOWN",
+        "matched_pattern": "0x05",
+        "sink_line": "        (ok, ) = address(0x05).staticcall(\"\");",
+        "context_window": "// SPDX-License-Identifier: MIT\npragma solidity ^0.8.20;\n\ncontract ModexpCheck {\n    function raise() external view returns (bool ok) {\n        (ok, ) = address(0x05).staticcall(\"\");\n        return ok;\n    }\n\n    function ignoredAddress() external pure returns (string memory) {\n        return \"staticcall 0x05\";\n    }\n}\n",
+        "rationale": "",
+        "migration_guidance": "",
+        "reference_note_ids": [],
+        "notes_attached": false,
+        "similar_finding_ids": []
+      }
+    ],
+    "summary": "scan-only: 1 cryptographic sink(s); semantic fields unset (OTHER / UNKNOWN)"
+  },
+  "P256.sol": {
+    "findings": [
+      {
+        "file_path": "website/samples/P256.sol",
+        "line_number": 61,
+        "primitive_type": "P256",
+        "usage_category": "OTHER",
+        "migration_difficulty": "UNKNOWN",
+        "matched_pattern": "P256.verify",
+        "sink_line": "    function verify(bytes32 h, bytes32 r, bytes32 s, bytes32 qx, bytes32 qy) internal view returns (bool) {",
+        "context_window": "\n    /**\n     * @dev Verifies a secp256r1 signature using the RIP-7212 precompile and falls back to the Solidity implementation\n     * if the precompile is not available. This version should work on all chains, but requires the deployment of more\n     * bytecode.\n     *\n     * @param h - hashed message\n     * @param r - signature half R\n     * @param s - signature half S\n     * @param qx - public key coordinate X\n     * @param qy - public key coordinate Y\n     *\n     * IMPORTANT: This function disallows signatures where the `s` value is above `N/2` to prevent malleability.\n     * To flip the `s` value, compute `s = N - s`.\n     */\n    function verify(bytes32 h, bytes32 r, bytes32 s, bytes32 qx, bytes32 qy) internal view returns (bool) {\n        (bool valid, bool supported) = _tryVerifyNative(h, r, s, qx, qy);\n        return supported ? valid : verifySolidity(h, r, s, qx, qy);\n    }\n\n    /**\n     * @dev Same as {verify}, but it will revert if the required precompile is not available.\n     *\n     * Make sure any logic (code or precompile) deployed at that address is the expected one,\n     * otherwise the returned value may be misinterpreted as a positive boolean.\n     */\n    function verifyNative(bytes32 h, bytes32 r, bytes32 s, bytes32 qx, bytes32 qy) internal view returns (bool) {\n        (bool valid, bool supported) = _tryVerifyNative(h, r, s, qx, qy);\n        if (supported) {\n            return valid;\n        } else {\n",
+        "rationale": "",
+        "migration_guidance": "",
+        "reference_note_ids": [],
+        "notes_attached": false,
+        "similar_finding_ids": []
+      },
+      {
+        "file_path": "website/samples/P256.sol",
+        "line_number": 63,
+        "primitive_type": "P256",
+        "usage_category": "OTHER",
+        "migration_difficulty": "UNKNOWN",
+        "matched_pattern": "verifySolidity",
+        "sink_line": "        return supported ? valid : verifySolidity(h, r, s, qx, qy);",
+        "context_window": "     * @dev Verifies a secp256r1 signature using the RIP-7212 precompile and falls back to the Solidity implementation\n     * if the precompile is not available. This version should work on all chains, but requires the deployment of more\n     * bytecode.\n     *\n     * @param h - hashed message\n     * @param r - signature half R\n     * @param s - signature half S\n     * @param qx - public key coordinate X\n     * @param qy - public key coordinate Y\n     *\n     * IMPORTANT: This function disallows signatures where the `s` value is above `N/2` to prevent malleability.\n     * To flip the `s` value, compute `s = N - s`.\n     */\n    function verify(bytes32 h, bytes32 r, bytes32 s, bytes32 qx, bytes32 qy) internal view returns (bool) {\n        (bool valid, bool supported) = _tryVerifyNative(h, r, s, qx, qy);\n        return supported ? valid : verifySolidity(h, r, s, qx, qy);\n    }\n\n    /**\n     * @dev Same as {verify}, but it will revert if the required precompile is not available.\n     *\n     * Make sure any logic (code or precompile) deployed at that address is the expected one,\n     * otherwise the returned value may be misinterpreted as a positive boolean.\n     */\n    function verifyNative(bytes32 h, bytes32 r, bytes32 s, bytes32 qx, bytes32 qy) internal view returns (bool) {\n        (bool valid, bool supported) = _tryVerifyNative(h, r, s, qx, qy);\n        if (supported) {\n            return valid;\n        } else {\n            revert Errors.MissingPrecompile(address(0x100));\n        }\n",
+        "rationale": "",
+        "migration_guidance": "",
+        "reference_note_ids": [],
+        "notes_attached": false,
+        "similar_finding_ids": []
+      },
+      {
+        "file_path": "website/samples/P256.sol",
+        "line_number": 72,
+        "primitive_type": "P256",
+        "usage_category": "OTHER",
+        "migration_difficulty": "UNKNOWN",
+        "matched_pattern": "verifyNative",
+        "sink_line": "    function verifyNative(bytes32 h, bytes32 r, bytes32 s, bytes32 qx, bytes32 qy) internal view returns (bool) {",
+        "context_window": "     *\n     * IMPORTANT: This function disallows signatures where the `s` value is above `N/2` to prevent malleability.\n     * To flip the `s` value, compute `s = N - s`.\n     */\n    function verify(bytes32 h, bytes32 r, bytes32 s, bytes32 qx, bytes32 qy) internal view returns (bool) {\n        (bool valid, bool supported) = _tryVerifyNative(h, r, s, qx, qy);\n        return supported ? valid : verifySolidity(h, r, s, qx, qy);\n    }\n\n    /**\n     * @dev Same as {verify}, but it will revert if the required precompile is not available.\n     *\n     * Make sure any logic (code or precompile) deployed at that address is the expected one,\n     * otherwise the returned value may be misinterpreted as a positive boolean.\n     */\n    function verifyNative(bytes32 h, bytes32 r, bytes32 s, bytes32 qx, bytes32 qy) internal view returns (bool) {\n        (bool valid, bool supported) = _tryVerifyNative(h, r, s, qx, qy);\n        if (supported) {\n            return valid;\n        } else {\n            revert Errors.MissingPrecompile(address(0x100));\n        }\n    }\n\n    /**\n     * @dev Same as {verify}, but it will return false if the required precompile is not available.\n     */\n    function _tryVerifyNative(\n        bytes32 h,\n        bytes32 r,\n        bytes32 s,\n",
+        "rationale": "",
+        "migration_guidance": "",
+        "reference_note_ids": [],
+        "notes_attached": false,
+        "similar_finding_ids": []
+      },
+      {
+        "file_path": "website/samples/P256.sol",
+        "line_number": 95,
+        "primitive_type": "P256",
+        "usage_category": "OTHER",
+        "migration_difficulty": "UNKNOWN",
+        "matched_pattern": "0x100",
+        "sink_line": "        (bool success, bytes memory returndata) = address(0x100).staticcall(abi.encode(h, r, s, qx, qy));",
+        "context_window": "\n    /**\n     * @dev Same as {verify}, but it will return false if the required precompile is not available.\n     */\n    function _tryVerifyNative(\n        bytes32 h,\n        bytes32 r,\n        bytes32 s,\n        bytes32 qx,\n        bytes32 qy\n    ) private view returns (bool valid, bool supported) {\n        if (!_isProperSignature(r, s) || !isValidPublicKey(qx, qy)) {\n            return (false, true); // signature is invalid, and its not because the precompile is missing\n        }\n\n        (bool success, bytes memory returndata) = address(0x100).staticcall(abi.encode(h, r, s, qx, qy));\n        return (success && returndata.length == 0x20) ? (abi.decode(returndata, (bool)), true) : (false, false);\n    }\n\n    /**\n     * @dev Same as {verify}, but only the Solidity implementation is used.\n     */\n    function verifySolidity(bytes32 h, bytes32 r, bytes32 s, bytes32 qx, bytes32 qy) internal view returns (bool) {\n        if (!_isProperSignature(r, s) || !isValidPublicKey(qx, qy)) {\n            return false;\n        }\n\n        JPoint[16] memory points = _preComputeJacobianPoints(uint256(qx), uint256(qy));\n        uint256 w = Math.invModPrime(uint256(s), N);\n        uint256 u1 = mulmod(uint256(h), w, N);\n        uint256 u2 = mulmod(uint256(r), w, N);\n",
+        "rationale": "",
+        "migration_guidance": "",
+        "reference_note_ids": [],
+        "notes_attached": false,
+        "similar_finding_ids": []
+      },
+      {
+        "file_path": "website/samples/P256.sol",
+        "line_number": 102,
+        "primitive_type": "P256",
+        "usage_category": "OTHER",
+        "migration_difficulty": "UNKNOWN",
+        "matched_pattern": "verifySolidity",
+        "sink_line": "    function verifySolidity(bytes32 h, bytes32 r, bytes32 s, bytes32 qx, bytes32 qy) internal view returns (bool) {",
+        "context_window": "        bytes32 s,\n        bytes32 qx,\n        bytes32 qy\n    ) private view returns (bool valid, bool supported) {\n        if (!_isProperSignature(r, s) || !isValidPublicKey(qx, qy)) {\n            return (false, true); // signature is invalid, and its not because the precompile is missing\n        }\n\n        (bool success, bytes memory returndata) = address(0x100).staticcall(abi.encode(h, r, s, qx, qy));\n        return (success && returndata.length == 0x20) ? (abi.decode(returndata, (bool)), true) : (false, false);\n    }\n\n    /**\n     * @dev Same as {verify}, but only the Solidity implementation is used.\n     */\n    function verifySolidity(bytes32 h, bytes32 r, bytes32 s, bytes32 qx, bytes32 qy) internal view returns (bool) {\n        if (!_isProperSignature(r, s) || !isValidPublicKey(qx, qy)) {\n            return false;\n        }\n\n        JPoint[16] memory points = _preComputeJacobianPoints(uint256(qx), uint256(qy));\n        uint256 w = Math.invModPrime(uint256(s), N);\n        uint256 u1 = mulmod(uint256(h), w, N);\n        uint256 u2 = mulmod(uint256(r), w, N);\n        (uint256 x, ) = _jMultShamir(points, u1, u2);\n        return ((x % N) == uint256(r));\n    }\n\n    /**\n     * @dev Public key recovery\n     *\n",
+        "rationale": "",
+        "migration_guidance": "",
+        "reference_note_ids": [],
+        "notes_attached": false,
+        "similar_finding_ids": []
+      },
+      {
+        "file_path": "website/samples/P256.sol",
+        "line_number": 126,
+        "primitive_type": "P256",
+        "usage_category": "OTHER",
+        "migration_difficulty": "UNKNOWN",
+        "matched_pattern": "P256.recovery",
+        "sink_line": "    function recovery(bytes32 h, uint8 v, bytes32 r, bytes32 s) internal view returns (bytes32 x, bytes32 y) {",
+        "context_window": "        (uint256 x, ) = _jMultShamir(points, u1, u2);\n        return ((x % N) == uint256(r));\n    }\n\n    /**\n     * @dev Public key recovery\n     *\n     * @param h - hashed message\n     * @param v - signature recovery param\n     * @param r - signature half R\n     * @param s - signature half S\n     *\n     * IMPORTANT: This function disallows signatures where the `s` value is above `N/2` to prevent malleability.\n     * To flip the `s` value, compute `s = N - s` and `v = 1 - v` if (`v = 0 | 1`).\n     */\n    function recovery(bytes32 h, uint8 v, bytes32 r, bytes32 s) internal view returns (bytes32 x, bytes32 y) {\n        if (!_isProperSignature(r, s) || v > 1) {\n            return (0, 0);\n        }\n\n        uint256 p = P; // cache P on the stack\n        uint256 rx = uint256(r);\n        uint256 ry2 = addmod(mulmod(addmod(mulmod(rx, rx, p), A, p), rx, p), B, p); // weierstrass equation y\u00b2 = x\u00b3 + a.x + b\n        uint256 ry = Math.modExp(ry2, P1DIV4, p); // This formula for sqrt work because P \u2261 3 (mod 4)\n        if (mulmod(ry, ry, p) != ry2) return (0, 0); // Sanity check\n        if (ry % 2 != v) ry = p - ry;\n\n        JPoint[16] memory points = _preComputeJacobianPoints(rx, ry);\n        uint256 w = Math.invModPrime(uint256(r), N);\n        uint256 u1 = mulmod(N - (uint256(h) % N), w, N);\n        uint256 u2 = mulmod(uint256(s), w, N);\n",
+        "rationale": "",
+        "migration_guidance": "",
+        "reference_note_ids": [],
+        "notes_attached": false,
+        "similar_finding_ids": []
+      }
+    ],
+    "summary": "scan-only: 6 cryptographic sink(s); semantic fields unset (OTHER / UNKNOWN)"
+  },
+  "RSA.sol": {
+    "findings": [
+      {
+        "file_path": "website/samples/RSA.sol",
+        "line_number": 20,
+        "primitive_type": "RSA",
+        "usage_category": "OTHER",
+        "migration_difficulty": "UNKNOWN",
+        "matched_pattern": "RSA.",
+        "sink_line": "        return RSA.pkcs1Sha256(message, signature, params);",
+        "context_window": "    function pkcs1Sha256(\n        bytes memory message,\n        bytes memory signature,\n        bytes memory params\n    ) internal pure returns (bool) {\n        return message.length > 0 && signature.length > 0 && params.length > 0;\n    }\n}\n\ncontract RsaGate {\n    function verify(\n        bytes memory message,\n        bytes memory signature,\n        bytes memory params\n    ) external pure returns (bool) {\n        return RSA.pkcs1Sha256(message, signature, params);\n    }\n\n    function ignoredName() external pure returns (string memory) {\n        return \"RSA.pkcs1Sha256\";\n    }\n}\n",
+        "rationale": "",
+        "migration_guidance": "",
+        "reference_note_ids": [],
+        "notes_attached": false,
+        "similar_finding_ids": []
+      }
+    ],
+    "summary": "scan-only: 1 cryptographic sink(s); semantic fields unset (OTHER / UNKNOWN)"
+  },
+  "Safe.sol": {
+    "findings": [
+      {
+        "file_path": "website/samples/Safe.sol",
+        "line_number": 325,
+        "primitive_type": "ECRECOVER",
+        "usage_category": "OTHER",
+        "migration_difficulty": "UNKNOWN",
+        "matched_pattern": "ecrecover",
+        "sink_line": "                currentOwner = ecrecover(keccak256(abi.encodePacked(\"\\x19Ethereum Signed Message:\\n32\", dataHash)), v - 4, r, s);",
+        "context_window": "                // solhint-disable-next-line no-inline-assembly\n                assembly {\n                    // The signature data for contract signatures is appended to the concatenated signatures and the offset is stored in s\n                    contractSignature := add(add(signatures, s), 0x20)\n                }\n                require(ISignatureValidator(currentOwner).isValidSignature(data, contractSignature) == EIP1271_MAGIC_VALUE, \"GS024\");\n            } else if (v == 1) {\n                // If v is 1 then it is an approved hash\n                // When handling approved hashes the address of the approver is encoded into r\n                currentOwner = address(uint160(uint256(r)));\n                // Hashes are automatically approved by the sender of the message or when they have been pre-approved via a separate transaction\n                require(msg.sender == currentOwner || approvedHashes[currentOwner][dataHash] != 0, \"GS025\");\n            } else if (v > 30) {\n                // If v > 30 then default va (27,28) has been adjusted for eth_sign flow\n                // To support eth_sign and similar we adjust v and hash the messageHash with the Ethereum message prefix before applying ecrecover\n                currentOwner = ecrecover(keccak256(abi.encodePacked(\"\\x19Ethereum Signed Message:\\n32\", dataHash)), v - 4, r, s);\n            } else {\n                // Default is the ecrecover flow with the provided data hash\n                // Use ecrecover with the messageHash for EOA signatures\n                currentOwner = ecrecover(dataHash, v, r, s);\n            }\n            require(currentOwner > lastOwner && owners[currentOwner] != address(0) && currentOwner != SENTINEL_OWNERS, \"GS026\");\n            lastOwner = currentOwner;\n        }\n    }\n\n    /**\n     * @notice Marks hash `hashToApprove` as approved.\n     * @dev This can be used with a pre-approved hash transaction signature.\n     *      IMPORTANT: The approved hash stays approved forever. There's no revocation mechanism, so it behaves similarly to ECDSA signatures\n     * @param hashToApprove The hash to mark as approved for signatures that are verified by this contract.\n",
+        "rationale": "",
+        "migration_guidance": "",
+        "reference_note_ids": [],
+        "notes_attached": false,
+        "similar_finding_ids": []
+      },
+      {
+        "file_path": "website/samples/Safe.sol",
+        "line_number": 329,
+        "primitive_type": "ECRECOVER",
+        "usage_category": "OTHER",
+        "migration_difficulty": "UNKNOWN",
+        "matched_pattern": "ecrecover",
+        "sink_line": "                currentOwner = ecrecover(dataHash, v, r, s);",
+        "context_window": "                }\n                require(ISignatureValidator(currentOwner).isValidSignature(data, contractSignature) == EIP1271_MAGIC_VALUE, \"GS024\");\n            } else if (v == 1) {\n                // If v is 1 then it is an approved hash\n                // When handling approved hashes the address of the approver is encoded into r\n                currentOwner = address(uint160(uint256(r)));\n                // Hashes are automatically approved by the sender of the message or when they have been pre-approved via a separate transaction\n                require(msg.sender == currentOwner || approvedHashes[currentOwner][dataHash] != 0, \"GS025\");\n            } else if (v > 30) {\n                // If v > 30 then default va (27,28) has been adjusted for eth_sign flow\n                // To support eth_sign and similar we adjust v and hash the messageHash with the Ethereum message prefix before applying ecrecover\n                currentOwner = ecrecover(keccak256(abi.encodePacked(\"\\x19Ethereum Signed Message:\\n32\", dataHash)), v - 4, r, s);\n            } else {\n                // Default is the ecrecover flow with the provided data hash\n                // Use ecrecover with the messageHash for EOA signatures\n                currentOwner = ecrecover(dataHash, v, r, s);\n            }\n            require(currentOwner > lastOwner && owners[currentOwner] != address(0) && currentOwner != SENTINEL_OWNERS, \"GS026\");\n            lastOwner = currentOwner;\n        }\n    }\n\n    /**\n     * @notice Marks hash `hashToApprove` as approved.\n     * @dev This can be used with a pre-approved hash transaction signature.\n     *      IMPORTANT: The approved hash stays approved forever. There's no revocation mechanism, so it behaves similarly to ECDSA signatures\n     * @param hashToApprove The hash to mark as approved for signatures that are verified by this contract.\n     */\n    function approveHash(bytes32 hashToApprove) external {\n        require(owners[msg.sender] != address(0), \"GS030\");\n        approvedHashes[msg.sender][hashToApprove] = 1;\n",
+        "rationale": "",
+        "migration_guidance": "",
+        "reference_note_ids": [],
+        "notes_attached": false,
+        "similar_finding_ids": []
+      }
+    ],
+    "summary": "scan-only: 2 cryptographic sink(s); semantic fields unset (OTHER / UNKNOWN)"
+  },
+  "SignatureChecker.sol": {
+    "findings": [
+      {
+        "file_path": "website/samples/SignatureChecker.sol",
+        "line_number": 20,
+        "primitive_type": "SIGNATURE_CHECKER",
+        "usage_category": "OTHER",
+        "migration_difficulty": "UNKNOWN",
+        "matched_pattern": "SignatureChecker.",
+        "sink_line": "        return SignatureChecker.isValidSignatureNow(signer, hash, signature);",
+        "context_window": "    function isValidSignatureNow(\n        address signer,\n        bytes32 hash,\n        bytes memory signature\n    ) internal pure returns (bool) {\n        return signer != address(0) && hash != bytes32(0) && signature.length > 0;\n    }\n}\n\ncontract PermitGate {\n    function allowed(\n        address signer,\n        bytes32 hash,\n        bytes memory signature\n    ) external pure returns (bool) {\n        return SignatureChecker.isValidSignatureNow(signer, hash, signature);\n    }\n\n    function ignoredName() external pure returns (string memory) {\n        return \"SignatureChecker.isValidSignatureNow\";\n    }\n\n    function ignoredComment() external pure returns (uint256) {\n        // SignatureChecker.isValidSignatureNow is named here and is not a call.\n        return 1;\n    }\n}\n",
+        "rationale": "",
+        "migration_guidance": "",
+        "reference_note_ids": [],
+        "notes_attached": false,
+        "similar_finding_ids": []
+      }
+    ],
+    "summary": "scan-only: 1 cryptographic sink(s); semantic fields unset (OTHER / UNKNOWN)"
+  }
+}

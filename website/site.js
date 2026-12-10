@@ -78,6 +78,17 @@ function apiErrorText(payload) {
   return "The audit API rejected the request.";
 }
 
+async function scanStoredSample(fileName) {
+  const response = await fetch("data/sample_scans.json");
+  if (!response.ok) throw new Error("Stored sample results could not be loaded.");
+  const payload = await response.json();
+  const report = payload[fileName];
+  if (!report || !Array.isArray(report.findings)) {
+    throw new Error("The audit API is unreachable. Start it on port 8000 and scan again.");
+  }
+  return report;
+}
+
 async function scanViaApi(source, fileName) {
   const response = await fetch(AUDIT_API, {
     method: "POST",
@@ -131,6 +142,19 @@ async function setupAuditor() {
       renderFindings(fileName, report.findings || []);
     } catch (error) {
       const message = error instanceof Error ? error.message : "The audit API could not be reached.";
+      if (message === "Failed to fetch" && fileName !== "pasted.sol") {
+        try {
+          const report = await scanStoredSample(fileName);
+          renderFindings(fileName, report.findings || []);
+          return;
+        } catch (fallbackError) {
+          status.textContent =
+            fallbackError instanceof Error
+              ? fallbackError.message
+              : "Stored sample results could not be loaded.";
+          return;
+        }
+      }
       status.textContent =
         message === "Failed to fetch"
           ? "The audit API is unreachable. Start it on port 8000 and scan again."
