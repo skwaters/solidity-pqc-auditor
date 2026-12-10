@@ -57,6 +57,16 @@
         <h2>Classify with guardrails</h2>
         <pre><code>pqc-audit path/to/Contract.sol --mode full --out report.json</code></pre>
       </section>
+
+      <section>
+        <h2>Start the audit API</h2>
+        <pre><code>uvicorn api.app:app --reload --port 8000</code></pre>
+      </section>
+
+      <section>
+        <h2>Serve the website</h2>
+        <pre><code>python -m http.server 8765 --directory website</code></pre>
+      </section>
     </main>
 
     <footer class="site-footer">

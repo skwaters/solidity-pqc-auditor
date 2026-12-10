@@ -144,6 +144,43 @@ def test_audit_request_rejects_negative_window(bad_window: int) -> None:
         AuditRequest.model_validate({"path": "A.sol", "window_size": bad_window})
 
 
+def test_local_preview_origin_is_allowed(client: TestClient) -> None:
+    response = client.options(
+        "/audit",
+        headers={
+            "Origin": "http://127.0.0.1:8765",
+            "Access-Control-Request-Method": "POST",
+            "Access-Control-Request-Headers": "content-type",
+        },
+    )
+    assert response.status_code == 200
+    assert response.headers.get("access-control-allow-origin") == "http://127.0.0.1:8765"
+
+
+def test_foreign_origin_is_not_allowed(client: TestClient) -> None:
+    response = client.options(
+        "/audit",
+        headers={
+            "Origin": "https://example.com",
+            "Access-Control-Request-Method": "POST",
+            "Access-Control-Request-Headers": "content-type",
+        },
+    )
+    assert response.headers.get("access-control-allow-origin") != "https://example.com"
+
+
+def test_audit_inline_p256_source_scan_only(client: TestClient) -> None:
+    source = (REPO_ROOT / "website" / "samples" / "P256.sol").read_text(encoding="utf-8")
+    response = client.post(
+        "/audit",
+        json={"source": source, "file_name": "P256.sol", "mode": "scan-only"},
+    )
+    assert response.status_code == 200
+    report = AuditReport.model_validate(response.json())
+    assert report.finding_count == 6
+    assert all(finding.primitive_type.value == "P256" for finding in report.findings)
+
+
 def test_audit_full_with_injected_client() -> None:
     source = ECDSA_PATH.read_text(encoding="utf-8")
     # One scripted response per expected sink; ECDSA.sol has one ecrecover sink.

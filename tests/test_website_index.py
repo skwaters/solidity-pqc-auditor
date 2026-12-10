@@ -52,6 +52,16 @@ def test_homepage_animation_and_share_bar_exist() -> None:
     assert "not a full security proof" in html
 
 
+def test_auditor_page_uses_audit_api() -> None:
+    script = (WEBSITE / "site.js").read_text(encoding="utf-8")
+    html = (WEBSITE / "auditor.html").read_text(encoding="utf-8")
+    assert "http://127.0.0.1:8000/audit" in script
+    assert "scanViaApi" in script
+    assert "const PATTERNS" not in script
+    assert "scanSource" not in script
+    assert "audit API" in html
+
+
 def test_published_index_p256_findings_are_present() -> None:
     published = json.loads(INDEX_PATH.read_text(encoding="utf-8"))
     p256 = next(

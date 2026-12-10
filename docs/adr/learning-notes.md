@@ -56,3 +56,4 @@ Living glossary for concepts learned while building this project.
 * **Bounded agent / investigation loop:** A short loop that may call only allowlisted tools, stops at a step limit, and must still emit a schema-valid classification whose citations match the source.
 * **No named sinks share:** The website proportion bar reports the share of successfully scanned tracked repositories whose latest scan found no named sinks. That scanner result is not a full security proof.
 * **Published usage threshold:** Corpus expansion admits a public source when a recorded usage measurement meets the published minimum. The current rule uses npm weekly downloads of the publishing package, with a minimum of 10000.
+* **Website audit request:** The Auditor page sends Solidity source to `POST /audit`. The API runs the same scan-only pipeline as the CLI and returns cited findings.

@@ -36,7 +36,7 @@
       <header class="page-head">
         <h1>Inspect a Solidity source</h1>
         <p class="lede">
-          Load a golden fixture or paste a contract.
+          Load a golden fixture or paste a contract. Scans use the local audit API.
         </p>
       </header>
 
@@ -59,7 +59,7 @@
             Solidity
             <textarea id="source" spellcheck="false"></textarea>
           </label>
-          <p class="note">The browser preview is non-authoritative. Stored corpus results are on the Findings page.</p>
+          <p class="note">Scans call the local audit API on port 8000. Stored corpus results are on the Findings page.</p>
         </section>
 
         <section class="panel" aria-labelledby="findings-title">
@@ -67,7 +67,7 @@
           <p class="status" id="status" role="status">Load a sample to begin.</p>
           <div class="table-wrap">
             <table>
-              <caption>Scan-only preview. Usage and difficulty stay unclassified until full mode.</caption>
+              <caption>Scan-only results from the audit API. Usage and difficulty stay unclassified until full mode.</caption>
               <thead>
                 <tr>
                   <th class="num" scope="col">Line</th>
@@ -97,7 +97,7 @@
 
     <footer class="site-footer">
       <div class="wrap">
-        <span>Browser preview · scan-only fields</span>
+        <span>Audit API · scan-only fields</span>
         <a href="docs.html">CLI commands</a>
       </div>
     </footer>
