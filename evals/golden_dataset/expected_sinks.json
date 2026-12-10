@@ -53,5 +53,17 @@
     "expect_min_findings": 1,
     "required_patterns_any": ["0x05"],
     "exclude_from_recall": false
+  },
+  "ERC20Permit.sol": {
+    "control": false,
+    "expect_min_findings": 1,
+    "required_patterns_any": ["ECDSA."],
+    "exclude_from_recall": false
+  },
+  "CompatibilityFallbackHandler.sol": {
+    "control": false,
+    "expect_min_findings": 1,
+    "required_patterns_any": ["ecrecover"],
+    "exclude_from_recall": false
   }
 }
