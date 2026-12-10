@@ -39,3 +39,10 @@ Living glossary for concepts learned while building this project.
 * **Model routing:** Choosing a cheap/fast model for simple library recovers (`ecrecover`, `ECDSA.`, …) and a stronger reasoning model for assembly/precompile-heavy windows.
 * **Citation guardrails:** Deterministic checks that a finding’s `line_number` and `sink_line` match the `.sol` file verbatim (and that the sink appears in `context_window`). Retries classification when citations fail; never trusts the LLM alone for line references.
 * **Recall vs false positives (evals):** Recall = share of expected vulnerable fixtures the scanner correctly flags. Control false-positive rate = share of known-clean fixtures (e.g. ERC-20) that incorrectly get findings.
+
+## 6. Product Surface: Pipeline vs Evals vs HTTP API
+* **Audit pipeline (product path):** The ordered stages that turn user input into an audit result for a real contract: **scan → classify → citation guardrails → `AuditReport`**. This is the “do an audit” path. It is *not* the same thing as evals.
+* **Evals / grading (quality path):** A separate offline harness (`evals/run_eval.py`) that runs the scanner (and citation checks) against **golden fixtures**, scores recall / false positives / citation accuracy, and can update README metrics. Evals *measure* the engine; the pipeline *uses* the engine for a customer/dev request.
+* **Prompting:** Only one stage of the pipeline (the LLM classifier). Scanner and guardrails do not prompt models.
+* **HTTP API wrapping:** A small web server (e.g. FastAPI) whose routes call the **same pipeline function** the CLI calls. Example: `POST /audit` with Solidity source → JSON `AuditReport`. “Wrapping” means the API is a thin shell around existing Python functions—not a second implementation of scanning/classification. A website then talks to that API instead of importing repo internals.
+* **Why CLI/pipeline before website:** CLI and API both become clients of one core. The website stays UI (upload, render findings) and does not reimplement crypto detection logic.
