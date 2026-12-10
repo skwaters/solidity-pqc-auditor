@@ -55,7 +55,12 @@ def test_expansion_admits_measured_candidates_and_rejects_missing() -> None:
     admitted = [entry for entry in tracked.entries if entry.usage_value is not None]
     assert admitted
     assert all(entry.usage_value is not None and entry.usage_value >= 10000 for entry in admitted)
-    assert all(entry.revision == "eval-fixture-v1" for entry in admitted)
+    by_id = {entry.corpus_id: entry for entry in admitted}
+    assert by_id["openzeppelin-signature-checker"].revision == (
+        "69c8def5f222ff96f2b5beff05dfba996368aa79"
+    )
+    assert by_id["openzeppelin-rsa"].revision == "69c8def5f222ff96f2b5beff05dfba996368aa79"
+    assert by_id["groth16-pairing-verifier"].revision == "eval-fixture-v1"
 
 
 def test_published_index_matches_tracked_corpus_scan() -> None:

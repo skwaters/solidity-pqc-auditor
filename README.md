@@ -81,7 +81,7 @@ pqc-audit-mcp
 
 `scan-only` emits an `AuditReport` JSON with scanner citations and placeholder semantic fields (`OTHER` / `UNKNOWN`). `full` fills usage and migration fields via the guarded classifier and requires `LLM_API_KEY`. Directory mode reuses the same pipeline per `.sol` file and merges findings into one report.
 
-The pinned seed corpus in `corpus/seed_manifest.json` remains the original four fixtures. The tracked corpus in `corpus/tracked_manifest.json` adds sources whose recorded npm weekly downloads meet the published minimum of 10000. The website Findings page reads `website/data/findings_index.json`, which is generated from the tracked scan.
+The pinned seed corpus in `corpus/seed_manifest.json` remains the original four fixtures. The tracked corpus in `corpus/tracked_manifest.json` adds sources whose recorded npm weekly downloads meet the published minimum of 10000. Tracked entries with a public upstream file scan the vendored source at the recorded commit. The website Findings page reads `website/data/findings_index.json`, which is generated from the tracked scan.
 
 The Auditor page sends source to the local HTTP API. Start the API, then serve `website/` over HTTP.
 
