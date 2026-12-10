@@ -114,6 +114,19 @@ Tested against contracts in `evals/golden_dataset/` (OpenZeppelin `ECDSA.sol`, S
 | Control contract false positives | 0% | 0% |
 | Citation line-number accuracy | 100% | 100% |
 
+Optional classification evaluation lives in `evals/run_live_eval.py`. The default command uses a mocked client:
+
+```bash
+python evals/run_live_eval.py --estimate
+python evals/run_live_eval.py
+```
+
+A live run is metered and stays out of default CI. Print the estimate first. The current golden set has 19 sinks: 10 fast-model calls and 9 reasoning-model calls. Using $0.15 / $0.60 per million tokens for `gpt-4o-mini` and $2.50 / $10.00 per million tokens for `gpt-4o`, with about 4 characters per token and 200 output tokens per call, one pass is about $0.028524. Schema retries and citation retries can raise that to 171 calls and about $0.256719. A live call happens only when `--live` is passed and `PQC_LIVE_LLM_EVAL=1` is set with a real `LLM_API_KEY`.
+
+```bash
+PQC_LIVE_LLM_EVAL=1 python evals/run_live_eval.py --live
+```
+
 ## Documentation & Decisions
 
 * **[ADR-001](ADR-001-deterministic-slicing-before-llm-classification.md):** Architectural rationale for deterministic context slicing prior to LLM classification.
