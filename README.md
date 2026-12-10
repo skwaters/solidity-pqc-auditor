@@ -116,6 +116,17 @@ Tested against contracts in `evals/golden_dataset/` (OpenZeppelin `ECDSA.sol`, S
 * **[ADR-001](ADR-001-deterministic-slicing-before-llm-classification.md):** Architectural rationale for deterministic context slicing prior to LLM classification.
 * **[Learning Notes](docs/adr/learning-notes.md):** Reference notes on EVM precompiles, elliptic curve pairings, and Ethereum PQC primitives.
 
+## Releases
+
+Intentional releases use git tags. Install a tagged revision with:
+
+```bash
+git checkout v0.1.0
+pip install -e ".[dev]"
+```
+
+See `CHANGELOG.md` for release notes.
+
 ## Contributing
 
 Contributions are welcome. Please open an issue to discuss major changes before submitting a Pull Request, and ensure all new scanner rules include `pytest` unit tests.
