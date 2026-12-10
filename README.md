@@ -78,7 +78,7 @@ uvicorn api.app:app --reload --port 8000
 
 `scan-only` emits an `AuditReport` JSON with scanner citations and placeholder semantic fields (`OTHER` / `UNKNOWN`). `full` fills usage and migration fields via the guarded classifier and requires `LLM_API_KEY`. Directory mode reuses the same pipeline per `.sol` file and merges findings into one report.
 
-The pinned seed corpus in `corpus/seed_manifest.json` can be scanned into a stored findings index. The website Findings page reads `website/data/findings_index.json`, which is generated from that scan.
+The pinned seed corpus in `corpus/seed_manifest.json` remains the original four fixtures. The tracked corpus in `corpus/tracked_manifest.json` adds sources whose recorded npm weekly downloads meet the published minimum of 10000. The website Findings page reads `website/data/findings_index.json`, which is generated from the tracked scan.
 
 ### HTTP API examples
 

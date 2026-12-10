@@ -55,3 +55,4 @@ Living glossary for concepts learned while building this project.
 * **MCP (Model Context Protocol):** A client interface that lets assistants call tools. The MCP server wraps the existing audit pipeline and stored index search; it does not reimplement sink detection.
 * **Bounded agent / investigation loop:** A short loop that may call only allowlisted tools, stops at a step limit, and must still emit a schema-valid classification whose citations match the source.
 * **No named sinks share:** The website proportion bar reports the share of successfully scanned tracked repositories whose latest scan found no named sinks. That scanner result is not a full security proof.
+* **Published usage threshold:** Corpus expansion admits a public source when a recorded usage measurement meets the published minimum. The current rule uses npm weekly downloads of the publishing package, with a minimum of 10000.
