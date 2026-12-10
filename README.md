@@ -66,9 +66,9 @@ Tested against real-world contracts in `evals/golden_dataset/` (OpenZeppelin `EC
 
 | Metric | Target | Current |
 | :--- | :--- | :--- |
-| Deterministic sink recall | 100% | In progress |
-| Control contract false positives | 0% | In progress |
-| Citation line-number accuracy | 100% | Planned |
+| Deterministic sink recall | 100% | 100% |
+| Control contract false positives | 0% | 0% |
+| Citation line-number accuracy | 100% | 100% |
 
 ## Documentation & Decisions
 
