@@ -62,11 +62,17 @@ pytest
 # 5. Audit a single Solidity file (deterministic scan; no LLM)
 pqc-audit path/to/Contract.sol --mode scan-only
 
-# 6. Full pipeline: scan → LLM classify → citation guardrails
+# 6. Audit a directory (skips node_modules, lib, out, cache, .git, …)
+pqc-audit path/to/contracts --mode scan-only --format json
+
+# 7. Human-readable Markdown report
+pqc-audit path/to/contracts --mode scan-only --format markdown --out audit.md
+
+# 8. Full pipeline: scan → LLM classify → citation guardrails
 pqc-audit path/to/Contract.sol --mode full --out report.json
 ```
 
-`scan-only` emits an `AuditReport` JSON with scanner citations and placeholder semantic fields (`OTHER` / `UNKNOWN`). `full` fills usage and migration fields via the guarded classifier and requires `LLM_API_KEY`.
+`scan-only` emits an `AuditReport` JSON with scanner citations and placeholder semantic fields (`OTHER` / `UNKNOWN`). `full` fills usage and migration fields via the guarded classifier and requires `LLM_API_KEY`. Directory mode reuses the same pipeline per `.sol` file and merges findings into one report.
 
 ## Evaluation Benchmarks
 

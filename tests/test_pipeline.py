@@ -13,6 +13,7 @@ from pipeline.audit import (
     PipelineError,
     build_scan_only_report,
     run_audit,
+    run_path_audit,
     sink_to_scan_only_finding,
 )
 from pipeline.cli import run_cli
@@ -24,8 +25,9 @@ from schemas.audit_schema import (
 )
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
-ECDSA_PATH = REPO_ROOT / "evals" / "golden_dataset" / "ECDSA.sol"
-ERC20_PATH = REPO_ROOT / "evals" / "golden_dataset" / "ERC20.sol"
+GOLDEN_DIR = REPO_ROOT / "evals" / "golden_dataset"
+ECDSA_PATH = GOLDEN_DIR / "ECDSA.sol"
+ERC20_PATH = GOLDEN_DIR / "ERC20.sol"
 
 
 class ScriptedClient:
@@ -107,6 +109,41 @@ def test_run_audit_rejects_directory(tmp_path: Path) -> None:
         run_audit(tmp_path, mode=AuditMode.SCAN_ONLY)
 
 
+def test_run_path_audit_directory_merges_findings() -> None:
+    report = run_path_audit(GOLDEN_DIR, mode=AuditMode.SCAN_ONLY)
+    assert report.finding_count >= 1
+    assert "audited" in report.summary
+    assert any(finding.file_path.endswith("ECDSA.sol") for finding in report.findings)
+    # Control fixture should contribute zero findings but still be audited.
+    assert "file(s)" in report.summary
+
+
+def test_run_path_audit_skips_ignored_dirs(tmp_path: Path) -> None:
+    real = tmp_path / "src" / "Auth.sol"
+    real.parent.mkdir(parents=True)
+    real.write_text(
+        "contract Auth { function f(bytes32 h, uint8 v, bytes32 r, bytes32 s) "
+        "public pure returns (address) { return ecrecover(h, v, r, s); } }\n",
+        encoding="utf-8",
+    )
+    ignored = tmp_path / "node_modules" / "dep" / "ECDSA.sol"
+    ignored.parent.mkdir(parents=True)
+    ignored.write_text(
+        "contract Dep { function f(bytes32 h, uint8 v, bytes32 r, bytes32 s) "
+        "public pure returns (address) { return ecrecover(h, v, r, s); } }\n",
+        encoding="utf-8",
+    )
+    report = run_path_audit(tmp_path, mode=AuditMode.SCAN_ONLY)
+    assert report.finding_count == 1
+    assert report.findings[0].file_path.endswith("Auth.sol")
+
+
+def test_run_path_audit_empty_dir(tmp_path: Path) -> None:
+    report = run_path_audit(tmp_path, mode=AuditMode.SCAN_ONLY)
+    assert report.findings == []
+    assert "no Solidity files" in report.summary
+
+
 def test_run_audit_full_with_mocked_client() -> None:
     sinks = scan_solidity_file(str(ECDSA_PATH))
     client = ScriptedClient([_valid_llm_json() for _ in sinks])
@@ -182,3 +219,22 @@ def test_cli_full_missing_api_key_exits_nonzero(
     code = run_cli([str(ECDSA_PATH), "--mode", "full"])
     assert code == 3
     assert "classification failed" in capsys.readouterr().err
+
+
+def test_cli_directory_json(capsys: pytest.CaptureFixture[str]) -> None:
+    code = run_cli([str(GOLDEN_DIR), "--mode", "scan-only", "--format", "json"])
+    assert code == 0
+    report = AuditReport.model_validate_json(capsys.readouterr().out)
+    assert report.finding_count >= 1
+
+
+def test_cli_directory_markdown(tmp_path: Path) -> None:
+    out = tmp_path / "report.md"
+    code = run_cli(
+        [str(GOLDEN_DIR), "--mode", "scan-only", "--format", "markdown", "--out", str(out)]
+    )
+    assert code == 0
+    text = out.read_text(encoding="utf-8")
+    assert text.startswith("# Solidity PQC Audit Report")
+    assert "**Finding count:**" in text
+    assert "ECRECOVER" in text or "ECDSA" in text

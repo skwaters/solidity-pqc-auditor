@@ -126,3 +126,52 @@ def run_audit(
         max_citation_attempts=max_citation_attempts,
         summary=summary,
     )
+
+
+def run_path_audit(
+    path: str | Path,
+    *,
+    mode: AuditMode | str = AuditMode.SCAN_ONLY,
+    client: LLMCompletionClient | None = None,
+    window_size: int = 15,
+    summary: str = "",
+    max_citation_attempts: int = 3,
+    ignore_dir_names: frozenset[str] | None = None,
+) -> AuditReport:
+    """Audit a single ``.sol`` file or all discoverable files under a directory.
+
+    Reuses ``run_audit`` per file and merges findings into one ``AuditReport``.
+    """
+    # Local import keeps the single-file orchestrator free of discovery coupling
+    # for callers that only ever pass one contract path.
+    from pipeline.discovery import DEFAULT_IGNORE_DIR_NAMES, discover_solidity_files
+
+    resolved_ignores = DEFAULT_IGNORE_DIR_NAMES if ignore_dir_names is None else ignore_dir_names
+    files = discover_solidity_files(path, ignore_dir_names=resolved_ignores)
+    if not files:
+        return AuditReport(
+            findings=[],
+            summary=summary or f"no Solidity files discovered under {path}",
+        )
+
+    # Resolve LLM client once for full mode so env validation happens up front.
+    resolved_mode = AuditMode(mode)
+    shared_client: LLMCompletionClient | None = None
+    if resolved_mode is AuditMode.FULL:
+        shared_client = resolve_llm_client(client)
+
+    findings: list[CryptographicFinding] = []
+    for file_path in files:
+        partial = run_audit(
+            file_path,
+            mode=resolved_mode,
+            client=shared_client,
+            window_size=window_size,
+            max_citation_attempts=max_citation_attempts,
+        )
+        findings.extend(partial.findings)
+
+    default_summary = (
+        f"audited {len(files)} file(s); {len(findings)} finding(s); mode={resolved_mode.value}"
+    )
+    return AuditReport(findings=findings, summary=summary or default_summary)

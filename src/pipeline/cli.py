@@ -1,14 +1,23 @@
-"""Minimal CLI for single-file Solidity cryptographic audits."""
+"""CLI for single-file or directory Solidity cryptographic audits."""
 
 from __future__ import annotations
 
 import argparse
 import sys
+from enum import StrEnum
 from pathlib import Path
 
 from llm.classifier import ClassificationError
-from pipeline.audit import AuditMode, PipelineError, run_audit
+from pipeline.audit import AuditMode, PipelineError, run_path_audit
+from pipeline.report_markdown import render_markdown_report
 from scanner.citation_guardrails import CitationGuardrailError
+
+
+class OutputFormat(StrEnum):
+    """Supported report serialization formats."""
+
+    JSON = "json"
+    MARKDOWN = "markdown"
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -16,15 +25,16 @@ def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="pqc-audit",
         description=(
-            "Audit a Solidity file for quantum-vulnerable cryptographic sinks. "
-            "scan-only uses the deterministic scanner; full adds LLM classification "
-            "with citation guardrails."
+            "Audit a Solidity file or directory for quantum-vulnerable cryptographic "
+            "sinks. scan-only uses the deterministic scanner; full adds LLM "
+            "classification with citation guardrails. Directories recursively discover "
+            "*.sol files while skipping common dependency/build folders."
         ),
     )
     parser.add_argument(
         "path",
         type=Path,
-        help="Path to a single .sol file",
+        help="Path to a .sol file or a directory of contracts",
     )
     parser.add_argument(
         "--mode",
@@ -33,10 +43,16 @@ def build_parser() -> argparse.ArgumentParser:
         help="Pipeline depth (default: scan-only)",
     )
     parser.add_argument(
+        "--format",
+        choices=[OutputFormat.JSON.value, OutputFormat.MARKDOWN.value],
+        default=OutputFormat.JSON.value,
+        help="Output format (default: json)",
+    )
+    parser.add_argument(
         "--out",
         type=Path,
         default=None,
-        help="Optional path to write JSON output (default: stdout)",
+        help="Optional path to write output (default: stdout)",
     )
     parser.add_argument(
         "--window-size",
@@ -47,24 +63,35 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
-def emit_json(text: str, out_path: Path | None) -> None:
-    """Write JSON text to ``out_path`` or stdout."""
+def emit_text(text: str, out_path: Path | None) -> None:
+    """Write text to ``out_path`` or stdout, ensuring a trailing newline."""
+    payload = text if text.endswith("\n") else text + "\n"
     if out_path is None:
-        sys.stdout.write(text)
-        if not text.endswith("\n"):
-            sys.stdout.write("\n")
+        sys.stdout.write(payload)
         return
     out_path.parent.mkdir(parents=True, exist_ok=True)
-    out_path.write_text(text if text.endswith("\n") else text + "\n", encoding="utf-8")
+    out_path.write_text(payload, encoding="utf-8")
+
+
+def format_report(report: object, output_format: OutputFormat | str) -> str:
+    """Serialize an ``AuditReport`` to JSON or Markdown."""
+    from schemas.audit_schema import AuditReport
+
+    if not isinstance(report, AuditReport):
+        raise TypeError("format_report expects an AuditReport")
+    resolved = OutputFormat(output_format)
+    if resolved is OutputFormat.JSON:
+        return report.model_dump_json(indent=2)
+    return render_markdown_report(report)
 
 
 def run_cli(argv: list[str] | None = None) -> int:
-    """Parse argv, run the audit pipeline, and emit JSON. Returns a process exit code."""
+    """Parse argv, run the audit pipeline, and emit the report. Returns exit code."""
     parser = build_parser()
     args = parser.parse_args(argv)
 
     try:
-        report = run_audit(
+        report = run_path_audit(
             args.path,
             mode=args.mode,
             window_size=args.window_size,
@@ -82,7 +109,7 @@ def run_cli(argv: list[str] | None = None) -> int:
         print(f"error: {exc}", file=sys.stderr)
         return 1
 
-    emit_json(report.model_dump_json(indent=2), args.out)
+    emit_text(format_report(report, args.format), args.out)
     return 0
 
 
