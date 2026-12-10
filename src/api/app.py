@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from fastapi import FastAPI, HTTPException, Request
+from fastapi.middleware.cors import CORSMiddleware
 
 from api.schemas import AuditRequest
 from llm.classifier import ClassificationError, LLMCompletionClient
@@ -22,6 +23,12 @@ def create_app(*, llm_client: LLMCompletionClient | None = None) -> FastAPI:
         ),
     )
     app.state.llm_client = llm_client
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origin_regex=r"https?://(localhost|127\.0\.0\.1)(:\d+)?",
+        allow_methods=["GET", "POST", "OPTIONS"],
+        allow_headers=["Content-Type"],
+    )
 
     @app.get("/health")
     def health() -> dict[str, str]:

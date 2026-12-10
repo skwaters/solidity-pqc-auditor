@@ -1,84 +1,4 @@
-const PATTERNS = [
-  { re: /\becrecover\b/g, primitive: "ECRECOVER", pattern: "ecrecover" },
-  { re: /\bECDSA\./g, primitive: "ECDSA", pattern: "ECDSA." },
-  { re: /\bSignatureChecker\./g, primitive: "SIGNATURE_CHECKER", pattern: "SignatureChecker." },
-  { re: /\bRSA\./g, primitive: "RSA", pattern: "RSA." },
-];
-
-function stripComments(source) {
-  let out = "";
-  let i = 0;
-  let block = false;
-  let quote = null;
-  while (i < source.length) {
-    const char = source[i];
-    const next = source[i + 1] || "";
-    if (block) {
-      if (char === "*" && next === "/") {
-        out += "  ";
-        i += 2;
-        block = false;
-        continue;
-      }
-      out += char === "\n" ? "\n" : " ";
-      i += 1;
-      continue;
-    }
-    if (quote) {
-      out += char;
-      if (char === "\\" && i + 1 < source.length) {
-        out += source[i + 1];
-        i += 2;
-        continue;
-      }
-      if (char === quote) quote = null;
-      i += 1;
-      continue;
-    }
-    if (char === "/" && next === "/") {
-      while (i < source.length && source[i] !== "\n") {
-        out += " ";
-        i += 1;
-      }
-      continue;
-    }
-    if (char === "/" && next === "*") {
-      out += "  ";
-      i += 2;
-      block = true;
-      continue;
-    }
-    if (char === '"' || char === "'") quote = char;
-    out += char;
-    i += 1;
-  }
-  return out;
-}
-
-function scanSource(source) {
-  const rawLines = source.split("\n");
-  const lines = stripComments(source).split("\n");
-  const findings = [];
-  lines.forEach((line, index) => {
-    for (const item of PATTERNS) {
-      item.re.lastIndex = 0;
-      if (item.re.test(line)) {
-        const start = Math.max(0, index - 15);
-        const end = Math.min(rawLines.length, index + 16);
-        findings.push({
-          line_number: index + 1,
-          primitive_type: item.primitive,
-          matched_pattern: item.pattern,
-          sink_line: rawLines[index].trimEnd(),
-          context_window: rawLines.slice(start, end).join("\n"),
-          usage_category: "OTHER",
-          migration_difficulty: "UNKNOWN",
-        });
-      }
-    }
-  });
-  return findings;
-}
+const AUDIT_API = "http://127.0.0.1:8000/audit";
 
 function setupNav() {
   const toggle = document.querySelector(".nav-toggle");
@@ -89,6 +9,16 @@ function setupNav() {
     nav.setAttribute("data-open", open ? "false" : "true");
     toggle.setAttribute("aria-expanded", open ? "false" : "true");
   });
+}
+
+function usageLabel(finding) {
+  if (finding.usage_category === "OTHER") return "Unclassified (OTHER)";
+  return finding.usage_category;
+}
+
+function migrationLabel(finding) {
+  if (finding.migration_difficulty === "UNKNOWN") return "Unclassified (UNKNOWN)";
+  return finding.migration_difficulty;
 }
 
 function renderFindings(fileName, findings) {
@@ -107,15 +37,22 @@ function renderFindings(fileName, findings) {
     const tr = document.createElement("tr");
     tr.tabIndex = 0;
     tr.setAttribute("aria-selected", index === 0 ? "true" : "false");
-    tr.innerHTML = `<td class="num">${finding.line_number}</td><td>${finding.primitive_type}</td><td>${finding.matched_pattern}</td>`;
+    const line = document.createElement("td");
+    line.className = "num";
+    line.textContent = String(finding.line_number);
+    const primitive = document.createElement("td");
+    primitive.textContent = finding.primitive_type;
+    const pattern = document.createElement("td");
+    pattern.textContent = finding.matched_pattern;
+    tr.append(line, primitive, pattern);
     const show = () => {
       rows.querySelectorAll("tr").forEach((row) => row.setAttribute("aria-selected", "false"));
       tr.setAttribute("aria-selected", "true");
       detail.hidden = false;
       document.querySelector("#d-file").textContent = fileName;
       document.querySelector("#d-line").textContent = String(finding.line_number);
-      document.querySelector("#d-usage").textContent = "Unclassified (OTHER)";
-      document.querySelector("#d-mig").textContent = "Unclassified (UNKNOWN)";
+      document.querySelector("#d-usage").textContent = usageLabel(finding);
+      document.querySelector("#d-mig").textContent = migrationLabel(finding);
       document.querySelector("#d-context").textContent = finding.context_window;
     };
     tr.addEventListener("click", show);
@@ -128,6 +65,39 @@ function renderFindings(fileName, findings) {
     rows.append(tr);
     if (index === 0) show();
   });
+}
+
+function apiErrorText(payload) {
+  if (!payload || payload.detail === undefined) return "The audit API rejected the request.";
+  if (typeof payload.detail === "string") return payload.detail;
+  if (Array.isArray(payload.detail)) {
+    return payload.detail
+      .map((item) => (item && item.msg ? item.msg : "The audit API rejected the request."))
+      .join(" ");
+  }
+  return "The audit API rejected the request.";
+}
+
+async function scanViaApi(source, fileName) {
+  const response = await fetch(AUDIT_API, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      source,
+      file_name: fileName || "pasted.sol",
+      mode: "scan-only",
+    }),
+  });
+  let payload = null;
+  try {
+    payload = await response.json();
+  } catch (_error) {
+    payload = null;
+  }
+  if (!response.ok) {
+    throw new Error(apiErrorText(payload));
+  }
+  return payload;
 }
 
 async function loadSample(name) {
@@ -143,22 +113,51 @@ async function setupAuditor() {
   const status = document.querySelector("#status");
   if (!source || !sample || !scan || !status) return;
 
-  const run = () => {
-    const findings = scanSource(source.value);
-    renderFindings(sample.value || "pasted source", findings);
+  let fileName = sample.value || "pasted.sol";
+
+  const run = async () => {
+    const rows = document.querySelector("#rows");
+    const detail = document.querySelector("#detail");
+    if (rows) rows.replaceChildren();
+    if (detail) detail.hidden = true;
+    if (!source.value.trim()) {
+      status.textContent = "Paste Solidity source before scanning.";
+      return;
+    }
+    status.textContent = "Scanning with the audit API.";
+    scan.disabled = true;
+    try {
+      const report = await scanViaApi(source.value, fileName);
+      renderFindings(fileName, report.findings || []);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "The audit API could not be reached.";
+      status.textContent =
+        message === "Failed to fetch"
+          ? "The audit API is unreachable. Start it on port 8000 and scan again."
+          : message;
+    } finally {
+      scan.disabled = false;
+    }
   };
 
   const applySample = async () => {
     try {
       source.value = await loadSample(sample.value);
-      run();
+      fileName = sample.value;
+      await run();
     } catch (error) {
-      status.textContent = "Samples load when the site is served over HTTP. Paste a contract and scan it here.";
+      status.textContent =
+        "Samples load when the site is served over HTTP. Paste a contract and scan it here.";
     }
   };
 
   sample.addEventListener("change", applySample);
-  scan.addEventListener("click", run);
+  source.addEventListener("input", () => {
+    fileName = "pasted.sol";
+  });
+  scan.addEventListener("click", () => {
+    void run();
+  });
   await applySample();
 }
 

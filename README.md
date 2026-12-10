@@ -80,6 +80,8 @@ uvicorn api.app:app --reload --port 8000
 
 The pinned seed corpus in `corpus/seed_manifest.json` remains the original four fixtures. The tracked corpus in `corpus/tracked_manifest.json` adds sources whose recorded npm weekly downloads meet the published minimum of 10000. The website Findings page reads `website/data/findings_index.json`, which is generated from the tracked scan.
 
+The Auditor page sends source to the local HTTP API. Start the API, then serve `website/` over HTTP.
+
 ### HTTP API examples
 
 ```bash
