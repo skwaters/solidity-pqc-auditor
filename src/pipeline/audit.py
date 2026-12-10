@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from enum import StrEnum
 from pathlib import Path
+from tempfile import TemporaryDirectory
 
 from llm.classifier import (
     LLMCompletionClient,
@@ -175,3 +176,43 @@ def run_path_audit(
         f"audited {len(files)} file(s); {len(findings)} finding(s); mode={resolved_mode.value}"
     )
     return AuditReport(findings=findings, summary=summary or default_summary)
+
+
+def _safe_sol_file_name(file_name: str) -> str:
+    """Return a basename that always ends with ``.sol`` (no directory components)."""
+    raw = Path(file_name).name.strip() or "uploaded.sol"
+    if not raw.lower().endswith(".sol"):
+        raw = f"{raw}.sol"
+    return raw
+
+
+def run_source_audit(
+    source: str,
+    *,
+    file_name: str = "uploaded.sol",
+    mode: AuditMode | str = AuditMode.SCAN_ONLY,
+    client: LLMCompletionClient | None = None,
+    window_size: int = 15,
+    summary: str = "",
+    max_citation_attempts: int = 3,
+) -> AuditReport:
+    """Audit Solidity source text by writing a temporary ``.sol`` file.
+
+    Intended for HTTP/API upload flows. Reuses ``run_audit`` so citation
+    guardrails still validate against on-disk contents for the request lifetime.
+    """
+    if not source.strip():
+        raise PipelineError("source is empty")
+
+    safe_name = _safe_sol_file_name(file_name)
+    with TemporaryDirectory(prefix="pqc-audit-") as tmp_dir:
+        path = Path(tmp_dir) / safe_name
+        path.write_text(source, encoding="utf-8")
+        return run_audit(
+            path,
+            mode=mode,
+            client=client,
+            window_size=window_size,
+            summary=summary,
+            max_citation_attempts=max_citation_attempts,
+        )
