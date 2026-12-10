@@ -10,6 +10,14 @@ Thank you for contributing to `solidity-pqc-auditor`.
 
 Never push directly to `main`. Every PR description must include `Closes #<issue>`.
 
+`main` is protected. Merges require a pull request and these CI checks:
+
+- `Lint, typecheck, test (3.11)`
+- `Lint, typecheck, test (3.12)`
+- `Secrets scan`
+
+The protected branch must be up to date with `main` before merge. Direct pushes, force pushes, and branch deletion are disallowed.
+
 Each pull request closes exactly one issue and contains only that issue's changes. If an issue depends on another issue that is not yet on `main`, branch from that predecessor, open the pull request against the predecessor branch, and retarget it to `main` after the predecessor merges.
 
 ## Local checks (run before you push)

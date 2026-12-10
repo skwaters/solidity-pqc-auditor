@@ -72,4 +72,4 @@ Rules:
 * Never bypass a failed CI check without an explicit developer OK for that merge.
 * Unit tests must mock LLM/network calls; no live paid API calls in default CI.
 * Do the budget arithmetic before adding metered live-LLM jobs.
-* Prefer branch protection on `main` requiring the CI workflow to pass.
+* `main` requires branch protection. Required checks are `Lint, typecheck, test (3.11)`, `Lint, typecheck, test (3.12)`, and `Secrets scan`. Merges go through pull requests.
