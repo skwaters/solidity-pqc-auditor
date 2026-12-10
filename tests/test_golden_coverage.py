@@ -76,3 +76,44 @@ def test_golden_eval_includes_new_fixtures() -> None:
     assert metrics.deterministic_sink_recall == 1.0
     assert metrics.control_false_positive_rate == 0.0
     assert metrics.citation_line_number_accuracy == 1.0
+
+
+def test_erc20_permit_ignores_strings_and_comments() -> None:
+    source = (GOLDEN / "ERC20Permit.sol").read_text(encoding="utf-8").splitlines()
+    sinks = scan_solidity_file(str(GOLDEN / "ERC20Permit.sol"))
+    assert [sink["matched_pattern"] for sink in sinks] == ["ECDSA."]
+    line = source[int(sinks[0]["line_number"]) - 1]
+    assert "ECDSA.recover" in line
+    assert "return ECDSA.recover" in line
+    ignored = [
+        index + 1
+        for index, text in enumerate(source)
+        if "ECDSA.recover" in text and "return ECDSA.recover" not in text
+    ]
+    assert ignored
+    assert set(ignored).isdisjoint({int(sink["line_number"]) for sink in sinks})
+
+
+def test_compatibility_fallback_handler_ignores_strings_and_comments() -> None:
+    source = (GOLDEN / "CompatibilityFallbackHandler.sol").read_text(encoding="utf-8").splitlines()
+    sinks = scan_solidity_file(str(GOLDEN / "CompatibilityFallbackHandler.sol"))
+    assert [sink["matched_pattern"] for sink in sinks] == ["ecrecover"]
+    line = source[int(sinks[0]["line_number"]) - 1]
+    assert "ecrecover(" in line
+    call_line = int(sinks[0]["line_number"])
+    ignored = [
+        index + 1
+        for index, text in enumerate(source)
+        if "ecrecover" in text and index + 1 != call_line
+    ]
+    assert ignored
+    assert set(ignored).isdisjoint({int(sink["line_number"]) for sink in sinks})
+
+
+def test_golden_eval_includes_permit_and_fallback_handler() -> None:
+    metrics = run_golden_eval()
+    names = {item.file_name for item in metrics.files}
+    assert names >= {"ERC20Permit.sol", "CompatibilityFallbackHandler.sol"}
+    assert metrics.deterministic_sink_recall == 1.0
+    assert metrics.control_false_positive_rate == 0.0
+    assert metrics.citation_line_number_accuracy == 1.0

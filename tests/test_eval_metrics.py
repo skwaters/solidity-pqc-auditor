@@ -147,3 +147,5 @@ def test_expected_sinks_manifest_is_valid_json() -> None:
     data = json.loads(path.read_text(encoding="utf-8"))
     assert "ERC20.sol" in data
     assert data["ERC20.sol"]["control"] is True
+    assert data["ERC20Permit.sol"]["required_patterns_any"] == ["ECDSA."]
+    assert data["CompatibilityFallbackHandler.sol"]["required_patterns_any"] == ["ecrecover"]

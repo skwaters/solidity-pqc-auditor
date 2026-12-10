@@ -103,7 +103,7 @@ Interactive docs: `http://127.0.0.1:8000/docs`.
 
 ## Evaluation Benchmarks
 
-Tested against contracts in `evals/golden_dataset/` (OpenZeppelin `ECDSA.sol`, Safe `Safe.sol`, `P256.sol`, `SignatureChecker.sol`, `RSA.sol`, `Groth16Verifier.sol`, `BLS12Verifier.sol`, `Modexp.sol`, and the `ERC20.sol` control):
+Tested against contracts in `evals/golden_dataset/` (OpenZeppelin `ECDSA.sol`, Safe `Safe.sol`, `P256.sol`, `SignatureChecker.sol`, `RSA.sol`, `Groth16Verifier.sol`, `BLS12Verifier.sol`, `Modexp.sol`, `ERC20Permit.sol`, `CompatibilityFallbackHandler.sol`, and the `ERC20.sol` control):
 
 | Metric | Target | Current |
 | :--- | :--- | :--- |
