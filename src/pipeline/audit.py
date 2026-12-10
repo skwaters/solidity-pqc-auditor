@@ -16,7 +16,7 @@ from llm.classifier import (
     OpenAICompatibleClient,
     map_matched_pattern_to_primitive,
 )
-from llm.guarded_classifier import classify_sinks_with_guardrails
+from llm.full_classifier import classify_sinks_for_full_mode, load_retrieval_index
 from scanner.sink_scanner import scan_solidity_file
 from schemas.audit_schema import (
     AuditReport,
@@ -99,6 +99,8 @@ def run_audit(
     window_size: int = 15,
     summary: str = "",
     max_citation_attempts: int = 3,
+    index_path: str | Path | None = None,
+    max_tool_calls: int = 3,
 ) -> AuditReport:
     """Run the audit pipeline for one Solidity file.
 
@@ -109,6 +111,8 @@ def run_audit(
         window_size: Scanner context window radius (lines before/after sink).
         summary: Optional report summary override.
         max_citation_attempts: Guardrail retries per sink in ``full`` mode.
+        index_path: Optional stored findings index used as supporting context.
+        max_tool_calls: Maximum read-only context tool calls per sink.
 
     Returns:
         A validated ``AuditReport``.
@@ -121,10 +125,18 @@ def run_audit(
         return build_scan_only_report(sinks, summary=summary)
 
     llm_client = resolve_llm_client(client)
-    return classify_sinks_with_guardrails(
+    from corpus.manifest import CorpusError
+
+    try:
+        index = load_retrieval_index(index_path)
+    except CorpusError as exc:
+        raise PipelineError(str(exc)) from exc
+    return classify_sinks_for_full_mode(
         sinks,
         llm_client,
         max_citation_attempts=max_citation_attempts,
+        max_tool_calls=max_tool_calls,
+        index=index,
         summary=summary,
     )
 
@@ -138,6 +150,8 @@ def run_path_audit(
     summary: str = "",
     max_citation_attempts: int = 3,
     ignore_dir_names: frozenset[str] | None = None,
+    index_path: str | Path | None = None,
+    max_tool_calls: int = 3,
 ) -> AuditReport:
     """Audit a single ``.sol`` file or all discoverable files under a directory.
 
@@ -169,6 +183,8 @@ def run_path_audit(
             client=shared_client,
             window_size=window_size,
             max_citation_attempts=max_citation_attempts,
+            index_path=index_path,
+            max_tool_calls=max_tool_calls,
         )
         findings.extend(partial.findings)
 
@@ -195,6 +211,8 @@ def run_source_audit(
     window_size: int = 15,
     summary: str = "",
     max_citation_attempts: int = 3,
+    index_path: str | Path | None = None,
+    max_tool_calls: int = 3,
 ) -> AuditReport:
     """Audit Solidity source text by writing a temporary ``.sol`` file.
 
@@ -215,4 +233,6 @@ def run_source_audit(
             window_size=window_size,
             summary=summary,
             max_citation_attempts=max_citation_attempts,
+            index_path=index_path,
+            max_tool_calls=max_tool_calls,
         )
