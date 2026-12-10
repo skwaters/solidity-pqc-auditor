@@ -1,0 +1,184 @@
+"""Unit tests for the audit pipeline orchestrator and CLI."""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+import pytest
+
+from llm.classifier import ClassificationError, map_matched_pattern_to_primitive
+from pipeline.audit import (
+    AuditMode,
+    PipelineError,
+    build_scan_only_report,
+    run_audit,
+    sink_to_scan_only_finding,
+)
+from pipeline.cli import run_cli
+from scanner.sink_scanner import scan_solidity_file
+from schemas.audit_schema import (
+    AuditReport,
+    MigrationDifficulty,
+    UsageCategory,
+)
+
+REPO_ROOT = Path(__file__).resolve().parents[1]
+ECDSA_PATH = REPO_ROOT / "evals" / "golden_dataset" / "ECDSA.sol"
+ERC20_PATH = REPO_ROOT / "evals" / "golden_dataset" / "ERC20.sol"
+
+
+class ScriptedClient:
+    """Deterministic mock LLM client for pipeline tests."""
+
+    def __init__(self, responses: list[str]) -> None:
+        self.responses = list(responses)
+        self.calls: list[tuple[str, str]] = []
+
+    def complete(self, prompt: str, *, model: str) -> str:
+        self.calls.append((model, prompt))
+        if not self.responses:
+            raise AssertionError("ScriptedClient has no responses left")
+        return self.responses.pop(0)
+
+
+def _valid_llm_json(**overrides: object) -> str:
+    payload: dict[str, object] = {
+        "usage_category": "AUTH_SIGNER_CHECK",
+        "migration_difficulty": "MEDIUM",
+        "rationale": "Recovers an EOA signer.",
+        "migration_guidance": "Migrate to a PQ-safe verifier.",
+    }
+    payload.update(overrides)
+    return json.dumps(payload)
+
+
+def test_sink_to_scan_only_finding_uses_placeholder_semantics() -> None:
+    sinks = scan_solidity_file(str(ECDSA_PATH))
+    assert sinks
+    finding = sink_to_scan_only_finding(sinks[0])
+    expected_primitive = map_matched_pattern_to_primitive(str(sinks[0]["matched_pattern"]))
+    assert finding.primitive_type is expected_primitive
+    assert finding.usage_category is UsageCategory.OTHER
+    assert finding.migration_difficulty is MigrationDifficulty.UNKNOWN
+    assert finding.rationale == ""
+    assert finding.migration_guidance == ""
+    assert finding.line_number == int(sinks[0]["line_number"])
+    assert finding.sink_line == str(sinks[0]["sink_line"])
+
+
+def test_build_scan_only_report_round_trips_json() -> None:
+    sinks = scan_solidity_file(str(ECDSA_PATH))
+    report = build_scan_only_report(sinks)
+    restored = AuditReport.model_validate_json(report.model_dump_json())
+    assert restored == report
+    assert "scan-only" in restored.summary
+    assert restored.finding_count == len(sinks)
+
+
+def test_run_audit_scan_only_on_golden_ecdsa() -> None:
+    report = run_audit(ECDSA_PATH, mode=AuditMode.SCAN_ONLY)
+    assert report.finding_count >= 1
+    assert all(f.usage_category is UsageCategory.OTHER for f in report.findings)
+    assert all(f.migration_difficulty is MigrationDifficulty.UNKNOWN for f in report.findings)
+
+
+def test_run_audit_scan_only_control_has_zero_findings() -> None:
+    report = run_audit(ERC20_PATH, mode="scan-only")
+    assert report.findings == []
+    assert report.finding_count == 0
+
+
+def test_run_audit_rejects_missing_path(tmp_path: Path) -> None:
+    missing = tmp_path / "Missing.sol"
+    with pytest.raises(PipelineError, match="does not exist"):
+        run_audit(missing, mode=AuditMode.SCAN_ONLY)
+
+
+def test_run_audit_rejects_non_sol_file(tmp_path: Path) -> None:
+    path = tmp_path / "notes.txt"
+    path.write_text("ecrecover", encoding="utf-8")
+    with pytest.raises(PipelineError, match="expected a .sol file"):
+        run_audit(path, mode=AuditMode.SCAN_ONLY)
+
+
+def test_run_audit_rejects_directory(tmp_path: Path) -> None:
+    with pytest.raises(PipelineError, match="not a file"):
+        run_audit(tmp_path, mode=AuditMode.SCAN_ONLY)
+
+
+def test_run_audit_full_with_mocked_client() -> None:
+    sinks = scan_solidity_file(str(ECDSA_PATH))
+    client = ScriptedClient([_valid_llm_json() for _ in sinks])
+    report = run_audit(ECDSA_PATH, mode=AuditMode.FULL, client=client)
+    assert report.finding_count == len(sinks)
+    assert all(f.usage_category is UsageCategory.AUTH_SIGNER_CHECK for f in report.findings)
+    assert all(f.migration_difficulty is MigrationDifficulty.MEDIUM for f in report.findings)
+    assert len(client.calls) == len(sinks)
+    # Citations must remain scanner-faithful after guarded classification.
+    for finding, sink in zip(report.findings, sinks, strict=True):
+        assert finding.line_number == int(sink["line_number"])
+        assert finding.sink_line == str(sink["sink_line"])
+
+
+def test_run_audit_full_without_client_requires_api_key(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.delenv("LLM_API_KEY", raising=False)
+    with pytest.raises(ClassificationError, match="missing API key"):
+        run_audit(ECDSA_PATH, mode=AuditMode.FULL, client=None)
+
+
+def test_cli_scan_only_prints_json(capsys: pytest.CaptureFixture[str]) -> None:
+    code = run_cli([str(ECDSA_PATH), "--mode", "scan-only"])
+    assert code == 0
+    payload = json.loads(capsys.readouterr().out)
+    assert "findings" in payload
+    assert payload["findings"]
+    AuditReport.model_validate(payload)
+
+
+def test_cli_scan_only_writes_out_file(tmp_path: Path) -> None:
+    out = tmp_path / "report.json"
+    code = run_cli([str(ERC20_PATH), "--mode", "scan-only", "--out", str(out)])
+    assert code == 0
+    assert out.is_file()
+    report = AuditReport.model_validate_json(out.read_text(encoding="utf-8"))
+    assert report.findings == []
+
+
+def test_cli_rejects_missing_file(capsys: pytest.CaptureFixture[str], tmp_path: Path) -> None:
+    missing = tmp_path / "NoSuch.sol"
+    code = run_cli([str(missing), "--mode", "scan-only"])
+    assert code == 2
+    err = capsys.readouterr().err
+    assert "does not exist" in err
+
+
+def test_cli_full_uses_guarded_classification(
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    sinks = scan_solidity_file(str(ECDSA_PATH))
+    client = ScriptedClient([_valid_llm_json() for _ in sinks])
+    monkeypatch.setattr(
+        "pipeline.audit.resolve_llm_client",
+        lambda _client=None: client,
+    )
+    code = run_cli([str(ECDSA_PATH), "--mode", "full"])
+    assert code == 0
+    payload = json.loads(capsys.readouterr().out)
+    report = AuditReport.model_validate(payload)
+    assert report.finding_count == len(sinks)
+    assert all(f.usage_category is UsageCategory.AUTH_SIGNER_CHECK for f in report.findings)
+    assert len(client.calls) == len(sinks)
+
+
+def test_cli_full_missing_api_key_exits_nonzero(
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    monkeypatch.delenv("LLM_API_KEY", raising=False)
+    code = run_cli([str(ECDSA_PATH), "--mode", "full"])
+    assert code == 3
+    assert "classification failed" in capsys.readouterr().err

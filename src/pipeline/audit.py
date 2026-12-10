@@ -1,0 +1,128 @@
+"""Reusable audit orchestrator for CLI and future HTTP API surfaces.
+
+Wires deterministic scanning to optional guarded LLM classification and always
+returns a validated ``AuditReport``. This module may import scanner, schemas,
+and llm; scanner/schemas remain LLM-free.
+"""
+
+from __future__ import annotations
+
+from enum import StrEnum
+from pathlib import Path
+
+from llm.classifier import (
+    LLMCompletionClient,
+    OpenAICompatibleClient,
+    map_matched_pattern_to_primitive,
+)
+from llm.guarded_classifier import classify_sinks_with_guardrails
+from scanner.sink_scanner import scan_solidity_file
+from schemas.audit_schema import (
+    AuditReport,
+    CryptographicFinding,
+    MigrationDifficulty,
+    UsageCategory,
+)
+
+
+class AuditMode(StrEnum):
+    """How far the pipeline should run for a single Solidity file."""
+
+    SCAN_ONLY = "scan-only"
+    FULL = "full"
+
+
+class PipelineError(Exception):
+    """Raised when audit inputs or configuration are invalid."""
+
+
+def _require_solidity_file(file_path: Path) -> Path:
+    """Validate that ``file_path`` exists and looks like a Solidity source."""
+    if not file_path.exists():
+        raise PipelineError(f"path does not exist: {file_path}")
+    if not file_path.is_file():
+        raise PipelineError(f"path is not a file: {file_path}")
+    if file_path.suffix.lower() != ".sol":
+        raise PipelineError(f"expected a .sol file, got: {file_path}")
+    return file_path
+
+
+def sink_to_scan_only_finding(sink: dict[str, str | int]) -> CryptographicFinding:
+    """Map a scanner sink to a report finding with unset semantic fields.
+
+    ``usage_category`` / ``migration_difficulty`` are placeholders so callers
+    still receive a single ``AuditReport`` shape without invoking the LLM.
+    """
+    matched_pattern = str(sink["matched_pattern"])
+    return CryptographicFinding(
+        file_path=str(sink["file_path"]),
+        line_number=int(sink["line_number"]),
+        primitive_type=map_matched_pattern_to_primitive(matched_pattern),
+        usage_category=UsageCategory.OTHER,
+        migration_difficulty=MigrationDifficulty.UNKNOWN,
+        matched_pattern=matched_pattern,
+        sink_line=str(sink["sink_line"]),
+        context_window=str(sink["context_window"]),
+        rationale="",
+        migration_guidance="",
+    )
+
+
+def build_scan_only_report(
+    sinks: list[dict[str, str | int]],
+    *,
+    summary: str = "",
+) -> AuditReport:
+    """Convert scanner sinks into an ``AuditReport`` without LLM classification."""
+    findings = [sink_to_scan_only_finding(sink) for sink in sinks]
+    default_summary = (
+        f"scan-only: {len(findings)} cryptographic sink(s); semantic fields unset (OTHER / UNKNOWN)"
+    )
+    return AuditReport(findings=findings, summary=summary or default_summary)
+
+
+def resolve_llm_client(
+    client: LLMCompletionClient | None = None,
+) -> LLMCompletionClient:
+    """Return the provided client or construct one from environment variables."""
+    if client is not None:
+        return client
+    return OpenAICompatibleClient.from_env()
+
+
+def run_audit(
+    file_path: str | Path,
+    *,
+    mode: AuditMode | str = AuditMode.SCAN_ONLY,
+    client: LLMCompletionClient | None = None,
+    window_size: int = 15,
+    summary: str = "",
+    max_citation_attempts: int = 3,
+) -> AuditReport:
+    """Run the audit pipeline for one Solidity file.
+
+    Args:
+        file_path: Path to a ``.sol`` source file.
+        mode: ``scan-only`` skips the LLM; ``full`` classifies with guardrails.
+        client: Optional LLM client. Required for ``full`` unless env is set.
+        window_size: Scanner context window radius (lines before/after sink).
+        summary: Optional report summary override.
+        max_citation_attempts: Guardrail retries per sink in ``full`` mode.
+
+    Returns:
+        A validated ``AuditReport``.
+    """
+    path = _require_solidity_file(Path(file_path))
+    resolved_mode = AuditMode(mode)
+    sinks = scan_solidity_file(str(path), window_size=window_size)
+
+    if resolved_mode is AuditMode.SCAN_ONLY:
+        return build_scan_only_report(sinks, summary=summary)
+
+    llm_client = resolve_llm_client(client)
+    return classify_sinks_with_guardrails(
+        sinks,
+        llm_client,
+        max_citation_attempts=max_citation_attempts,
+        summary=summary,
+    )
