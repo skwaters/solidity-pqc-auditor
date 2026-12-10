@@ -44,21 +44,29 @@ Rather than passing entire repositories into an LLM, `solidity-pqc-auditor` enfo
 
 ```bash
 # 1. Clone the repository
-git clone https://github.com
+git clone https://github.com/skwaters/solidity-pqc-auditor.git
 cd solidity-pqc-auditor
 
-# 2. Set up a virtual environment and install dependencies
+# 2. Set up a virtual environment and install the package (editable)
 python -m venv .venv
 source .venv/bin/activate
-pip install -r requirements.txt
+pip install -e ".[dev]"
 
-# 3. Configure environment variables
+# 3. Configure environment variables (needed for --mode full)
 cp .env.example .env
 # Add your LLM_API_KEY inside .env
 
 # 4. Run unit tests
 pytest
+
+# 5. Audit a single Solidity file (deterministic scan; no LLM)
+pqc-audit path/to/Contract.sol --mode scan-only
+
+# 6. Full pipeline: scan → LLM classify → citation guardrails
+pqc-audit path/to/Contract.sol --mode full --out report.json
 ```
+
+`scan-only` emits an `AuditReport` JSON with scanner citations and placeholder semantic fields (`OTHER` / `UNKNOWN`). `full` fills usage and migration fields via the guarded classifier and requires `LLM_API_KEY`.
 
 ## Evaluation Benchmarks
 
