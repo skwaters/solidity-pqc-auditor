@@ -1,0 +1,17 @@
+{
+  "retrieved_on": "2026-12-10",
+  "window_start": "2026-12-03",
+  "window_end": "2026-12-09",
+  "packages": [
+    {
+      "package": "@openzeppelin/contracts",
+      "downloads": 1548557,
+      "source": "https://api.npmjs.org/downloads/point/last-week/@openzeppelin/contracts"
+    },
+    {
+      "package": "@safe-global/safe-contracts",
+      "downloads": 16787,
+      "source": "https://api.npmjs.org/downloads/point/last-week/@safe-global/safe-contracts"
+    }
+  ]
+}

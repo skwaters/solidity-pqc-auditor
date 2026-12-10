@@ -9,12 +9,13 @@ from corpus.index import proportion_without_named_sinks, scan_corpus
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 SEED = REPO_ROOT / "corpus" / "seed_manifest.json"
+TRACKED = REPO_ROOT / "corpus" / "tracked_manifest.json"
 INDEX_PATH = REPO_ROOT / "website" / "data" / "findings_index.json"
 WEBSITE = REPO_ROOT / "website"
 
 
 def test_published_index_matches_seed_scan_counts() -> None:
-    scanned = scan_corpus(SEED)
+    scanned = scan_corpus(TRACKED)
     published = json.loads(INDEX_PATH.read_text(encoding="utf-8"))
     assert published["summary"]["finding_count"] == scanned.summary.finding_count
     published_rows = sum(len(entry["findings"]) for entry in published["entries"])

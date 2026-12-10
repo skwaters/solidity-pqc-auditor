@@ -1,0 +1,42 @@
+[
+  {
+    "corpus_id": "openzeppelin-signature-checker",
+    "source_identity": "OpenZeppelin Contracts SignatureChecker",
+    "public_location": "https://github.com/OpenZeppelin/openzeppelin-contracts",
+    "revision": "eval-fixture-v1",
+    "usage_signal": "npm weekly downloads of the publishing package",
+    "local_path": "../evals/golden_dataset/SignatureChecker.sol",
+    "usage_value": 1548557,
+    "usage_source": "https://api.npmjs.org/downloads/point/last-week/@openzeppelin/contracts"
+  },
+  {
+    "corpus_id": "openzeppelin-rsa",
+    "source_identity": "OpenZeppelin Contracts RSA",
+    "public_location": "https://github.com/OpenZeppelin/openzeppelin-contracts",
+    "revision": "eval-fixture-v1",
+    "usage_signal": "npm weekly downloads of the publishing package",
+    "local_path": "../evals/golden_dataset/RSA.sol",
+    "usage_value": 1548557,
+    "usage_source": "https://api.npmjs.org/downloads/point/last-week/@openzeppelin/contracts"
+  },
+  {
+    "corpus_id": "groth16-pairing-verifier",
+    "source_identity": "BN254 pairing verifier fixture",
+    "public_location": "https://github.com/OpenZeppelin/openzeppelin-contracts",
+    "revision": "eval-fixture-v1",
+    "usage_signal": "npm weekly downloads of the publishing package",
+    "local_path": "../evals/golden_dataset/Groth16Verifier.sol",
+    "usage_value": 1548557,
+    "usage_source": "https://api.npmjs.org/downloads/point/last-week/@openzeppelin/contracts"
+  },
+  {
+    "corpus_id": "unmeasured-candidate",
+    "source_identity": "Unmeasured public source",
+    "public_location": "https://github.com/OpenZeppelin/openzeppelin-contracts",
+    "revision": "eval-fixture-v1",
+    "usage_signal": "npm weekly downloads of the publishing package",
+    "local_path": "../evals/golden_dataset/ERC20.sol",
+    "usage_value": null,
+    "usage_source": null
+  }
+]

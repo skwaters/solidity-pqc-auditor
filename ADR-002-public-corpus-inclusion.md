@@ -43,6 +43,11 @@ Later expansion may admit another public source only when a published usage
 signal meets a published minimum threshold. Sources below that threshold, missing
 a usage measurement, or duplicating an indexed identity and revision are rejected.
 
+The published expansion rule uses npm weekly downloads of the publishing package.
+The minimum is 10000 downloads in the measurement window. Recorded measurements
+live in `corpus/usage_measurements.json`. The tracked set is
+`corpus/tracked_manifest.json`.
+
 ## Consequences
 
 * The first index is small, pinned, and repeatable from local fixtures.

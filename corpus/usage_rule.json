@@ -1,0 +1,7 @@
+{
+  "usage_signal": "npm weekly downloads of the publishing package",
+  "usage_threshold": 10000,
+  "measurement_window_start": "2026-12-03",
+  "measurement_window_end": "2026-12-09",
+  "measurement_source": "https://api.npmjs.org/downloads/point/last-week/"
+}
