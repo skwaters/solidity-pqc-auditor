@@ -1,0 +1,70 @@
+{
+  "pins": [
+    {
+      "corpus_id": "openzeppelin-ecdsa",
+      "pinned": true,
+      "reason": "OpenZeppelin Contracts source at tag v5.1.0",
+      "local_path": "sources/openzeppelin-contracts/69c8def5f222ff96f2b5beff05dfba996368aa79/ECDSA.sol",
+      "upstream_path": "contracts/utils/cryptography/ECDSA.sol",
+      "tag": "v5.1.0",
+      "commit": "69c8def5f222ff96f2b5beff05dfba996368aa79",
+      "sha256": "0964ddd02f4a7a8cf9ba130e3aeead588ca3d425d5bc13cc4221358c69108ed0"
+    },
+    {
+      "corpus_id": "safe-smart-account",
+      "pinned": true,
+      "reason": "Safe smart account source at tag v1.4.1",
+      "local_path": "sources/safe-smart-account/bf943f80fec5ac647159d26161446ac5d716a294/Safe.sol",
+      "upstream_path": "contracts/Safe.sol",
+      "tag": "v1.4.1",
+      "commit": "bf943f80fec5ac647159d26161446ac5d716a294",
+      "sha256": "efd3301ed5c6bf522fb3a7a43be4a27341e65dff6d1fee04f8567f304a67e365"
+    },
+    {
+      "corpus_id": "erc20-control",
+      "pinned": true,
+      "reason": "OpenZeppelin Contracts source at tag v5.1.0",
+      "local_path": "sources/openzeppelin-contracts/69c8def5f222ff96f2b5beff05dfba996368aa79/ERC20.sol",
+      "upstream_path": "contracts/token/ERC20/ERC20.sol",
+      "tag": "v5.1.0",
+      "commit": "69c8def5f222ff96f2b5beff05dfba996368aa79",
+      "sha256": "be0df7e4b899a61a4beb3c8675088de494866438600ce2d529523807b558cf64"
+    },
+    {
+      "corpus_id": "openzeppelin-p256",
+      "pinned": true,
+      "reason": "OpenZeppelin Contracts source at tag v5.1.0",
+      "local_path": "sources/openzeppelin-contracts/69c8def5f222ff96f2b5beff05dfba996368aa79/P256.sol",
+      "upstream_path": "contracts/utils/cryptography/P256.sol",
+      "tag": "v5.1.0",
+      "commit": "69c8def5f222ff96f2b5beff05dfba996368aa79",
+      "sha256": "b94e697867944db51efb2f3d0d1ec19877ddfae7066cb5fb7387945e2cdc852c"
+    },
+    {
+      "corpus_id": "openzeppelin-signature-checker",
+      "pinned": true,
+      "reason": "OpenZeppelin Contracts source at tag v5.1.0",
+      "local_path": "sources/openzeppelin-contracts/69c8def5f222ff96f2b5beff05dfba996368aa79/SignatureChecker.sol",
+      "upstream_path": "contracts/utils/cryptography/SignatureChecker.sol",
+      "tag": "v5.1.0",
+      "commit": "69c8def5f222ff96f2b5beff05dfba996368aa79",
+      "sha256": "37a06b31bce546a771a6450bdccf8f88ab3fef1d91e1aa5a2e10324cbbd9b2f0"
+    },
+    {
+      "corpus_id": "openzeppelin-rsa",
+      "pinned": true,
+      "reason": "OpenZeppelin Contracts source at tag v5.1.0",
+      "local_path": "sources/openzeppelin-contracts/69c8def5f222ff96f2b5beff05dfba996368aa79/RSA.sol",
+      "upstream_path": "contracts/utils/cryptography/RSA.sol",
+      "tag": "v5.1.0",
+      "commit": "69c8def5f222ff96f2b5beff05dfba996368aa79",
+      "sha256": "036c1fab2a132d7acb7fa0873812f2ad22c873d2efc91032b8ac7a1fda5ff476"
+    },
+    {
+      "corpus_id": "groth16-pairing-verifier",
+      "pinned": false,
+      "reason": "No upstream source file exists for this local evaluation fixture",
+      "local_path": "../evals/golden_dataset/Groth16Verifier.sol"
+    }
+  ]
+}

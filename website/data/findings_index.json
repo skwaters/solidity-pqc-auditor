@@ -3,13 +3,13 @@
     {
       "corpus_id": "openzeppelin-ecdsa",
       "source_identity": "OpenZeppelin Contracts ECDSA",
-      "revision": "golden-v1",
+      "revision": "69c8def5f222ff96f2b5beff05dfba996368aa79",
       "status": "ok",
       "findings": [
         {
-          "finding_id": "openzeppelin-ecdsa:golden-v1:ECDSA.sol:148:ecrecover",
+          "finding_id": "openzeppelin-ecdsa:69c8def5f222ff96f2b5beff05dfba996368aa79:ECDSA.sol:148:ecrecover",
           "corpus_id": "openzeppelin-ecdsa",
-          "revision": "golden-v1",
+          "revision": "69c8def5f222ff96f2b5beff05dfba996368aa79",
           "file_path": "ECDSA.sol",
           "line_number": 148,
           "primitive_type": "ECRECOVER",
@@ -23,18 +23,18 @@
       ],
       "error": "",
       "file_count": 1,
-      "scanned_revision": "golden-v1"
+      "scanned_revision": "69c8def5f222ff96f2b5beff05dfba996368aa79"
     },
     {
       "corpus_id": "safe-smart-account",
       "source_identity": "Safe smart account",
-      "revision": "golden-v1",
+      "revision": "bf943f80fec5ac647159d26161446ac5d716a294",
       "status": "ok",
       "findings": [
         {
-          "finding_id": "safe-smart-account:golden-v1:Safe.sol:325:ecrecover",
+          "finding_id": "safe-smart-account:bf943f80fec5ac647159d26161446ac5d716a294:Safe.sol:325:ecrecover",
           "corpus_id": "safe-smart-account",
-          "revision": "golden-v1",
+          "revision": "bf943f80fec5ac647159d26161446ac5d716a294",
           "file_path": "Safe.sol",
           "line_number": 325,
           "primitive_type": "ECRECOVER",
@@ -46,9 +46,9 @@
           "unclassified": true
         },
         {
-          "finding_id": "safe-smart-account:golden-v1:Safe.sol:329:ecrecover",
+          "finding_id": "safe-smart-account:bf943f80fec5ac647159d26161446ac5d716a294:Safe.sol:329:ecrecover",
           "corpus_id": "safe-smart-account",
-          "revision": "golden-v1",
+          "revision": "bf943f80fec5ac647159d26161446ac5d716a294",
           "file_path": "Safe.sol",
           "line_number": 329,
           "primitive_type": "ECRECOVER",
@@ -62,28 +62,28 @@
       ],
       "error": "",
       "file_count": 1,
-      "scanned_revision": "golden-v1"
+      "scanned_revision": "bf943f80fec5ac647159d26161446ac5d716a294"
     },
     {
       "corpus_id": "erc20-control",
       "source_identity": "OpenZeppelin ERC-20 control fixture",
-      "revision": "golden-v1",
+      "revision": "69c8def5f222ff96f2b5beff05dfba996368aa79",
       "status": "ok",
       "findings": [],
       "error": "",
       "file_count": 1,
-      "scanned_revision": "golden-v1"
+      "scanned_revision": "69c8def5f222ff96f2b5beff05dfba996368aa79"
     },
     {
       "corpus_id": "openzeppelin-p256",
       "source_identity": "OpenZeppelin Contracts P256",
-      "revision": "golden-v1",
+      "revision": "69c8def5f222ff96f2b5beff05dfba996368aa79",
       "status": "ok",
       "findings": [
         {
-          "finding_id": "openzeppelin-p256:golden-v1:P256.sol:61:P256.verify",
+          "finding_id": "openzeppelin-p256:69c8def5f222ff96f2b5beff05dfba996368aa79:P256.sol:61:P256.verify",
           "corpus_id": "openzeppelin-p256",
-          "revision": "golden-v1",
+          "revision": "69c8def5f222ff96f2b5beff05dfba996368aa79",
           "file_path": "P256.sol",
           "line_number": 61,
           "primitive_type": "P256",
@@ -95,9 +95,9 @@
           "unclassified": true
         },
         {
-          "finding_id": "openzeppelin-p256:golden-v1:P256.sol:63:verifySolidity",
+          "finding_id": "openzeppelin-p256:69c8def5f222ff96f2b5beff05dfba996368aa79:P256.sol:63:verifySolidity",
           "corpus_id": "openzeppelin-p256",
-          "revision": "golden-v1",
+          "revision": "69c8def5f222ff96f2b5beff05dfba996368aa79",
           "file_path": "P256.sol",
           "line_number": 63,
           "primitive_type": "P256",
@@ -109,9 +109,9 @@
           "unclassified": true
         },
         {
-          "finding_id": "openzeppelin-p256:golden-v1:P256.sol:72:verifyNative",
+          "finding_id": "openzeppelin-p256:69c8def5f222ff96f2b5beff05dfba996368aa79:P256.sol:72:verifyNative",
           "corpus_id": "openzeppelin-p256",
-          "revision": "golden-v1",
+          "revision": "69c8def5f222ff96f2b5beff05dfba996368aa79",
           "file_path": "P256.sol",
           "line_number": 72,
           "primitive_type": "P256",
@@ -123,9 +123,9 @@
           "unclassified": true
         },
         {
-          "finding_id": "openzeppelin-p256:golden-v1:P256.sol:95:0x100",
+          "finding_id": "openzeppelin-p256:69c8def5f222ff96f2b5beff05dfba996368aa79:P256.sol:95:0x100",
           "corpus_id": "openzeppelin-p256",
-          "revision": "golden-v1",
+          "revision": "69c8def5f222ff96f2b5beff05dfba996368aa79",
           "file_path": "P256.sol",
           "line_number": 95,
           "primitive_type": "P256",
@@ -137,9 +137,9 @@
           "unclassified": true
         },
         {
-          "finding_id": "openzeppelin-p256:golden-v1:P256.sol:102:verifySolidity",
+          "finding_id": "openzeppelin-p256:69c8def5f222ff96f2b5beff05dfba996368aa79:P256.sol:102:verifySolidity",
           "corpus_id": "openzeppelin-p256",
-          "revision": "golden-v1",
+          "revision": "69c8def5f222ff96f2b5beff05dfba996368aa79",
           "file_path": "P256.sol",
           "line_number": 102,
           "primitive_type": "P256",
@@ -151,9 +151,9 @@
           "unclassified": true
         },
         {
-          "finding_id": "openzeppelin-p256:golden-v1:P256.sol:126:P256.recovery",
+          "finding_id": "openzeppelin-p256:69c8def5f222ff96f2b5beff05dfba996368aa79:P256.sol:126:P256.recovery",
           "corpus_id": "openzeppelin-p256",
-          "revision": "golden-v1",
+          "revision": "69c8def5f222ff96f2b5beff05dfba996368aa79",
           "file_path": "P256.sol",
           "line_number": 126,
           "primitive_type": "P256",
@@ -167,24 +167,38 @@
       ],
       "error": "",
       "file_count": 1,
-      "scanned_revision": "golden-v1"
+      "scanned_revision": "69c8def5f222ff96f2b5beff05dfba996368aa79"
     },
     {
       "corpus_id": "openzeppelin-signature-checker",
       "source_identity": "OpenZeppelin Contracts SignatureChecker",
-      "revision": "eval-fixture-v1",
+      "revision": "69c8def5f222ff96f2b5beff05dfba996368aa79",
       "status": "ok",
       "findings": [
         {
-          "finding_id": "openzeppelin-signature-checker:eval-fixture-v1:SignatureChecker.sol:20:SignatureChecker.",
+          "finding_id": "openzeppelin-signature-checker:69c8def5f222ff96f2b5beff05dfba996368aa79:SignatureChecker.sol:24:ECDSA.",
           "corpus_id": "openzeppelin-signature-checker",
-          "revision": "eval-fixture-v1",
+          "revision": "69c8def5f222ff96f2b5beff05dfba996368aa79",
           "file_path": "SignatureChecker.sol",
-          "line_number": 20,
-          "primitive_type": "SIGNATURE_CHECKER",
-          "matched_pattern": "SignatureChecker.",
-          "sink_line": "        return SignatureChecker.isValidSignatureNow(signer, hash, signature);",
-          "context_window": "    function isValidSignatureNow(\n        address signer,\n        bytes32 hash,\n        bytes memory signature\n    ) internal pure returns (bool) {\n        return signer != address(0) && hash != bytes32(0) && signature.length > 0;\n    }\n}\n\ncontract PermitGate {\n    function allowed(\n        address signer,\n        bytes32 hash,\n        bytes memory signature\n    ) external pure returns (bool) {\n        return SignatureChecker.isValidSignatureNow(signer, hash, signature);\n    }\n\n    function ignoredName() external pure returns (string memory) {\n        return \"SignatureChecker.isValidSignatureNow\";\n    }\n\n    function ignoredComment() external pure returns (uint256) {\n        // SignatureChecker.isValidSignatureNow is named here and is not a call.\n        return 1;\n    }\n}\n",
+          "line_number": 24,
+          "primitive_type": "ECDSA",
+          "matched_pattern": "ECDSA.",
+          "sink_line": "            (address recovered, ECDSA.RecoverError err, ) = ECDSA.tryRecover(hash, signature);",
+          "context_window": "/**\n * @dev Signature verification helper that can be used instead of `ECDSA.recover` to seamlessly support both ECDSA\n * signatures from externally owned accounts (EOAs) as well as ERC-1271 signatures from smart contract wallets like\n * Argent and Safe Wallet (previously Gnosis Safe).\n */\nlibrary SignatureChecker {\n    /**\n     * @dev Checks if a signature is valid for a given signer and data hash. If the signer is a smart contract, the\n     * signature is validated against that smart contract using ERC-1271, otherwise it's validated using `ECDSA.recover`.\n     *\n     * NOTE: Unlike ECDSA signatures, contract signatures are revocable, and the outcome of this function can thus\n     * change through time. It could return true at block N and false at block N+1 (or the opposite).\n     */\n    function isValidSignatureNow(address signer, bytes32 hash, bytes memory signature) internal view returns (bool) {\n        if (signer.code.length == 0) {\n            (address recovered, ECDSA.RecoverError err, ) = ECDSA.tryRecover(hash, signature);\n            return err == ECDSA.RecoverError.NoError && recovered == signer;\n        } else {\n            return isValidERC1271SignatureNow(signer, hash, signature);\n        }\n    }\n\n    /**\n     * @dev Checks if a signature is valid for a given signer and data hash. The signature is validated\n     * against the signer smart contract using ERC-1271.\n     *\n     * NOTE: Unlike ECDSA signatures, contract signatures are revocable, and the outcome of this function can thus\n     * change through time. It could return true at block N and false at block N+1 (or the opposite).\n     */\n    function isValidERC1271SignatureNow(\n        address signer,\n",
+          "usage_category": "OTHER",
+          "migration_difficulty": "UNKNOWN",
+          "unclassified": true
+        },
+        {
+          "finding_id": "openzeppelin-signature-checker:69c8def5f222ff96f2b5beff05dfba996368aa79:SignatureChecker.sol:25:ECDSA.",
+          "corpus_id": "openzeppelin-signature-checker",
+          "revision": "69c8def5f222ff96f2b5beff05dfba996368aa79",
+          "file_path": "SignatureChecker.sol",
+          "line_number": 25,
+          "primitive_type": "ECDSA",
+          "matched_pattern": "ECDSA.",
+          "sink_line": "            return err == ECDSA.RecoverError.NoError && recovered == signer;",
+          "context_window": " * @dev Signature verification helper that can be used instead of `ECDSA.recover` to seamlessly support both ECDSA\n * signatures from externally owned accounts (EOAs) as well as ERC-1271 signatures from smart contract wallets like\n * Argent and Safe Wallet (previously Gnosis Safe).\n */\nlibrary SignatureChecker {\n    /**\n     * @dev Checks if a signature is valid for a given signer and data hash. If the signer is a smart contract, the\n     * signature is validated against that smart contract using ERC-1271, otherwise it's validated using `ECDSA.recover`.\n     *\n     * NOTE: Unlike ECDSA signatures, contract signatures are revocable, and the outcome of this function can thus\n     * change through time. It could return true at block N and false at block N+1 (or the opposite).\n     */\n    function isValidSignatureNow(address signer, bytes32 hash, bytes memory signature) internal view returns (bool) {\n        if (signer.code.length == 0) {\n            (address recovered, ECDSA.RecoverError err, ) = ECDSA.tryRecover(hash, signature);\n            return err == ECDSA.RecoverError.NoError && recovered == signer;\n        } else {\n            return isValidERC1271SignatureNow(signer, hash, signature);\n        }\n    }\n\n    /**\n     * @dev Checks if a signature is valid for a given signer and data hash. The signature is validated\n     * against the signer smart contract using ERC-1271.\n     *\n     * NOTE: Unlike ECDSA signatures, contract signatures are revocable, and the outcome of this function can thus\n     * change through time. It could return true at block N and false at block N+1 (or the opposite).\n     */\n    function isValidERC1271SignatureNow(\n        address signer,\n        bytes32 hash,\n",
           "usage_category": "OTHER",
           "migration_difficulty": "UNKNOWN",
           "unclassified": true
@@ -192,32 +206,17 @@
       ],
       "error": "",
       "file_count": 1,
-      "scanned_revision": "eval-fixture-v1"
+      "scanned_revision": "69c8def5f222ff96f2b5beff05dfba996368aa79"
     },
     {
       "corpus_id": "openzeppelin-rsa",
       "source_identity": "OpenZeppelin Contracts RSA",
-      "revision": "eval-fixture-v1",
+      "revision": "69c8def5f222ff96f2b5beff05dfba996368aa79",
       "status": "ok",
-      "findings": [
-        {
-          "finding_id": "openzeppelin-rsa:eval-fixture-v1:RSA.sol:20:RSA.",
-          "corpus_id": "openzeppelin-rsa",
-          "revision": "eval-fixture-v1",
-          "file_path": "RSA.sol",
-          "line_number": 20,
-          "primitive_type": "RSA",
-          "matched_pattern": "RSA.",
-          "sink_line": "        return RSA.pkcs1Sha256(message, signature, params);",
-          "context_window": "    function pkcs1Sha256(\n        bytes memory message,\n        bytes memory signature,\n        bytes memory params\n    ) internal pure returns (bool) {\n        return message.length > 0 && signature.length > 0 && params.length > 0;\n    }\n}\n\ncontract RsaGate {\n    function verify(\n        bytes memory message,\n        bytes memory signature,\n        bytes memory params\n    ) external pure returns (bool) {\n        return RSA.pkcs1Sha256(message, signature, params);\n    }\n\n    function ignoredName() external pure returns (string memory) {\n        return \"RSA.pkcs1Sha256\";\n    }\n}\n",
-          "usage_category": "OTHER",
-          "migration_difficulty": "UNKNOWN",
-          "unclassified": true
-        }
-      ],
+      "findings": [],
       "error": "",
       "file_count": 1,
-      "scanned_revision": "eval-fixture-v1"
+      "scanned_revision": "69c8def5f222ff96f2b5beff05dfba996368aa79"
     },
     {
       "corpus_id": "groth16-pairing-verifier",
@@ -277,8 +276,8 @@
     "tracked_repositories": 7,
     "successful_scans": 7,
     "failed_scans": 0,
-    "repositories_without_named_sinks": 1,
+    "repositories_without_named_sinks": 2,
     "finding_count": 14,
-    "percent_without_named_sinks": 14.285714285714285
+    "percent_without_named_sinks": 28.57142857142857
   }
 }

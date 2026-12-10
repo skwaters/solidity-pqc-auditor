@@ -48,6 +48,18 @@ The minimum is 10000 downloads in the measurement window. Recorded measurements
 live in `corpus/usage_measurements.json`. The tracked set is
 `corpus/tracked_manifest.json`.
 
+Tracked entries that map to a public upstream file record that file's commit SHA
+as `revision` and scan a vendored copy under `corpus/sources/`. Pin metadata lives
+in `corpus/upstream_pins.json`. OpenZeppelin sources are pinned to tag `v5.1.0`
+commit `69c8def5f222ff96f2b5beff05dfba996368aa79`. Safe `Safe.sol` is pinned to
+tag `v1.4.1` commit `bf943f80fec5ac647159d26161446ac5d716a294`. The seed manifest
+keeps the local golden fixtures at `golden-v1` so evaluation fixtures stay
+available.
+
+`groth16-pairing-verifier` stays on the local evaluation fixture at
+`eval-fixture-v1` because that source has no upstream file in the recorded public
+location.
+
 ## Consequences
 
 * The first index is small, pinned, and repeatable from local fixtures.
