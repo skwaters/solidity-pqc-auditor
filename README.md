@@ -70,9 +70,32 @@ pqc-audit path/to/contracts --mode scan-only --format markdown --out audit.md
 
 # 8. Full pipeline: scan → LLM classify → citation guardrails
 pqc-audit path/to/Contract.sol --mode full --out report.json
+
+# 9. HTTP API (same pipeline; no website UI in this repo yet)
+pip install -e ".[api]"
+uvicorn api.app:app --reload --port 8000
 ```
 
 `scan-only` emits an `AuditReport` JSON with scanner citations and placeholder semantic fields (`OTHER` / `UNKNOWN`). `full` fills usage and migration fields via the guarded classifier and requires `LLM_API_KEY`. Directory mode reuses the same pipeline per `.sol` file and merges findings into one report.
+
+### HTTP API examples
+
+```bash
+# Liveness
+curl -s http://127.0.0.1:8000/health
+
+# Audit a local path (scan-only)
+curl -s http://127.0.0.1:8000/audit \
+  -H 'Content-Type: application/json' \
+  -d '{"path":"evals/golden_dataset/ECDSA.sol","mode":"scan-only"}'
+
+# Audit inline Solidity source
+curl -s http://127.0.0.1:8000/audit \
+  -H 'Content-Type: application/json' \
+  -d '{"source":"contract A { function f(bytes32 h,uint8 v,bytes32 r,bytes32 s) public pure returns (address) { return ecrecover(h,v,r,s); } }","file_name":"A.sol","mode":"scan-only"}'
+```
+
+Interactive docs: `http://127.0.0.1:8000/docs`.
 
 ## Evaluation Benchmarks
 

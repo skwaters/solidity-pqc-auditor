@@ -14,6 +14,7 @@ from pipeline.audit import (
     build_scan_only_report,
     run_audit,
     run_path_audit,
+    run_source_audit,
     sink_to_scan_only_finding,
 )
 from pipeline.cli import run_cli
@@ -142,6 +143,24 @@ def test_run_path_audit_empty_dir(tmp_path: Path) -> None:
     report = run_path_audit(tmp_path, mode=AuditMode.SCAN_ONLY)
     assert report.findings == []
     assert "no Solidity files" in report.summary
+
+
+def test_run_source_audit_scan_only() -> None:
+    source = (
+        "contract Auth {\n"
+        "  function f(bytes32 h, uint8 v, bytes32 r, bytes32 s) public pure "
+        "returns (address) { return ecrecover(h, v, r, s); }\n"
+        "}\n"
+    )
+    report = run_source_audit(source, file_name="Auth.sol", mode=AuditMode.SCAN_ONLY)
+    assert report.finding_count == 1
+    assert report.findings[0].matched_pattern == "ecrecover"
+    assert report.findings[0].file_path.endswith("Auth.sol")
+
+
+def test_run_source_audit_rejects_empty() -> None:
+    with pytest.raises(PipelineError, match="source is empty"):
+        run_source_audit("   ", mode=AuditMode.SCAN_ONLY)
 
 
 def test_run_audit_full_with_mocked_client() -> None:
