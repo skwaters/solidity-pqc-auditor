@@ -74,6 +74,8 @@ pqc-audit path/to/Contract.sol --mode full --out report.json
 
 `scan-only` emits an `AuditReport` JSON with scanner citations and placeholder semantic fields (`OTHER` / `UNKNOWN`). `full` fills usage and migration fields via the guarded classifier and requires `LLM_API_KEY`. Directory mode reuses the same pipeline per `.sol` file and merges findings into one report.
 
+The pinned seed corpus in `corpus/seed_manifest.json` can be scanned into a stored findings index. The website Findings page reads `website/data/findings_index.json`, which is generated from that scan.
+
 ## Evaluation Benchmarks
 
 Tested against real-world contracts in `evals/golden_dataset/` (OpenZeppelin `ECDSA.sol`, `SignatureChecker.sol`, Safe `Safe.sol`, Groth16 Verifier, and standard `ERC20.sol` control):

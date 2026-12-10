@@ -172,6 +172,109 @@ def test_strip_comments_preserves_line_numbers() -> None:
     assert stripped.splitlines()[1] == "return x;"
 
 
+def test_detects_p256_library_verification_and_rip7212(tmp_path: Path) -> None:
+    source = """\
+pragma solidity ^0.8.20;
+
+library P256 {
+    function verify(bytes32 h, bytes32 r, bytes32 s, bytes32 qx, bytes32 qy) internal view returns (bool) {
+        return verifySolidity(h, r, s, qx, qy);
+    }
+
+    function verifyNative(bytes32 h, bytes32 r, bytes32 s, bytes32 qx, bytes32 qy) internal view returns (bool) {
+        return true;
+    }
+
+    function verifySolidity(bytes32 h, bytes32 r, bytes32 s, bytes32 qx, bytes32 qy) internal view returns (bool) {
+        (bool success, bytes memory returndata) = address(0x100).staticcall(abi.encode(h, r, s, qx, qy));
+        return success && returndata.length == 0x20;
+    }
+
+    function recovery(bytes32 h, uint8 v, bytes32 r, bytes32 s) internal view returns (bytes32 x, bytes32 y) {
+        return (0, 0);
+    }
+}
+"""
+    path = _write_sol(tmp_path, "P256.sol", source)
+    findings = scan_solidity_file(str(path))
+    patterns = [str(item["matched_pattern"]) for item in findings]
+    lines = {str(item["matched_pattern"]): int(item["line_number"]) for item in findings}
+
+    assert "P256.verify" in patterns
+    assert "verifyNative" in patterns
+    assert "verifySolidity" in patterns
+    assert "0x100" in patterns
+    assert "P256.recovery" in patterns
+    assert lines["P256.verify"] == 4
+    assert lines["0x100"] == 13
+    for item in findings:
+        assert item["sink_line"]
+        assert int(item["line_number"]) >= 1
+
+
+def test_golden_p256_fixture_reports_verification_sinks() -> None:
+    path = Path(__file__).resolve().parents[1] / "evals" / "golden_dataset" / "P256.sol"
+    findings = scan_solidity_file(str(path))
+    patterns = {str(item["matched_pattern"]) for item in findings}
+    lines = {int(item["line_number"]) for item in findings}
+
+    assert findings
+    assert patterns & {"verifyNative", "verifySolidity", "P256.verify", "0x100", "P256.recovery"}
+    assert 61 in lines or 72 in lines or 95 in lines or 102 in lines
+    source_lines = path.read_text(encoding="utf-8").splitlines()
+    for item in findings:
+        line_number = int(item["line_number"])
+        assert item["sink_line"] == source_lines[line_number - 1]
+
+
+def test_p256_mentions_in_comments_and_strings_are_ignored(tmp_path: Path) -> None:
+    source = """\
+pragma solidity ^0.8.20;
+
+library P256 {
+    // function verify(bytes32 h) internal view returns (bool) {}
+    /* verifyNative and address(0x100).staticcall(abi.encode(h)); */
+    string constant NOTE = "verifySolidity address(0x100).staticcall";
+    function helper() internal pure returns (uint256) {
+        return 1;
+    }
+}
+"""
+    path = _write_sol(tmp_path, "P256Comments.sol", source)
+    assert scan_solidity_file(str(path)) == []
+
+
+def test_plain_verify_function_is_not_a_p256_sink(tmp_path: Path) -> None:
+    source = """\
+pragma solidity ^0.8.0;
+
+contract Auth {
+    function verify(bytes32 hash) external pure returns (bool) {
+        return hash != bytes32(0);
+    }
+}
+"""
+    path = _write_sol(tmp_path, "AuthVerify.sol", source)
+    assert scan_solidity_file(str(path)) == []
+
+
+def test_detects_caller_p256_dot_usage(tmp_path: Path) -> None:
+    source = """\
+pragma solidity ^0.8.20;
+
+contract Passkey {
+    function check() external view returns (bool) {
+        return P256.verify(bytes32(0), bytes32(0), bytes32(0), bytes32(0), bytes32(0));
+    }
+}
+"""
+    path = _write_sol(tmp_path, "Passkey.sol", source)
+    findings = scan_solidity_file(str(path))
+    assert len(findings) == 1
+    assert findings[0]["matched_pattern"] == "P256."
+    assert findings[0]["line_number"] == 5
+
+
 def test_context_window_bounds(tmp_path: Path) -> None:
     lines = (
         ["pragma solidity ^0.8.0;\n", "\n"]

@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Auditor · PQC Auditor</title>
+    <meta name="description" content="Preview scan of Solidity source for named cryptographic sinks." />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Figtree:wght@500;600;700&family=JetBrains+Mono:wght@400;500&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <a class="skip" href="#content">Skip to content</a>
+    <header class="site-header">
+      <div class="wrap">
+        <a class="wordmark" href="index.html">PQC <span>Auditor</span></a>
+        <button class="btn btn-quiet nav-toggle" type="button" aria-expanded="false" aria-controls="site-nav">
+          Menu
+        </button>
+        <nav class="nav" id="site-nav" aria-label="Primary">
+          <a href="index.html">Home</a>
+          <a href="findings.html">Findings</a>
+          <a href="auditor.html" aria-current="page">Auditor</a>
+          <a href="method.html">Method</a>
+          <a href="docs.html">Docs</a>
+          <a class="btn" href="#scan">Scan source</a>
+        </nav>
+      </div>
+    </header>
+
+    <main id="content" class="wrap">
+      <header class="page-head">
+        <h1>Inspect a Solidity source</h1>
+        <p class="lede">
+          Load a golden fixture or paste a contract.
+        </p>
+      </header>
+
+      <div class="auditor">
+        <section class="panel" aria-labelledby="source-title">
+          <h2 id="source-title">Source</h2>
+          <div class="toolbar">
+            <label class="field" for="sample" style="padding: 0; flex: 1">
+              Sample
+              <select id="sample">
+                <option value="ECDSA.sol">ECDSA.sol</option>
+                <option value="Safe.sol">Safe.sol</option>
+                <option value="ERC20.sol">ERC20.sol control</option>
+                <option value="P256.sol">P256.sol</option>
+              </select>
+            </label>
+            <button class="btn" id="scan" type="button">Scan source</button>
+          </div>
+          <label class="field" for="source">
+            Solidity
+            <textarea id="source" spellcheck="false"></textarea>
+          </label>
+          <p class="note">The browser preview is non-authoritative. Stored corpus results are on the Findings page.</p>
+        </section>
+
+        <section class="panel" aria-labelledby="findings-title">
+          <h2 id="findings-title">Findings</h2>
+          <p class="status" id="status" role="status">Load a sample to begin.</p>
+          <div class="table-wrap">
+            <table>
+              <caption>Scan-only preview. Usage and difficulty stay unclassified until full mode.</caption>
+              <thead>
+                <tr>
+                  <th class="num" scope="col">Line</th>
+                  <th scope="col">Primitive</th>
+                  <th scope="col">Pattern</th>
+                </tr>
+              </thead>
+              <tbody id="rows"></tbody>
+            </table>
+          </div>
+          <div class="detail" id="detail" hidden>
+            <dl>
+              <dt>File</dt>
+              <dd id="d-file"></dd>
+              <dt>Line</dt>
+              <dd id="d-line"></dd>
+              <dt>Usage</dt>
+              <dd id="d-usage"></dd>
+              <dt>Migration</dt>
+              <dd id="d-mig"></dd>
+            </dl>
+            <pre id="d-context"></pre>
+          </div>
+        </section>
+      </div>
+    </main>
+
+    <footer class="site-footer">
+      <div class="wrap">
+        <span>Browser preview · scan-only fields</span>
+        <a href="docs.html">CLI commands</a>
+      </div>
+    </footer>
+    <script src="site.js"></script>
+  </body>
+</html>

@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>PQC Auditor · Solidity cryptographic dependencies</title>
+    <meta
+      name="description"
+      content="Find quantum-vulnerable cryptographic sinks in Solidity and keep every citation tied to a real source line."
+    />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Figtree:wght@500;600;700&family=JetBrains+Mono:wght@400;500&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <a class="skip" href="#content">Skip to content</a>
+    <header class="site-header">
+      <div class="wrap">
+        <a class="wordmark" href="index.html">PQC <span>Auditor</span></a>
+        <button class="btn btn-quiet nav-toggle" type="button" aria-expanded="false" aria-controls="site-nav">
+          Menu
+        </button>
+        <nav class="nav" id="site-nav" aria-label="Primary">
+          <a href="index.html" aria-current="page">Home</a>
+          <a href="findings.html">Findings</a>
+          <a href="auditor.html">Auditor</a>
+          <a href="method.html">Method</a>
+          <a href="docs.html">Docs</a>
+          <a class="btn" href="auditor.html">Open auditor</a>
+        </nav>
+      </div>
+    </header>
+
+    <main id="content">
+      <section class="wrap opening" aria-label="Opening scene of stored findings">
+        <canvas id="opening-scene" width="960" height="220" aria-hidden="true"></canvas>
+        <p id="scene-summary">Stored corpus findings settle into citation marks.</p>
+      </section>
+
+      <section class="wrap hero hero-enter">
+        <div>
+          <h1>Find signatures quantum computers can break.</h1>
+          <p class="lede">
+            Scan Solidity for vulnerable signatures and precompiles.
+          </p>
+          <div class="hero-actions">
+            <a class="btn" href="auditor.html">Open auditor</a>
+            <a class="btn btn-quiet" href="method.html">Read the method</a>
+          </div>
+        </div>
+        <figure class="cite" aria-label="Sample finding from ECDSA.sol">
+          <figcaption class="cite-head">
+            <span>ECDSA.sol</span>
+            <span>line 148</span>
+          </figcaption>
+          <pre><code>        // If the signature is valid (and not malleable), return the signer address
+        address signer = <span class="hit">ecrecover</span>(hash, v, r, s);
+        if (signer == address(0)) {</code></pre>
+          <p class="cite-meta">
+            <span>Ecrecover</span>
+            <span>Scan only, unclassified</span>
+          </p>
+        </figure>
+      </section>
+
+      <section class="section">
+        <div class="wrap">
+          <h2>Tracked repositories with no named sinks</h2>
+          <p>
+            Share of successfully scanned tracked repositories whose latest scan found no named quantum-vulnerable sinks. This is not a full security proof.
+          </p>
+          <div
+            class="share-bar"
+            id="share-bar"
+            role="meter"
+            aria-label="Share of tracked repositories with no named sinks"
+            aria-valuemin="0"
+            aria-valuemax="100"
+          >
+            <div class="share-fill" id="share-fill"></div>
+          </div>
+          <p class="share-label" id="share-label">Loading stored corpus results.</p>
+          <p><a href="findings.html">Browse stored findings</a></p>
+        </div>
+      </section>
+
+      <section class="section">
+        <div class="wrap split">
+          <div>
+            <h2>What the scanner actually looks for</h2>
+            <p>
+              Detection is deterministic. Comments are stripped, line numbers stay intact, and a context window is cut around each sink.
+            </p>
+          </div>
+          <ul class="sink-list">
+            <li>
+              <strong>ecrecover</strong>
+              <span>Address recovery from secp256k1 signatures.</span>
+            </li>
+            <li>
+              <strong>ECDSA.</strong>
+              <span>OpenZeppelin helpers that wrap the same curve.</span>
+            </li>
+            <li>
+              <strong>SignatureChecker.</strong>
+              <span>EOA and ERC-1271 signature checks.</span>
+            </li>
+            <li>
+              <strong>0x01, 0x05 to 0x08</strong>
+              <span>ecrecover, modexp, and BN254 pairing precompiles.</span>
+            </li>
+            <li>
+              <strong>0x0b to 0x11</strong>
+              <span>BLS12-381 precompile calls.</span>
+            </li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="section">
+        <div class="wrap">
+          <h2>Four steps, one report</h2>
+          <p>The site is a view over the same pipeline the CLI already runs.</p>
+          <ol class="rail">
+            <li data-current="true">
+              <span class="mark" aria-hidden="true"></span>
+              <div>
+                <h3>Scan</h3>
+                <p>Locate cryptographic sinks and precompile calls with line-accurate citations.</p>
+              </div>
+            </li>
+            <li>
+              <span class="mark" aria-hidden="true"></span>
+              <div>
+                <h3>Classify</h3>
+                <p>In full mode, a constrained model labels usage and migration difficulty.</p>
+              </div>
+            </li>
+            <li>
+              <span class="mark" aria-hidden="true"></span>
+              <div>
+                <h3>Guard</h3>
+                <p>Citation checks reject fabricated lines or snippets before they enter the report.</p>
+              </div>
+            </li>
+            <li>
+              <span class="mark" aria-hidden="true"></span>
+              <div>
+                <h3>Report</h3>
+                <p>JSON or Markdown lists each finding with scanner fields and classification.</p>
+              </div>
+            </li>
+          </ol>
+        </div>
+      </section>
+
+      <section class="section">
+        <div class="wrap">
+          <h2>Measured on the golden contracts</h2>
+          <p>
+            These figures come from this repository’s evaluation set: OpenZeppelin ECDSA, Safe, and an ERC-20 control.
+          </p>
+          <div class="metrics">
+            <div>
+              <strong>100%</strong>
+              <span>Deterministic sink recall on scored fixtures</span>
+            </div>
+            <div>
+              <strong>0%</strong>
+              <span>False positives on the ERC-20 control</span>
+            </div>
+            <div>
+              <strong>100%</strong>
+              <span>Citation line-number accuracy</span>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <div class="wrap">
+        <span>solidity-pqc-auditor · MIT</span>
+        <a href="https://github.com/skwaters/solidity-pqc-auditor">Source on GitHub</a>
+      </div>
+    </footer>
+    <script src="site.js"></script>
+    <script src="index.js"></script>
+  </body>
+</html>

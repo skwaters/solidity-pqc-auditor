@@ -64,3 +64,8 @@ Thumbs.db
 
 # Logs
 *.log
+
+# Design-skill runtime caches
+.hallmark/
+.taste-skill/
+website/.hallmark/

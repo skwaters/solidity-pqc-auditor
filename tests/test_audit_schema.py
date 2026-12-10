@@ -89,6 +89,17 @@ def test_optional_text_fields_default_when_omitted() -> None:
 
     assert finding.rationale == ""
     assert finding.migration_guidance == ""
+    assert finding.reference_note_ids == []
+    assert finding.notes_attached is False
+
+
+def test_reference_note_ids_round_trip_when_present() -> None:
+    finding = CryptographicFinding.model_validate(
+        _valid_finding(reference_note_ids=["note-ecrecover-general"], notes_attached=True)
+    )
+    restored = CryptographicFinding.model_validate_json(finding.model_dump_json())
+    assert restored == finding
+    assert restored.reference_note_ids == ["note-ecrecover-general"]
 
 
 @pytest.mark.parametrize("line_number", [0, -1, -3])

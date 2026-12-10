@@ -1,0 +1,50 @@
+# ADR-002: Public Corpus Inclusion Rule and Seed Set
+
+## Context
+
+The auditor currently waits for a local Solidity file or directory. A public
+index is more useful when the project scans a pinned collection of widely used
+sources. Membership must be explicit before any crawl or website view is built.
+
+Popularity is not one measurement. GitHub stars, package dependents, and
+deployed usage describe different things. An unbounded scan of every public
+repository is out of scope for the first corpus.
+
+## Decision
+
+The first corpus is a curated seed set of public sources that many applications
+depend on. Each entry records:
+
+* `corpus_id`: stable source identity used by the index
+* `source_identity`: public project identity
+* `public_location`: public source location
+* `revision`: pinned revision of the scanned source
+* `usage_signal`: the reuse signal that justifies inclusion
+* `local_path`: local or fixture path used for the scan
+
+Initial seed sources, represented by the repository golden fixtures at revision
+`golden-v1`:
+
+| corpus_id | source_identity | public_location | usage_signal |
+| --- | --- | --- | --- |
+| openzeppelin-ecdsa | OpenZeppelin Contracts ECDSA | github.com/OpenZeppelin/openzeppelin-contracts | foundational library dependency used by many Solidity applications |
+| safe-smart-account | Safe smart account | github.com/safe-global/safe-smart-account | widely integrated smart-account protocol |
+| erc20-control | OpenZeppelin ERC-20 control fixture | github.com/OpenZeppelin/openzeppelin-contracts | control source used to confirm the index can record zero named sinks |
+| openzeppelin-p256 | OpenZeppelin Contracts P256 | github.com/OpenZeppelin/openzeppelin-contracts | foundational library dependency for P256 verification |
+
+Findings are cryptographic dependencies with citations, pinned to corpus id,
+revision, file, and line. Scan-only `OTHER` / `UNKNOWN` values remain
+unclassified.
+
+Public index counts, including the share of tracked repositories with no named
+sinks, must come from stored scan results.
+
+Later expansion may admit another public source only when a published usage
+signal meets a published minimum threshold. Sources below that threshold, missing
+a usage measurement, or duplicating an indexed identity and revision are rejected.
+
+## Consequences
+
+* The first index is small, pinned, and repeatable from local fixtures.
+* Website and MCP views can publish only stored scan counts.
+* Broader discovery waits on the usage-threshold rule rather than an open crawl.

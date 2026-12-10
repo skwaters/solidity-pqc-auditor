@@ -1,0 +1,56 @@
+[
+  {
+    "note_id": "note-ecrecover-auth",
+    "primitive": "ECRECOVER",
+    "usage_category": "AUTH_SIGNER_CHECK",
+    "text": "ecrecover recovers a secp256k1 signer. Authentication checks should plan a post-quantum account or signature verifier."
+  },
+  {
+    "note_id": "note-ecrecover-general",
+    "primitive": "ECRECOVER",
+    "usage_category": null,
+    "text": "ecrecover is quantum-vulnerable because it depends on secp256k1 discrete logarithms."
+  },
+  {
+    "note_id": "note-ecdsa-general",
+    "primitive": "ECDSA",
+    "usage_category": null,
+    "text": "OpenZeppelin ECDSA helpers wrap secp256k1 recovery and inherit the same quantum risk."
+  },
+  {
+    "note_id": "note-signature-checker",
+    "primitive": "SIGNATURE_CHECKER",
+    "usage_category": null,
+    "text": "SignatureChecker validates EOA signatures and ERC-1271 contract signatures that may still depend on classical keys."
+  },
+  {
+    "note_id": "note-p256-general",
+    "primitive": "P256",
+    "usage_category": null,
+    "text": "P256 / secp256r1 verification is asymmetric and remains vulnerable to Shor-style attacks."
+  },
+  {
+    "note_id": "note-rsa-general",
+    "primitive": "RSA",
+    "usage_category": null,
+    "text": "RSA verification depends on integer factorization and needs a post-quantum replacement."
+  },
+  {
+    "note_id": "note-bn254-general",
+    "primitive": "BN254_PRECOMPILE",
+    "usage_category": null,
+    "text": "BN254 pairing precompiles support classical elliptic-curve proofs and need a post-quantum proof path."
+  },
+  {
+    "note_id": "note-bls12-general",
+    "primitive": "BLS12_PRECOMPILE",
+    "usage_category": null,
+    "text": "BLS12-381 precompiles rely on pairing assumptions that quantum computers can break."
+  },
+  {
+    "note_id": "note-modexp-general",
+    "primitive": "MODEXP_PRECOMPILE",
+    "usage_category": null,
+    "text": "modexp is commonly used for RSA-style arithmetic and should be reviewed for quantum-vulnerable use."
+  }
+]

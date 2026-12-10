@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Findings · PQC Auditor</title>
+    <meta
+      name="description"
+      content="Stored scan findings for the pinned corpus of widely used Solidity sources."
+    />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Figtree:wght@500;600;700&family=JetBrains+Mono:wght@400;500&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <a class="skip" href="#content">Skip to content</a>
+    <header class="site-header">
+      <div class="wrap">
+        <a class="wordmark" href="index.html">PQC <span>Auditor</span></a>
+        <button class="btn btn-quiet nav-toggle" type="button" aria-expanded="false" aria-controls="site-nav">
+          Menu
+        </button>
+        <nav class="nav" id="site-nav" aria-label="Primary">
+          <a href="index.html">Home</a>
+          <a href="findings.html" aria-current="page">Findings</a>
+          <a href="auditor.html">Auditor</a>
+          <a href="method.html">Method</a>
+          <a href="docs.html">Docs</a>
+          <a class="btn" href="auditor.html">Open auditor</a>
+        </nav>
+      </div>
+    </header>
+
+    <main id="content" class="wrap">
+      <header class="page-head">
+        <h1>Stored corpus findings</h1>
+        <p class="lede">
+          These rows come from the pinned seed scan. Scan-only usage and migration fields stay unclassified.
+        </p>
+      </header>
+
+      <p class="status" id="index-status" role="status">Loading stored findings.</p>
+      <p id="index-error" class="note" hidden>The stored findings index could not be loaded.</p>
+      <p id="index-empty" class="note" hidden>No stored findings are available.</p>
+
+      <section class="panel index-panel" aria-labelledby="index-title">
+        <h2 id="index-title">Findings</h2>
+        <p class="note" id="index-total">Finding total: pending.</p>
+        <div class="table-wrap">
+          <table>
+            <caption>Citations from the stored findings index.</caption>
+            <thead>
+              <tr>
+                <th scope="col">Corpus</th>
+                <th scope="col">File</th>
+                <th class="num" scope="col">Line</th>
+                <th scope="col">Primitive</th>
+                <th scope="col">Status</th>
+              </tr>
+            </thead>
+            <tbody id="index-rows"></tbody>
+          </table>
+        </div>
+        <div class="detail" id="index-detail" hidden>
+          <dl>
+            <dt>Corpus</dt>
+            <dd id="i-corpus"></dd>
+            <dt>File</dt>
+            <dd id="i-file"></dd>
+            <dt>Line</dt>
+            <dd id="i-line"></dd>
+            <dt>Pattern</dt>
+            <dd id="i-pattern"></dd>
+          </dl>
+          <pre id="i-context"></pre>
+        </div>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <div class="wrap">
+        <span>Stored scan-only index</span>
+        <a href="auditor.html">Inspect one source</a>
+      </div>
+    </footer>
+    <script src="site.js"></script>
+    <script src="index.js"></script>
+  </body>
+</html>

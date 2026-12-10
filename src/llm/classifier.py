@@ -31,7 +31,19 @@ SinkMatch = dict[str, str | int]
 _PRECOMPILE_PATTERN = re.compile(r"^0x[0-9a-fA-F]+$")
 _ASSEMBLY_HINT = re.compile(r"\bassembly\b|staticcall|delegatecall", re.IGNORECASE)
 
-_SIMPLE_LIBRARY_PATTERNS = frozenset({"ecrecover", "ECDSA.", "SignatureChecker.", "P256.", "RSA."})
+_SIMPLE_LIBRARY_PATTERNS = frozenset(
+    {
+        "ecrecover",
+        "ECDSA.",
+        "SignatureChecker.",
+        "P256.",
+        "RSA.",
+        "verifyNative",
+        "verifySolidity",
+        "P256.verify",
+        "P256.recovery",
+    }
+)
 
 
 class ClassificationError(Exception):
@@ -93,7 +105,13 @@ def map_matched_pattern_to_primitive(matched_pattern: str) -> PrimitiveType:
         return PrimitiveType.ECDSA
     if matched_pattern == "SignatureChecker.":
         return PrimitiveType.SIGNATURE_CHECKER
-    if matched_pattern == "P256.":
+    if matched_pattern in {
+        "P256.",
+        "verifyNative",
+        "verifySolidity",
+        "P256.verify",
+        "P256.recovery",
+    }:
         return PrimitiveType.P256
     if matched_pattern == "RSA.":
         return PrimitiveType.RSA
@@ -104,6 +122,8 @@ def map_matched_pattern_to_primitive(matched_pattern: str) -> PrimitiveType:
 
 def _precompile_hex_to_primitive(matched_pattern: str) -> PrimitiveType:
     address = int(matched_pattern, 16)
+    if address == 0x100:
+        return PrimitiveType.P256
     if address == 0x01:
         return PrimitiveType.ECRECOVER
     if address == 0x05:

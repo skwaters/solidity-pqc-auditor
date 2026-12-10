@@ -65,6 +65,8 @@ class CryptographicFinding(StrictAuditModel):
     context_window: str = Field(..., min_length=1)
     rationale: str = ""
     migration_guidance: str = ""
+    reference_note_ids: list[str] = Field(default_factory=list)
+    notes_attached: bool = False
 
     @field_validator("line_number")
     @classmethod

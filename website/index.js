@@ -1,0 +1,185 @@
+const INDEX_URL = "data/findings_index.json";
+
+function prefersReducedMotion() {
+  return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+}
+
+async function loadIndex() {
+  const response = await fetch(INDEX_URL);
+  if (!response.ok) {
+    throw new Error("missing index");
+  }
+  return response.json();
+}
+
+function flattenFindings(index) {
+  const rows = [];
+  for (const entry of index.entries || []) {
+    for (const finding of entry.findings || []) {
+      rows.push({ entry, finding });
+    }
+  }
+  return rows;
+}
+
+function renderFindingsPage(index) {
+  const status = document.querySelector("#index-status");
+  const empty = document.querySelector("#index-empty");
+  const total = document.querySelector("#index-total");
+  const rowsEl = document.querySelector("#index-rows");
+  const detail = document.querySelector("#index-detail");
+  if (!status || !rowsEl || !total) return;
+
+  const rows = flattenFindings(index);
+  const storedTotal = index.summary ? index.summary.finding_count : rows.length;
+  total.textContent = "Finding total: " + String(storedTotal) + ".";
+  total.dataset.findingCount = String(storedTotal);
+
+  if (rows.length === 0) {
+    status.textContent = "No named sinks in the stored index.";
+    if (empty) empty.hidden = false;
+    return;
+  }
+
+  if (empty) empty.hidden = true;
+  status.textContent = String(rows.length) + " stored findings.";
+  rowsEl.replaceChildren();
+  rows.forEach(({ entry, finding }) => {
+    const tr = document.createElement("tr");
+    tr.tabIndex = 0;
+    tr.innerHTML =
+      "<td>" +
+      entry.corpus_id +
+      "</td><td>" +
+      finding.file_path +
+      "</td><td class=\"num\">" +
+      String(finding.line_number) +
+      "</td><td>" +
+      finding.primitive_type +
+      "</td><td>" +
+      (finding.unclassified ? "Unclassified" : "Classified") +
+      "</td>";
+    const show = () => {
+      if (!detail) return;
+      detail.hidden = false;
+      document.querySelector("#i-corpus").textContent = finding.corpus_id;
+      document.querySelector("#i-file").textContent = finding.file_path;
+      document.querySelector("#i-line").textContent = String(finding.line_number);
+      document.querySelector("#i-pattern").textContent = finding.matched_pattern;
+      document.querySelector("#i-context").textContent = finding.context_window;
+    };
+    tr.addEventListener("click", show);
+    tr.addEventListener("keydown", (event) => {
+      if (event.key === "Enter" || event.key === " ") {
+        event.preventDefault();
+        show();
+      }
+    });
+    rowsEl.append(tr);
+  });
+}
+
+function renderShare(index) {
+  const fill = document.querySelector("#share-fill");
+  const label = document.querySelector("#share-label");
+  const bar = document.querySelector("#share-bar");
+  if (!fill || !label || !bar) return;
+  const summary = index.summary || {};
+  const percent = summary.percent_without_named_sinks;
+  if (percent === null || percent === undefined || summary.successful_scans === 0) {
+    label.textContent = "No successful corpus scans are available.";
+    fill.style.width = "0%";
+    return;
+  }
+  const shown = Math.round(percent);
+  label.textContent =
+    String(shown) +
+    "% of successfully scanned tracked repositories have no named sinks (" +
+    String(summary.repositories_without_named_sinks) +
+    " of " +
+    String(summary.successful_scans) +
+    "). This is not a full security proof.";
+  label.dataset.percent = String(shown);
+  label.dataset.numerator = String(summary.repositories_without_named_sinks);
+  label.dataset.denominator = String(summary.successful_scans);
+  bar.setAttribute("aria-valuenow", String(shown));
+  bar.setAttribute("aria-valuemin", "0");
+  bar.setAttribute("aria-valuemax", "100");
+  fill.style.width = String(percent) + "%";
+}
+
+function drawOpeningScene(index, settled) {
+  const canvas = document.querySelector("#opening-scene");
+  const summaryEl = document.querySelector("#scene-summary");
+  if (!(canvas instanceof HTMLCanvasElement)) return;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return;
+  const width = canvas.width;
+  const height = canvas.height;
+  ctx.clearRect(0, 0, width, height);
+  const findings = flattenFindings(index);
+  const count = index.summary ? index.summary.finding_count : findings.length;
+  if (summaryEl) {
+    summaryEl.textContent =
+      String(count) + " stored findings across " + String(index.entries.length) + " tracked repositories.";
+    summaryEl.dataset.findingCount = String(count);
+  }
+
+  const points = Math.max(18, Math.min(48, count + 12));
+  for (let i = 0; i < points; i += 1) {
+    const seed = (i * 47) % 100;
+    const x = settled ? 40 + ((i * 53) % (width - 80)) : 20 + ((seed * 7 + i * 11) % (width - 40));
+    const y = settled ? 30 + ((i * 29) % (height - 60)) : 10 + ((seed * 5 + i * 17) % (height - 20));
+    const marked = i < findings.length;
+    ctx.beginPath();
+    ctx.fillStyle = marked ? "#c49bff" : "rgba(230, 225, 216, 0.45)";
+    ctx.arc(x, y, marked ? 3.2 : 1.6, 0, Math.PI * 2);
+    ctx.fill();
+  }
+}
+
+function animateOpeningScene(index) {
+  const canvas = document.querySelector("#opening-scene");
+  if (!(canvas instanceof HTMLCanvasElement)) return;
+  drawOpeningScene(index, true);
+  if (prefersReducedMotion()) {
+    return;
+  }
+  const start = performance.now();
+  const tick = (now) => {
+    const progress = Math.min(1, (now - start) / 900);
+    drawOpeningScene(index, progress > 0.85);
+    if (progress < 1) requestAnimationFrame(tick);
+    else drawOpeningScene(index, true);
+  };
+  requestAnimationFrame(tick);
+}
+
+async function bootIndexViews() {
+  const needsIndex =
+    document.querySelector("#index-rows") ||
+    document.querySelector("#share-bar") ||
+    document.querySelector("#opening-scene");
+  if (!needsIndex) return;
+  try {
+    const index = await loadIndex();
+    renderFindingsPage(index);
+    renderShare(index);
+    animateOpeningScene(index);
+  } catch (_error) {
+    const errorEl = document.querySelector("#index-error");
+    const status = document.querySelector("#index-status");
+    if (errorEl) errorEl.hidden = false;
+    if (status) status.textContent = "Stored findings are unavailable.";
+    const shareLabel = document.querySelector("#share-label");
+    if (shareLabel) shareLabel.textContent = "The stored findings index could not be loaded.";
+    const shareFill = document.querySelector("#share-fill");
+    if (shareFill) shareFill.style.width = "0%";
+    const canvas = document.querySelector("#opening-scene");
+    if (canvas instanceof HTMLCanvasElement) {
+      drawOpeningScene({ entries: [], summary: { finding_count: 0 } }, true);
+    }
+  }
+}
+
+bootIndexViews();

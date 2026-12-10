@@ -43,7 +43,7 @@ select = ["E", "F", "I", "B", "UP"]
 [tool.mypy]
 python_version = "3.11"
 mypy_path = "src"
-packages = ["scanner", "schemas", "llm", "pipeline"]
+packages = ["scanner", "schemas", "llm", "pipeline", "corpus", "mcp"]
 strict = true
 warn_unreachable = true
 show_error_codes = true
