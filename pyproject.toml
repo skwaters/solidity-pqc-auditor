@@ -8,10 +8,16 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
+api = [
+    "fastapi>=0.110",
+    "uvicorn[standard]>=0.27",
+]
 dev = [
     "pytest",
     "ruff",
     "mypy",
+    "httpx>=0.27",
+    "fastapi>=0.110",
 ]
 
 [project.scripts]
@@ -43,7 +49,7 @@ select = ["E", "F", "I", "B", "UP"]
 [tool.mypy]
 python_version = "3.11"
 mypy_path = "src"
-packages = ["scanner", "schemas", "llm", "pipeline", "corpus", "mcp"]
+packages = ["scanner", "schemas", "llm", "pipeline", "api", "corpus", "mcp"]
 strict = true
 warn_unreachable = true
 show_error_codes = true
