@@ -91,6 +91,21 @@ def test_optional_text_fields_default_when_omitted() -> None:
     assert finding.migration_guidance == ""
     assert finding.reference_note_ids == []
     assert finding.notes_attached is False
+    assert finding.similar_finding_ids == []
+
+
+def test_similar_finding_ids_round_trip_when_present() -> None:
+    finding = CryptographicFinding.model_validate(
+        _valid_finding(similar_finding_ids=["openzeppelin-ecdsa:golden-v1:ECDSA.sol:148:ecrecover"])
+    )
+    restored = CryptographicFinding.model_validate_json(finding.model_dump_json())
+    assert restored == finding
+    assert restored.similar_finding_ids == ["openzeppelin-ecdsa:golden-v1:ECDSA.sol:148:ecrecover"]
+
+
+def test_similar_finding_ids_default_when_omitted() -> None:
+    finding = CryptographicFinding.model_validate(_valid_finding())
+    assert finding.similar_finding_ids == []
 
 
 def test_reference_note_ids_round_trip_when_present() -> None:

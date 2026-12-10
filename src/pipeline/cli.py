@@ -60,6 +60,12 @@ def build_parser() -> argparse.ArgumentParser:
         default=15,
         help="Scanner context window radius in lines (default: 15)",
     )
+    parser.add_argument(
+        "--index",
+        type=Path,
+        default=None,
+        help="Optional stored findings index used as full-mode supporting context",
+    )
     return parser
 
 
@@ -95,6 +101,7 @@ def run_cli(argv: list[str] | None = None) -> int:
             args.path,
             mode=args.mode,
             window_size=args.window_size,
+            index_path=args.index,
         )
     except PipelineError as exc:
         print(f"error: {exc}", file=sys.stderr)

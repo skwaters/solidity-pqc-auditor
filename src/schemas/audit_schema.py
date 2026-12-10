@@ -67,6 +67,7 @@ class CryptographicFinding(StrictAuditModel):
     migration_guidance: str = ""
     reference_note_ids: list[str] = Field(default_factory=list)
     notes_attached: bool = False
+    similar_finding_ids: list[str] = Field(default_factory=list)
 
     @field_validator("line_number")
     @classmethod
