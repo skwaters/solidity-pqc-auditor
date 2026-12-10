@@ -141,7 +141,13 @@ git checkout v0.1.0
 pip install -e ".[dev]"
 ```
 
-See `CHANGELOG.md` for release notes.
+Publish the GitHub Release for an existing tag without moving it:
+
+```bash
+gh release create v0.1.0 --title "v0.1.0" --notes-file docs/releases/v0.1.0.md --verify-tag
+```
+
+See `CHANGELOG.md` and `docs/releases/v0.1.0.md` for release notes. The `v0.1.0` notes record 100% sink recall, 0% control false positives, and 100% citation line-number accuracy.
 
 ## Contributing
 
