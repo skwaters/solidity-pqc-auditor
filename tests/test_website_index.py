@@ -6,6 +6,8 @@ import json
 from pathlib import Path
 
 from corpus.index import proportion_without_named_sinks, scan_corpus
+from pipeline.audit import build_scan_only_report
+from scanner.sink_scanner import scan_solidity_file
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 SEED = REPO_ROOT / "corpus" / "seed_manifest.json"
@@ -92,6 +94,57 @@ def test_auditor_sample_files_are_solidity_sources() -> None:
     samples = sorted((WEBSITE / "samples").glob("*.sol"))
     assert {path.name for path in samples} >= set(SCORED_SAMPLES)
     assert all(path.read_text(encoding="utf-8").strip() for path in samples)
+
+
+def test_stored_sample_scans_match_website_samples() -> None:
+    published = json.loads((WEBSITE / "data" / "sample_scans.json").read_text(encoding="utf-8"))
+    assert set(published) == set(SCORED_SAMPLES)
+    for name in SCORED_SAMPLES:
+        expected = json.loads(
+            build_scan_only_report(
+                scan_solidity_file(str(WEBSITE / "samples" / name))
+            ).model_dump_json()
+        )
+        assert published[name]["summary"] == expected["summary"]
+        assert len(published[name]["findings"]) == len(expected["findings"])
+        for actual, wanted in zip(published[name]["findings"], expected["findings"], strict=True):
+            assert actual["line_number"] == wanted["line_number"]
+            assert actual["matched_pattern"] == wanted["matched_pattern"]
+            assert actual["sink_line"] == wanted["sink_line"]
+            assert actual["context_window"] == wanted["context_window"]
+            assert actual["primitive_type"] == wanted["primitive_type"]
+            assert actual["file_path"].endswith(name)
+
+
+def test_stored_sample_scans_cover_empty_and_cited_results() -> None:
+    published = json.loads((WEBSITE / "data" / "sample_scans.json").read_text(encoding="utf-8"))
+    assert published["ERC20.sol"]["findings"] == []
+    ecdsa = published["ECDSA.sol"]["findings"]
+    assert any(
+        item["line_number"] == 148 and item["matched_pattern"] == "ecrecover" for item in ecdsa
+    )
+    assert all(item["usage_category"] == "OTHER" for item in ecdsa)
+    assert all(item["migration_difficulty"] == "UNKNOWN" for item in ecdsa)
+
+
+def test_auditor_uses_stored_sample_scans_when_api_is_unreachable() -> None:
+    script = (WEBSITE / "site.js").read_text(encoding="utf-8")
+    html = (WEBSITE / "auditor.html").read_text(encoding="utf-8")
+    assert "data/sample_scans.json" in script
+    assert "scanStoredSample" in script
+    assert 'fileName !== "pasted.sol"' in script
+    assert "stored scan-only results" in html
+
+
+def test_pages_workflow_publishes_website_directory() -> None:
+    workflow = (REPO_ROOT / ".github" / "workflows" / "pages.yml").read_text(encoding="utf-8")
+    assert "path: website" in workflow
+    assert "actions/deploy-pages@v4" in workflow
+    assert "branches: [main]" in workflow
+    assert "--live" not in workflow
+    assert (WEBSITE / ".nojekyll").is_file()
+    readme = (REPO_ROOT / "README.md").read_text(encoding="utf-8")
+    assert "https://skwaters.github.io/solidity-pqc-auditor/" in readme
 
 
 def test_published_index_p256_findings_are_present() -> None:

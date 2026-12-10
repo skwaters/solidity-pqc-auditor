@@ -85,6 +85,8 @@ The pinned seed corpus in `corpus/seed_manifest.json` remains the original four 
 
 The Auditor page sends source to the local HTTP API. Start the API, then serve `website/` over HTTP.
 
+The public site is published at `https://skwaters.github.io/solidity-pqc-auditor/`. Sample files on that site show stored scan-only results when the local audit API is unavailable.
+
 ### HTTP API examples
 
 ```bash
