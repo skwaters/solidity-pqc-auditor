@@ -74,6 +74,9 @@ pqc-audit path/to/Contract.sol --mode full --out report.json
 # 9. HTTP API (same pipeline)
 pip install -e ".[api]"
 uvicorn api.app:app --reload --port 8000
+
+# 10. MCP stdio server for audit and stored-finding tools
+pqc-audit-mcp
 ```
 
 `scan-only` emits an `AuditReport` JSON with scanner citations and placeholder semantic fields (`OTHER` / `UNKNOWN`). `full` fills usage and migration fields via the guarded classifier and requires `LLM_API_KEY`. Directory mode reuses the same pipeline per `.sol` file and merges findings into one report.
