@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Docs · PQC Auditor</title>
+    <meta name="description" content="CLI commands for scanning Solidity files and writing audit reports." />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Figtree:wght@500;600;700&family=JetBrains+Mono:wght@400;500&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <a class="skip" href="#content">Skip to content</a>
+    <header class="site-header">
+      <div class="wrap">
+        <a class="wordmark" href="index.html">PQC <span>Auditor</span></a>
+        <button class="btn btn-quiet nav-toggle" type="button" aria-expanded="false" aria-controls="site-nav">
+          Menu
+        </button>
+        <nav class="nav" id="site-nav" aria-label="Primary">
+          <a href="index.html">Home</a>
+          <a href="findings.html">Findings</a>
+          <a href="auditor.html">Auditor</a>
+          <a href="method.html">Method</a>
+          <a href="docs.html" aria-current="page">Docs</a>
+          <a class="btn" href="auditor.html">Open auditor</a>
+        </nav>
+      </div>
+    </header>
+
+    <main id="content" class="wrap docs-block">
+      <header class="page-head">
+        <h1>Run the auditor locally</h1>
+        <p class="lede">These commands match the current CLI.</p>
+      </header>
+
+      <section>
+        <h2>Scan one file</h2>
+        <pre><code>pqc-audit path/to/Contract.sol --mode scan-only</code></pre>
+      </section>
+
+      <section>
+        <h2>Scan a directory</h2>
+        <pre><code>pqc-audit path/to/contracts --mode scan-only --format json</code></pre>
+      </section>
+
+      <section>
+        <h2>Write a Markdown report</h2>
+        <pre><code>pqc-audit path/to/contracts --mode scan-only --format markdown --out audit.md</code></pre>
+      </section>
+
+      <section>
+        <h2>Classify with guardrails</h2>
+        <pre><code>pqc-audit path/to/Contract.sol --mode full --out report.json</code></pre>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <div class="wrap">
+        <span>See README.md for install steps.</span>
+        <a href="https://github.com/skwaters/solidity-pqc-auditor">Source on GitHub</a>
+      </div>
+    </footer>
+    <script src="site.js"></script>
+  </body>
+</html>

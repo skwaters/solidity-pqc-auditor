@@ -46,3 +46,12 @@ Living glossary for concepts learned while building this project.
 * **Prompting:** Only one stage of the pipeline (the LLM classifier). Scanner and guardrails do not prompt models.
 * **HTTP API wrapping:** A small web server (e.g. FastAPI) whose routes call the **same pipeline function** the CLI calls. Example: `POST /audit` with Solidity source → JSON `AuditReport`. “Wrapping” means the API is a thin shell around existing Python functions—not a second implementation of scanning/classification. A website then talks to that API instead of importing repo internals.
 * **Why CLI/pipeline before website:** CLI and API both become clients of one core. The website stays UI (upload, render findings) and does not reimplement crypto detection logic.
+
+## 7. Corpus, Tools, Retrieval, MCP, and Bounded Agents
+* **Corpus:** A collected body of source material treated as one set. Here it is the pinned group of public Solidity sources scanned proactively, starting with widely used fixtures such as OpenZeppelin ECDSA and Safe.
+* **Findings index:** Stored scan results for corpus entries, keyed by corpus id, revision, file, and line. Public counts must come from this stored index.
+* **Tool use:** The model may request a named action; application code executes it. Classification tools here are read-only and limited to the audited file. Scanner citations remain authoritative.
+* **Retrieval-augmented guidance:** Migration notes are looked up from a curated local set and identified by stable note ids. Retrieved text must not replace file path, line number, or snippet citations.
+* **MCP (Model Context Protocol):** A client interface that lets assistants call tools. The MCP server wraps the existing audit pipeline and stored index search; it does not reimplement sink detection.
+* **Bounded agent / investigation loop:** A short loop that may call only allowlisted tools, stops at a step limit, and must still emit a schema-valid classification whose citations match the source.
+* **No named sinks share:** The website proportion bar reports the share of successfully scanned tracked repositories whose latest scan found no named sinks. That scanner result is not a full security proof.

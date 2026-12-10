@@ -1,0 +1,36 @@
+{
+  "entries": [
+    {
+      "corpus_id": "openzeppelin-ecdsa",
+      "source_identity": "OpenZeppelin Contracts ECDSA",
+      "public_location": "https://github.com/OpenZeppelin/openzeppelin-contracts",
+      "revision": "golden-v1",
+      "usage_signal": "foundational library dependency used by many Solidity applications",
+      "local_path": "../evals/golden_dataset/ECDSA.sol"
+    },
+    {
+      "corpus_id": "safe-smart-account",
+      "source_identity": "Safe smart account",
+      "public_location": "https://github.com/safe-global/safe-smart-account",
+      "revision": "golden-v1",
+      "usage_signal": "widely integrated smart-account protocol",
+      "local_path": "../evals/golden_dataset/Safe.sol"
+    },
+    {
+      "corpus_id": "erc20-control",
+      "source_identity": "OpenZeppelin ERC-20 control fixture",
+      "public_location": "https://github.com/OpenZeppelin/openzeppelin-contracts",
+      "revision": "golden-v1",
+      "usage_signal": "control source used to confirm the index can record zero named sinks",
+      "local_path": "../evals/golden_dataset/ERC20.sol"
+    },
+    {
+      "corpus_id": "openzeppelin-p256",
+      "source_identity": "OpenZeppelin Contracts P256",
+      "public_location": "https://github.com/OpenZeppelin/openzeppelin-contracts",
+      "revision": "golden-v1",
+      "usage_signal": "foundational library dependency for P256 verification",
+      "local_path": "../evals/golden_dataset/P256.sol"
+    }
+  ]
+}

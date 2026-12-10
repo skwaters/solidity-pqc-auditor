@@ -21,6 +21,14 @@ _HEX_LITERAL_PATTERN = re.compile(r"\b0x([0-9a-fA-F]+)\b")
 _PRECOMPILE_ADDRESSES: frozenset[int] = frozenset(
     {0x01, 0x05, 0x06, 0x07, 0x08, 0x0B, 0x0C, 0x0D, 0x0E, 0x0F, 0x10, 0x11}
 )
+# RIP-7212 / EIP-7212 secp256r1 verification precompile.
+_P256_PRECOMPILE_ADDRESS = 0x100
+
+_VERIFY_NATIVE_PATTERN = re.compile(r"\bverifyNative\b")
+_VERIFY_SOLIDITY_PATTERN = re.compile(r"\bverifySolidity\b")
+_P256_FUNCTION_VERIFY = re.compile(r"\bfunction\s+verify\s*\(")
+_P256_FUNCTION_RECOVERY = re.compile(r"\bfunction\s+recovery\s*\(")
+_P256_LIBRARY_PATTERN = re.compile(r"\blibrary\s+P256\b")
 
 
 def strip_solidity_comments(source: str) -> str:
@@ -119,9 +127,10 @@ def _consume_line_comment(source: str, start: int, result: list[str]) -> int:
 def _is_precompile_address(hex_digits: str) -> bool:
     """Return True if the hex literal (without 0x) is a tracked precompile address."""
     try:
-        return int(hex_digits, 16) in _PRECOMPILE_ADDRESSES
+        value = int(hex_digits, 16)
     except ValueError:
         return False
+    return value in _PRECOMPILE_ADDRESSES or value == _P256_PRECOMPILE_ADDRESS
 
 
 def _find_library_matches(line: str) -> list[str]:
@@ -153,9 +162,32 @@ def _extract_context_window(
     return "".join(original_lines[start:end])
 
 
-def _scan_line_for_sinks(line: str) -> list[str]:
+def _is_p256_implementation(prepared_source: str) -> bool:
+    """Return True when the prepared source is an OpenZeppelin-style P256 library."""
+    return _P256_LIBRARY_PATTERN.search(prepared_source) is not None
+
+
+def _find_p256_matches(line: str, *, p256_implementation: bool) -> list[str]:
+    """Return P256 verification labels present on a comment-stripped line."""
+    matches: list[str] = []
+    if _VERIFY_NATIVE_PATTERN.search(line):
+        matches.append("verifyNative")
+    if _VERIFY_SOLIDITY_PATTERN.search(line):
+        matches.append("verifySolidity")
+    if p256_implementation and _P256_FUNCTION_VERIFY.search(line):
+        matches.append("P256.verify")
+    if p256_implementation and _P256_FUNCTION_RECOVERY.search(line):
+        matches.append("P256.recovery")
+    return matches
+
+
+def _scan_line_for_sinks(line: str, *, p256_implementation: bool = False) -> list[str]:
     """Collect all sink pattern labels present on a single (comment-stripped) line."""
-    return _find_library_matches(line) + _find_precompile_matches(line)
+    return (
+        _find_library_matches(line)
+        + _find_p256_matches(line, p256_implementation=p256_implementation)
+        + _find_precompile_matches(line)
+    )
 
 
 def scan_solidity_file(file_path: str, window_size: int = 15) -> list[dict[str, str | int]]:
@@ -180,9 +212,13 @@ def scan_solidity_file(file_path: str, window_size: int = 15) -> list[dict[str, 
     while len(stripped_lines) < len(original_lines):
         stripped_lines.append("")
 
+    p256_implementation = _is_p256_implementation(stripped_source)
     findings: list[dict[str, str | int]] = []
     for index, stripped_line in enumerate(stripped_lines):
-        for matched_pattern in _scan_line_for_sinks(stripped_line):
+        for matched_pattern in _scan_line_for_sinks(
+            stripped_line,
+            p256_implementation=p256_implementation,
+        ):
             findings.append(
                 {
                     "file_path": str(path),

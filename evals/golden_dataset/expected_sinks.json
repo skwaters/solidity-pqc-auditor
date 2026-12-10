@@ -20,9 +20,8 @@
   },
   "P256.sol": {
     "control": false,
-    "expect_min_findings": 0,
-    "required_patterns_any": ["P256."],
-    "exclude_from_recall": true,
-    "note": "OpenZeppelin P256 uses internal verify() and RIP-7212 precompile 0x100; current scanner patterns do not yet flag these."
+    "expect_min_findings": 1,
+    "required_patterns_any": ["P256.", "verifyNative", "verifySolidity", "P256.verify", "0x100"],
+    "exclude_from_recall": false
   }
 }
