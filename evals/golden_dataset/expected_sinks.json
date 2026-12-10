@@ -23,5 +23,35 @@
     "expect_min_findings": 1,
     "required_patterns_any": ["P256.", "verifyNative", "verifySolidity", "P256.verify", "0x100"],
     "exclude_from_recall": false
+  },
+  "SignatureChecker.sol": {
+    "control": false,
+    "expect_min_findings": 1,
+    "required_patterns_any": ["SignatureChecker."],
+    "exclude_from_recall": false
+  },
+  "RSA.sol": {
+    "control": false,
+    "expect_min_findings": 1,
+    "required_patterns_any": ["RSA."],
+    "exclude_from_recall": false
+  },
+  "Groth16Verifier.sol": {
+    "control": false,
+    "expect_min_findings": 1,
+    "required_patterns_any": ["0x06", "0x07", "0x08"],
+    "exclude_from_recall": false
+  },
+  "BLS12Verifier.sol": {
+    "control": false,
+    "expect_min_findings": 1,
+    "required_patterns_any": ["0x0b", "0x10"],
+    "exclude_from_recall": false
+  },
+  "Modexp.sol": {
+    "control": false,
+    "expect_min_findings": 1,
+    "required_patterns_any": ["0x05"],
+    "exclude_from_recall": false
   }
 }
