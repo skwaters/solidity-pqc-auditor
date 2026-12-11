@@ -10,7 +10,7 @@
 As Ethereum prepares for Post-Quantum Cryptography (PQC) upgrades—including account abstraction migrations, `leanXMSS`, and `leanSPHINCS`—application and protocol developers need automated tooling to identify where existing smart contracts rely on quantum-vulnerable primitives (`secp256k1`/`ecrecover`, `P256`, `RSA`, and `BN254`/`BLS12-381` pairings).
 
 Rather than passing entire repositories into an LLM, `solidity-pqc-auditor` enforces a strict two-stage pipeline:
-1. **Deterministic Sink Detection:** Pure-Python static rules scan Solidity files, strip comments while preserving line numbers, locate exact cryptographic sinks and EVM precompile calls (`0x01`, `0x05`–`0x08`, `0x0b`–`0x11`), and extract isolated context windows.
+1. **Deterministic Sink Detection:** Pure-Python static rules scan Solidity files, strip comments while preserving line numbers, locate cryptographic sinks, EVM precompile calls and signature checks that another contract performs, and extract isolated context windows. The kinds are listed under [What the scanner reports](#what-the-scanner-reports).
 2. **Constrained Semantic Classification:** An LLM constrained by strict Pydantic schemas classifies each isolated context window by business-logic usage (e.g., user authentication vs. ZK proof verification) and recommends concrete remediation paths.
 
 ## Architecture
@@ -20,9 +20,9 @@ Rather than passing entire repositories into an LLM, `solidity-pqc-auditor` enfo
         │
         ▼
 ┌───────────────────────────────────────────┐
-│  1. Deterministic Scanner (Pure Python)   │ ──► 100% recall on known sinks, \$0 token cost
+│  1. Deterministic Scanner (Pure Python)   │ ──► No model call, \$0 token cost
 │     • Comment stripping & line tracking   │
-│     • Regex/AST sink & precompile match   │
+│     • Regex sink & precompile match       │
 │     • +/- 15-line context slicing         │
 └───────────────────────────────────────────┘
         │
@@ -39,6 +39,35 @@ Rather than passing entire repositories into an LLM, `solidity-pqc-auditor` enfo
 │     • Verbatim snippet & line validation  │
 └───────────────────────────────────────────┘
 ```
+
+### What the scanner reports
+
+A finding carries one of the pattern labels in the last column. The table is generated from the scanner's rule tables:
+
+<!-- sink-kinds:start -->
+| Sink kind | What is reported | Pattern labels |
+| :--- | :--- | :--- |
+| `ECRECOVER` | The ecrecover builtin, or a low-level call to precompile 0x01. It recovers the signer of a secp256k1 signature. | `ecrecover`, `0x01` |
+| `ECDSA` | A recover or tryRecover call on an ECDSA library such as OpenZeppelin or Solady, called by name or attached with a using directive. | `ECDSA.` |
+| `SIGNATURE_CHECKER` | An isValidSignatureNow call on OpenZeppelin SignatureChecker or Solady SignatureCheckerLib. These accept both account and contract signers. | `SignatureChecker.`, `SignatureCheckerLib.` |
+| `P256` | A low-level call to precompile 0x100, a verification call on a P256, WebAuthn or FreshCryptoLib library, or a P-256 verification function the file defines. Passkey signatures use this curve. | `P256.`, `WebAuthn.`, `FCL_ecdsa.`, `verifyNative`, `verifySolidity`, `P256.verify`, `P256.recovery`, `0x100` |
+| `RSA` | A PKCS #1 verification call on the OpenZeppelin RSA library. | `RSA.` |
+| `BN254_PRECOMPILE` | A low-level call to precompile 0x06, 0x07 or 0x08: point addition, scalar multiplication and the pairing check. Groth16 and PLONK verifiers use them. | `0x06`, `0x07`, `0x08` |
+| `BLS12_PRECOMPILE` | A low-level call to a precompile from 0x0b to 0x11, the BLS12-381 operations that EIP-2537 added. | `0x0b`, `0x0c`, `0x0d`, `0x0e`, `0x0f`, `0x10`, `0x11` |
+| `MODEXP_PRECOMPILE` | A low-level call to precompile 0x05. RSA verification and the field arithmetic in curve libraries are built on it. | `0x05` |
+| `ERC1271` | An isValidSignature call to another contract, written as a Solidity call, through an ABI encoder, or in assembly. The signer contract chooses the scheme. | `isValidSignature` |
+| `ERC2612_PERMIT` | An ERC-2612 or DAI-style permit call that passes v, r and s, so the token checks a secp256k1 signature. | `permit` |
+| `ERC721_PERMIT` | A permit call for one token ID that passes v, r and s, as Uniswap v3 positions do. | `ERC721.permit` |
+| `PERMIT2` | A permit, permitTransferFrom or permitWitnessTransferFrom call to Permit2, which checks the owner's signature. | `Permit2.` |
+<!-- sink-kinds:end -->
+
+After a change to the scanner rules or the kinds, regenerate this table and the copy the website shows:
+
+```bash
+python -m pipeline.sink_catalog
+```
+
+The scanner does not find every sink of these kinds. The [held-out benchmark](#held-out-benchmark) measures what it misses.
 
 ## Quick Start
 

@@ -6,9 +6,23 @@ import re
 from pathlib import Path
 
 from scanner.assembly_selector_calls import find_assembly_selector_calls
-from scanner.indirect_calls import find_indirect_signature_calls
-from scanner.library_calls import find_library_calls
-from scanner.precompile_calls import find_precompile_calls
+from scanner.indirect_calls import find_indirect_signature_calls, indirect_patterns
+from scanner.library_calls import find_library_calls, library_patterns
+from scanner.precompile_calls import find_precompile_calls, precompile_patterns
+
+ECRECOVER_LABEL = "ecrecover"
+VERIFY_NATIVE_LABEL = "verifyNative"
+VERIFY_SOLIDITY_LABEL = "verifySolidity"
+P256_VERIFY_LABEL = "P256.verify"
+P256_RECOVERY_LABEL = "P256.recovery"
+
+# Labels for P-256 verification functions that a file defines itself.
+P256_IMPLEMENTATION_LABELS: tuple[str, ...] = (
+    VERIFY_NATIVE_LABEL,
+    VERIFY_SOLIDITY_LABEL,
+    P256_VERIFY_LABEL,
+    P256_RECOVERY_LABEL,
+)
 
 _ECRECOVER_PATTERN = re.compile(r"\becrecover\b")
 
@@ -17,6 +31,21 @@ _VERIFY_SOLIDITY_PATTERN = re.compile(r"\bverifySolidity\b")
 _P256_FUNCTION_VERIFY = re.compile(r"\bfunction\s+verify\s*\(")
 _P256_FUNCTION_RECOVERY = re.compile(r"\bfunction\s+recovery\s*\(")
 _P256_LIBRARY_PATTERN = re.compile(r"\blibrary\s+P256\b")
+
+
+def scanner_patterns() -> tuple[str, ...]:
+    """Every ``matched_pattern`` label a scan can report, each listed once.
+
+    The order follows the order in which ``scan_solidity_file`` reports labels on
+    one line. Assembly selector calls reuse the indirect-call labels.
+    """
+    return (
+        ECRECOVER_LABEL,
+        *library_patterns(),
+        *indirect_patterns(),
+        *P256_IMPLEMENTATION_LABELS,
+        *precompile_patterns(),
+    )
 
 
 def strip_solidity_comments(source: str) -> str:
@@ -114,7 +143,7 @@ def _consume_line_comment(source: str, start: int, result: list[str]) -> int:
 
 def _find_ecrecover_matches(line: str) -> list[str]:
     """Return the ``ecrecover`` label when the builtin appears on the line."""
-    return ["ecrecover"] if _ECRECOVER_PATTERN.search(line) else []
+    return [ECRECOVER_LABEL] if _ECRECOVER_PATTERN.search(line) else []
 
 
 def _group_by_line(matches: list[tuple[int, str]]) -> dict[int, list[str]]:
@@ -150,13 +179,13 @@ def _find_p256_matches(line: str, *, p256_implementation: bool) -> list[str]:
     """Return P256 verification labels present on a comment-stripped line."""
     matches: list[str] = []
     if _VERIFY_NATIVE_PATTERN.search(line):
-        matches.append("verifyNative")
+        matches.append(VERIFY_NATIVE_LABEL)
     if _VERIFY_SOLIDITY_PATTERN.search(line):
-        matches.append("verifySolidity")
+        matches.append(VERIFY_SOLIDITY_LABEL)
     if p256_implementation and _P256_FUNCTION_VERIFY.search(line):
-        matches.append("P256.verify")
+        matches.append(P256_VERIFY_LABEL)
     if p256_implementation and _P256_FUNCTION_RECOVERY.search(line):
-        matches.append("P256.recovery")
+        matches.append(P256_RECOVERY_LABEL)
     return matches
 
 

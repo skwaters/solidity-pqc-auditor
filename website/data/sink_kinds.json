@@ -1,0 +1,135 @@
+{
+  "groups": [
+    {
+      "group": "SIGNATURE",
+      "title": "Signatures the contract checks itself",
+      "kinds": [
+        {
+          "kind": "ECRECOVER",
+          "title": "ecrecover",
+          "summary": "The ecrecover builtin, or a low-level call to precompile 0x01. It recovers the signer of a secp256k1 signature.",
+          "patterns": [
+            "ecrecover",
+            "0x01"
+          ]
+        },
+        {
+          "kind": "ECDSA",
+          "title": "ECDSA library",
+          "summary": "A recover or tryRecover call on an ECDSA library such as OpenZeppelin or Solady, called by name or attached with a using directive.",
+          "patterns": [
+            "ECDSA."
+          ]
+        },
+        {
+          "kind": "SIGNATURE_CHECKER",
+          "title": "Signature checker library",
+          "summary": "An isValidSignatureNow call on OpenZeppelin SignatureChecker or Solady SignatureCheckerLib. These accept both account and contract signers.",
+          "patterns": [
+            "SignatureChecker.",
+            "SignatureCheckerLib."
+          ]
+        },
+        {
+          "kind": "P256",
+          "title": "P-256 (secp256r1)",
+          "summary": "A low-level call to precompile 0x100, a verification call on a P256, WebAuthn or FreshCryptoLib library, or a P-256 verification function the file defines. Passkey signatures use this curve.",
+          "patterns": [
+            "P256.",
+            "WebAuthn.",
+            "FCL_ecdsa.",
+            "verifyNative",
+            "verifySolidity",
+            "P256.verify",
+            "P256.recovery",
+            "0x100"
+          ]
+        },
+        {
+          "kind": "RSA",
+          "title": "RSA",
+          "summary": "A PKCS #1 verification call on the OpenZeppelin RSA library.",
+          "patterns": [
+            "RSA."
+          ]
+        }
+      ]
+    },
+    {
+      "group": "PRECOMPILE",
+      "title": "Pairing and big-number precompiles",
+      "kinds": [
+        {
+          "kind": "BN254_PRECOMPILE",
+          "title": "BN254 precompiles",
+          "summary": "A low-level call to precompile 0x06, 0x07 or 0x08: point addition, scalar multiplication and the pairing check. Groth16 and PLONK verifiers use them.",
+          "patterns": [
+            "0x06",
+            "0x07",
+            "0x08"
+          ]
+        },
+        {
+          "kind": "BLS12_PRECOMPILE",
+          "title": "BLS12-381 precompiles",
+          "summary": "A low-level call to a precompile from 0x0b to 0x11, the BLS12-381 operations that EIP-2537 added.",
+          "patterns": [
+            "0x0b",
+            "0x0c",
+            "0x0d",
+            "0x0e",
+            "0x0f",
+            "0x10",
+            "0x11"
+          ]
+        },
+        {
+          "kind": "MODEXP_PRECOMPILE",
+          "title": "Modular exponentiation",
+          "summary": "A low-level call to precompile 0x05. RSA verification and the field arithmetic in curve libraries are built on it.",
+          "patterns": [
+            "0x05"
+          ]
+        }
+      ]
+    },
+    {
+      "group": "INDIRECT",
+      "title": "Signatures another contract checks",
+      "kinds": [
+        {
+          "kind": "ERC1271",
+          "title": "ERC-1271 contract signatures",
+          "summary": "An isValidSignature call to another contract, written as a Solidity call, through an ABI encoder, or in assembly. The signer contract chooses the scheme.",
+          "patterns": [
+            "isValidSignature"
+          ]
+        },
+        {
+          "kind": "ERC2612_PERMIT",
+          "title": "ERC-20 permit",
+          "summary": "An ERC-2612 or DAI-style permit call that passes v, r and s, so the token checks a secp256k1 signature.",
+          "patterns": [
+            "permit"
+          ]
+        },
+        {
+          "kind": "ERC721_PERMIT",
+          "title": "ERC-721 permit",
+          "summary": "A permit call for one token ID that passes v, r and s, as Uniswap v3 positions do.",
+          "patterns": [
+            "ERC721.permit"
+          ]
+        },
+        {
+          "kind": "PERMIT2",
+          "title": "Permit2",
+          "summary": "A permit, permitTransferFrom or permitWitnessTransferFrom call to Permit2, which checks the owner's signature.",
+          "patterns": [
+            "Permit2."
+          ]
+        }
+      ]
+    }
+  ]
+}

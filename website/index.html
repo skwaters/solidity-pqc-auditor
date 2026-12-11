@@ -88,36 +88,19 @@
         </div>
       </section>
 
-      <section class="section">
+      <section class="section" id="sink-kinds-section">
         <div class="wrap split">
           <div>
             <h2>What the scanner actually looks for</h2>
             <p>
               Detection is deterministic. Comments are stripped, line numbers stay intact, and a context window is cut around each sink.
             </p>
+            <p>
+              Each kind below is listed with the pattern labels a finding can carry. The list is generated from the scanner's rule tables.
+            </p>
+            <p class="share-label" id="sink-kinds-status">Loading the list of sink kinds.</p>
           </div>
-          <ul class="sink-list">
-            <li>
-              <strong>ecrecover</strong>
-              <span>Address recovery from secp256k1 signatures.</span>
-            </li>
-            <li>
-              <strong>ECDSA.</strong>
-              <span>OpenZeppelin helpers that wrap the same curve.</span>
-            </li>
-            <li>
-              <strong>SignatureChecker.</strong>
-              <span>EOA and ERC-1271 signature checks.</span>
-            </li>
-            <li>
-              <strong>0x01, 0x05 to 0x08</strong>
-              <span>ecrecover, modexp, and BN254 pairing precompiles.</span>
-            </li>
-            <li>
-              <strong>0x0b to 0x11</strong>
-              <span>BLS12-381 precompile calls.</span>
-            </li>
-          </ul>
+          <div class="sink-groups" id="sink-kinds"></div>
         </div>
       </section>
 

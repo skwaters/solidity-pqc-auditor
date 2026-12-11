@@ -339,8 +339,29 @@ h3 {
 }
 
 .sink-list span {
+  display: block;
   color: var(--ink-muted);
   font-size: var(--fs-small);
+}
+
+.sink-list .sink-labels {
+  margin-top: var(--space-xs);
+  font-family: var(--font-mono);
+  font-size: var(--fs-label);
+  overflow-wrap: anywhere;
+}
+
+.sink-groups h3 {
+  margin: var(--space-xl) 0 0;
+  font-size: var(--fs-h3);
+}
+
+.sink-groups h3:first-child {
+  margin-top: 0;
+}
+
+.sink-groups .sink-list {
+  margin-top: var(--space-md);
 }
 
 .rail {
