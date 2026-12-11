@@ -63,6 +63,18 @@
     "note_id": "note-erc2612-permit-general",
     "primitive": "ERC2612_PERMIT",
     "usage_category": null,
-    "text": "An ERC-2612 permit call relies on the token verifying a secp256k1 ECDSA signature from the owner. The caller cannot change that scheme. Migration needs an approval path that does not depend on ECDSA, such as an on-chain approve or a token whose permit accepts contract signatures."
+    "text": "An ERC-2612 permit call relies on the token verifying a secp256k1 ECDSA signature from the owner. The DAI-style permit that predates ERC-2612 works the same way. The caller cannot change that scheme. Migration needs an approval path that does not depend on ECDSA, such as an on-chain approve or a token whose permit accepts contract signatures."
+  },
+  {
+    "note_id": "note-erc721-permit-general",
+    "primitive": "ERC721_PERMIT",
+    "usage_category": null,
+    "text": "An ERC-721 permit call of the Uniswap v3 kind passes v, r and s, so the interface carries a secp256k1 ECDSA signature from the token owner. The token contract verifies it, and the caller cannot change the scheme. Some tokens, including Uniswap v3 positions, also accept an ERC-1271 check when the owner is a contract. Migration needs an on-chain approve, or a token whose permit takes the signature as bytes."
+  },
+  {
+    "note_id": "note-permit2-general",
+    "primitive": "PERMIT2",
+    "usage_category": null,
+    "text": "A Permit2 call passes the owner's signature as bytes. Permit2 verifies it with ecrecover when the owner is an externally owned account and through ERC-1271 when the owner is a contract. Permit2 cannot be upgraded, so an externally owned account stays on secp256k1 ECDSA. A smart account can move to another scheme with no change at the call site."
   }
 ]

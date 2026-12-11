@@ -5,7 +5,7 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
-from scanner.assembly_selector_calls import find_assembly_erc1271_calls
+from scanner.assembly_selector_calls import find_assembly_selector_calls
 from scanner.indirect_calls import find_indirect_signature_calls
 from scanner.library_calls import find_library_calls
 from scanner.precompile_calls import find_precompile_calls
@@ -194,8 +194,8 @@ def scan_solidity_file(file_path: str, window_size: int = 15) -> list[dict[str, 
     p256_implementation = _is_p256_implementation(stripped_source)
     library_matches = _group_by_line(find_library_calls(stripped_source))
     indirect_matches = _group_by_line(
-        find_indirect_signature_calls(stripped_source)
-        + find_assembly_erc1271_calls(stripped_source)
+        find_indirect_signature_calls(stripped_source, strip_solidity_comments(source))
+        + find_assembly_selector_calls(stripped_source)
     )
     precompile_matches = _group_by_line(find_precompile_calls(stripped_source))
     findings: list[dict[str, str | int]] = []

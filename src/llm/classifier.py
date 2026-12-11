@@ -43,6 +43,8 @@ _SIMPLE_LIBRARY_PATTERNS = frozenset(
         "RSA.",
         "isValidSignature",
         "permit",
+        "ERC721.permit",
+        "Permit2.",
         "verifyNative",
         "verifySolidity",
         "P256.verify",
@@ -126,6 +128,10 @@ def map_matched_pattern_to_primitive(matched_pattern: str) -> PrimitiveType:
         return PrimitiveType.ERC1271
     if matched_pattern == "permit":
         return PrimitiveType.ERC2612_PERMIT
+    if matched_pattern == "ERC721.permit":
+        return PrimitiveType.ERC721_PERMIT
+    if matched_pattern == "Permit2.":
+        return PrimitiveType.PERMIT2
     if _PRECOMPILE_PATTERN.fullmatch(matched_pattern):
         return _precompile_hex_to_primitive(matched_pattern)
     raise ValueError(f"unsupported matched_pattern: {matched_pattern!r}")

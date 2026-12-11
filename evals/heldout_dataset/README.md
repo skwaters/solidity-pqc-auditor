@@ -38,7 +38,9 @@ Each label is a line number, a kind, and a short piece of text that must appear 
 | `SIGNATURE_CHECKER` | A call to a library function that checks a signature for an account or a contract signer, such as `isValidSignatureNow` from OpenZeppelin `SignatureChecker` or Solady `SignatureCheckerLib`, or `verify` from Permit2 `SignatureVerification` |
 | `RSA` | A call to an RSA verification function |
 | `ERC1271` | An external call that asks another contract to validate a signature: `isValidSignature` in Solidity or assembly, or a call to an ERC-6492 verifier |
-| `ERC2612_PERMIT` | An external `permit(owner, spender, value, deadline, v, r, s)` call |
+| `ERC2612_PERMIT` | An external ERC-20 permit call that passes `v`, `r` and `s`, in Solidity or assembly: ERC-2612 `permit(owner, spender, value, deadline, v, r, s)` or the DAI-style `permit(holder, spender, nonce, expiry, allowed, v, r, s)` |
+| `ERC721_PERMIT` | An external ERC-721 permit call, which approves a spender for one token ID. The signature is passed as `v`, `r` and `s` (Uniswap v3 positions) or as `bytes` (ERC-4494, Uniswap v4 positions) |
+| `PERMIT2` | An external call to a Permit2 function that takes a signature, in Solidity or assembly: `permit`, `permitTransferFrom` or `permitWitnessTransferFrom` |
 
 Further rules:
 
@@ -49,15 +51,21 @@ Further rules:
 - Calls to other precompiles, such as SHA-256 at `0x02` or identity at `0x04`, are not sinks.
 - A call to a function that the same file defines is not a sink. The sink is the call inside that function.
 
-The rules do not yet cover Permit2 `permit` calls, DAI-style permits or ERC-721 permits. Files whose only sinks have these shapes are left out until the rules are extended.
+Permit calls for other token standards, such as an ERC-1155 operator permit, have no kind and are not labelled. A finding on such a line counts as a false positive.
 
 ## Scoring
 
 A scanner finding is a true positive when its file, line and kind match a label. A finding with no matching label is a false positive. A label with no matching finding is a false negative. Several scanner patterns of one kind on one line count once.
 
+## Permit calls and the false positive
+
+Permit calls are told apart by function name and argument count, because the scanner does not know the type of the receiver. A `permit` call with seven or eight arguments is reported as `ERC2612_PERMIT`, and one with six arguments as `ERC721_PERMIT`. A `permit` call with three arguments is reported as `PERMIT2` only when the receiver's name says so, such as `permit2`, `IAllowanceTransfer` or `ISignatureTransfer`. `permitTransferFrom` with four arguments and `permitWitnessTransferFrom` with six are reported as `PERMIT2` on any receiver. In assembly, a call is reported when one of the ten selectors in `src/scanner/signature_functions.py` is stored where the call's input starts.
+
+The scanner reports one false positive. Solbase `SelfPermit` calls an ERC-1155 operator permit with seven arguments, and the scanner reports it as `ERC2612_PERMIT`. It is a signature check, but it is not an ERC-20 permit and has no kind here.
+
 ## Known misses
 
-The scanner does not report 16 of the 106 labelled sinks.
+The scanner does not report 18 of the 120 labelled sinks.
 
 | Cause | Kind | Missed | Where |
 | :--- | :--- | :--- | :--- |
@@ -65,10 +73,13 @@ The scanner does not report 16 of the 106 labelled sinks.
 | Call to an ERC-6492 verifier contract | `ERC1271` | 4 | Solady `SignatureCheckerLib` (2, in assembly), Coinbase `SpendPermissionManager` (2) |
 | Call to a verification function the scanner has no rule for | `SIGNATURE_CHECKER`, `P256` | 3 | Permit2 `SignatureVerification.verify` attached with `using` in Uniswap v4 `ERC721Permit_v4` (2), ENS `P256Precompile.verify` (1) |
 | Low-level call to a P-256 verifier contract at a fixed address | `P256` | 1 | Daimo `P256` |
+| ERC-721 permit that passes the signature as `bytes` | `ERC721_PERMIT` | 2 | Solbase `SelfPermit` (1, ERC-4494 with four arguments), Kyber `PermitHelper` (1, Uniswap v4 positions with five arguments) |
 
 The scanner reads one file at a time, so it cannot resolve a constant that another file defines.
 
-ERC-1271 calls are reported when they are written in Solidity, as a member call or through `abi.encodeCall` or `abi.encodeWithSelector`. They are also reported when they are written in assembly and the `isValidSignature` selector is stored with `mstore` at the place where the call's input starts. That rule is in `src/scanner/assembly_selector_calls.py`.
+ERC-1271 calls are reported when they are written in Solidity, as a member call or through `abi.encodeCall`, `abi.encodeWithSelector` or `abi.encodeWithSignature`. They are also reported when they are written in assembly and the `isValidSignature` selector is stored with `mstore` at the place where the call's input starts. That rule is in `src/scanner/assembly_selector_calls.py`.
+
+ERC-721 permits that pass the signature as `bytes` are not reported. They take four or five arguments, and so do unrelated functions named `permit`, so the argument count alone does not identify them.
 
 Calls to an ERC-6492 verifier are not reported. The standard fixes no verifier address and no function name, so a rule would have to name one deployment or one project's function.
 
@@ -76,11 +87,12 @@ No rule has been added for a specific line or file here, because a rule shaped t
 
 ## Limits
 
-- The set is small: 41 files from 31 repositories. Treat the numbers as a measurement on these files, not as an estimate for all Solidity code.
+- The set is small: 46 files from 35 repositories. Treat the numbers as a measurement on these files, not as an estimate for all Solidity code.
 - The files are not a random sample. They were picked by hand from well-known projects, so common libraries are over-represented.
-- The largest file, Solady `SignatureCheckerLib`, holds 18 of the 106 labels.
+- The largest file, Solady `SignatureCheckerLib`, holds 18 of the 120 labels.
 - The 27 files added in the second round were chosen and labelled before the scanner was run on them. No file was dropped after its result was known.
 - The assembly ERC-1271 rule was written with Solady `SignatureCheckerLib` already in the set, so its 10 calls there are not an independent test of that rule. 1inch `ECDSA` was added and labelled before the rule was written, as an independent check. The rule reports all 4 of its assembly ERC-1271 calls.
+- The 5 files with DAI-style, ERC-721 and Permit2 permits were chosen and labelled before the rules for those shapes were written. The rules follow the published function signatures, but the author had read the files first, so this is a weaker check than files the author had never seen.
 - The labels and the scanner rules have the same author. The labels follow the written rules above, but they have not been reviewed independently.
 - Scanner rules must not be written for a specific file in this directory. Changes should target a general pattern, with their own unit tests.
 
