@@ -94,7 +94,7 @@ function renderShare(index) {
   const shown = Math.round(percent);
   label.textContent =
     String(shown) +
-    "% of successfully scanned tracked repositories have no named sinks (" +
+    "% of successfully scanned tracked sources have no named sinks (" +
     String(summary.repositories_without_named_sinks) +
     " of " +
     String(summary.successful_scans) +
@@ -121,7 +121,7 @@ function drawOpeningScene(index, settled) {
   const count = index.summary ? index.summary.finding_count : findings.length;
   if (summaryEl) {
     summaryEl.textContent =
-      String(count) + " stored findings across " + String(index.entries.length) + " tracked repositories.";
+      String(count) + " stored findings across " + String(index.entries.length) + " tracked sources.";
     summaryEl.dataset.findingCount = String(count);
   }
 

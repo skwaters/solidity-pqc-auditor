@@ -60,6 +60,43 @@ available.
 `eval-fixture-v1` because that source has no upstream file in the recorded public
 location.
 
+### Widening the tracked set
+
+The tracked set was widened under the same usage rule. Four more conditions apply
+to every source added from then on:
+
+* **Licence.** The file's SPDX header must name a permissive licence: MIT,
+  Apache-2.0 or BSD. A package can pass the usage threshold and still be left out.
+  `@uniswap/v3-periphery`, `@uniswap/universal-router` and
+  `@account-abstraction/contracts` are GPL, so their files are not vendored.
+  `Safe.sol` is LGPL-3.0 and was vendored before this condition was written. It is
+  the only exception.
+* **Chosen before scanning.** A file is chosen by reading the package, before the
+  scanner is run on it. It stays in the set whatever the scanner reports, including
+  when it reports nothing.
+* **Not a held-out file.** A file that the held-out benchmark uses
+  (`evals/heldout_dataset/`) is not added here, at any commit. The benchmark stays a
+  measurement on files the corpus does not publish.
+* **One window.** Every measurement uses the window in `corpus/usage_rule.json`.
+  New measurements record a source URL that names the window, so the number can be
+  fetched again later.
+
+`corpus/usage_measurements.json` lists every package that was measured, with a
+`decision`: `admitted`, `below threshold` or `licence not permissive`.
+
+Each tracked entry is one file. The index calls an entry a source. The stored
+field names `tracked_repositories` and `repositories_without_named_sinks` are kept
+so that stored data and the MCP tools do not change, but they count sources.
+
+`python -m corpus.publish` checks every pin and writes
+`website/data/findings_index.json`. It stops when a vendored file no longer
+matches its recorded SHA-256.
+
+The tracked set is chosen by hand. The share of sources with no named sinks
+describes this set and says nothing about Solidity code in general. The scanner
+also misses some sinks in these files; `evals/heldout_dataset/README.md` measures
+how often.
+
 ## Consequences
 
 * The first index is small, pinned, and repeatable from local fixtures.

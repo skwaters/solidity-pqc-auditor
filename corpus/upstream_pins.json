@@ -65,6 +65,246 @@
       "pinned": false,
       "reason": "No upstream source file exists for this local evaluation fixture",
       "local_path": "../evals/golden_dataset/Groth16Verifier.sol"
+    },
+    {
+      "corpus_id": "openzeppelin-erc20-permit",
+      "pinned": true,
+      "reason": "OpenZeppelin Contracts source at tag v5.1.0",
+      "local_path": "sources/openzeppelin-contracts/69c8def5f222ff96f2b5beff05dfba996368aa79/ERC20Permit.sol",
+      "upstream_path": "contracts/token/ERC20/extensions/ERC20Permit.sol",
+      "tag": "v5.1.0",
+      "commit": "69c8def5f222ff96f2b5beff05dfba996368aa79",
+      "sha256": "75f9f66db047b1413aa45538a53211e7b20479d74c3dd2657335bf4dc50b8811"
+    },
+    {
+      "corpus_id": "openzeppelin-math",
+      "pinned": true,
+      "reason": "OpenZeppelin Contracts source at tag v5.1.0",
+      "local_path": "sources/openzeppelin-contracts/69c8def5f222ff96f2b5beff05dfba996368aa79/Math.sol",
+      "upstream_path": "contracts/utils/math/Math.sol",
+      "tag": "v5.1.0",
+      "commit": "69c8def5f222ff96f2b5beff05dfba996368aa79",
+      "sha256": "68cf79a637995d5ed243c4a5856b42a5e134ee8786a05034e24d75927fc40ebc"
+    },
+    {
+      "corpus_id": "openzeppelin-merkle-proof",
+      "pinned": true,
+      "reason": "OpenZeppelin Contracts source at tag v5.1.0",
+      "local_path": "sources/openzeppelin-contracts/69c8def5f222ff96f2b5beff05dfba996368aa79/MerkleProof.sol",
+      "upstream_path": "contracts/utils/cryptography/MerkleProof.sol",
+      "tag": "v5.1.0",
+      "commit": "69c8def5f222ff96f2b5beff05dfba996368aa79",
+      "sha256": "a174525c74ab5d2f066206ec9cebb6b3c618384c53ec35ad224ac1fbbf06b3f0"
+    },
+    {
+      "corpus_id": "solady-p256",
+      "pinned": true,
+      "reason": "Solady source at tag v0.1.27",
+      "local_path": "sources/solady/ca783f241435e5c4662b0175a1fae58f8cf7e3c5/P256.sol",
+      "upstream_path": "src/utils/P256.sol",
+      "tag": "v0.1.27",
+      "commit": "ca783f241435e5c4662b0175a1fae58f8cf7e3c5",
+      "sha256": "d4a3e8a0de40cebf420610df6e2b83b311a0b9f41f0eb3fbf685dfcfb1045d5b"
+    },
+    {
+      "corpus_id": "solady-webauthn",
+      "pinned": true,
+      "reason": "Solady source at tag v0.1.27",
+      "local_path": "sources/solady/ca783f241435e5c4662b0175a1fae58f8cf7e3c5/WebAuthn.sol",
+      "upstream_path": "src/utils/WebAuthn.sol",
+      "tag": "v0.1.27",
+      "commit": "ca783f241435e5c4662b0175a1fae58f8cf7e3c5",
+      "sha256": "7379660f3d4699553ebe6259cc18050f7ca887c1e715d5bc7f5fed7baaa0256e"
+    },
+    {
+      "corpus_id": "solady-erc20",
+      "pinned": true,
+      "reason": "Solady source at tag v0.1.27",
+      "local_path": "sources/solady/ca783f241435e5c4662b0175a1fae58f8cf7e3c5/ERC20.sol",
+      "upstream_path": "src/tokens/ERC20.sol",
+      "tag": "v0.1.27",
+      "commit": "ca783f241435e5c4662b0175a1fae58f8cf7e3c5",
+      "sha256": "0b96ce470f2ab3facccaa56c7aa9dd244dffb967ac9331f0747b5ad1c68f203d"
+    },
+    {
+      "corpus_id": "solady-safe-transfer-lib",
+      "pinned": true,
+      "reason": "Solady source at tag v0.1.27",
+      "local_path": "sources/solady/ca783f241435e5c4662b0175a1fae58f8cf7e3c5/SafeTransferLib.sol",
+      "upstream_path": "src/utils/SafeTransferLib.sol",
+      "tag": "v0.1.27",
+      "commit": "ca783f241435e5c4662b0175a1fae58f8cf7e3c5",
+      "sha256": "395cd7802ab0a7efaf0d7ad33c980bbe45ebf571de660938739fa2d4c6078458"
+    },
+    {
+      "corpus_id": "solady-merkle-proof-lib",
+      "pinned": true,
+      "reason": "Solady source at tag v0.1.27",
+      "local_path": "sources/solady/ca783f241435e5c4662b0175a1fae58f8cf7e3c5/MerkleProofLib.sol",
+      "upstream_path": "src/utils/MerkleProofLib.sol",
+      "tag": "v0.1.27",
+      "commit": "ca783f241435e5c4662b0175a1fae58f8cf7e3c5",
+      "sha256": "8cc40c8c1044d336a6aaf00903666dc4fa3a1447c103a86566c2a50308f12fac"
+    },
+    {
+      "corpus_id": "solady-erc1271",
+      "pinned": true,
+      "reason": "Solady source at tag v0.1.27",
+      "local_path": "sources/solady/ca783f241435e5c4662b0175a1fae58f8cf7e3c5/ERC1271.sol",
+      "upstream_path": "src/accounts/ERC1271.sol",
+      "tag": "v0.1.27",
+      "commit": "ca783f241435e5c4662b0175a1fae58f8cf7e3c5",
+      "sha256": "8c853e480a039e8d5a36277b17421a97e3af1dc708f7a5aaaae7f14057494865"
+    },
+    {
+      "corpus_id": "solady-erc6551",
+      "pinned": true,
+      "reason": "Solady source at tag v0.1.27",
+      "local_path": "sources/solady/ca783f241435e5c4662b0175a1fae58f8cf7e3c5/ERC6551.sol",
+      "upstream_path": "src/accounts/ERC6551.sol",
+      "tag": "v0.1.27",
+      "commit": "ca783f241435e5c4662b0175a1fae58f8cf7e3c5",
+      "sha256": "ace10c5806ea0671ce397b7f6a99bfa31e4e3a04e3e10a4d1cc6b4a52fb84dcb"
+    },
+    {
+      "corpus_id": "chainlink-vrf",
+      "pinned": true,
+      "reason": "Chainlink Contracts source at tag contracts-v2.0.0",
+      "local_path": "sources/chainlink-evm/e162754ee3348c8c44a691669f710a06761dd67f/VRF.sol",
+      "upstream_path": "contracts/src/v0.8/vrf/VRF.sol",
+      "tag": "contracts-v2.0.0",
+      "commit": "e162754ee3348c8c44a691669f710a06761dd67f",
+      "sha256": "98e0345fd2dd42178cad4ad16dd8b18621112078d63d0c64839c8bd01c539350"
+    },
+    {
+      "corpus_id": "chainlink-ocr2-base",
+      "pinned": true,
+      "reason": "Chainlink Contracts source at tag contracts-v2.0.0",
+      "local_path": "sources/chainlink-evm/e162754ee3348c8c44a691669f710a06761dd67f/OCR2Base.sol",
+      "upstream_path": "contracts/src/v0.8/shared/ocr2/OCR2Base.sol",
+      "tag": "contracts-v2.0.0",
+      "commit": "e162754ee3348c8c44a691669f710a06761dd67f",
+      "sha256": "6dd2da2166cdb7b66058a134846ea0fad56172bb56470c24b4f2b8c69f56bd37"
+    },
+    {
+      "corpus_id": "chainlink-llo-verifier",
+      "pinned": true,
+      "reason": "Chainlink Contracts source at tag contracts-v2.0.0",
+      "local_path": "sources/chainlink-evm/e162754ee3348c8c44a691669f710a06761dd67f/Verifier.sol",
+      "upstream_path": "contracts/src/v0.8/llo-feeds/v0.5.1/Verifier.sol",
+      "tag": "contracts-v2.0.0",
+      "commit": "e162754ee3348c8c44a691669f710a06761dd67f",
+      "sha256": "f4f692ca266c1a8646b818b00db23e2f2444ed201938e19bc85df6f16e106670"
+    },
+    {
+      "corpus_id": "hyperlane-ecdsa-stake-registry",
+      "pinned": true,
+      "reason": "Hyperlane Core source at tag @hyperlane-xyz/core@12.4.0",
+      "local_path": "sources/hyperlane-monorepo/e2801570c5ea3b14151c073a41577178047ffe41/ECDSAStakeRegistry.sol",
+      "upstream_path": "solidity/contracts/avs/ECDSAStakeRegistry.sol",
+      "tag": "@hyperlane-xyz/core@12.4.0",
+      "commit": "e2801570c5ea3b14151c073a41577178047ffe41",
+      "sha256": "c9816950546f4cab05c137c480852579169ed1645a47511bb8a2714beb22e7ca"
+    },
+    {
+      "corpus_id": "hyperlane-validator-announce",
+      "pinned": true,
+      "reason": "Hyperlane Core source at tag @hyperlane-xyz/core@12.4.0",
+      "local_path": "sources/hyperlane-monorepo/e2801570c5ea3b14151c073a41577178047ffe41/ValidatorAnnounce.sol",
+      "upstream_path": "solidity/contracts/isms/multisig/ValidatorAnnounce.sol",
+      "tag": "@hyperlane-xyz/core@12.4.0",
+      "commit": "e2801570c5ea3b14151c073a41577178047ffe41",
+      "sha256": "51ba0ddef77748a7c19b3e81ff2756cd0fd45fe1c63b0c4598a1dbd6bb93674e"
+    },
+    {
+      "corpus_id": "hyperlane-abstract-weighted-multisig-ism",
+      "pinned": true,
+      "reason": "Hyperlane Core source at tag @hyperlane-xyz/core@12.4.0",
+      "local_path": "sources/hyperlane-monorepo/e2801570c5ea3b14151c073a41577178047ffe41/AbstractWeightedMultisigIsm.sol",
+      "upstream_path": "solidity/contracts/isms/multisig/AbstractWeightedMultisigIsm.sol",
+      "tag": "@hyperlane-xyz/core@12.4.0",
+      "commit": "e2801570c5ea3b14151c073a41577178047ffe41",
+      "sha256": "3d4c694d3a46100f3acf025cb8c0f525e0945cda2df78cd0466705f60035be56"
+    },
+    {
+      "corpus_id": "axelar-ecdsa",
+      "pinned": true,
+      "reason": "Axelar GMP SDK source at tag v6.2.0",
+      "local_path": "sources/axelar-gmp-sdk-solidity/30196ca7cb9479fd5f79f0668523bd2a488093ed/ECDSA.sol",
+      "upstream_path": "contracts/libs/ECDSA.sol",
+      "tag": "v6.2.0",
+      "commit": "30196ca7cb9479fd5f79f0668523bd2a488093ed",
+      "sha256": "8840c09b81981ce7e93528fab912ef7f2fd40584ca994d97a75df79ce53416fb"
+    },
+    {
+      "corpus_id": "axelar-base-weighted-multisig",
+      "pinned": true,
+      "reason": "Axelar GMP SDK source at tag v6.2.0",
+      "local_path": "sources/axelar-gmp-sdk-solidity/30196ca7cb9479fd5f79f0668523bd2a488093ed/BaseWeightedMultisig.sol",
+      "upstream_path": "contracts/governance/BaseWeightedMultisig.sol",
+      "tag": "v6.2.0",
+      "commit": "30196ca7cb9479fd5f79f0668523bd2a488093ed",
+      "sha256": "f3d4ba1edc059e375f9cc38a97c1ca438643b00cc428efb54213bc20b30c33d0"
+    },
+    {
+      "corpus_id": "eas-eip712-proxy",
+      "pinned": true,
+      "reason": "Ethereum Attestation Service source at tag v1.4.0",
+      "local_path": "sources/eas-contracts/d223e17208aa110dd5ec694d77324a2321d93201/EIP712Proxy.sol",
+      "upstream_path": "contracts/eip712/proxy/EIP712Proxy.sol",
+      "tag": "v1.4.0",
+      "commit": "d223e17208aa110dd5ec694d77324a2321d93201",
+      "sha256": "28104cd74150af7c87225a4436770bd40f22fcdd4f019c9aaa83f2f39e14acdc"
+    },
+    {
+      "corpus_id": "thirdweb-signature-mint-erc20",
+      "pinned": true,
+      "reason": "thirdweb Contracts source at tag v3.15.0",
+      "local_path": "sources/thirdweb-contracts/5c96c223f53a6b3e9c9db2c0a8d1766727d901c1/SignatureMintERC20.sol",
+      "upstream_path": "contracts/extension/SignatureMintERC20.sol",
+      "tag": "v3.15.0",
+      "commit": "5c96c223f53a6b3e9c9db2c0a8d1766727d901c1",
+      "sha256": "8440476887b9f25a172ad1dc0ae0a73c253fa1c85eaada58831f92e6f4b0a268"
+    },
+    {
+      "corpus_id": "thirdweb-account-core",
+      "pinned": true,
+      "reason": "thirdweb Contracts source at tag v3.15.0",
+      "local_path": "sources/thirdweb-contracts/5c96c223f53a6b3e9c9db2c0a8d1766727d901c1/AccountCore.sol",
+      "upstream_path": "contracts/prebuilts/account/utils/AccountCore.sol",
+      "tag": "v3.15.0",
+      "commit": "5c96c223f53a6b3e9c9db2c0a8d1766727d901c1",
+      "sha256": "67f1ba1b43cde537d1392316d3028cbb8fce4ca4e14bafec60c7118ad6c46b53"
+    },
+    {
+      "corpus_id": "thirdweb-forwarder",
+      "pinned": true,
+      "reason": "thirdweb Contracts source at tag v3.15.0",
+      "local_path": "sources/thirdweb-contracts/5c96c223f53a6b3e9c9db2c0a8d1766727d901c1/Forwarder.sol",
+      "upstream_path": "contracts/infra/forwarder/Forwarder.sol",
+      "tag": "v3.15.0",
+      "commit": "5c96c223f53a6b3e9c9db2c0a8d1766727d901c1",
+      "sha256": "810653d6425081162103f52ca7e3263b0a712ce207d00cffdae3b0957584e419"
+    },
+    {
+      "corpus_id": "thirdweb-account",
+      "pinned": true,
+      "reason": "thirdweb Contracts source at tag v3.15.0",
+      "local_path": "sources/thirdweb-contracts/5c96c223f53a6b3e9c9db2c0a8d1766727d901c1/Account.sol",
+      "upstream_path": "contracts/prebuilts/account/non-upgradeable/Account.sol",
+      "tag": "v3.15.0",
+      "commit": "5c96c223f53a6b3e9c9db2c0a8d1766727d901c1",
+      "sha256": "8a939d46a5744cec85670bdbf37de11c651816b9dc6ce7dd60b2062178c0bd4e"
+    },
+    {
+      "corpus_id": "optimism-safe-signers",
+      "pinned": true,
+      "reason": "Optimism Bedrock Contracts source at tag @eth-optimism/contracts-bedrock@0.17.3",
+      "local_path": "sources/optimism/e6d1ee00cff31b4648361455617d519438886b28/SafeSigners.sol",
+      "upstream_path": "packages/contracts-bedrock/src/Safe/SafeSigners.sol",
+      "tag": "@eth-optimism/contracts-bedrock@0.17.3",
+      "commit": "e6d1ee00cff31b4648361455617d519438886b28",
+      "sha256": "94e0b4e04a796ae753ff073728cda8940ce46e16dddb54d701f98b7d02b92bc5"
     }
   ]
 }

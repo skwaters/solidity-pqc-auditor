@@ -63,6 +63,246 @@
       "local_path": "../evals/golden_dataset/Groth16Verifier.sol",
       "usage_value": 1548557,
       "usage_source": "https://api.npmjs.org/downloads/point/last-week/@openzeppelin/contracts"
+    },
+    {
+      "corpus_id": "openzeppelin-erc20-permit",
+      "source_identity": "OpenZeppelin Contracts ERC20Permit",
+      "public_location": "https://github.com/OpenZeppelin/openzeppelin-contracts",
+      "revision": "69c8def5f222ff96f2b5beff05dfba996368aa79",
+      "usage_signal": "npm weekly downloads of the publishing package",
+      "local_path": "sources/openzeppelin-contracts/69c8def5f222ff96f2b5beff05dfba996368aa79/ERC20Permit.sol",
+      "usage_value": 1548557,
+      "usage_source": "https://api.npmjs.org/downloads/point/2026-12-03:2026-12-09/@openzeppelin/contracts"
+    },
+    {
+      "corpus_id": "openzeppelin-math",
+      "source_identity": "OpenZeppelin Contracts Math",
+      "public_location": "https://github.com/OpenZeppelin/openzeppelin-contracts",
+      "revision": "69c8def5f222ff96f2b5beff05dfba996368aa79",
+      "usage_signal": "npm weekly downloads of the publishing package",
+      "local_path": "sources/openzeppelin-contracts/69c8def5f222ff96f2b5beff05dfba996368aa79/Math.sol",
+      "usage_value": 1548557,
+      "usage_source": "https://api.npmjs.org/downloads/point/2026-12-03:2026-12-09/@openzeppelin/contracts"
+    },
+    {
+      "corpus_id": "openzeppelin-merkle-proof",
+      "source_identity": "OpenZeppelin Contracts MerkleProof",
+      "public_location": "https://github.com/OpenZeppelin/openzeppelin-contracts",
+      "revision": "69c8def5f222ff96f2b5beff05dfba996368aa79",
+      "usage_signal": "npm weekly downloads of the publishing package",
+      "local_path": "sources/openzeppelin-contracts/69c8def5f222ff96f2b5beff05dfba996368aa79/MerkleProof.sol",
+      "usage_value": 1548557,
+      "usage_source": "https://api.npmjs.org/downloads/point/2026-12-03:2026-12-09/@openzeppelin/contracts"
+    },
+    {
+      "corpus_id": "solady-p256",
+      "source_identity": "Solady P256",
+      "public_location": "https://github.com/vectorized/solady",
+      "revision": "ca783f241435e5c4662b0175a1fae58f8cf7e3c5",
+      "usage_signal": "npm weekly downloads of the publishing package",
+      "local_path": "sources/solady/ca783f241435e5c4662b0175a1fae58f8cf7e3c5/P256.sol",
+      "usage_value": 182421,
+      "usage_source": "https://api.npmjs.org/downloads/point/2026-12-03:2026-12-09/solady"
+    },
+    {
+      "corpus_id": "solady-webauthn",
+      "source_identity": "Solady WebAuthn",
+      "public_location": "https://github.com/vectorized/solady",
+      "revision": "ca783f241435e5c4662b0175a1fae58f8cf7e3c5",
+      "usage_signal": "npm weekly downloads of the publishing package",
+      "local_path": "sources/solady/ca783f241435e5c4662b0175a1fae58f8cf7e3c5/WebAuthn.sol",
+      "usage_value": 182421,
+      "usage_source": "https://api.npmjs.org/downloads/point/2026-12-03:2026-12-09/solady"
+    },
+    {
+      "corpus_id": "solady-erc20",
+      "source_identity": "Solady ERC20",
+      "public_location": "https://github.com/vectorized/solady",
+      "revision": "ca783f241435e5c4662b0175a1fae58f8cf7e3c5",
+      "usage_signal": "npm weekly downloads of the publishing package",
+      "local_path": "sources/solady/ca783f241435e5c4662b0175a1fae58f8cf7e3c5/ERC20.sol",
+      "usage_value": 182421,
+      "usage_source": "https://api.npmjs.org/downloads/point/2026-12-03:2026-12-09/solady"
+    },
+    {
+      "corpus_id": "solady-safe-transfer-lib",
+      "source_identity": "Solady SafeTransferLib",
+      "public_location": "https://github.com/vectorized/solady",
+      "revision": "ca783f241435e5c4662b0175a1fae58f8cf7e3c5",
+      "usage_signal": "npm weekly downloads of the publishing package",
+      "local_path": "sources/solady/ca783f241435e5c4662b0175a1fae58f8cf7e3c5/SafeTransferLib.sol",
+      "usage_value": 182421,
+      "usage_source": "https://api.npmjs.org/downloads/point/2026-12-03:2026-12-09/solady"
+    },
+    {
+      "corpus_id": "solady-merkle-proof-lib",
+      "source_identity": "Solady MerkleProofLib",
+      "public_location": "https://github.com/vectorized/solady",
+      "revision": "ca783f241435e5c4662b0175a1fae58f8cf7e3c5",
+      "usage_signal": "npm weekly downloads of the publishing package",
+      "local_path": "sources/solady/ca783f241435e5c4662b0175a1fae58f8cf7e3c5/MerkleProofLib.sol",
+      "usage_value": 182421,
+      "usage_source": "https://api.npmjs.org/downloads/point/2026-12-03:2026-12-09/solady"
+    },
+    {
+      "corpus_id": "solady-erc1271",
+      "source_identity": "Solady ERC1271",
+      "public_location": "https://github.com/vectorized/solady",
+      "revision": "ca783f241435e5c4662b0175a1fae58f8cf7e3c5",
+      "usage_signal": "npm weekly downloads of the publishing package",
+      "local_path": "sources/solady/ca783f241435e5c4662b0175a1fae58f8cf7e3c5/ERC1271.sol",
+      "usage_value": 182421,
+      "usage_source": "https://api.npmjs.org/downloads/point/2026-12-03:2026-12-09/solady"
+    },
+    {
+      "corpus_id": "solady-erc6551",
+      "source_identity": "Solady ERC6551",
+      "public_location": "https://github.com/vectorized/solady",
+      "revision": "ca783f241435e5c4662b0175a1fae58f8cf7e3c5",
+      "usage_signal": "npm weekly downloads of the publishing package",
+      "local_path": "sources/solady/ca783f241435e5c4662b0175a1fae58f8cf7e3c5/ERC6551.sol",
+      "usage_value": 182421,
+      "usage_source": "https://api.npmjs.org/downloads/point/2026-12-03:2026-12-09/solady"
+    },
+    {
+      "corpus_id": "chainlink-vrf",
+      "source_identity": "Chainlink Contracts VRF",
+      "public_location": "https://github.com/smartcontractkit/chainlink-evm",
+      "revision": "e162754ee3348c8c44a691669f710a06761dd67f",
+      "usage_signal": "npm weekly downloads of the publishing package",
+      "local_path": "sources/chainlink-evm/e162754ee3348c8c44a691669f710a06761dd67f/VRF.sol",
+      "usage_value": 52700,
+      "usage_source": "https://api.npmjs.org/downloads/point/2026-12-03:2026-12-09/@chainlink/contracts"
+    },
+    {
+      "corpus_id": "chainlink-ocr2-base",
+      "source_identity": "Chainlink Contracts OCR2Base",
+      "public_location": "https://github.com/smartcontractkit/chainlink-evm",
+      "revision": "e162754ee3348c8c44a691669f710a06761dd67f",
+      "usage_signal": "npm weekly downloads of the publishing package",
+      "local_path": "sources/chainlink-evm/e162754ee3348c8c44a691669f710a06761dd67f/OCR2Base.sol",
+      "usage_value": 52700,
+      "usage_source": "https://api.npmjs.org/downloads/point/2026-12-03:2026-12-09/@chainlink/contracts"
+    },
+    {
+      "corpus_id": "chainlink-llo-verifier",
+      "source_identity": "Chainlink Contracts Verifier",
+      "public_location": "https://github.com/smartcontractkit/chainlink-evm",
+      "revision": "e162754ee3348c8c44a691669f710a06761dd67f",
+      "usage_signal": "npm weekly downloads of the publishing package",
+      "local_path": "sources/chainlink-evm/e162754ee3348c8c44a691669f710a06761dd67f/Verifier.sol",
+      "usage_value": 52700,
+      "usage_source": "https://api.npmjs.org/downloads/point/2026-12-03:2026-12-09/@chainlink/contracts"
+    },
+    {
+      "corpus_id": "hyperlane-ecdsa-stake-registry",
+      "source_identity": "Hyperlane Core ECDSAStakeRegistry",
+      "public_location": "https://github.com/hyperlane-xyz/hyperlane-monorepo",
+      "revision": "e2801570c5ea3b14151c073a41577178047ffe41",
+      "usage_signal": "npm weekly downloads of the publishing package",
+      "local_path": "sources/hyperlane-monorepo/e2801570c5ea3b14151c073a41577178047ffe41/ECDSAStakeRegistry.sol",
+      "usage_value": 51741,
+      "usage_source": "https://api.npmjs.org/downloads/point/2026-12-03:2026-12-09/@hyperlane-xyz/core"
+    },
+    {
+      "corpus_id": "hyperlane-validator-announce",
+      "source_identity": "Hyperlane Core ValidatorAnnounce",
+      "public_location": "https://github.com/hyperlane-xyz/hyperlane-monorepo",
+      "revision": "e2801570c5ea3b14151c073a41577178047ffe41",
+      "usage_signal": "npm weekly downloads of the publishing package",
+      "local_path": "sources/hyperlane-monorepo/e2801570c5ea3b14151c073a41577178047ffe41/ValidatorAnnounce.sol",
+      "usage_value": 51741,
+      "usage_source": "https://api.npmjs.org/downloads/point/2026-12-03:2026-12-09/@hyperlane-xyz/core"
+    },
+    {
+      "corpus_id": "hyperlane-abstract-weighted-multisig-ism",
+      "source_identity": "Hyperlane Core AbstractWeightedMultisigIsm",
+      "public_location": "https://github.com/hyperlane-xyz/hyperlane-monorepo",
+      "revision": "e2801570c5ea3b14151c073a41577178047ffe41",
+      "usage_signal": "npm weekly downloads of the publishing package",
+      "local_path": "sources/hyperlane-monorepo/e2801570c5ea3b14151c073a41577178047ffe41/AbstractWeightedMultisigIsm.sol",
+      "usage_value": 51741,
+      "usage_source": "https://api.npmjs.org/downloads/point/2026-12-03:2026-12-09/@hyperlane-xyz/core"
+    },
+    {
+      "corpus_id": "axelar-ecdsa",
+      "source_identity": "Axelar GMP SDK ECDSA",
+      "public_location": "https://github.com/axelarnetwork/axelar-gmp-sdk-solidity",
+      "revision": "30196ca7cb9479fd5f79f0668523bd2a488093ed",
+      "usage_signal": "npm weekly downloads of the publishing package",
+      "local_path": "sources/axelar-gmp-sdk-solidity/30196ca7cb9479fd5f79f0668523bd2a488093ed/ECDSA.sol",
+      "usage_value": 37886,
+      "usage_source": "https://api.npmjs.org/downloads/point/2026-12-03:2026-12-09/@axelar-network/axelar-gmp-sdk-solidity"
+    },
+    {
+      "corpus_id": "axelar-base-weighted-multisig",
+      "source_identity": "Axelar GMP SDK BaseWeightedMultisig",
+      "public_location": "https://github.com/axelarnetwork/axelar-gmp-sdk-solidity",
+      "revision": "30196ca7cb9479fd5f79f0668523bd2a488093ed",
+      "usage_signal": "npm weekly downloads of the publishing package",
+      "local_path": "sources/axelar-gmp-sdk-solidity/30196ca7cb9479fd5f79f0668523bd2a488093ed/BaseWeightedMultisig.sol",
+      "usage_value": 37886,
+      "usage_source": "https://api.npmjs.org/downloads/point/2026-12-03:2026-12-09/@axelar-network/axelar-gmp-sdk-solidity"
+    },
+    {
+      "corpus_id": "eas-eip712-proxy",
+      "source_identity": "Ethereum Attestation Service EIP712Proxy",
+      "public_location": "https://github.com/ethereum-attestation-service/eas-contracts",
+      "revision": "d223e17208aa110dd5ec694d77324a2321d93201",
+      "usage_signal": "npm weekly downloads of the publishing package",
+      "local_path": "sources/eas-contracts/d223e17208aa110dd5ec694d77324a2321d93201/EIP712Proxy.sol",
+      "usage_value": 23784,
+      "usage_source": "https://api.npmjs.org/downloads/point/2026-12-03:2026-12-09/@ethereum-attestation-service/eas-contracts"
+    },
+    {
+      "corpus_id": "thirdweb-signature-mint-erc20",
+      "source_identity": "thirdweb Contracts SignatureMintERC20",
+      "public_location": "https://github.com/thirdweb-dev/contracts",
+      "revision": "5c96c223f53a6b3e9c9db2c0a8d1766727d901c1",
+      "usage_signal": "npm weekly downloads of the publishing package",
+      "local_path": "sources/thirdweb-contracts/5c96c223f53a6b3e9c9db2c0a8d1766727d901c1/SignatureMintERC20.sol",
+      "usage_value": 13557,
+      "usage_source": "https://api.npmjs.org/downloads/point/2026-12-03:2026-12-09/@thirdweb-dev/contracts"
+    },
+    {
+      "corpus_id": "thirdweb-account-core",
+      "source_identity": "thirdweb Contracts AccountCore",
+      "public_location": "https://github.com/thirdweb-dev/contracts",
+      "revision": "5c96c223f53a6b3e9c9db2c0a8d1766727d901c1",
+      "usage_signal": "npm weekly downloads of the publishing package",
+      "local_path": "sources/thirdweb-contracts/5c96c223f53a6b3e9c9db2c0a8d1766727d901c1/AccountCore.sol",
+      "usage_value": 13557,
+      "usage_source": "https://api.npmjs.org/downloads/point/2026-12-03:2026-12-09/@thirdweb-dev/contracts"
+    },
+    {
+      "corpus_id": "thirdweb-forwarder",
+      "source_identity": "thirdweb Contracts Forwarder",
+      "public_location": "https://github.com/thirdweb-dev/contracts",
+      "revision": "5c96c223f53a6b3e9c9db2c0a8d1766727d901c1",
+      "usage_signal": "npm weekly downloads of the publishing package",
+      "local_path": "sources/thirdweb-contracts/5c96c223f53a6b3e9c9db2c0a8d1766727d901c1/Forwarder.sol",
+      "usage_value": 13557,
+      "usage_source": "https://api.npmjs.org/downloads/point/2026-12-03:2026-12-09/@thirdweb-dev/contracts"
+    },
+    {
+      "corpus_id": "thirdweb-account",
+      "source_identity": "thirdweb Contracts Account",
+      "public_location": "https://github.com/thirdweb-dev/contracts",
+      "revision": "5c96c223f53a6b3e9c9db2c0a8d1766727d901c1",
+      "usage_signal": "npm weekly downloads of the publishing package",
+      "local_path": "sources/thirdweb-contracts/5c96c223f53a6b3e9c9db2c0a8d1766727d901c1/Account.sol",
+      "usage_value": 13557,
+      "usage_source": "https://api.npmjs.org/downloads/point/2026-12-03:2026-12-09/@thirdweb-dev/contracts"
+    },
+    {
+      "corpus_id": "optimism-safe-signers",
+      "source_identity": "Optimism Bedrock Contracts SafeSigners",
+      "public_location": "https://github.com/ethereum-optimism/optimism",
+      "revision": "e6d1ee00cff31b4648361455617d519438886b28",
+      "usage_signal": "npm weekly downloads of the publishing package",
+      "local_path": "sources/optimism/e6d1ee00cff31b4648361455617d519438886b28/SafeSigners.sol",
+      "usage_value": 96148,
+      "usage_source": "https://api.npmjs.org/downloads/point/2026-12-03:2026-12-09/@eth-optimism/contracts-bedrock"
     }
   ]
 }
