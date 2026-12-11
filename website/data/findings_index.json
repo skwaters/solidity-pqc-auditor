@@ -188,20 +188,6 @@
           "usage_category": "OTHER",
           "migration_difficulty": "UNKNOWN",
           "unclassified": true
-        },
-        {
-          "finding_id": "openzeppelin-signature-checker:69c8def5f222ff96f2b5beff05dfba996368aa79:SignatureChecker.sol:25:ECDSA.",
-          "corpus_id": "openzeppelin-signature-checker",
-          "revision": "69c8def5f222ff96f2b5beff05dfba996368aa79",
-          "file_path": "SignatureChecker.sol",
-          "line_number": 25,
-          "primitive_type": "ECDSA",
-          "matched_pattern": "ECDSA.",
-          "sink_line": "            return err == ECDSA.RecoverError.NoError && recovered == signer;",
-          "context_window": " * @dev Signature verification helper that can be used instead of `ECDSA.recover` to seamlessly support both ECDSA\n * signatures from externally owned accounts (EOAs) as well as ERC-1271 signatures from smart contract wallets like\n * Argent and Safe Wallet (previously Gnosis Safe).\n */\nlibrary SignatureChecker {\n    /**\n     * @dev Checks if a signature is valid for a given signer and data hash. If the signer is a smart contract, the\n     * signature is validated against that smart contract using ERC-1271, otherwise it's validated using `ECDSA.recover`.\n     *\n     * NOTE: Unlike ECDSA signatures, contract signatures are revocable, and the outcome of this function can thus\n     * change through time. It could return true at block N and false at block N+1 (or the opposite).\n     */\n    function isValidSignatureNow(address signer, bytes32 hash, bytes memory signature) internal view returns (bool) {\n        if (signer.code.length == 0) {\n            (address recovered, ECDSA.RecoverError err, ) = ECDSA.tryRecover(hash, signature);\n            return err == ECDSA.RecoverError.NoError && recovered == signer;\n        } else {\n            return isValidERC1271SignatureNow(signer, hash, signature);\n        }\n    }\n\n    /**\n     * @dev Checks if a signature is valid for a given signer and data hash. The signature is validated\n     * against the signer smart contract using ERC-1271.\n     *\n     * NOTE: Unlike ECDSA signatures, contract signatures are revocable, and the outcome of this function can thus\n     * change through time. It could return true at block N and false at block N+1 (or the opposite).\n     */\n    function isValidERC1271SignatureNow(\n        address signer,\n        bytes32 hash,\n",
-          "usage_category": "OTHER",
-          "migration_difficulty": "UNKNOWN",
-          "unclassified": true
         }
       ],
       "error": "",
@@ -277,7 +263,7 @@
     "successful_scans": 7,
     "failed_scans": 0,
     "repositories_without_named_sinks": 2,
-    "finding_count": 14,
+    "finding_count": 13,
     "percent_without_named_sinks": 28.57142857142857
   }
 }

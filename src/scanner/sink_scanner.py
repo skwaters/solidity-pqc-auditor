@@ -5,16 +5,10 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
+from scanner.library_calls import find_library_calls
 from scanner.precompile_calls import find_precompile_calls
 
-# Quantum-vulnerable function / library call patterns (name -> compiled regex).
-_LIBRARY_PATTERNS: dict[str, re.Pattern[str]] = {
-    "ecrecover": re.compile(r"\becrecover\b"),
-    "ECDSA.": re.compile(r"\bECDSA\."),
-    "SignatureChecker.": re.compile(r"\bSignatureChecker\."),
-    "P256.": re.compile(r"\bP256\."),
-    "RSA.": re.compile(r"\bRSA\."),
-}
+_ECRECOVER_PATTERN = re.compile(r"\becrecover\b")
 
 _VERIFY_NATIVE_PATTERN = re.compile(r"\bverifyNative\b")
 _VERIFY_SOLIDITY_PATTERN = re.compile(r"\bverifySolidity\b")
@@ -116,16 +110,16 @@ def _consume_line_comment(source: str, start: int, result: list[str]) -> int:
     return i
 
 
-def _find_library_matches(line: str) -> list[str]:
-    """Return library/function pattern names matched on a single line."""
-    return [name for name, pattern in _LIBRARY_PATTERNS.items() if pattern.search(line)]
+def _find_ecrecover_matches(line: str) -> list[str]:
+    """Return the ``ecrecover`` label when the builtin appears on the line."""
+    return ["ecrecover"] if _ECRECOVER_PATTERN.search(line) else []
 
 
-def _precompile_matches_by_line(prepared_source: str) -> dict[int, list[str]]:
-    """Group precompile call addresses by 0-based line index."""
+def _group_by_line(matches: list[tuple[int, str]]) -> dict[int, list[str]]:
+    """Group ``(0-based line index, pattern)`` pairs by line, keeping their order."""
     by_line: dict[int, list[str]] = {}
-    for line_index, address in find_precompile_calls(prepared_source):
-        by_line.setdefault(line_index, []).append(address)
+    for line_index, pattern in matches:
+        by_line.setdefault(line_index, []).append(pattern)
     return by_line
 
 
@@ -160,14 +154,12 @@ def _find_p256_matches(line: str, *, p256_implementation: bool) -> list[str]:
 
 
 def _scan_line_for_sinks(line: str, *, p256_implementation: bool = False) -> list[str]:
-    """Collect library and P256 sink labels present on a single (comment-stripped) line.
+    """Collect P256 implementation labels present on a single (comment-stripped) line.
 
-    Precompile calls can span lines, so they are located on the whole source by
-    ``find_precompile_calls`` and merged in ``scan_solidity_file``.
+    Library and precompile calls can span lines, so they are located on the whole
+    source and merged in ``scan_solidity_file``.
     """
-    return _find_library_matches(line) + _find_p256_matches(
-        line, p256_implementation=p256_implementation
-    )
+    return _find_p256_matches(line, p256_implementation=p256_implementation)
 
 
 def scan_solidity_file(file_path: str, window_size: int = 15) -> list[dict[str, str | int]]:
@@ -193,13 +185,16 @@ def scan_solidity_file(file_path: str, window_size: int = 15) -> list[dict[str, 
         stripped_lines.append("")
 
     p256_implementation = _is_p256_implementation(stripped_source)
-    precompile_matches = _precompile_matches_by_line(stripped_source)
+    library_matches = _group_by_line(find_library_calls(stripped_source))
+    precompile_matches = _group_by_line(find_precompile_calls(stripped_source))
     findings: list[dict[str, str | int]] = []
     for index, stripped_line in enumerate(stripped_lines):
-        line_matches = _scan_line_for_sinks(
-            stripped_line,
-            p256_implementation=p256_implementation,
-        ) + precompile_matches.get(index, [])
+        line_matches = (
+            _find_ecrecover_matches(stripped_line)
+            + library_matches.get(index, [])
+            + _scan_line_for_sinks(stripped_line, p256_implementation=p256_implementation)
+            + precompile_matches.get(index, [])
+        )
         for matched_pattern in line_matches:
             findings.append(
                 {

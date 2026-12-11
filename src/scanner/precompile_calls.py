@@ -12,8 +12,9 @@ offsets and line numbers match the original file. Standard library only.
 from __future__ import annotations
 
 import re
-from bisect import bisect_right
 from collections.abc import Iterator
+
+from scanner.source_lines import line_index, line_starts
 
 # ecrecover, modexp, BN254 add/mul/pairing, BLS12-381 operations, and the
 # RIP-7212 secp256r1 verifier.
@@ -71,7 +72,7 @@ def find_precompile_calls(prepared_source: str) -> list[tuple[int, str]]:
     The same address reported twice on one line is returned once.
     """
     constants = _constant_table(prepared_source)
-    line_starts = _line_starts(prepared_source)
+    starts = line_starts(prepared_source)
     hits: list[tuple[int, str]] = []
     for offset, target in _call_targets(prepared_source):
         value = _resolve_target(target, constants)
@@ -81,7 +82,7 @@ def find_precompile_calls(prepared_source: str) -> list[tuple[int, str]]:
     results: list[tuple[int, str]] = []
     seen: set[tuple[int, str]] = set()
     for offset, pattern in sorted(hits):
-        key = (bisect_right(line_starts, offset) - 1, pattern)
+        key = (line_index(starts, offset), pattern)
         if key not in seen:
             seen.add(key)
             results.append(key)
@@ -151,14 +152,6 @@ def _assembly_blocks(source: str) -> list[tuple[int, int]]:
         close_index = _matching_close(source, open_index)
         blocks.append((open_index, len(source) if close_index is None else close_index))
     return blocks
-
-
-def _line_starts(source: str) -> list[int]:
-    """Offsets where each line begins, split the same way as ``str.splitlines``."""
-    starts = [0]
-    for line in source.splitlines(keepends=True):
-        starts.append(starts[-1] + len(line))
-    return starts[:-1] or [0]
 
 
 def _unwrap(text: str) -> str | None:

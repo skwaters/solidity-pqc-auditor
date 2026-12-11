@@ -36,7 +36,10 @@ _SIMPLE_LIBRARY_PATTERNS = frozenset(
         "ecrecover",
         "ECDSA.",
         "SignatureChecker.",
+        "SignatureCheckerLib.",
         "P256.",
+        "WebAuthn.",
+        "FCL_ecdsa.",
         "RSA.",
         "verifyNative",
         "verifySolidity",
@@ -103,10 +106,12 @@ def map_matched_pattern_to_primitive(matched_pattern: str) -> PrimitiveType:
         return PrimitiveType.ECRECOVER
     if matched_pattern == "ECDSA.":
         return PrimitiveType.ECDSA
-    if matched_pattern == "SignatureChecker.":
+    if matched_pattern in {"SignatureChecker.", "SignatureCheckerLib."}:
         return PrimitiveType.SIGNATURE_CHECKER
     if matched_pattern in {
         "P256.",
+        "WebAuthn.",
+        "FCL_ecdsa.",
         "verifyNative",
         "verifySolidity",
         "P256.verify",
