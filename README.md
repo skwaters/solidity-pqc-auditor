@@ -120,28 +120,30 @@ The golden recall figure is scored per file: a fixture counts as detected when t
 
 ### Held-out benchmark
 
-`evals/heldout_dataset/` measures the scanner on upstream sources its rules were not written against, including Solady, Permit2, Coinbase Smart Wallet, webauthn-sol, and OpenZeppelin consumers. Every sink is labelled by hand and scored per sink: a finding counts only when its line and kind match a label. The labelling rules and limits are in `evals/heldout_dataset/README.md`.
+`evals/heldout_dataset/` measures the scanner on upstream sources its rules were not written against. They come from 30 repositories, including Solady, Permit2, Seaport, Uniswap v4, Compound, Wormhole, Chainlink, Semaphore, SP1, and OpenZeppelin consumers. Every sink is labelled by hand and scored per sink: a finding counts only when its line and kind match a label. The labelling rules and limits are in `evals/heldout_dataset/README.md`.
 
 <!-- heldout-benchmark:start -->
 | Held-out metric | Result | Count |
 | :--- | :--- | :--- |
-| Sink recall | 72% | 31 of 43 labelled sinks reported |
-| Sink precision | 100% | 31 of 31 findings match a label |
-| Sources | 13 | 2 are controls with no sinks |
+| Sink recall | 74% | 73 of 99 labelled sinks reported |
+| Sink precision | 100% | 73 of 73 findings match a label |
+| Sources | 40 | 6 are controls with no sinks |
 
 | Sink kind | Labelled | Reported |
 | :--- | :--- | :--- |
-| `BN254_PRECOMPILE` | 4 | 4 |
-| `ECDSA` | 2 | 2 |
-| `ECRECOVER` | 15 | 15 |
-| `ERC1271` | 13 | 1 |
+| `BLS12_PRECOMPILE` | 12 | 9 |
+| `BN254_PRECOMPILE` | 17 | 17 |
+| `ECDSA` | 8 | 8 |
+| `ECRECOVER` | 22 | 21 |
+| `ERC1271` | 17 | 2 |
 | `ERC2612_PERMIT` | 1 | 1 |
-| `MODEXP_PRECOMPILE` | 1 | 1 |
-| `P256` | 3 | 3 |
-| `SIGNATURE_CHECKER` | 4 | 4 |
+| `MODEXP_PRECOMPILE` | 6 | 3 |
+| `P256` | 5 | 3 |
+| `RSA` | 1 | 1 |
+| `SIGNATURE_CHECKER` | 10 | 8 |
 <!-- heldout-benchmark:end -->
 
-The sinks still missed are ERC-1271 calls written in assembly, where the selector is stored in memory before a raw `staticcall`. They are listed in `evals/heldout_dataset/README.md`.
+The missed sinks are listed by kind and cause in `evals/heldout_dataset/README.md`. The largest group is ERC-1271 calls written in assembly, where the selector is stored in memory before a raw `staticcall`.
 
 ```bash
 python evals/run_heldout_eval.py

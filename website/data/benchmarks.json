@@ -33,20 +33,25 @@
     }
   },
   "heldout": {
-    "source_count": 13,
-    "control_count": 2,
+    "source_count": 40,
+    "control_count": 6,
     "sink_recall": {
-      "rate": "72%",
-      "numerator": 31,
-      "denominator": 43
+      "rate": "74%",
+      "numerator": 73,
+      "denominator": 99
     },
     "sink_precision": {
       "rate": "100%",
-      "numerator": 31,
-      "denominator": 31
+      "numerator": 73,
+      "denominator": 73
     },
     "missed_by_kind": {
-      "ERC1271": 12
+      "BLS12_PRECOMPILE": 3,
+      "ECRECOVER": 1,
+      "ERC1271": 15,
+      "MODEXP_PRECOMPILE": 3,
+      "P256": 2,
+      "SIGNATURE_CHECKER": 2
     }
   }
 }

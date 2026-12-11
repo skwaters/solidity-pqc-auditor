@@ -381,6 +381,633 @@
       "sha256": "5f5081378d4bc82b814b0d64990b7f7b9c69697593b73a3341f4a269940ba540",
       "role": "control",
       "sinks": []
+    },
+    {
+      "source_id": "seaport-signature-verification",
+      "repository": "github.com/ProjectOpenSea/seaport",
+      "ref": "1.5",
+      "commit": "ab3b5cb6e10580ea979d63983e409e679935c702",
+      "upstream_path": "contracts/lib/SignatureVerification.sol",
+      "local_path": "sources/seaport/ab3b5cb6e10580ea979d63983e409e679935c702/SignatureVerification.sol",
+      "license": "MIT",
+      "sha256": "68609d360bbb11159884aae5651d705bc642feac6d97d54895145e108e27c75c",
+      "role": "library",
+      "sinks": [
+        {
+          "line": 147,
+          "kind": "ECRECOVER",
+          "text": "staticcall("
+        },
+        {
+          "line": 223,
+          "kind": "ERC1271",
+          "text": "success := staticcall("
+        }
+      ]
+    },
+    {
+      "source_id": "seaport-token-transferrer-control",
+      "repository": "github.com/ProjectOpenSea/seaport",
+      "ref": "1.5",
+      "commit": "ab3b5cb6e10580ea979d63983e409e679935c702",
+      "upstream_path": "contracts/lib/TokenTransferrer.sol",
+      "local_path": "sources/seaport/ab3b5cb6e10580ea979d63983e409e679935c702/TokenTransferrer.sol",
+      "license": "MIT",
+      "sha256": "0953cfa70b9b3e65559b12f3796904d941207cbc0bf8f4a192e42409ddecd6dc",
+      "role": "control",
+      "sinks": []
+    },
+    {
+      "source_id": "uniswap-v4-erc721-permit",
+      "repository": "github.com/Uniswap/v4-periphery",
+      "ref": "main",
+      "commit": "b7cab4b22d5df30ba2ab947aa1fcc9e878ad0fef",
+      "upstream_path": "src/base/ERC721Permit_v4.sol",
+      "local_path": "sources/v4-periphery/b7cab4b22d5df30ba2ab947aa1fcc9e878ad0fef/ERC721Permit_v4.sol",
+      "license": "MIT",
+      "sha256": "20ea450546f8904fc2325ecfc096144a46ab946b2543b8f91e9f16ca688e74c8",
+      "role": "consumer",
+      "sinks": [
+        {
+          "line": 36,
+          "kind": "SIGNATURE_CHECKER",
+          "text": "signature.verify("
+        },
+        {
+          "line": 52,
+          "kind": "SIGNATURE_CHECKER",
+          "text": "signature.verify("
+        }
+      ]
+    },
+    {
+      "source_id": "uniswap-v4-currency-control",
+      "repository": "github.com/Uniswap/v4-core",
+      "ref": "main",
+      "commit": "bea7f6d1c11cd5dc4f0d5151ffa37a1c239feee6",
+      "upstream_path": "src/types/Currency.sol",
+      "local_path": "sources/v4-core/bea7f6d1c11cd5dc4f0d5151ffa37a1c239feee6/Currency.sol",
+      "license": "MIT",
+      "sha256": "ba6726fd24fbc66848208dfbb2899116c10729c505e6e5552316ac2444f1dfc3",
+      "role": "control",
+      "sinks": []
+    },
+    {
+      "source_id": "compound-comp",
+      "repository": "github.com/compound-finance/compound-protocol",
+      "ref": "master",
+      "commit": "a3214f67b73310d547e00fc578e8355911c9d376",
+      "upstream_path": "contracts/Governance/Comp.sol",
+      "local_path": "sources/compound-protocol/a3214f67b73310d547e00fc578e8355911c9d376/Comp.sol",
+      "license": "BSD-3-Clause",
+      "sha256": "04fcf66211e24618c4ed6e23695c7c853e61a41e4150e2b47614781775827190",
+      "role": "consumer",
+      "sinks": [
+        {
+          "line": 165,
+          "kind": "ECRECOVER",
+          "text": "ecrecover("
+        }
+      ]
+    },
+    {
+      "source_id": "ens-p256-sha256-algorithm",
+      "repository": "github.com/ensdomains/ens-contracts",
+      "ref": "staging",
+      "commit": "e2287fceb943ba06f4cace5c53bb01fa5c7521f1",
+      "upstream_path": "contracts/dnssec-oracle/algorithms/P256SHA256Algorithm.sol",
+      "local_path": "sources/ens-contracts/e2287fceb943ba06f4cace5c53bb01fa5c7521f1/P256SHA256Algorithm.sol",
+      "license": "MIT",
+      "sha256": "60df43514e9a7b16a1dad5a41ef23d9e4c74dc186aeaa074299747d6186dc982",
+      "role": "consumer",
+      "sinks": [
+        {
+          "line": 40,
+          "kind": "P256",
+          "text": "P256Precompile.verify("
+        }
+      ]
+    },
+    {
+      "source_id": "semaphore-verifier",
+      "repository": "github.com/semaphore-protocol/semaphore",
+      "ref": "main",
+      "commit": "cffa357aea3de26119713fdef9edf675b720c453",
+      "upstream_path": "packages/contracts/contracts/base/SemaphoreVerifier.sol",
+      "local_path": "sources/semaphore/cffa357aea3de26119713fdef9edf675b720c453/SemaphoreVerifier.sol",
+      "license": "MIT",
+      "sha256": "d0ad3ab6a72fa2b0cfbe6655792dffd3c02142ffeae68dca62c8b24528d98f19",
+      "role": "library",
+      "sinks": [
+        {
+          "line": 65,
+          "kind": "BN254_PRECOMPILE",
+          "text": "staticcall(8000, 7,"
+        },
+        {
+          "line": 78,
+          "kind": "BN254_PRECOMPILE",
+          "text": "staticcall(200, 6,"
+        },
+        {
+          "line": 161,
+          "kind": "BN254_PRECOMPILE",
+          "text": "staticcall(241333, 8,"
+        }
+      ]
+    },
+    {
+      "source_id": "eas-eip1271-verifier",
+      "repository": "github.com/ethereum-attestation-service/eas-contracts",
+      "ref": "master",
+      "commit": "e6e970286ff18bbdfc5d8eff2742c5ece46040e4",
+      "upstream_path": "contracts/eip1271/EIP1271Verifier.sol",
+      "local_path": "sources/eas-contracts/e6e970286ff18bbdfc5d8eff2742c5ece46040e4/EIP1271Verifier.sol",
+      "license": "MIT",
+      "sha256": "9629f908dcb4e155b69be7d65183f33ac1abb9922d02787a589c6464bd8a1f17",
+      "role": "consumer",
+      "sinks": [
+        {
+          "line": 122,
+          "kind": "SIGNATURE_CHECKER",
+          "text": "SignatureChecker.isValidSignatureNow("
+        },
+        {
+          "line": 156,
+          "kind": "SIGNATURE_CHECKER",
+          "text": "SignatureChecker.isValidSignatureNow("
+        }
+      ]
+    },
+    {
+      "source_id": "daimo-p256",
+      "repository": "github.com/daimo-eth/p256-verifier",
+      "ref": "master",
+      "commit": "607d3ec8377a3f59d65eca60d87dee8485d2ebcc",
+      "upstream_path": "src/P256.sol",
+      "local_path": "sources/p256-verifier/607d3ec8377a3f59d65eca60d87dee8485d2ebcc/P256.sol",
+      "license": "MIT",
+      "sha256": "61a70eab3662d1900543e2ab0beaab71f8cf8b09014248d022671454dc83c622",
+      "role": "library",
+      "sinks": [
+        {
+          "line": 18,
+          "kind": "P256",
+          "text": "VERIFIER.staticcall("
+        }
+      ]
+    },
+    {
+      "source_id": "wormhole-messages",
+      "repository": "github.com/wormhole-foundation/wormhole",
+      "ref": "main",
+      "commit": "6c77a63b2cbc16b645f5a4398df3299392755b1f",
+      "upstream_path": "ethereum/contracts/Messages.sol",
+      "local_path": "sources/wormhole/6c77a63b2cbc16b645f5a4398df3299392755b1f/Messages.sol",
+      "license": "Apache 2",
+      "sha256": "869fd3c21bd81cf8789203b8318aca3fb288f5ff6e99b1949ebd683eaa013d7a",
+      "role": "consumer",
+      "sinks": [
+        {
+          "line": 116,
+          "kind": "ECRECOVER",
+          "text": "ecrecover("
+        }
+      ]
+    },
+    {
+      "source_id": "hyperlane-multisig-ism",
+      "repository": "github.com/hyperlane-xyz/hyperlane-monorepo",
+      "ref": "main",
+      "commit": "219a7a438152f26ab227f2e60ed92c0cbb6e685b",
+      "upstream_path": "solidity/contracts/isms/multisig/AbstractMultisigIsm.sol",
+      "local_path": "sources/hyperlane-monorepo/219a7a438152f26ab227f2e60ed92c0cbb6e685b/AbstractMultisigIsm.sol",
+      "license": "MIT OR Apache-2.0",
+      "sha256": "eec06d2fffa64bc415c858e02b73f917f4eecf2f8f6a4e1986e796ff5c27b180",
+      "role": "consumer",
+      "sinks": [
+        {
+          "line": 110,
+          "kind": "ECDSA",
+          "text": "ECDSA.recover("
+        }
+      ]
+    },
+    {
+      "source_id": "erc6551-account",
+      "repository": "github.com/erc6551/reference",
+      "ref": "main",
+      "commit": "da16a63fb53db6375175a9dca22f1e19e652a193",
+      "upstream_path": "src/examples/simple/ERC6551Account.sol",
+      "local_path": "sources/erc6551-reference/da16a63fb53db6375175a9dca22f1e19e652a193/ERC6551Account.sol",
+      "license": "MIT",
+      "sha256": "20b406c3a795de2c47cab1c39bc02f362e779a24ea7a489e627b3883059ea6a1",
+      "role": "consumer",
+      "sinks": [
+        {
+          "line": 72,
+          "kind": "SIGNATURE_CHECKER",
+          "text": "SignatureChecker.isValidSignatureNow("
+        }
+      ]
+    },
+    {
+      "source_id": "lens-meta-tx-lib",
+      "repository": "github.com/lens-protocol/core",
+      "ref": "master",
+      "commit": "d4c662aac780e669cd23769730cdc4f0189ee5be",
+      "upstream_path": "contracts/libraries/MetaTxLib.sol",
+      "local_path": "sources/lens-core/d4c662aac780e669cd23769730cdc4f0189ee5be/MetaTxLib.sol",
+      "license": "MIT",
+      "sha256": "a71f97fe4a3db1e8bbf3f0fb4a78eb328d75cb1c1c931ced75296a78172377f8",
+      "role": "library",
+      "sinks": [
+        {
+          "line": 363,
+          "kind": "ERC1271",
+          "text": ".isValidSignature("
+        },
+        {
+          "line": 367,
+          "kind": "ECRECOVER",
+          "text": "ecrecover("
+        }
+      ]
+    },
+    {
+      "source_id": "zeroex-lib-signature",
+      "repository": "github.com/0xProject/protocol",
+      "ref": "development",
+      "commit": "2c8e51e36ccbafa39f7c9003f4087710665acb02",
+      "upstream_path": "contracts/zero-ex/contracts/src/features/libs/LibSignature.sol",
+      "local_path": "sources/0x-protocol/2c8e51e36ccbafa39f7c9003f4087710665acb02/LibSignature.sol",
+      "license": "Apache-2.0",
+      "sha256": "bb9628e16821c9055b486ca10ee69dd9ebbd1f2b9765aa1368340d8745616ff8",
+      "role": "library",
+      "sinks": [
+        {
+          "line": 67,
+          "kind": "ECRECOVER",
+          "text": "ecrecover("
+        },
+        {
+          "line": 79,
+          "kind": "ECRECOVER",
+          "text": "ecrecover("
+        }
+      ]
+    },
+    {
+      "source_id": "axelar-auth-weighted",
+      "repository": "github.com/axelarnetwork/axelar-cgp-solidity",
+      "ref": "main",
+      "commit": "a4367a0006ab5852fe705e7e4cd15ee6d6ea6bef",
+      "upstream_path": "contracts/auth/AxelarAuthWeighted.sol",
+      "local_path": "sources/axelar-cgp-solidity/a4367a0006ab5852fe705e7e4cd15ee6d6ea6bef/AxelarAuthWeighted.sol",
+      "license": "MIT",
+      "sha256": "a03f4e00f1b42c1fe1177e4cfe3f845011d2c1ebc905efe1c448bc74058f401d",
+      "role": "consumer",
+      "sinks": [
+        {
+          "line": 105,
+          "kind": "ECDSA",
+          "text": "ECDSA.recover("
+        }
+      ]
+    },
+    {
+      "source_id": "chainlink-ocr2-aggregator",
+      "repository": "github.com/smartcontractkit/libocr",
+      "ref": "master",
+      "commit": "7112dc75ac4720640a4aa9816ded8fc2ee398f7c",
+      "upstream_path": "contract2/OCR2Aggregator.sol",
+      "local_path": "sources/libocr/7112dc75ac4720640a4aa9816ded8fc2ee398f7c/OCR2Aggregator.sol",
+      "license": "MIT",
+      "sha256": "876a25599b9025121d2ac59f470c75667597efa2cc12afe0da2822c9a57dd9b9",
+      "role": "consumer",
+      "sinks": [
+        {
+          "line": 677,
+          "kind": "ECRECOVER",
+          "text": "ecrecover("
+        }
+      ]
+    },
+    {
+      "source_id": "sp1-plonk-verifier",
+      "repository": "github.com/succinctlabs/sp1-contracts",
+      "ref": "main",
+      "commit": "d3629729c3216eb51bd4859d027a8eb729399fa4",
+      "upstream_path": "contracts/src/v5.0.0/PlonkVerifier.sol",
+      "local_path": "sources/sp1-contracts/d3629729c3216eb51bd4859d027a8eb729399fa4/PlonkVerifier.sol",
+      "license": "Apache-2.0",
+      "sha256": "b3305a86a395d89acaeb06e8d2215918d207f6f0b2cc15cc23d67746dbfbf954",
+      "role": "library",
+      "sinks": [
+        {
+          "line": 852,
+          "kind": "BN254_PRECOMPILE",
+          "text": "staticcall(gas(), 7,"
+        },
+        {
+          "line": 901,
+          "kind": "BN254_PRECOMPILE",
+          "text": "staticcall(gas(), 8,"
+        },
+        {
+          "line": 1228,
+          "kind": "BN254_PRECOMPILE",
+          "text": "staticcall(gas(),EC_ADD,"
+        },
+        {
+          "line": 1243,
+          "kind": "BN254_PRECOMPILE",
+          "text": "staticcall(gas(), EC_ADD,"
+        },
+        {
+          "line": 1257,
+          "kind": "BN254_PRECOMPILE",
+          "text": "staticcall(gas(),EC_MUL,"
+        },
+        {
+          "line": 1271,
+          "kind": "BN254_PRECOMPILE",
+          "text": "staticcall(gas(), EC_MUL,"
+        },
+        {
+          "line": 1286,
+          "kind": "BN254_PRECOMPILE",
+          "text": "staticcall(gas(),7,"
+        },
+        {
+          "line": 1289,
+          "kind": "BN254_PRECOMPILE",
+          "text": "staticcall(gas(),EC_ADD,"
+        },
+        {
+          "line": 1304,
+          "kind": "BN254_PRECOMPILE",
+          "text": "staticcall(gas(), 7,"
+        },
+        {
+          "line": 1307,
+          "kind": "BN254_PRECOMPILE",
+          "text": "staticcall(gas(), EC_ADD,"
+        },
+        {
+          "line": 1333,
+          "kind": "MODEXP_PRECOMPILE",
+          "text": "staticcall(gas(),MOD_EXP,"
+        }
+      ]
+    },
+    {
+      "source_id": "biconomy-k1-validator",
+      "repository": "github.com/bcnmy/nexus",
+      "ref": "main",
+      "commit": "9007ba1352e606575e32456512e25c41a9bf449c",
+      "upstream_path": "contracts/modules/validators/K1Validator.sol",
+      "local_path": "sources/nexus/9007ba1352e606575e32456512e25c41a9bf449c/K1Validator.sol",
+      "license": "MIT",
+      "sha256": "e1dc2836b7301370bb661d716f56e62985798d42cc3355e76ac80de9b890f396",
+      "role": "consumer",
+      "sinks": [
+        {
+          "line": 229,
+          "kind": "ECDSA",
+          "text": ".tryRecoverCalldata("
+        }
+      ]
+    },
+    {
+      "source_id": "coinbase-spend-permission-manager",
+      "repository": "github.com/coinbase/spend-permissions",
+      "ref": "main",
+      "commit": "e0004e63edc4e17de7aa978293800ac7a16892e5",
+      "upstream_path": "src/SpendPermissionManager.sol",
+      "local_path": "sources/spend-permissions/e0004e63edc4e17de7aa978293800ac7a16892e5/SpendPermissionManager.sol",
+      "license": "MIT",
+      "sha256": "2a5a0d72f06cd1b66099d4e8ee9129dc5c52c75c46a4b42eeebf415b4fb2a231",
+      "role": "consumer",
+      "sinks": [
+        {
+          "line": 299,
+          "kind": "ERC1271",
+          "text": "PUBLIC_ERC6492_VALIDATOR.isValidSignatureNowAllowSideEffects("
+        },
+        {
+          "line": 323,
+          "kind": "ERC1271",
+          "text": "PUBLIC_ERC6492_VALIDATOR.isValidSignatureNowAllowSideEffects("
+        }
+      ]
+    },
+    {
+      "source_id": "multicall3-control",
+      "repository": "github.com/mds1/multicall",
+      "ref": "main",
+      "commit": "b667d67ecfa5361a81e8f110234ce242613b0012",
+      "upstream_path": "src/Multicall3.sol",
+      "local_path": "sources/multicall/b667d67ecfa5361a81e8f110234ce242613b0012/Multicall3.sol",
+      "license": "MIT",
+      "sha256": "2054218939d3fa0f52f8ce1a33658d570a550671f63197356ee5744f7e188b1e",
+      "role": "control",
+      "sinks": []
+    },
+    {
+      "source_id": "erc4337-simple-account",
+      "repository": "github.com/eth-infinitism/account-abstraction",
+      "ref": "develop",
+      "commit": "1c6b669d0eea734e09a87e095ba15e076151718a",
+      "upstream_path": "contracts/accounts/SimpleAccount.sol",
+      "local_path": "sources/account-abstraction/1c6b669d0eea734e09a87e095ba15e076151718a/SimpleAccount.sol",
+      "license": "MIT",
+      "sha256": "a17c30b7a11bd2dbba5e3a2c353aee7c6f7eaee0ca0d652b9c7ae6261511c7ea",
+      "role": "consumer",
+      "sinks": [
+        {
+          "line": 94,
+          "kind": "ECDSA",
+          "text": "ECDSA.recover("
+        }
+      ]
+    },
+    {
+      "source_id": "pimlico-singleton-paymaster-v7",
+      "repository": "github.com/pimlicolabs/singleton-paymaster",
+      "ref": "master",
+      "commit": "1e2305d1102242379b582142f62bd17add12b8c2",
+      "upstream_path": "src/SingletonPaymasterV7.sol",
+      "local_path": "sources/singleton-paymaster/1e2305d1102242379b582142f62bd17add12b8c2/SingletonPaymasterV7.sol",
+      "license": "MIT",
+      "sha256": "53031879ec7b33afc962523ffd83de1584b497ab5242732887d4fb0818b98c20",
+      "role": "consumer",
+      "sinks": [
+        {
+          "line": 170,
+          "kind": "ECDSA",
+          "text": "ECDSA.recover("
+        },
+        {
+          "line": 199,
+          "kind": "ECDSA",
+          "text": "ECDSA.recover("
+        }
+      ]
+    },
+    {
+      "source_id": "optimism-safe-call-control",
+      "repository": "github.com/ethereum-optimism/optimism",
+      "ref": "develop",
+      "commit": "a760e163eadd3f8061a9f744b014e6137aab6d0c",
+      "upstream_path": "packages/contracts-bedrock/src/libraries/SafeCall.sol",
+      "local_path": "sources/optimism/a760e163eadd3f8061a9f744b014e6137aab6d0c/SafeCall.sol",
+      "license": "MIT",
+      "sha256": "d9dd133b8ef03cefff512e2882f502f05e1d37d2ea9854e05c7d306986cd9c20",
+      "role": "control",
+      "sinks": []
+    },
+    {
+      "source_id": "coinbase-magic-spend",
+      "repository": "github.com/coinbase/magicspend",
+      "ref": "main",
+      "commit": "988d48c4d61eefa10e44b873380d6587dff1884e",
+      "upstream_path": "src/MagicSpend.sol",
+      "local_path": "sources/magicspend/988d48c4d61eefa10e44b873380d6587dff1884e/MagicSpend.sol",
+      "license": "MIT",
+      "sha256": "ea22d5061ece1645ad5785bdfc73b6400ae463f8a97eade76aff5f78d211ee1f",
+      "role": "consumer",
+      "sinks": [
+        {
+          "line": 286,
+          "kind": "SIGNATURE_CHECKER",
+          "text": "SignatureCheckerLib.isValidSignatureNow("
+        }
+      ]
+    },
+    {
+      "source_id": "solady-bls",
+      "repository": "github.com/Vectorized/solady",
+      "ref": "v0.1.26",
+      "commit": "acd959aa4bd04720d640bf4e6a5c71037510cc4b",
+      "upstream_path": "src/utils/ext/ithaca/BLS.sol",
+      "local_path": "sources/solady/acd959aa4bd04720d640bf4e6a5c71037510cc4b/BLS.sol",
+      "license": "MIT",
+      "sha256": "bd24cad77c8515c896908486e0f1cd32558da01f72b8bffad386a7e2d5888c80",
+      "role": "library",
+      "sinks": [
+        {
+          "line": 131,
+          "kind": "BLS12_PRECOMPILE",
+          "text": "staticcall(gas(), BLS12_G1ADD,"
+        },
+        {
+          "line": 158,
+          "kind": "BLS12_PRECOMPILE",
+          "text": "staticcall(gas(), BLS12_G1MSM,"
+        },
+        {
+          "line": 179,
+          "kind": "BLS12_PRECOMPILE",
+          "text": "staticcall(gas(), BLS12_G2ADD,"
+        },
+        {
+          "line": 206,
+          "kind": "BLS12_PRECOMPILE",
+          "text": "staticcall(gas(), BLS12_G2MSM,"
+        },
+        {
+          "line": 234,
+          "kind": "BLS12_PRECOMPILE",
+          "text": "staticcall(gas(), BLS12_PAIRING_CHECK,"
+        },
+        {
+          "line": 250,
+          "kind": "BLS12_PRECOMPILE",
+          "text": "staticcall(gas(), BLS12_MAP_FP_TO_G1,"
+        },
+        {
+          "line": 265,
+          "kind": "BLS12_PRECOMPILE",
+          "text": "staticcall(gas(), BLS12_MAP_FP2_TO_G2,"
+        },
+        {
+          "line": 294,
+          "kind": "MODEXP_PRECOMPILE",
+          "text": "staticcall(gas(), 5,"
+        },
+        {
+          "line": 302,
+          "kind": "BLS12_PRECOMPILE",
+          "text": "staticcall(gas(), BLS12_MAP_FP2_TO_G2,"
+        },
+        {
+          "line": 346,
+          "kind": "BLS12_PRECOMPILE",
+          "text": "staticcall(gas(), BLS12_G2ADD,"
+        }
+      ]
+    },
+    {
+      "source_id": "openzeppelin-signer-rsa",
+      "repository": "github.com/OpenZeppelin/openzeppelin-contracts",
+      "ref": "v5.4.0",
+      "commit": "c64a1edb67b6e3f4a15cca8909c9482ad33a02b0",
+      "upstream_path": "contracts/utils/cryptography/signers/SignerRSA.sol",
+      "local_path": "sources/openzeppelin-contracts/c64a1edb67b6e3f4a15cca8909c9482ad33a02b0/SignerRSA.sol",
+      "license": "MIT",
+      "sha256": "35d55e0adc031d49ac802949cf933f6cbef8e9a43ebb6770a49a3d96656ae4b5",
+      "role": "consumer",
+      "sinks": [
+        {
+          "line": 63,
+          "kind": "RSA",
+          "text": "RSA.pkcs1Sha256("
+        }
+      ]
+    },
+    {
+      "source_id": "randamu-bls2",
+      "repository": "github.com/randa-mu/bls-solidity",
+      "ref": "main",
+      "commit": "11af179a8287d978659aae07adb66aa60f64b8a6",
+      "upstream_path": "src/libraries/BLS2.sol",
+      "local_path": "sources/bls-solidity/11af179a8287d978659aae07adb66aa60f64b8a6/BLS2.sol",
+      "license": "MIT",
+      "sha256": "b29b7c5c8da40380fb823a862dc07e38eabf649711003a7154a60dd256f7acbc",
+      "role": "library",
+      "sinks": [
+        {
+          "line": 116,
+          "kind": "MODEXP_PRECOMPILE",
+          "text": "staticcall(gas(), MODEXP_ADDRESS,"
+        },
+        {
+          "line": 149,
+          "kind": "MODEXP_PRECOMPILE",
+          "text": "staticcall(gas(), MODEXP_ADDRESS,"
+        },
+        {
+          "line": 270,
+          "kind": "MODEXP_PRECOMPILE",
+          "text": "staticcall(gas(), MODEXP_ADDRESS,"
+        },
+        {
+          "line": 275,
+          "kind": "BLS12_PRECOMPILE",
+          "text": "staticcall(gas(), BLS12_MAP_FP_TO_G1,"
+        },
+        {
+          "line": 280,
+          "kind": "BLS12_PRECOMPILE",
+          "text": "staticcall(gas(), BLS12_G1ADD,"
+        },
+        {
+          "line": 359,
+          "kind": "BLS12_PRECOMPILE",
+          "text": "staticcall(gas(), BLS12_PAIRING_CHECK,"
+        }
+      ]
     }
   ]
 }

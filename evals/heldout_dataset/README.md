@@ -10,7 +10,7 @@ python evals/run_heldout_eval.py
 
 ## Contents
 
-- `sources/` holds upstream files, unmodified, under `<repository>/<commit>/`. Every file keeps its own licence header. All of them are MIT licensed.
+- `sources/` holds upstream files, unmodified, under `<repository>/<commit>/`. Every file keeps its own licence header. Each licence is permissive: MIT, BSD-3-Clause or Apache-2.0.
 - `manifest.json` records, for each file, the upstream repository, ref, commit, path, licence and SHA-256, its role, and its labelled sinks.
 
 A source has one of three roles:
@@ -33,20 +33,23 @@ Each label is a line number, a kind, and a short piece of text that must appear 
 | `MODEXP_PRECOMPILE` | A low-level call to precompile `0x05` |
 | `BN254_PRECOMPILE` | A low-level call to precompile `0x06`, `0x07` or `0x08` |
 | `BLS12_PRECOMPILE` | A low-level call to a precompile from `0x0b` to `0x11` |
-| `P256` | A low-level call to precompile `0x100`, or a call to a P-256 verification function such as `P256.verify`, `WebAuthn.verify` or `FCL_ecdsa.ecdsa_verify` |
+| `P256` | A low-level call to precompile `0x100` or to a deployed P-256 verifier contract, or a call to a P-256 verification function such as `P256.verify`, `WebAuthn.verify` or `FCL_ecdsa.ecdsa_verify` |
 | `ECDSA` | A call to an ECDSA library recovery function such as `recover` or `tryRecover`, written as `ECDSA.recover(...)` or attached as `hash.recover(...)` |
-| `SIGNATURE_CHECKER` | A call to a signature checker function such as `isValidSignatureNow`, from OpenZeppelin `SignatureChecker` or Solady `SignatureCheckerLib` |
+| `SIGNATURE_CHECKER` | A call to a library function that checks a signature for an account or a contract signer, such as `isValidSignatureNow` from OpenZeppelin `SignatureChecker` or Solady `SignatureCheckerLib`, or `verify` from Permit2 `SignatureVerification` |
 | `RSA` | A call to an RSA verification function |
 | `ERC1271` | An external call that asks another contract to validate a signature: `isValidSignature` in Solidity or assembly, or a call to an ERC-6492 verifier |
 | `ERC2612_PERMIT` | An external `permit(owner, spender, value, deadline, v, r, s)` call |
 
 Further rules:
 
-- A precompile call is labelled however the address is written: hex, decimal, `address(N)`, or a constant.
+- A precompile call is labelled however the address is written: hex, decimal, `address(N)`, or a constant. This includes a constant that another file defines.
 - The label goes on the line that holds the call keyword or the function name. For a call that spans lines, that is the line with `staticcall(`, `call(`, or `.tryRecover(`.
 - Declarations are not sinks. A constant that holds a precompile address, a `using` directive, an import, and a function definition are not labelled.
 - References that do not verify anything are not sinks. Types, errors, selectors and hashing helpers such as `ECDSA.RecoverError` or `toEthSignedMessageHash` are not labelled.
-- Calls to other precompiles, such as identity at `0x04`, are not sinks.
+- Calls to other precompiles, such as SHA-256 at `0x02` or identity at `0x04`, are not sinks.
+- A call to a function that the same file defines is not a sink. The sink is the call inside that function.
+
+The rules do not yet cover Permit2 `permit` calls, DAI-style permits or ERC-721 permits. Files whose only sinks have these shapes are left out until the rules are extended.
 
 ## Scoring
 
@@ -54,20 +57,32 @@ A scanner finding is a true positive when its file, line and kind match a label.
 
 ## Known misses
 
-The scanner does not report 12 of the 43 labelled sinks. All 12 are `ERC1271` calls in Solady `SignatureCheckerLib` that are written in assembly: the code stores the `isValidSignature` selector in memory and makes a raw `staticcall` to the signer, or calls an ERC-6492 verifier at a fixed address. The scanner recognises ERC-1271 calls written in Solidity, as a member call or through `abi.encodeCall` or `abi.encodeWithSelector`. It does not follow selectors through memory in assembly.
+The scanner does not report 26 of the 99 labelled sinks.
 
-No rule has been added for these lines, because a rule shaped to this one file would make the benchmark meaningless.
+| Cause | Kind | Missed | Where |
+| :--- | :--- | :--- | :--- |
+| ERC-1271 call written in assembly: the code stores the `isValidSignature` selector in memory and makes a raw `staticcall` to the signer | `ERC1271` | 11 | Solady `SignatureCheckerLib` (10), Seaport `SignatureVerification` (1) |
+| Call to an ERC-6492 verifier contract | `ERC1271` | 4 | Solady `SignatureCheckerLib` (2, in assembly), Coinbase `SpendPermissionManager` (2) |
+| Precompile call whose address is a constant that another file defines | `MODEXP_PRECOMPILE`, `BLS12_PRECOMPILE`, `ECRECOVER` | 7 | Randamu `BLS2` (3 modexp, 3 BLS12-381), Seaport `SignatureVerification` (1 ecrecover) |
+| Call to a verification function the scanner has no rule for | `SIGNATURE_CHECKER`, `P256` | 3 | Permit2 `SignatureVerification.verify` attached with `using` in Uniswap v4 `ERC721Permit_v4` (2), ENS `P256Precompile.verify` (1) |
+| Low-level call to a P-256 verifier contract at a fixed address | `P256` | 1 | Daimo `P256` |
+
+The scanner recognises ERC-1271 calls written in Solidity, as a member call or through `abi.encodeCall` or `abi.encodeWithSelector`. It does not follow selectors through memory in assembly. It reads one file at a time, so it cannot resolve a constant that another file defines.
+
+No rule has been added for a specific line or file here, because a rule shaped to one benchmark file would make the benchmark meaningless.
 
 ## Limits
 
-- The set is small: 13 files. Treat the numbers as a measurement on these files, not as an estimate for all Solidity code.
-- One file, Solady `SignatureCheckerLib`, holds 18 of the 43 labels, so it has a large effect on the aggregate.
+- The set is small: 40 files from 30 repositories. Treat the numbers as a measurement on these files, not as an estimate for all Solidity code.
+- The files are not a random sample. They were picked by hand from well-known projects, so common libraries are over-represented.
+- The largest file, Solady `SignatureCheckerLib`, holds 18 of the 99 labels.
+- The 27 files added in the second round were chosen and labelled before the scanner was run on them. No file was dropped after its result was known.
 - The labels and the scanner rules have the same author. The labels follow the written rules above, but they have not been reviewed independently.
 - Scanner rules must not be written for a specific file in this directory. Changes should target a general pattern, with their own unit tests.
 
 ## Adding a source
 
-1. Pick a permissively licensed upstream file and a commit.
+1. Pick an upstream file with a permissive licence in its SPDX header, and a commit. Decide to include it before running the scanner on it.
 2. Copy the file, unmodified, to `sources/<repository>/<commit>/`.
 3. Add an entry to `manifest.json` with the pin, the SHA-256 and the labels.
 4. Run `python evals/run_heldout_eval.py --update-readme` to update the README numbers.
