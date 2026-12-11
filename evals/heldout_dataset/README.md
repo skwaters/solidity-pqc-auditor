@@ -117,4 +117,5 @@ No rule has been added for a specific line or file here, because a rule shaped t
 4. If a labelled sink uses a constant from a file that the source imports with a relative path, store the source at `sources/<repository>/<commit>/tree/<upstream path>`, copy each imported file to its own upstream path under the same `tree/` directory, and list each one under `imports` with its licence and SHA-256.
 5. Run `python evals/run_heldout_eval.py --update-readme` to update the README numbers.
 6. Run `python evals/website_benchmarks.py` to update the figures the website homepage shows.
-7. Run `pytest`.
+7. Copy the upstream's licence files at the pinned commit to `third_party/licenses/<owner>__<repository>/<commit>/`, record them in `third_party/licenses.json`, and run `python -m pipeline.third_party_notices`.
+8. Run `pytest`.

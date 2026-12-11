@@ -92,6 +92,11 @@ so that stored data and the MCP tools do not change, but they count sources.
 `website/data/findings_index.json`. It stops when a vendored file no longer
 matches its recorded SHA-256.
 
+A vendored file stays under its upstream licence. `THIRD_PARTY_NOTICES.md` lists
+each one, and `third_party/licenses/` holds the upstream licence files at the
+pinned commit. `python -m pipeline.third_party_notices` rewrites the notices and
+stops when a vendored file has no licence record.
+
 The tracked set is chosen by hand. The share of sources with no named sinks
 describes this set and says nothing about Solidity code in general. The scanner
 also misses some sinks in these files; `evals/heldout_dataset/README.md` measures

@@ -1,0 +1,810 @@
+"""Every copied Solidity file is attributed, and its licence text is in the repository."""
+
+from __future__ import annotations
+
+import hashlib
+import json
+from pathlib import Path
+from typing import Any
+
+import pytest
+from pydantic import ValidationError
+
+from pipeline import third_party_notices
+from pipeline.third_party_notices import (
+    COPYLEFT_IDS,
+    DEFAULT_OUTPUT,
+    LICENCE_DIR,
+    ROOT,
+    VENDORED_DIRS,
+    Inventory,
+    LicenceFile,
+    LicenceManifest,
+    StandardLicence,
+    ThirdPartyError,
+    UpstreamLicences,
+    VendoredFile,
+    build_inventory,
+    build_notices,
+    check_licence_texts,
+    corpus_files,
+    header_licence,
+    heldout_files,
+    load_licence_manifest,
+    main,
+    normalise_licence,
+    render_notices,
+    required_standard_ids,
+)
+
+COMMIT = "a" * 40
+OTHER_COMMIT = "b" * 40
+SHA256 = "c" * 64
+
+
+def _digest(text: str) -> str:
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+
+def _file_payload(**overrides: Any) -> dict[str, Any]:
+    payload: dict[str, Any] = {"path": f"owner__repo/{COMMIT}/LICENSE", "sha256": SHA256}
+    payload.update(overrides)
+    return payload
+
+
+def _upstream_payload(**overrides: Any) -> dict[str, Any]:
+    payload: dict[str, Any] = {
+        "repository": "github.com/owner/repo",
+        "commit": COMMIT,
+        "files": [_file_payload()],
+    }
+    payload.update(overrides)
+    return payload
+
+
+def _standard_payload(**overrides: Any) -> dict[str, Any]:
+    payload: dict[str, Any] = {"spdx_id": "MIT", "path": "spdx/MIT.txt", "sha256": SHA256}
+    payload.update(overrides)
+    return payload
+
+
+def _manifest_payload(**overrides: Any) -> dict[str, Any]:
+    payload: dict[str, Any] = {
+        "spdx_list_version": "v1",
+        "standard": [_standard_payload()],
+        "upstreams": [_upstream_payload()],
+    }
+    payload.update(overrides)
+    return payload
+
+
+# --- Licence manifest contract -----------------------------------------------------
+
+
+def test_licence_file_accepts_a_valid_payload() -> None:
+    item = LicenceFile.model_validate(_file_payload())
+    assert item.path == f"owner__repo/{COMMIT}/LICENSE"
+    assert item.sha256 == SHA256
+
+
+@pytest.mark.parametrize(
+    "overrides",
+    [
+        {"path": ""},
+        {"path": "   "},
+        {"path": None},
+        {"path": "/etc/passwd"},
+        {"path": "../LICENSE"},
+        {"path": "owner__repo/../../LICENSE"},
+        {"sha256": ""},
+        {"sha256": None},
+        {"sha256": "c" * 63},
+        {"sha256": "C" * 64},
+        {"sha256": "z" * 64},
+    ],
+)
+def test_licence_file_rejects_invalid_fields(overrides: dict[str, Any]) -> None:
+    with pytest.raises(ValidationError):
+        LicenceFile.model_validate(_file_payload(**overrides))
+
+
+@pytest.mark.parametrize("model", [LicenceFile, StandardLicence, UpstreamLicences, LicenceManifest])
+def test_manifest_models_reject_unknown_fields(model: type) -> None:
+    payloads: dict[type, dict[str, Any]] = {
+        LicenceFile: _file_payload(),
+        StandardLicence: _standard_payload(),
+        UpstreamLicences: _upstream_payload(),
+        LicenceManifest: _manifest_payload(),
+    }
+    with pytest.raises(ValidationError):
+        model.model_validate({**payloads[model], "extra": 1})
+
+
+@pytest.mark.parametrize("field_name", ["path", "sha256"])
+def test_licence_file_requires_every_field(field_name: str) -> None:
+    payload = _file_payload()
+    del payload[field_name]
+    with pytest.raises(ValidationError):
+        LicenceFile.model_validate(payload)
+
+
+def test_upstream_accepts_a_valid_payload_and_defaults() -> None:
+    upstream = UpstreamLicences.model_validate(_upstream_payload())
+    assert upstream.note is None
+    assert upstream.key == ("github.com/owner/repo", COMMIT)
+    bare = UpstreamLicences.model_validate(
+        {"repository": "github.com/Owner/Repo", "commit": COMMIT}
+    )
+    assert bare.files == []
+    assert bare.key == ("github.com/owner/repo", COMMIT)
+
+
+def test_upstream_keeps_a_note() -> None:
+    upstream = UpstreamLicences.model_validate(_upstream_payload(note="Differs."))
+    assert upstream.note == "Differs."
+
+
+@pytest.mark.parametrize(
+    "overrides",
+    [
+        {"repository": ""},
+        {"repository": None},
+        {"repository": "owner/repo"},
+        {"repository": "github.com/owner"},
+        {"repository": "github.com/owner/repo/extra"},
+        {"repository": "https://github.com/owner/repo"},
+        {"repository": "gitlab.com/owner/repo"},
+        {"repository": "github.com/owner/re po"},
+        {"commit": ""},
+        {"commit": None},
+        {"commit": "a" * 39},
+        {"commit": "a" * 41},
+        {"commit": "A" * 40},
+        {"commit": "v1.0.0"},
+        {"note": ""},
+        {"note": "   "},
+        {"note": 3},
+        {"files": None},
+        {"files": [_file_payload(), _file_payload()]},
+        {"files": [{"path": "x"}]},
+    ],
+)
+def test_upstream_rejects_invalid_fields(overrides: dict[str, Any]) -> None:
+    with pytest.raises(ValidationError):
+        UpstreamLicences.model_validate(_upstream_payload(**overrides))
+
+
+@pytest.mark.parametrize(
+    "overrides",
+    [
+        {"spdx_id": ""},
+        {"spdx_id": "  "},
+        {"spdx_id": None},
+        {"path": "../MIT.txt"},
+        {"path": "/MIT.txt"},
+        {"path": ""},
+        {"sha256": "nope"},
+    ],
+)
+def test_standard_licence_rejects_invalid_fields(overrides: dict[str, Any]) -> None:
+    with pytest.raises(ValidationError):
+        StandardLicence.model_validate(_standard_payload(**overrides))
+
+
+@pytest.mark.parametrize(
+    "overrides",
+    [
+        {"spdx_list_version": ""},
+        {"spdx_list_version": None},
+        {"standard": []},
+        {"upstreams": []},
+        {"standard": None},
+        {"standard": [_standard_payload(), _standard_payload(path="spdx/Other.txt")]},
+        {"standard": [_standard_payload(), _standard_payload(spdx_id="Apache-2.0")]},
+        {"upstreams": [_upstream_payload(), _upstream_payload(files=[])]},
+        {
+            "upstreams": [
+                _upstream_payload(),
+                _upstream_payload(repository="github.com/OWNER/REPO", files=[]),
+            ]
+        },
+        {
+            "upstreams": [
+                _upstream_payload(),
+                _upstream_payload(commit=OTHER_COMMIT),
+            ]
+        },
+        {"standard": [_standard_payload(path=f"owner__repo/{COMMIT}/LICENSE")]},
+    ],
+)
+def test_manifest_rejects_invalid_or_duplicate_entries(overrides: dict[str, Any]) -> None:
+    with pytest.raises(ValidationError):
+        LicenceManifest.model_validate(_manifest_payload(**overrides))
+
+
+@pytest.mark.parametrize("field_name", ["spdx_list_version", "standard", "upstreams"])
+def test_manifest_requires_every_field(field_name: str) -> None:
+    payload = _manifest_payload()
+    del payload[field_name]
+    with pytest.raises(ValidationError):
+        LicenceManifest.model_validate(payload)
+
+
+def test_manifest_allows_one_repository_at_two_commits() -> None:
+    second = _upstream_payload(
+        commit=OTHER_COMMIT, files=[_file_payload(path=f"owner__repo/{OTHER_COMMIT}/LICENSE")]
+    )
+    manifest = LicenceManifest.model_validate(
+        _manifest_payload(upstreams=[_upstream_payload(), second])
+    )
+    assert len(manifest.upstreams) == 2
+    assert manifest.upstream("github.com/OWNER/repo", OTHER_COMMIT) is manifest.upstreams[1]
+    assert manifest.upstream("github.com/owner/repo", "d" * 40) is None
+    assert manifest.standard_ids() == {"MIT"}
+
+
+def test_manifest_round_trips_through_json() -> None:
+    manifest = LicenceManifest.model_validate(
+        _manifest_payload(upstreams=[_upstream_payload(note="Differs.")])
+    )
+    assert LicenceManifest.model_validate_json(manifest.model_dump_json()) == manifest
+
+
+# --- Licence names -----------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("name", "expected"),
+    [
+        ("MIT", ("MIT",)),
+        ("Apache-2.0", ("Apache-2.0",)),
+        ("Apache 2.0", ("Apache-2.0",)),
+        ("Apache 2", ("Apache-2.0",)),
+        ("  Apache   2 ", ("Apache-2.0",)),
+        ("BSD-3-Clause", ("BSD-3-Clause",)),
+        ("LGPL-3.0-only", ("LGPL-3.0-only",)),
+        ("MIT OR Apache-2.0", ("MIT", "Apache-2.0")),
+    ],
+)
+def test_normalise_licence(name: str, expected: tuple[str, ...]) -> None:
+    assert normalise_licence(name) == expected
+
+
+@pytest.mark.parametrize("name", ["", "mit", "GPL-3.0-only", "BUSL-1.1", "UNLICENSED", "MIT AND X"])
+def test_normalise_licence_rejects_unknown_names(name: str) -> None:
+    with pytest.raises(ThirdPartyError, match="unknown licence name"):
+        normalise_licence(name)
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        ("// SPDX-License-Identifier: MIT\ncontract A {}\n", "MIT"),
+        ("//SPDX-License-Identifier:Apache-2.0\n", "Apache-2.0"),
+        ("/* SPDX-License-Identifier: LGPL-3.0-only */\n", "LGPL-3.0-only"),
+        (
+            "// SPDX-License-Identifier: MIT OR Apache-2.0\r\npragma solidity ^0.8.0;\n",
+            "MIT OR Apache-2.0",
+        ),
+        (
+            "// first\n// SPDX-License-Identifier: Apache 2\n// SPDX-License-Identifier: MIT\n",
+            "Apache 2",
+        ),
+        ("contract A {}\n", None),
+        ("", None),
+    ],
+)
+def test_header_licence(text: str, expected: str | None) -> None:
+    assert header_licence(text) == expected
+
+
+# --- A small repository on disk ----------------------------------------------------
+
+MIT_SOURCE = "// SPDX-License-Identifier: MIT\ncontract Corpus {}\n"
+LGPL_SOURCE = "// SPDX-License-Identifier: LGPL-3.0-only\ncontract Held {}\n"
+IMPORT_SOURCE = "// SPDX-License-Identifier: MIT\nuint256 constant X = 5;\n"
+OWN_SOURCE = "// SPDX-License-Identifier: MIT\ncontract Fixture {}\n"
+
+
+def _write(root: Path, relative: str, text: str) -> None:
+    path = root / relative
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(text, encoding="utf-8")
+
+
+def _make_repo(root: Path) -> None:
+    """One corpus file, one held-out file with an import, one copy and one own fixture."""
+    _write(root, f"corpus/sources/repo/{COMMIT}/Corpus.sol", MIT_SOURCE)
+    _write(
+        root,
+        "corpus/tracked_manifest.json",
+        json.dumps(
+            {
+                "entries": [
+                    {"corpus_id": "one", "public_location": "https://github.com/Owner/Repo"},
+                    {"corpus_id": "fixture", "public_location": "local"},
+                ]
+            }
+        ),
+    )
+    _write(
+        root,
+        "corpus/upstream_pins.json",
+        json.dumps(
+            {
+                "pins": [
+                    {
+                        "corpus_id": "one",
+                        "pinned": True,
+                        "local_path": f"sources/repo/{COMMIT}/Corpus.sol",
+                        "commit": COMMIT,
+                    },
+                    {"corpus_id": "fixture", "pinned": False},
+                ]
+            }
+        ),
+    )
+    held = f"sources/held/{OTHER_COMMIT}/tree/src/Held.sol"
+    imported = f"sources/held/{OTHER_COMMIT}/tree/src/Const.sol"
+    _write(root, f"evals/heldout_dataset/{held}", LGPL_SOURCE)
+    _write(root, f"evals/heldout_dataset/{imported}", IMPORT_SOURCE)
+    _write(
+        root,
+        "evals/heldout_dataset/manifest.json",
+        json.dumps(
+            {
+                "sources": [
+                    {
+                        "source_id": "held",
+                        "repository": "github.com/other/held",
+                        "commit": OTHER_COMMIT,
+                        "local_path": held,
+                        "license": "LGPL-3.0-only",
+                        "imports": [{"local_path": imported, "license": "MIT"}],
+                    }
+                ]
+            }
+        ),
+    )
+    _write(root, "evals/golden_dataset/Corpus.sol", MIT_SOURCE)
+    _write(root, "evals/golden_dataset/Fixture.sol", OWN_SOURCE)
+    _write(root, "website/samples/Fixture.sol", OWN_SOURCE)
+    texts = {
+        "spdx/MIT.txt": "MIT text\n",
+        "spdx/LGPL-3.0-only.txt": "LGPL text\n",
+        "spdx/GPL-3.0-only.txt": "GPL text\n",
+        f"owner__repo/{COMMIT}/LICENSE": "Copyright Owner\n",
+    }
+    for relative, text in texts.items():
+        _write(root, f"third_party/licenses/{relative}", text)
+    manifest = {
+        "spdx_list_version": "v1",
+        "standard": [
+            {
+                "spdx_id": name,
+                "path": f"spdx/{name}.txt",
+                "sha256": _digest(texts[f"spdx/{name}.txt"]),
+            }
+            for name in ("MIT", "LGPL-3.0-only", "GPL-3.0-only")
+        ],
+        "upstreams": [
+            {
+                "repository": "github.com/Owner/Repo",
+                "commit": COMMIT,
+                "files": [
+                    {
+                        "path": f"owner__repo/{COMMIT}/LICENSE",
+                        "sha256": _digest(texts[f"owner__repo/{COMMIT}/LICENSE"]),
+                    }
+                ],
+            },
+            {
+                "repository": "github.com/other/held",
+                "commit": OTHER_COMMIT,
+                "files": [],
+                "note": "The repository licence differs.",
+            },
+        ],
+    }
+    _write(root, "third_party/licenses.json", json.dumps(manifest))
+
+
+def _edit_json(root: Path, relative: str, change: Any) -> None:
+    path = root / relative
+    payload = json.loads(path.read_text(encoding="utf-8"))
+    change(payload)
+    path.write_text(json.dumps(payload), encoding="utf-8")
+
+
+@pytest.fixture
+def repo(tmp_path: Path) -> Path:
+    _make_repo(tmp_path)
+    return tmp_path
+
+
+def test_inventory_attributes_every_file(repo: Path) -> None:
+    inventory = build_inventory(repo)
+    by_path = {item.path: item for item in inventory.vendored}
+    assert sorted(by_path) == [
+        f"corpus/sources/repo/{COMMIT}/Corpus.sol",
+        "evals/golden_dataset/Corpus.sol",
+        f"evals/heldout_dataset/sources/held/{OTHER_COMMIT}/tree/src/Const.sol",
+        f"evals/heldout_dataset/sources/held/{OTHER_COMMIT}/tree/src/Held.sol",
+    ]
+    copy = by_path["evals/golden_dataset/Corpus.sol"]
+    assert (copy.repository, copy.commit, copy.licence) == ("github.com/Owner/Repo", COMMIT, "MIT")
+    held = by_path[f"evals/heldout_dataset/sources/held/{OTHER_COMMIT}/tree/src/Held.sol"]
+    assert held.spdx_ids == ("LGPL-3.0-only",)
+    assert inventory.project_written == (
+        "evals/golden_dataset/Fixture.sol",
+        "website/samples/Fixture.sol",
+    )
+
+
+def test_corpus_files_skip_unpinned_entries_and_read_the_header(repo: Path) -> None:
+    (item,) = corpus_files(repo)
+    assert item == VendoredFile(
+        f"corpus/sources/repo/{COMMIT}/Corpus.sol", "github.com/Owner/Repo", COMMIT, "MIT"
+    )
+
+
+def test_heldout_files_include_imports(repo: Path) -> None:
+    files = heldout_files(repo)
+    assert [item.licence for item in files] == ["LGPL-3.0-only", "MIT"]
+    assert {item.repository for item in files} == {"github.com/other/held"}
+
+
+def test_inventory_rejects_a_file_no_manifest_lists(repo: Path) -> None:
+    _write(repo, f"corpus/sources/repo/{COMMIT}/Extra.sol", MIT_SOURCE + "// more\n")
+    with pytest.raises(ThirdPartyError, match="Extra.sol is not listed in any manifest"):
+        build_inventory(repo)
+
+
+def test_inventory_rejects_an_unlisted_heldout_file(repo: Path) -> None:
+    _write(repo, "evals/heldout_dataset/sources/held/Stray.sol", "contract Stray {}\n")
+    with pytest.raises(ThirdPartyError, match="Stray.sol is not listed"):
+        build_inventory(repo)
+
+
+def test_inventory_rejects_a_listed_file_that_is_missing(repo: Path) -> None:
+    (repo / f"corpus/sources/repo/{COMMIT}/Corpus.sol").unlink()
+    with pytest.raises(ThirdPartyError, match="cannot read"):
+        build_inventory(repo)
+
+
+def test_inventory_rejects_a_missing_heldout_file(repo: Path) -> None:
+    (repo / f"evals/heldout_dataset/sources/held/{OTHER_COMMIT}/tree/src/Const.sol").unlink()
+    with pytest.raises(ThirdPartyError, match="listed file is missing"):
+        build_inventory(repo)
+
+
+def test_corpus_file_without_a_licence_line_is_rejected(repo: Path) -> None:
+    _write(repo, f"corpus/sources/repo/{COMMIT}/Corpus.sol", "contract Corpus {}\n")
+    with pytest.raises(ThirdPartyError, match="has no SPDX licence line"):
+        build_inventory(repo)
+
+
+@pytest.mark.parametrize("location", ["local", "https://gitlab.com/a/b", "https://github.com/a"])
+def test_pinned_corpus_entry_needs_a_github_location(repo: Path, location: str) -> None:
+    def change(payload: dict[str, Any]) -> None:
+        payload["entries"][0]["public_location"] = location
+
+    _edit_json(repo, "corpus/tracked_manifest.json", change)
+    with pytest.raises(ThirdPartyError, match="not a GitHub repository location"):
+        build_inventory(repo)
+
+
+def test_pin_without_a_tracked_entry_is_rejected(repo: Path) -> None:
+    _edit_json(repo, "corpus/tracked_manifest.json", lambda payload: payload["entries"].pop(0))
+    with pytest.raises(ThirdPartyError, match="is not in the tracked manifest"):
+        build_inventory(repo)
+
+
+@pytest.mark.parametrize("key", ["repository", "commit", "local_path", "license"])
+def test_heldout_source_needs_every_field(repo: Path, key: str) -> None:
+    _edit_json(
+        repo, "evals/heldout_dataset/manifest.json", lambda payload: payload["sources"][0].pop(key)
+    )
+    with pytest.raises(ThirdPartyError, match=f"has no '{key}'"):
+        build_inventory(repo)
+
+
+@pytest.mark.parametrize("content", ["{not json", "[]", '{"sources": 3}', '{"sources": [3]}'])
+def test_unreadable_manifest_is_rejected(repo: Path, content: str) -> None:
+    (repo / "evals/heldout_dataset/manifest.json").write_text(content, encoding="utf-8")
+    with pytest.raises(ThirdPartyError):
+        build_inventory(repo)
+
+
+def test_unknown_licence_in_a_manifest_is_rejected(repo: Path) -> None:
+    def change(payload: dict[str, Any]) -> None:
+        payload["sources"][0]["license"] = "BUSL-1.1"
+
+    _edit_json(repo, "evals/heldout_dataset/manifest.json", change)
+    with pytest.raises(ThirdPartyError, match="unknown licence name"):
+        build_notices(repo)
+
+
+# --- Licence texts -----------------------------------------------------------------
+
+
+def test_complete_repository_passes_the_licence_check(repo: Path) -> None:
+    inventory = build_inventory(repo)
+    assert required_standard_ids(inventory) == {"MIT", "LGPL-3.0-only", "GPL-3.0-only"}
+    check_licence_texts(inventory, load_licence_manifest(repo), repo)
+
+
+def test_lgpl_file_needs_the_gpl_text(repo: Path) -> None:
+    _edit_json(repo, "third_party/licenses.json", lambda payload: payload["standard"].pop(2))
+    (repo / "third_party/licenses/spdx/GPL-3.0-only.txt").unlink()
+    with pytest.raises(ThirdPartyError, match="no standard licence text for: GPL-3.0-only"):
+        build_notices(repo)
+
+
+def test_missing_standard_text_is_rejected(repo: Path) -> None:
+    _edit_json(repo, "third_party/licenses.json", lambda payload: payload["standard"].pop(0))
+    with pytest.raises(ThirdPartyError, match="no standard licence text for: MIT"):
+        build_notices(repo)
+
+
+def test_upstream_without_a_licence_record_is_rejected(repo: Path) -> None:
+    _edit_json(repo, "third_party/licenses.json", lambda payload: payload["upstreams"].pop(1))
+    with pytest.raises(ThirdPartyError, match="no licence record for github.com/other/held"):
+        build_notices(repo)
+
+
+def test_licence_record_for_no_file_is_rejected(repo: Path) -> None:
+    def change(payload: dict[str, Any]) -> None:
+        payload["upstreams"].append({"repository": "github.com/gone/away", "commit": COMMIT})
+
+    _edit_json(repo, "third_party/licenses.json", change)
+    with pytest.raises(ThirdPartyError, match="github.com/gone/away at .* matches no file"):
+        build_notices(repo)
+
+
+def test_missing_licence_file_is_rejected(repo: Path) -> None:
+    (repo / f"third_party/licenses/owner__repo/{COMMIT}/LICENSE").unlink()
+    with pytest.raises(ThirdPartyError, match="licence file is missing"):
+        build_notices(repo)
+
+
+@pytest.mark.parametrize("relative", ["spdx/MIT.txt", f"owner__repo/{COMMIT}/LICENSE"])
+def test_edited_licence_file_is_rejected(repo: Path, relative: str) -> None:
+    _write(repo, f"third_party/licenses/{relative}", "edited\n")
+    with pytest.raises(ThirdPartyError, match="sha256 mismatch"):
+        build_notices(repo)
+
+
+def test_unrecorded_licence_file_is_rejected(repo: Path) -> None:
+    _write(repo, f"third_party/licenses/owner__repo/{COMMIT}/NOTICE", "notice\n")
+    with pytest.raises(ThirdPartyError, match="licence file is not recorded"):
+        build_notices(repo)
+
+
+@pytest.mark.parametrize("content", ["{not json", "{}", '{"standard": []}'])
+def test_invalid_licence_manifest_is_rejected(repo: Path, content: str) -> None:
+    (repo / "third_party/licenses.json").write_text(content, encoding="utf-8")
+    with pytest.raises(ThirdPartyError, match="invalid licence manifest"):
+        load_licence_manifest(repo)
+
+
+def test_missing_licence_manifest_is_rejected(repo: Path) -> None:
+    (repo / "third_party/licenses.json").unlink()
+    with pytest.raises(ThirdPartyError, match="cannot read"):
+        load_licence_manifest(repo)
+
+
+# --- The rendered notices ----------------------------------------------------------
+
+
+def test_notices_state_what_the_project_licence_covers(repo: Path) -> None:
+    text = build_notices(repo)
+    assert text.startswith("# Third-party notices\n")
+    assert "covers the code, tests and documents written for this project" in text
+    assert "The repository also holds 4 copies of Solidity files from 2 upstream revisions" in text
+    assert "The project's MIT licence does not apply to them." in text
+
+
+def test_notices_count_files_per_licence(repo: Path) -> None:
+    text = build_notices(repo)
+    assert "| MIT | 3 | [`third_party/licenses/spdx/MIT.txt`]" in text
+    assert "| LGPL-3.0-only | 1 | [`third_party/licenses/spdx/LGPL-3.0-only.txt`]" in text
+    assert "| GPL-3.0-only | 0 | [`third_party/licenses/spdx/GPL-3.0-only.txt`]" in text
+    assert "SPDX licence list, version v1." in text
+
+
+def test_notices_list_copyleft_files_with_their_upstream(repo: Path) -> None:
+    text = build_notices(repo)
+    section = text[text.index("## Files under a copyleft licence") : text.index("## Upstream")]
+    assert "Held.sol" in section
+    assert "LGPL-3.0-only" in section
+    assert "[other/held](https://github.com/other/held)" in section
+    assert f"`{OTHER_COMMIT}`" in section
+    assert "Corpus.sol" not in section
+
+
+def test_notices_list_each_upstream_with_its_licence_files(repo: Path) -> None:
+    text = build_notices(repo)
+    section = text[text.index("## Upstream sources") : text.index("## Where")]
+    rows = [line for line in section.splitlines() if line.startswith("| [")]
+    assert len(rows) == 2
+    assert rows[0].startswith(f"| [other/held](https://github.com/other/held) | `{OTHER_COMMIT}`")
+    assert rows[0].endswith("| LGPL-3.0-only, MIT | 2 | None at this commit |")
+    assert f"| MIT | 2 | [`third_party/licenses/owner__repo/{COMMIT}/LICENSE`]" in rows[1]
+
+
+def test_notices_explain_a_licence_difference(repo: Path) -> None:
+    text = build_notices(repo)
+    section = text[text.index("## Where the repository licence differs") : text.index("## Copied")]
+    assert "- **other/held**: The repository licence differs. Copied: " in section
+    assert "Held.sol" in section
+    assert "Owner/Repo" not in section
+
+
+def test_notices_list_every_copied_file_and_every_own_fixture(repo: Path) -> None:
+    text = build_notices(repo)
+    copied = text[text.index("## Copied files") : text.index("## Fixtures written")]
+    assert len([line for line in copied.splitlines() if line.startswith("| `")]) == 4
+    assert "| `evals/golden_dataset/Corpus.sol` | MIT | Owner/Repo |" in copied
+    own = text[text.index("## Fixtures written for this project") :]
+    assert "- `evals/golden_dataset/Fixture.sol`" in own
+    assert "- `website/samples/Fixture.sol`" in own
+    assert "Corpus.sol" not in own
+
+
+def test_notices_without_copyleft_files_or_differences_say_none() -> None:
+    inventory = Inventory(
+        vendored=(VendoredFile("corpus/sources/a/A.sol", "github.com/a/a", COMMIT, "MIT"),),
+        project_written=(),
+    )
+    manifest = LicenceManifest.model_validate(
+        _manifest_payload(upstreams=[{"repository": "github.com/a/a", "commit": COMMIT}])
+    )
+    text = render_notices(inventory, manifest)
+    assert "## Files under a copyleft licence\n\nNone.\n" in text
+    assert "## Where the repository licence differs from the file header\n\nNone.\n" in text
+
+
+def test_dual_licensed_file_counts_under_both(repo: Path) -> None:
+    inventory = Inventory(
+        vendored=(
+            VendoredFile("corpus/sources/a/A.sol", "github.com/a/a", COMMIT, "MIT OR Apache-2.0"),
+        ),
+        project_written=(),
+    )
+    payload = _manifest_payload(
+        standard=[
+            _standard_payload(),
+            _standard_payload(spdx_id="Apache-2.0", path="spdx/Apache-2.0.txt"),
+        ],
+        upstreams=[{"repository": "github.com/a/a", "commit": COMMIT}],
+    )
+    text = render_notices(inventory, LicenceManifest.model_validate(payload))
+    assert "| MIT | 1 |" in text
+    assert "| Apache-2.0 | 1 |" in text
+    assert "| `corpus/sources/a/A.sol` | MIT or Apache-2.0 | a/a |" in text
+
+
+def test_notices_are_deterministic(repo: Path) -> None:
+    assert build_notices(repo) == build_notices(repo)
+
+
+# --- The command -------------------------------------------------------------------
+
+
+def test_main_writes_the_notices(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    output = tmp_path / "NOTICES.md"
+    assert main(["--output", str(output)]) == 0
+    assert output.read_text(encoding="utf-8") == build_notices()
+    printed = capsys.readouterr().out
+    assert f"Wrote {output}" in printed
+    assert "copied files" in printed
+
+
+# --- The committed repository ------------------------------------------------------
+
+
+def test_committed_notices_match_a_fresh_run() -> None:
+    assert DEFAULT_OUTPUT.read_text(encoding="utf-8") == build_notices(), (
+        "run: python -m pipeline.third_party_notices"
+    )
+
+
+def test_every_solidity_file_in_a_vendored_directory_is_accounted_for() -> None:
+    inventory = build_inventory()
+    listed = {item.path for item in inventory.vendored} | set(inventory.project_written)
+    on_disk = {
+        path.relative_to(ROOT).as_posix()
+        for directory in VENDORED_DIRS
+        for path in (ROOT / directory).rglob("*.sol")
+    }
+    assert on_disk == listed
+    assert len(inventory.vendored) >= 90
+
+
+def test_committed_licence_texts_are_complete_and_unchanged() -> None:
+    inventory = build_inventory()
+    manifest = load_licence_manifest()
+    check_licence_texts(inventory, manifest)
+    assert required_standard_ids(inventory) <= manifest.standard_ids()
+    assert manifest.spdx_list_version.startswith("v")
+
+
+@pytest.mark.parametrize(
+    ("spdx_id", "phrase"),
+    [
+        ("MIT", "Permission is hereby granted, free of charge"),
+        ("Apache-2.0", "Apache License"),
+        ("BSD-3-Clause", "Redistribution and use in source and binary forms"),
+        ("LGPL-3.0-only", "GNU LESSER GENERAL PUBLIC LICENSE"),
+        ("GPL-3.0-only", "GNU GENERAL PUBLIC LICENSE"),
+    ],
+)
+def test_standard_licence_text_is_the_named_licence(spdx_id: str, phrase: str) -> None:
+    manifest = load_licence_manifest()
+    (entry,) = [item for item in manifest.standard if item.spdx_id == spdx_id]
+    text = (ROOT / LICENCE_DIR / entry.path).read_text(encoding="utf-8")
+    assert phrase in text
+
+
+def test_upstream_licence_files_are_text_and_not_empty() -> None:
+    manifest = load_licence_manifest()
+    for upstream in manifest.upstreams:
+        for item in upstream.files:
+            text = (ROOT / LICENCE_DIR / item.path).read_text(encoding="utf-8")
+            assert len(text.strip()) > 100, item.path
+            assert item.path.split("/")[1] == upstream.commit
+
+
+def test_every_copyleft_copy_is_safe_sol_and_is_listed() -> None:
+    inventory = build_inventory()
+    copyleft = [item for item in inventory.vendored if COPYLEFT_IDS.intersection(item.spdx_ids)]
+    assert sorted(Path(item.path).name for item in copyleft) == ["Safe.sol"] * 3
+    notices = DEFAULT_OUTPUT.read_text(encoding="utf-8")
+    section = notices[
+        notices.index("## Files under a copyleft licence") : notices.index("## Upstream")
+    ]
+    for item in copyleft:
+        assert f"[`{item.path}`]({item.path})" in section
+
+
+def test_upstreams_with_a_different_repository_licence_carry_a_note() -> None:
+    manifest = load_licence_manifest()
+    noted = {upstream.repository for upstream in manifest.upstreams if upstream.note}
+    assert noted == {
+        "github.com/Layr-Labs/eigenlayer-middleware",
+        "github.com/eth-infinitism/account-abstraction",
+    }
+    notices = DEFAULT_OUTPUT.read_text(encoding="utf-8")
+    assert "Business Source License 1.1" in notices
+    assert "GPL-3.0. The header of the copied file names MIT." in notices
+
+
+def test_fixtures_written_for_the_project_are_not_copies_of_a_corpus_file() -> None:
+    inventory = build_inventory()
+    names = {Path(path).name for path in inventory.project_written}
+    assert {"Modexp.sol", "Groth16Verifier.sol", "BLS12Verifier.sol"} <= names
+    assert "Safe.sol" not in names
+    copied = {
+        hashlib.sha256((ROOT / item.path).read_bytes()).hexdigest() for item in inventory.vendored
+    }
+    for path in inventory.project_written:
+        assert hashlib.sha256((ROOT / path).read_bytes()).hexdigest() not in copied
+
+
+def test_readme_points_to_the_notices() -> None:
+    readme = (ROOT / "README.md").read_text(encoding="utf-8")
+    section = readme[readme.index("## License") :]
+    assert "This project is licensed under the MIT License." in section
+    assert "[`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md)" in section
+    assert "third_party/licenses/" in section
+    assert "python -m pipeline.third_party_notices" in section
+    assert "LGPL-3.0" in section
+
+
+def test_notices_module_makes_no_network_or_model_call() -> None:
+    source = Path(third_party_notices.__file__).read_text(encoding="utf-8")
+    for name in ("urllib", "requests", "httpx", "socket", "subprocess", "openai", "anthropic"):
+        assert f"import {name}" not in source
+        assert f"from {name}" not in source
+    assert "from llm" not in source
