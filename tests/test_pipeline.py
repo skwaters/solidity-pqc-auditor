@@ -18,6 +18,13 @@ from pipeline.audit import (
     sink_to_scan_only_finding,
 )
 from pipeline.cli import run_cli
+from scanner.limits import (
+    MAX_FILE_NAME_CHARS,
+    MAX_SOURCE_CHARS,
+    MAX_UNTRUSTED_CONTEXT_CHARS,
+    MAX_UNTRUSTED_FINDINGS,
+    MAX_WINDOW_SIZE,
+)
 from scanner.sink_scanner import scan_solidity_file
 from schemas.audit_schema import (
     AuditReport,
@@ -294,3 +301,103 @@ def test_cli_directory_markdown(tmp_path: Path) -> None:
     assert text.startswith("# Solidity PQC Audit Report")
     assert "**Finding count:**" in text
     assert "ECRECOVER" in text or "ECDSA" in text
+
+
+# --- Limits on pasted source ---------------------------------------------------------
+
+_SINK_LINE = "ecrecover(h, v, r, s);\n"
+
+
+def _source_of(length: int) -> str:
+    """Source with one sink, padded with spaces to exactly ``length`` characters."""
+    return _SINK_LINE + " " * (length - len(_SINK_LINE))
+
+
+def test_run_source_audit_accepts_source_at_the_size_limit() -> None:
+    source = _source_of(MAX_SOURCE_CHARS)
+    assert len(source) == MAX_SOURCE_CHARS
+    assert run_source_audit(source, window_size=0).finding_count == 1
+
+
+@pytest.mark.parametrize("extra", [1, 1_000])
+def test_run_source_audit_rejects_source_past_the_size_limit(extra: int) -> None:
+    with pytest.raises(PipelineError, match="source is longer than"):
+        run_source_audit(_source_of(MAX_SOURCE_CHARS + extra))
+
+
+@pytest.mark.parametrize("window_size", [0, 1, MAX_WINDOW_SIZE])
+def test_run_source_audit_accepts_window_size_within_the_limit(window_size: int) -> None:
+    assert run_source_audit(_SINK_LINE, window_size=window_size).finding_count == 1
+
+
+@pytest.mark.parametrize("window_size", [-1, -100, MAX_WINDOW_SIZE + 1, 10**9])
+def test_run_source_audit_rejects_window_size_outside_the_limit(window_size: int) -> None:
+    with pytest.raises(PipelineError, match="window_size must be between"):
+        run_source_audit(_SINK_LINE, window_size=window_size)
+
+
+def test_run_source_audit_accepts_file_name_at_the_length_limit() -> None:
+    file_name = "A" * (MAX_FILE_NAME_CHARS - len(".sol")) + ".sol"
+    report = run_source_audit(_SINK_LINE, file_name=file_name)
+    assert report.findings[0].file_path.endswith(file_name)
+
+
+@pytest.mark.parametrize("extra", [1, 10_000])
+def test_run_source_audit_rejects_file_name_past_the_length_limit(extra: int) -> None:
+    file_name = "A" * (MAX_FILE_NAME_CHARS + extra - len(".sol")) + ".sol"
+    with pytest.raises(PipelineError, match="file_name is longer than"):
+        run_source_audit(_SINK_LINE, file_name=file_name)
+
+
+def test_run_source_audit_accepts_findings_at_the_limit() -> None:
+    report = run_source_audit(_SINK_LINE * MAX_UNTRUSTED_FINDINGS, window_size=0)
+    assert report.finding_count == MAX_UNTRUSTED_FINDINGS
+
+
+def test_run_source_audit_rejects_findings_past_the_limit() -> None:
+    with pytest.raises(PipelineError, match="too large to report"):
+        run_source_audit(_SINK_LINE * (MAX_UNTRUSTED_FINDINGS + 1), window_size=0)
+
+
+def test_run_source_audit_rejects_a_report_that_quotes_too_much_source() -> None:
+    """A small source must not be able to ask for a report hundreds of times its size."""
+    line = "ecrecover(h, v, r, s); // " + "x" * 600 + "\n"
+    source = line * 100
+    assert len(source) < MAX_SOURCE_CHARS // 10
+    # Each finding quotes up to 100 lines of about 630 characters, 100 times over.
+    assert 100 * len(source) > MAX_UNTRUSTED_CONTEXT_CHARS
+    with pytest.raises(PipelineError, match="too large to report"):
+        run_source_audit(source, window_size=MAX_WINDOW_SIZE)
+    assert run_source_audit(source, window_size=15).finding_count == 100
+
+
+def test_run_audit_has_no_report_limit_for_a_file_on_disk(tmp_path: Path) -> None:
+    contract = tmp_path / "Many.sol"
+    contract.write_text(_SINK_LINE * (MAX_UNTRUSTED_FINDINGS + 1), encoding="utf-8")
+    report = run_audit(contract, mode=AuditMode.SCAN_ONLY, window_size=0)
+    assert report.finding_count == MAX_UNTRUSTED_FINDINGS + 1
+
+
+@pytest.mark.parametrize(("allowed", "refused"), [(3, False), (2, True), (0, True)])
+def test_run_audit_applies_a_findings_limit_when_given(
+    allowed: int, refused: bool, tmp_path: Path
+) -> None:
+    contract = tmp_path / "Three.sol"
+    contract.write_text(_SINK_LINE * 3, encoding="utf-8")
+    if refused:
+        with pytest.raises(PipelineError, match=f"more than {allowed} findings"):
+            run_audit(contract, max_findings=allowed)
+    else:
+        assert run_audit(contract, max_findings=allowed).finding_count == 3
+
+
+def test_run_audit_applies_a_context_limit_when_given(tmp_path: Path) -> None:
+    contract = tmp_path / "Three.sol"
+    contract.write_text(_SINK_LINE * 3, encoding="utf-8")
+    quoted = sum(
+        len(finding.sink_line) + len(finding.context_window)
+        for finding in run_audit(contract).findings
+    )
+    assert run_audit(contract, max_context_chars=quoted).finding_count == 3
+    with pytest.raises(PipelineError, match="characters of source"):
+        run_audit(contract, max_context_chars=quoted - 1)

@@ -14,6 +14,7 @@ from scanner.lexer import (
     strip_solidity_comments,
 )
 from scanner.library_calls import find_library_calls, library_patterns
+from scanner.limits import ScanLimitError
 from scanner.precompile_calls import find_precompile_calls, precompile_patterns
 
 __all__ = [
@@ -124,6 +125,8 @@ def scan_solidity_file(
     window_size: int = 15,
     *,
     follow_imports: bool = True,
+    max_findings: int | None = None,
+    max_context_chars: int | None = None,
 ) -> list[dict[str, str | int]]:
     """Scan a Solidity file for quantum-vulnerable cryptographic sinks.
 
@@ -133,10 +136,18 @@ def scan_solidity_file(
         follow_imports: Read the files that the source imports with a relative
             path, to resolve constants they declare. Pass ``False`` for source
             that does not sit in its project, such as text pasted into a form.
+        max_findings: Most findings to report, or ``None`` for no limit.
+        max_context_chars: Most characters of sink lines and context windows to
+            report in total, or ``None`` for no limit.
 
     Returns:
         A list of match dictionaries with keys ``file_path``, ``line_number``,
         ``matched_pattern``, ``sink_line``, and ``context_window``.
+
+    Raises:
+        ScanLimitError: The file has more findings than ``max_findings``, or
+            their text is longer than ``max_context_chars``. The scan stops at
+            the first finding past a limit.
     """
     path = Path(file_path)
     source = path.read_text(encoding="utf-8")
@@ -162,6 +173,7 @@ def scan_solidity_file(
     )
     precompile_matches = _group_by_line(find_precompile_calls(stripped_source, imported))
     findings: list[dict[str, str | int]] = []
+    context_chars = 0
     for index, stripped_line in enumerate(stripped_lines):
         line_matches = (
             _find_ecrecover_matches(stripped_line)
@@ -170,14 +182,25 @@ def scan_solidity_file(
             + _scan_line_for_sinks(stripped_line, p256_implementation=p256_implementation)
             + precompile_matches.get(index, [])
         )
+        if not line_matches:
+            continue
+        sink_line = original_lines[index].rstrip("\n\r")
+        context_window = _extract_context_window(original_lines, index, window_size)
         for matched_pattern in line_matches:
+            if max_findings is not None and len(findings) >= max_findings:
+                raise ScanLimitError(f"more than {max_findings} findings")
+            context_chars += len(sink_line) + len(context_window)
+            if max_context_chars is not None and context_chars > max_context_chars:
+                raise ScanLimitError(
+                    f"findings quote more than {max_context_chars} characters of source"
+                )
             findings.append(
                 {
                     "file_path": str(path),
                     "line_number": index + 1,
                     "matched_pattern": matched_pattern,
-                    "sink_line": original_lines[index].rstrip("\n\r"),
-                    "context_window": _extract_context_window(original_lines, index, window_size),
+                    "sink_line": sink_line,
+                    "context_window": context_window,
                 }
             )
     return findings

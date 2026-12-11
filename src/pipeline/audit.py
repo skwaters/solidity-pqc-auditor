@@ -17,6 +17,14 @@ from llm.classifier import (
     map_matched_pattern_to_primitive,
 )
 from llm.full_classifier import classify_sinks_for_full_mode, load_retrieval_index
+from scanner.limits import (
+    MAX_FILE_NAME_CHARS,
+    MAX_SOURCE_CHARS,
+    MAX_UNTRUSTED_CONTEXT_CHARS,
+    MAX_UNTRUSTED_FINDINGS,
+    MAX_WINDOW_SIZE,
+    ScanLimitError,
+)
 from scanner.sink_scanner import scan_solidity_file
 from schemas.audit_schema import (
     AuditReport,
@@ -102,6 +110,8 @@ def run_audit(
     index_path: str | Path | None = None,
     max_tool_calls: int = 3,
     follow_imports: bool = True,
+    max_findings: int | None = None,
+    max_context_chars: int | None = None,
 ) -> AuditReport:
     """Run the audit pipeline for one Solidity file.
 
@@ -116,13 +126,29 @@ def run_audit(
         max_tool_calls: Maximum read-only context tool calls per sink.
         follow_imports: Let the scanner read files that the source imports with
             a relative path, to resolve constants they declare.
+        max_findings: Most findings the file may have, or ``None`` for no limit.
+        max_context_chars: Most characters of source the findings may quote in
+            total, or ``None`` for no limit.
 
     Returns:
         A validated ``AuditReport``.
+
+    Raises:
+        PipelineError: The input is not a Solidity file, or it is past
+            ``max_findings`` or ``max_context_chars``.
     """
     path = _require_solidity_file(Path(file_path))
     resolved_mode = AuditMode(mode)
-    sinks = scan_solidity_file(str(path), window_size=window_size, follow_imports=follow_imports)
+    try:
+        sinks = scan_solidity_file(
+            str(path),
+            window_size=window_size,
+            follow_imports=follow_imports,
+            max_findings=max_findings,
+            max_context_chars=max_context_chars,
+        )
+    except ScanLimitError as exc:
+        raise PipelineError(f"source is too large to report: {exc}") from exc
 
     if resolved_mode is AuditMode.SCAN_ONLY:
         return build_scan_only_report(sinks, summary=summary)
@@ -225,9 +251,20 @@ def run_source_audit(
     Imports are not followed. The text arrives without its project, so a relative
     import would name a file next to the temporary file, not the one the author
     meant, and the result must not depend on what else is on this machine.
+
+    The text is not trusted. It is refused when it is longer than
+    ``MAX_SOURCE_CHARS``, when ``file_name`` or ``window_size`` is past its limit,
+    and when the report would hold more than ``MAX_UNTRUSTED_FINDINGS`` findings
+    or quote more than ``MAX_UNTRUSTED_CONTEXT_CHARS`` characters.
     """
     if not source.strip():
         raise PipelineError("source is empty")
+    if len(source) > MAX_SOURCE_CHARS:
+        raise PipelineError(f"source is longer than {MAX_SOURCE_CHARS} characters")
+    if len(file_name) > MAX_FILE_NAME_CHARS:
+        raise PipelineError(f"file_name is longer than {MAX_FILE_NAME_CHARS} characters")
+    if not 0 <= window_size <= MAX_WINDOW_SIZE:
+        raise PipelineError(f"window_size must be between 0 and {MAX_WINDOW_SIZE}")
 
     safe_name = _safe_sol_file_name(file_name)
     with TemporaryDirectory(prefix="pqc-audit-") as tmp_dir:
@@ -243,4 +280,6 @@ def run_source_audit(
             index_path=index_path,
             max_tool_calls=max_tool_calls,
             follow_imports=False,
+            max_findings=MAX_UNTRUSTED_FINDINGS,
+            max_context_chars=MAX_UNTRUSTED_CONTEXT_CHARS,
         )

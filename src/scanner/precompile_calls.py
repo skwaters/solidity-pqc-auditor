@@ -16,7 +16,9 @@ from collections.abc import Iterator
 
 from scanner.assembly import assembly_blocks, yul_calls
 from scanner.brackets import matching_close, receiver_before
+from scanner.limits import MAX_EXPRESSION_CHARS
 from scanner.source_lines import line_index, line_starts
+from scanner.statements import Statement, statements
 
 # ecrecover, modexp, BN254 add/mul/pairing, BLS12-381 operations, and the
 # RIP-7212 secp256r1 verifier.
@@ -25,10 +27,11 @@ TRACKED_PRECOMPILES: frozenset[int] = frozenset(
 )
 
 _MEMBER_CALL = re.compile(r"\.\s*(staticcall|delegatecall|call)\s*(?=[({])")
-_CONSTANT = re.compile(
+# A declaration runs from this head to the next ``;``, with no brace in between.
+_CONSTANT_HEAD = re.compile(
     r"\b(?:address(?:\s+payable)?|uint\d*)\s+"
     r"(?P<modifiers>(?:(?:public|private|internal|constant|immutable)\s+)+)"
-    r"(?P<name>[A-Za-z_$][\w$]*)\s*=\s*(?P<value>[^;{}]+);"
+    r"(?P<name>[A-Za-z_$][\w$]*)\s*="
 )
 _IDENTIFIER = re.compile(r"[A-Za-z_$][\w$]*")
 _HEX_LITERAL = re.compile(r"0[xX][0-9a-fA-F]+")
@@ -50,9 +53,12 @@ def parse_address_value(expression: str) -> int | None:
     """Return the integer behind a literal address expression, else ``None``.
 
     Accepts hex and decimal literals, optionally wrapped in parentheses or in
-    ``address(...)``, ``payable(...)`` and ``uintN(...)`` casts.
+    ``address(...)``, ``payable(...)`` and ``uintN(...)`` casts. An expression
+    longer than ``MAX_EXPRESSION_CHARS`` is not resolved.
     """
     text = expression.strip()
+    if len(text) > MAX_EXPRESSION_CHARS:
+        return None
     while text:
         if _HEX_LITERAL.fullmatch(text):
             return int(text, 16)
@@ -139,11 +145,13 @@ def _constant_table(source: str) -> dict[str, int]:
     out, because the file alone does not say which one a call refers to.
     """
     values: dict[str, set[int | None]] = {}
-    for match in _CONSTANT.finditer(source):
+    for statement in _declarations(source):
+        match = statement.head
         modifiers = match.group("modifiers").split()
         if "constant" not in modifiers and "immutable" not in modifiers:
             continue
-        values.setdefault(match.group("name"), set()).add(parse_address_value(match.group("value")))
+        declared = source[statement.body_start : statement.body_end]
+        values.setdefault(match.group("name"), set()).add(parse_address_value(declared))
     table: dict[str, int] = {}
     for name, candidates in values.items():
         if len(candidates) == 1:
@@ -155,7 +163,18 @@ def _constant_table(source: str) -> dict[str, int]:
 
 def _declared_names(source: str) -> set[str]:
     """Every name the source declares as a constant or immutable, resolved or not."""
-    return {match.group("name") for match in _CONSTANT.finditer(source)}
+    return {statement.head.group("name") for statement in _declarations(source)}
+
+
+def _declarations(source: str) -> Iterator[Statement]:
+    """Every typed declaration with a value: a head, then text up to the next ``;``."""
+    return statements(
+        source,
+        _CONSTANT_HEAD,
+        stop_characters=";{}",
+        terminator=";",
+        allow_empty_body=False,
+    )
 
 
 def _unwrap(text: str) -> str | None:

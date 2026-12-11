@@ -12,6 +12,12 @@ from pydantic import ValidationError
 from api.app import create_app
 from api.schemas import AuditRequest
 from pipeline.audit import AuditMode
+from scanner.limits import (
+    MAX_FILE_NAME_CHARS,
+    MAX_SOURCE_CHARS,
+    MAX_UNTRUSTED_FINDINGS,
+    MAX_WINDOW_SIZE,
+)
 from schemas.audit_schema import AuditReport, UsageCategory
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -237,3 +243,120 @@ def test_audit_full_without_key_returns_502(
     )
     assert response.status_code == 502
     assert "classification failed" in response.json()["detail"]
+
+
+# --- Limits on posted source ---------------------------------------------------------
+
+_SINK_LINE = "ecrecover(h, v, r, s);\n"
+
+
+def _source_of(length: int) -> str:
+    """Source with one sink, padded with spaces to exactly ``length`` characters."""
+    return _SINK_LINE + " " * (length - len(_SINK_LINE))
+
+
+def test_audit_request_accepts_source_at_the_size_limit() -> None:
+    request = AuditRequest.model_validate({"source": _source_of(MAX_SOURCE_CHARS)})
+    assert request.source is not None
+    assert len(request.source) == MAX_SOURCE_CHARS
+
+
+@pytest.mark.parametrize("extra", [1, 1_000])
+def test_audit_request_rejects_source_past_the_size_limit(extra: int) -> None:
+    with pytest.raises(ValidationError, match="at most"):
+        AuditRequest.model_validate({"source": _source_of(MAX_SOURCE_CHARS + extra)})
+
+
+@pytest.mark.parametrize("window_size", [0, 15, MAX_WINDOW_SIZE])
+def test_audit_request_accepts_window_size_within_the_limit(window_size: int) -> None:
+    request = AuditRequest.model_validate({"path": "A.sol", "window_size": window_size})
+    assert request.window_size == window_size
+
+
+@pytest.mark.parametrize("window_size", [-1, MAX_WINDOW_SIZE + 1, 10**30, "many", None, 1.5])
+def test_audit_request_rejects_window_size_outside_the_limit(window_size: object) -> None:
+    with pytest.raises(ValidationError):
+        AuditRequest.model_validate({"path": "A.sol", "window_size": window_size})
+
+
+def test_audit_request_window_size_defaults_when_omitted() -> None:
+    assert AuditRequest.model_validate({"path": "A.sol"}).window_size == 15
+
+
+def test_audit_request_accepts_file_name_at_the_length_limit() -> None:
+    file_name = "A" * MAX_FILE_NAME_CHARS
+    request = AuditRequest.model_validate({"source": _SINK_LINE, "file_name": file_name})
+    assert request.file_name == file_name
+
+
+@pytest.mark.parametrize("file_name", ["", "A" * (MAX_FILE_NAME_CHARS + 1), None, 7])
+def test_audit_request_rejects_bad_file_name(file_name: object) -> None:
+    with pytest.raises(ValidationError):
+        AuditRequest.model_validate({"source": _SINK_LINE, "file_name": file_name})
+
+
+def test_audit_request_file_name_defaults_when_omitted() -> None:
+    assert AuditRequest.model_validate({"source": _SINK_LINE}).file_name == "uploaded.sol"
+
+
+def test_audit_request_with_limits_round_trips() -> None:
+    request = AuditRequest(
+        source=_source_of(MAX_SOURCE_CHARS),
+        file_name="A" * MAX_FILE_NAME_CHARS,
+        window_size=MAX_WINDOW_SIZE,
+    )
+    assert AuditRequest.model_validate_json(request.model_dump_json()) == request
+
+
+def test_audit_accepts_source_at_the_size_limit(client: TestClient) -> None:
+    response = client.post(
+        "/audit", json={"source": _source_of(MAX_SOURCE_CHARS), "window_size": 0}
+    )
+    assert response.status_code == 200
+    assert len(response.json()["findings"]) == 1
+
+
+def test_audit_rejects_source_past_the_size_limit(client: TestClient) -> None:
+    response = client.post("/audit", json={"source": _source_of(MAX_SOURCE_CHARS + 1)})
+    assert response.status_code == 422
+
+
+@pytest.mark.parametrize(
+    ("window_size", "status"),
+    [(MAX_WINDOW_SIZE, 200), (MAX_WINDOW_SIZE + 1, 422), (-1, 422)],
+)
+def test_audit_window_size_limit(client: TestClient, window_size: int, status: int) -> None:
+    response = client.post("/audit", json={"source": _SINK_LINE, "window_size": window_size})
+    assert response.status_code == status
+
+
+def test_audit_rejects_file_name_past_the_length_limit(client: TestClient) -> None:
+    response = client.post(
+        "/audit",
+        json={"source": _SINK_LINE, "file_name": "A" * (MAX_FILE_NAME_CHARS + 1)},
+    )
+    assert response.status_code == 422
+
+
+def test_audit_accepts_findings_at_the_limit(client: TestClient) -> None:
+    response = client.post(
+        "/audit", json={"source": _SINK_LINE * MAX_UNTRUSTED_FINDINGS, "window_size": 0}
+    )
+    assert response.status_code == 200
+    assert len(response.json()["findings"]) == MAX_UNTRUSTED_FINDINGS
+
+
+def test_audit_rejects_findings_past_the_limit(client: TestClient) -> None:
+    response = client.post(
+        "/audit",
+        json={"source": _SINK_LINE * (MAX_UNTRUSTED_FINDINGS + 1), "window_size": 0},
+    )
+    assert response.status_code == 400
+    assert "too large to report" in response.json()["detail"]
+
+
+def test_audit_rejects_a_report_that_quotes_too_much_source(client: TestClient) -> None:
+    line = "ecrecover(h, v, r, s); // " + "x" * 600 + "\n"
+    response = client.post("/audit", json={"source": line * 100, "window_size": MAX_WINDOW_SIZE})
+    assert response.status_code == 400
+    assert "too large to report" in response.json()["detail"]

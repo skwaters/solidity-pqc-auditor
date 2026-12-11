@@ -69,6 +69,12 @@ python -m pipeline.sink_catalog
 
 The scanner does not find every sink of these kinds. The [held-out benchmark](#held-out-benchmark) measures what it misses.
 
+### Hostile input
+
+The scanner is written to be safe to run on text from a stranger. It never executes or compiles what it reads, and its running time grows in proportion to the size of the input, whatever the input holds. A 1 MB file of unclosed brackets, nested calls or unterminated statements is scanned in under a second.
+
+To keep that guarantee, the limits in `src/scanner/limits.py` bound what one piece of syntax can cost. A call whose brackets are more than 20,000 characters apart is not read, and a pointer, selector or address expression longer than 256 characters is not resolved. The longest call in the tracked, golden and held-out sources spans about 1,300 characters and the longest such expression about 80.
+
 ## Quick Start
 
 ```bash
@@ -134,6 +140,8 @@ curl -s http://127.0.0.1:8000/audit \
 ```
 
 Interactive docs: `http://127.0.0.1:8000/docs`.
+
+Source sent in `source` is not trusted, so it is limited. The API refuses a `source` longer than 1,000,000 characters, a `file_name` longer than 255 and a `window_size` above 200 with status 422. It refuses a source whose report would hold more than 500 findings, or quote more than 5,000,000 characters of the source, with status 400. Imports in posted source are never followed. A path audited from the command line has no report limit.
 
 ## Evaluation Benchmarks
 
