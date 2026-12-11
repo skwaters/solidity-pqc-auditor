@@ -40,7 +40,9 @@
       <header class="page-head">
         <h1>Stored corpus findings</h1>
         <p class="lede">
-          These rows come from the pinned tracked scan. Scan-only usage and migration fields stay unclassified.
+          These rows come from the pinned tracked scan. A finding in a public file links to that line at the
+          recorded commit, so it can be checked at its source. Scan-only usage and migration fields stay
+          unclassified.
         </p>
       </header>
 
@@ -48,9 +50,34 @@
       <p id="index-error" class="note" hidden>The stored findings index could not be loaded.</p>
       <p id="index-empty" class="note" hidden>No stored findings are available.</p>
 
+      <section class="panel index-panel" aria-labelledby="packages-title">
+        <h2 id="packages-title">By package</h2>
+        <p class="note" id="packages-note">Package counts: pending.</p>
+        <p class="note">
+          A package name opens its repository on GitHub in a new tab. A local fixture is a file kept in this
+          project, with no public original.
+        </p>
+        <div class="table-wrap">
+          <table class="matrix" id="packages-table" hidden>
+            <caption>Stored findings in each package, by sink kind.</caption>
+            <thead>
+              <tr id="packages-head"></tr>
+            </thead>
+            <tbody id="packages-rows"></tbody>
+            <tfoot>
+              <tr id="packages-total"></tr>
+            </tfoot>
+          </table>
+        </div>
+      </section>
+
       <section class="panel index-panel" aria-labelledby="index-title">
         <h2 id="index-title">Findings</h2>
         <p class="note" id="index-total">Finding total: pending.</p>
+        <p class="note">
+          Select a row to read the source around it. A line number that is a link opens that line on GitHub
+          in a new tab.
+        </p>
         <div class="table-wrap">
           <table>
             <caption>Citations from the stored findings index.</caption>
@@ -76,6 +103,10 @@
             <dd id="i-line"></dd>
             <dt>Pattern</dt>
             <dd id="i-pattern"></dd>
+            <dt>Package</dt>
+            <dd id="i-package"></dd>
+            <dt>Upstream</dt>
+            <dd id="i-upstream"></dd>
           </dl>
           <pre id="i-context"></pre>
         </div>

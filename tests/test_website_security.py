@@ -186,10 +186,15 @@ _HTML_SINKS = [
 ]
 
 
-@pytest.mark.parametrize("name", AUDITOR_SCRIPTS)
+@pytest.mark.parametrize("name", [*AUDITOR_SCRIPTS, "index.js"])
 @pytest.mark.parametrize("sink", _HTML_SINKS)
-def test_auditor_scripts_never_write_html_or_evaluate_text(name: str, sink: str) -> None:
+def test_page_scripts_never_write_html_or_evaluate_text(name: str, sink: str) -> None:
     assert sink not in (WEBSITE / name).read_text(encoding="utf-8")
+
+
+def test_every_page_script_is_checked_for_html_sinks() -> None:
+    scripts = {path.name for path in WEBSITE.iterdir() if path.suffix in {".js", ".mjs"}}
+    assert scripts == {*AUDITOR_SCRIPTS, "index.js"}
 
 
 @pytest.mark.parametrize("name", AUDITOR_SCRIPTS)
@@ -323,3 +328,73 @@ def test_readme_says_how_to_preview_the_auditor_page() -> None:
     assert "python -m pipeline.web_scanner" in readme
     assert "python src/pipeline/web_runtime.py" in readme
     assert "never uploaded" in readme
+
+
+# --- The Findings page -------------------------------------------------------------------------
+
+
+def _named_function(text: str, name: str) -> str:
+    """The text of the top-level function ``name``, up to its closing line."""
+    start = text.index(f"function {name}(")
+    return text[start : text.index("\n}\n", start)]
+
+
+def test_findings_page_has_the_package_table_and_the_upstream_fields() -> None:
+    page = (WEBSITE / "findings.html").read_text(encoding="utf-8")
+    for element_id in [
+        "packages-note",
+        "packages-table",
+        "packages-head",
+        "packages-rows",
+        "packages-total",
+        "i-package",
+        "i-upstream",
+    ]:
+        assert page.count(f'id="{element_id}"') == 1, element_id
+    # The table is shown only once the script has filled it in.
+    assert '<table class="matrix" id="packages-table" hidden>' in page
+    assert "<a " not in page[page.index("<main") : page.index("</main>")]
+
+
+def test_findings_script_names_no_host_but_github() -> None:
+    text = (WEBSITE / "index.js").read_text(encoding="utf-8")
+    hosts = re.findall(r"https?:(?:\\/\\/|//)([A-Za-z0-9.\\-]+)", text)
+    assert hosts
+    assert {host.replace("\\", "") for host in hosts} == {"github.com"}
+    assert "http:" not in text
+
+
+def test_findings_script_sets_a_link_only_through_the_checked_builder() -> None:
+    text = (WEBSITE / "index.js").read_text(encoding="utf-8")
+    builder = _named_function(text, "externalLink")
+    check = builder.index('if (typeof url !== "string" || !pattern.test(url)) return null;')
+    assert check < builder.index("link.href = url;")
+    assert 'link.target = "_blank";' in builder
+    assert 'link.rel = "noopener noreferrer";' in builder
+    assert "link.textContent = text;" in builder
+    # No other place gives an element an address.
+    assert text.count(".href") == 1
+    assert 'setAttribute("href"' not in text
+    assert "location" not in text
+    assert "window.open" not in text
+    # Each caller names one of the two patterns.
+    calls = re.findall(r"externalLink\(\s*([^,]+),\s*([A-Z_]+),", text)
+    assert sorted(pattern for _address, pattern in calls) == [
+        "LINE_URL_PATTERN",
+        "REPOSITORY_PATTERN",
+    ]
+
+
+def test_findings_script_leaves_a_key_on_a_link_to_the_link() -> None:
+    """A row opens its detail on Enter. A link inside the row must still open on Enter."""
+    text = (WEBSITE / "index.js").read_text(encoding="utf-8")
+    row = _named_function(text, "findingRow")
+    guard = row.index("if (event.target !== tr) return;")
+    assert row.index('tr.addEventListener("keydown"') < guard < row.index("event.preventDefault()")
+
+
+def test_findings_script_reads_counts_as_numbers() -> None:
+    text = (WEBSITE / "index.js").read_text(encoding="utf-8")
+    cell = _named_function(text, "countCell")
+    assert "Number.isInteger(count) && count > 0 ? count : 0" in cell
+    assert "Object.hasOwn(counts, kind.kind)" in _named_function(text, "packageRow")

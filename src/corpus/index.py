@@ -5,7 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Literal
 
-from pydantic import Field, ValidationError
+from pydantic import Field, ValidationError, field_validator, model_validator
 
 from corpus.manifest import (
     CorpusEntry,
@@ -14,6 +14,7 @@ from corpus.manifest import (
     load_corpus_manifest,
     resolve_entry_path,
 )
+from corpus.upstream import PackageSummary, UpstreamSource, split_upstream_line_url
 from llm.classifier import map_matched_pattern_to_primitive
 from pipeline.discovery import discover_solidity_files
 from scanner.sink_scanner import scan_solidity_file
@@ -42,10 +43,22 @@ class IndexedFinding(StrictAuditModel):
     usage_category: UsageCategory = UsageCategory.OTHER
     migration_difficulty: MigrationDifficulty = MigrationDifficulty.UNKNOWN
     unclassified: bool = True
+    upstream_url: str | None = None
+
+    @field_validator("upstream_url")
+    @classmethod
+    def _upstream_url_is_a_line_address(cls, value: str | None) -> str | None:
+        if value is not None:
+            split_upstream_line_url(value)
+        return value
 
 
 class CorpusEntryResult(StrictAuditModel):
-    """Stored scan outcome for one corpus entry."""
+    """Stored scan outcome for one corpus entry.
+
+    ``upstream`` is set for a source copied from a public file. Its findings then each
+    carry the address of their own line in that file, and no other address.
+    """
 
     corpus_id: str = Field(..., min_length=1)
     source_identity: str = Field(..., min_length=1)
@@ -55,6 +68,19 @@ class CorpusEntryResult(StrictAuditModel):
     error: str = ""
     file_count: int = Field(default=0, ge=0)
     scanned_revision: str = ""
+    upstream: UpstreamSource | None = None
+
+    @model_validator(mode="after")
+    def _finding_addresses_match_the_upstream_file(self) -> CorpusEntryResult:
+        for finding in self.findings:
+            expected = (
+                None if self.upstream is None else self.upstream.line_url(finding.line_number)
+            )
+            if finding.upstream_url != expected:
+                raise ValueError(
+                    f"finding {finding.finding_id} does not link to its line in the upstream file"
+                )
+        return self
 
 
 class IndexSummary(StrictAuditModel):
@@ -69,10 +95,25 @@ class IndexSummary(StrictAuditModel):
 
 
 class FindingsIndex(StrictAuditModel):
-    """Stored findings for a corpus scan."""
+    """Stored findings for a corpus scan.
+
+    ``packages`` is the per-package summary of the same entries. It is absent from an
+    index that was written without one.
+    """
 
     entries: list[CorpusEntryResult] = Field(default_factory=list)
     summary: IndexSummary = Field(default_factory=IndexSummary)
+    packages: PackageSummary | None = None
+
+    @model_validator(mode="after")
+    def _packages_count_the_entries(self) -> FindingsIndex:
+        if self.packages is None:
+            return self
+        if self.packages.source_count != len(self.entries):
+            raise ValueError("packages must count every entry once")
+        if self.packages.finding_count != sum(len(entry.findings) for entry in self.entries):
+            raise ValueError("packages must count every finding once")
+        return self
 
 
 def stable_finding_id(

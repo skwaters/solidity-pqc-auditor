@@ -22,18 +22,204 @@ function flattenFindings(index) {
   return rows;
 }
 
+// An address from the index becomes a link only when it has one of these two forms:
+// a GitHub repository, or one line of a file at a full commit id. A name that is "." or
+// "..", or a repository name that ends in ".git", is refused. The index is built with the
+// same rule (src/corpus/upstream.py).
+const REPOSITORY_PATTERN =
+  /^https:\/\/github\.com\/[A-Za-z0-9][A-Za-z0-9-]{0,38}\/(?!\.{1,2}$)(?!.*\.git$)[A-Za-z0-9._-]{1,100}$/;
+const LINE_URL_PATTERN =
+  /^https:\/\/github\.com\/[A-Za-z0-9][A-Za-z0-9-]{0,38}\/(?!\.{1,2}\/)(?![^\/]*\.git\/)[A-Za-z0-9._-]{1,100}\/blob\/[0-9a-f]{40}(?:\/(?!\.{1,2}[\/#])[A-Za-z0-9._@+-]+)+#L[1-9][0-9]*$/;
+const SHORT_COMMIT_CHARS = 12;
+
+function externalLink(url, pattern, text, label) {
+  if (typeof url !== "string" || !pattern.test(url)) return null;
+  const link = document.createElement("a");
+  link.href = url;
+  link.target = "_blank";
+  link.rel = "noopener noreferrer";
+  link.textContent = text;
+  if (label) link.setAttribute("aria-label", label);
+  return link;
+}
+
+function tableCell(tag, content, className) {
+  const cell = document.createElement(tag);
+  if (className) cell.className = className;
+  if (content instanceof Node) cell.append(content);
+  else cell.textContent = String(content);
+  return cell;
+}
+
+function headerCell(text, className, scope) {
+  const cell = tableCell("th", text, className);
+  cell.scope = scope || "col";
+  return cell;
+}
+
+// Each word stays whole, so a narrow column breaks between words and not inside one.
+function wholeWords(text) {
+  const fragment = document.createDocumentFragment();
+  String(text)
+    .split(" ")
+    .forEach((word, position) => {
+      const span = document.createElement("span");
+      span.className = "word";
+      span.textContent = word;
+      if (position > 0) fragment.append(" ");
+      fragment.append(span);
+    });
+  return fragment;
+}
+
+// "owner/name" may break after the slash.
+function packageName(name) {
+  const fragment = document.createDocumentFragment();
+  const slash = name.indexOf("/");
+  if (slash === -1) {
+    fragment.append(name);
+    return fragment;
+  }
+  fragment.append(name.slice(0, slash + 1), document.createElement("wbr"), name.slice(slash + 1));
+  return fragment;
+}
+
+function countCell(count) {
+  const value = Number.isInteger(count) && count > 0 ? count : 0;
+  return tableCell("td", value, value === 0 ? "num zero" : "num");
+}
+
+function packageRow(row, kinds) {
+  const tr = document.createElement("tr");
+  const counts = row.findings_by_kind || {};
+  const name = String(row.package);
+  const link = externalLink(row.repository, REPOSITORY_PATTERN, "", name + " on GitHub");
+  if (link) link.append(packageName(name));
+  const first = tableCell("th", link || name);
+  first.scope = "row";
+  tr.append(first, countCell(row.source_count), countCell(row.finding_count));
+  for (const kind of kinds) {
+    tr.append(countCell(Object.hasOwn(counts, kind.kind) ? counts[kind.kind] : 0));
+  }
+  return tr;
+}
+
+function renderPackages(index) {
+  const table = document.querySelector("#packages-table");
+  const note = document.querySelector("#packages-note");
+  const head = document.querySelector("#packages-head");
+  const body = document.querySelector("#packages-rows");
+  const foot = document.querySelector("#packages-total");
+  if (!table || !note || !head || !body || !foot) return;
+
+  const summary = index.packages;
+  const rows = summary && Array.isArray(summary.packages) ? summary.packages : [];
+  if (rows.length === 0) {
+    note.textContent = "No package counts are stored.";
+    return;
+  }
+  const kinds = Array.isArray(summary.kinds) ? summary.kinds : [];
+  const sum = (field) => rows.reduce((total, row) => total + (Number(row[field]) || 0), 0);
+
+  head.replaceChildren(
+    headerCell("Package"),
+    headerCell("Sources", "num"),
+    headerCell("Findings", "num"),
+    ...kinds.map((kind) => headerCell(wholeWords(kind.title), "num"))
+  );
+  body.replaceChildren(...rows.map((row) => packageRow(row, kinds)));
+  foot.replaceChildren(
+    headerCell("All packages", "", "row"),
+    countCell(sum("source_count")),
+    countCell(sum("finding_count")),
+    ...kinds.map((kind) => countCell(kind.finding_count))
+  );
+  note.textContent =
+    String(sum("finding_count")) +
+    " findings in " +
+    String(sum("source_count")) +
+    " tracked sources. " +
+    String(sum("sources_without_named_sinks")) +
+    " sources have no named sink.";
+  note.dataset.findingCount = String(sum("finding_count"));
+  note.dataset.sourceCount = String(sum("source_count"));
+  table.hidden = false;
+}
+
+function describePackage(entry) {
+  const upstream = entry.upstream;
+  if (!upstream) return "Local fixture, with no public original.";
+  return (
+    String(upstream.repository).replace("https://github.com/", "") +
+    ", tag " +
+    String(upstream.tag) +
+    ", commit " +
+    String(upstream.commit).slice(0, SHORT_COMMIT_CHARS)
+  );
+}
+
+function lineLink(entry, finding, text) {
+  return externalLink(
+    finding.upstream_url,
+    LINE_URL_PATTERN,
+    text,
+    "Line " + String(finding.line_number) + " of " + String(finding.file_path) + " on GitHub"
+  );
+}
+
+function showFinding(entry, finding) {
+  const detail = document.querySelector("#index-detail");
+  if (!detail) return;
+  detail.hidden = false;
+  setText("#i-corpus", finding.corpus_id);
+  setText("#i-file", finding.file_path);
+  setText("#i-line", String(finding.line_number));
+  setText("#i-pattern", finding.matched_pattern);
+  setText("#i-package", describePackage(entry));
+  setText("#i-context", finding.context_window);
+  const upstream = document.querySelector("#i-upstream");
+  if (upstream) {
+    const path = entry.upstream ? String(entry.upstream.path) : "";
+    const link = lineLink(entry, finding, path + ", line " + String(finding.line_number));
+    upstream.replaceChildren(link || "No upstream line.");
+  }
+}
+
+function findingRow(entry, finding) {
+  const tr = document.createElement("tr");
+  tr.tabIndex = 0;
+  const line = String(finding.line_number);
+  tr.append(
+    tableCell("td", entry.corpus_id),
+    tableCell("td", finding.file_path),
+    tableCell("td", lineLink(entry, finding, line) || line, "num"),
+    tableCell("td", finding.primitive_type),
+    tableCell("td", finding.unclassified ? "Unclassified" : "Classified")
+  );
+  tr.addEventListener("click", () => showFinding(entry, finding));
+  tr.addEventListener("keydown", (event) => {
+    // A key pressed on the link inside the row belongs to the link.
+    if (event.target !== tr) return;
+    if (event.key === "Enter" || event.key === " ") {
+      event.preventDefault();
+      showFinding(entry, finding);
+    }
+  });
+  return tr;
+}
+
 function renderFindingsPage(index) {
   const status = document.querySelector("#index-status");
   const empty = document.querySelector("#index-empty");
   const total = document.querySelector("#index-total");
   const rowsEl = document.querySelector("#index-rows");
-  const detail = document.querySelector("#index-detail");
   if (!status || !rowsEl || !total) return;
 
   const rows = flattenFindings(index);
   const storedTotal = index.summary ? index.summary.finding_count : rows.length;
   total.textContent = "Finding total: " + String(storedTotal) + ".";
   total.dataset.findingCount = String(storedTotal);
+  renderPackages(index);
 
   if (rows.length === 0) {
     status.textContent = "No named sinks in the stored index.";
@@ -43,40 +229,7 @@ function renderFindingsPage(index) {
 
   if (empty) empty.hidden = true;
   status.textContent = String(rows.length) + " stored findings.";
-  rowsEl.replaceChildren();
-  rows.forEach(({ entry, finding }) => {
-    const tr = document.createElement("tr");
-    tr.tabIndex = 0;
-    tr.innerHTML =
-      "<td>" +
-      entry.corpus_id +
-      "</td><td>" +
-      finding.file_path +
-      "</td><td class=\"num\">" +
-      String(finding.line_number) +
-      "</td><td>" +
-      finding.primitive_type +
-      "</td><td>" +
-      (finding.unclassified ? "Unclassified" : "Classified") +
-      "</td>";
-    const show = () => {
-      if (!detail) return;
-      detail.hidden = false;
-      document.querySelector("#i-corpus").textContent = finding.corpus_id;
-      document.querySelector("#i-file").textContent = finding.file_path;
-      document.querySelector("#i-line").textContent = String(finding.line_number);
-      document.querySelector("#i-pattern").textContent = finding.matched_pattern;
-      document.querySelector("#i-context").textContent = finding.context_window;
-    };
-    tr.addEventListener("click", show);
-    tr.addEventListener("keydown", (event) => {
-      if (event.key === "Enter" || event.key === " ") {
-        event.preventDefault();
-        show();
-      }
-    });
-    rowsEl.append(tr);
-  });
+  rowsEl.replaceChildren(...rows.map(({ entry, finding }) => findingRow(entry, finding)));
 }
 
 function renderShare(index) {
