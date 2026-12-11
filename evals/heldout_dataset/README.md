@@ -57,26 +57,30 @@ A scanner finding is a true positive when its file, line and kind match a label.
 
 ## Known misses
 
-The scanner does not report 26 of the 99 labelled sinks.
+The scanner does not report 16 of the 106 labelled sinks.
 
 | Cause | Kind | Missed | Where |
 | :--- | :--- | :--- | :--- |
-| ERC-1271 call written in assembly: the code stores the `isValidSignature` selector in memory and makes a raw `staticcall` to the signer | `ERC1271` | 11 | Solady `SignatureCheckerLib` (10), Seaport `SignatureVerification` (1) |
+| Call whose precompile address or ERC-1271 selector is a constant that another file defines | `MODEXP_PRECOMPILE`, `BLS12_PRECOMPILE`, `ECRECOVER`, `ERC1271` | 8 | Randamu `BLS2` (3 modexp, 3 BLS12-381), Seaport `SignatureVerification` (1 ecrecover, 1 ERC-1271 in assembly) |
 | Call to an ERC-6492 verifier contract | `ERC1271` | 4 | Solady `SignatureCheckerLib` (2, in assembly), Coinbase `SpendPermissionManager` (2) |
-| Precompile call whose address is a constant that another file defines | `MODEXP_PRECOMPILE`, `BLS12_PRECOMPILE`, `ECRECOVER` | 7 | Randamu `BLS2` (3 modexp, 3 BLS12-381), Seaport `SignatureVerification` (1 ecrecover) |
 | Call to a verification function the scanner has no rule for | `SIGNATURE_CHECKER`, `P256` | 3 | Permit2 `SignatureVerification.verify` attached with `using` in Uniswap v4 `ERC721Permit_v4` (2), ENS `P256Precompile.verify` (1) |
 | Low-level call to a P-256 verifier contract at a fixed address | `P256` | 1 | Daimo `P256` |
 
-The scanner recognises ERC-1271 calls written in Solidity, as a member call or through `abi.encodeCall` or `abi.encodeWithSelector`. It does not follow selectors through memory in assembly. It reads one file at a time, so it cannot resolve a constant that another file defines.
+The scanner reads one file at a time, so it cannot resolve a constant that another file defines.
+
+ERC-1271 calls are reported when they are written in Solidity, as a member call or through `abi.encodeCall` or `abi.encodeWithSelector`. They are also reported when they are written in assembly and the `isValidSignature` selector is stored with `mstore` at the place where the call's input starts. That rule is in `src/scanner/assembly_selector_calls.py`.
+
+Calls to an ERC-6492 verifier are not reported. The standard fixes no verifier address and no function name, so a rule would have to name one deployment or one project's function.
 
 No rule has been added for a specific line or file here, because a rule shaped to one benchmark file would make the benchmark meaningless.
 
 ## Limits
 
-- The set is small: 40 files from 30 repositories. Treat the numbers as a measurement on these files, not as an estimate for all Solidity code.
+- The set is small: 41 files from 31 repositories. Treat the numbers as a measurement on these files, not as an estimate for all Solidity code.
 - The files are not a random sample. They were picked by hand from well-known projects, so common libraries are over-represented.
-- The largest file, Solady `SignatureCheckerLib`, holds 18 of the 99 labels.
+- The largest file, Solady `SignatureCheckerLib`, holds 18 of the 106 labels.
 - The 27 files added in the second round were chosen and labelled before the scanner was run on them. No file was dropped after its result was known.
+- The assembly ERC-1271 rule was written with Solady `SignatureCheckerLib` already in the set, so its 10 calls there are not an independent test of that rule. 1inch `ECDSA` was added and labelled before the rule was written, as an independent check. The rule reports all 4 of its assembly ERC-1271 calls.
 - The labels and the scanner rules have the same author. The labels follow the written rules above, but they have not been reviewed independently.
 - Scanner rules must not be written for a specific file in this directory. Changes should target a general pattern, with their own unit tests.
 

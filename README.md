@@ -120,22 +120,22 @@ The golden recall figure is scored per file: a fixture counts as detected when t
 
 ### Held-out benchmark
 
-`evals/heldout_dataset/` measures the scanner on upstream sources its rules were not written against. They come from 30 repositories, including Solady, Permit2, Seaport, Uniswap v4, Compound, Wormhole, Chainlink, Semaphore, SP1, and OpenZeppelin consumers. Every sink is labelled by hand and scored per sink: a finding counts only when its line and kind match a label. The labelling rules and limits are in `evals/heldout_dataset/README.md`.
+`evals/heldout_dataset/` measures the scanner on upstream sources its rules were not written against. They come from 31 repositories, including Solady, Permit2, Seaport, Uniswap v4, 1inch, Compound, Wormhole, Chainlink, Semaphore, SP1, and OpenZeppelin consumers. Every sink is labelled by hand and scored per sink: a finding counts only when its line and kind match a label. The labelling rules and limits are in `evals/heldout_dataset/README.md`.
 
 <!-- heldout-benchmark:start -->
 | Held-out metric | Result | Count |
 | :--- | :--- | :--- |
-| Sink recall | 74% | 73 of 99 labelled sinks reported |
-| Sink precision | 100% | 73 of 73 findings match a label |
-| Sources | 40 | 6 are controls with no sinks |
+| Sink recall | 85% | 90 of 106 labelled sinks reported |
+| Sink precision | 100% | 90 of 90 findings match a label |
+| Sources | 41 | 6 are controls with no sinks |
 
 | Sink kind | Labelled | Reported |
 | :--- | :--- | :--- |
 | `BLS12_PRECOMPILE` | 12 | 9 |
 | `BN254_PRECOMPILE` | 17 | 17 |
 | `ECDSA` | 8 | 8 |
-| `ECRECOVER` | 22 | 21 |
-| `ERC1271` | 17 | 2 |
+| `ECRECOVER` | 25 | 24 |
+| `ERC1271` | 21 | 16 |
 | `ERC2612_PERMIT` | 1 | 1 |
 | `MODEXP_PRECOMPILE` | 6 | 3 |
 | `P256` | 5 | 3 |
@@ -143,7 +143,7 @@ The golden recall figure is scored per file: a fixture counts as detected when t
 | `SIGNATURE_CHECKER` | 10 | 8 |
 <!-- heldout-benchmark:end -->
 
-The missed sinks are listed by kind and cause in `evals/heldout_dataset/README.md`. The largest group is ERC-1271 calls written in assembly, where the selector is stored in memory before a raw `staticcall`.
+The missed sinks are listed by kind and cause in `evals/heldout_dataset/README.md`. The largest group is calls whose precompile address or selector is a constant that another file defines, because the scanner reads one file at a time.
 
 ```bash
 python evals/run_heldout_eval.py
