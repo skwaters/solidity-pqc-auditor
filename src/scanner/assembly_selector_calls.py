@@ -7,14 +7,21 @@ memory location. The rule follows exactly that link, for the selectors listed in
 permits, and Permit2):
 
 1. Inside one assembly block, find each ``mstore(pointer, value)`` whose value is
-   one of those selectors.
+   one of those selectors followed only by zero bytes.
 2. Report a later ``call`` or ``staticcall`` in the same block when its input
-   pointer is where the selector's four bytes were stored, and no other
-   ``mstore`` to that pointer comes in between.
+   starts where the selector's four bytes were stored, and no other ``mstore``
+   in between writes over those bytes.
 
-The selector's four bytes sit at ``pointer`` when the stored word is left-aligned
-(``shl(224, 0x1626ba7e)``, a ``bytes4`` variable, or the 32-byte literal). They sit
-at ``pointer + 28`` when it is right-aligned (the bare literal ``0x1626ba7e``).
+Where the four bytes sit depends on the stored 32-byte word. They are at
+``pointer`` when the word is left-aligned (``shl(224, 0x1626ba7e)``, a ``bytes4``
+variable, or the 32-byte literal), and at ``pointer + 28`` when it is right-aligned
+(the bare literal ``0x1626ba7e``). They can also be in between: after
+``mstore(m, 0xd505accf000000000000000000000000)`` the selector is followed by 12
+zero bytes, so it starts at ``m + 16``.
+
+A memory position is a base plus a constant number of bytes. ``m``,
+``add(m, 0x10)`` and ``add(0x10, m)`` share the base ``m``, and literal pointers
+such as ``0x1c`` share one base. Positions with different bases are never compared.
 
 The value may be a literal, a Yul ``let`` variable, or a Solidity variable or
 constant declared in the same file, including one set to
@@ -27,7 +34,7 @@ A selector compared with a return value, returned from an implementation, or
 declared and never stored before a call is not reported.
 
 The match is textual, in source order. It does not follow control flow, pointer
-arithmetic other than ``add(pointer, 28)``, or selectors built with ``or``.
+arithmetic other than ``add`` with a literal, or selectors built with ``or``.
 
 Functions here expect prepared source (comments stripped, strings masked), so
 offsets and line numbers match the original file. Standard library only.
@@ -37,7 +44,6 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass
-from enum import Enum
 
 from scanner.assembly import assembly_blocks, yul_calls
 from scanner.brackets import matching_close, split_arguments
@@ -49,8 +55,12 @@ ERC1271_SELECTOR = 0x1626BA7E
 
 _SELECTOR_BYTES = 4
 _WORD_BYTES = 32
-_LEFT_SHIFT_BITS = (_WORD_BYTES - _SELECTOR_BYTES) * 8
-_RIGHT_ALIGNED_OFFSET = _WORD_BYTES - _SELECTOR_BYTES
+
+LEFT_ALIGNED_OFFSET = 0
+"""Offset of a selector that starts the stored word."""
+
+RIGHT_ALIGNED_OFFSET = _WORD_BYTES - _SELECTOR_BYTES
+"""Offset of a selector that ends the stored word."""
 
 # Index of the input pointer among each builtin's arguments, and its argument count.
 _INPUT_POINTER_INDEX = {"staticcall": (2, 6), "call": (3, 7)}
@@ -69,19 +79,17 @@ _SELECTOR_MEMBER = re.compile(r"(?:[\w$]+\s*\.\s*)+isValidSignature\s*\.\s*selec
 _CAST = re.compile(r"(?P<type>bytes\d+|uint\d*)\s*\(")
 
 
-class Alignment(Enum):
-    """Where the selector's four bytes sit inside a stored 32-byte word."""
-
-    LEFT = "left"
-    RIGHT = "right"
-
-
 @dataclass(frozen=True)
 class SelectorWord:
-    """A 32-byte word that holds a tracked selector."""
+    """A 32-byte word that holds a tracked selector followed only by zero bytes.
+
+    Attributes:
+        selector: The four-byte selector as an integer.
+        offset: Index of the selector's first byte in the word, from 0 to 28.
+    """
 
     selector: int
-    alignment: Alignment
+    offset: int
 
 
 @dataclass(frozen=True)
@@ -94,11 +102,23 @@ class _Binding:
 
 
 @dataclass(frozen=True)
+class _Location:
+    """A memory position: ``delta`` bytes past ``base``.
+
+    ``base`` is an expression with whitespace removed, or ``""`` when the position
+    is a literal address.
+    """
+
+    base: str
+    delta: int
+
+
+@dataclass(frozen=True)
 class _Store:
-    """One ``mstore(pointer, value)``, with the pointer in normal form."""
+    """One ``mstore(pointer, value)`` at source offset ``offset``."""
 
     offset: int
-    pointer: str
+    location: _Location
     value: str
 
 
@@ -135,35 +155,41 @@ def find_assembly_selector_calls(
 def selector_word(expression: str) -> SelectorWord | None:
     """Say which tracked selector a literal expression holds, and how, if it does.
 
-    Accepts a bare selector, the 32-byte word that starts with one, and
-    ``shl(224, selector)``. Names are not resolved here.
+    Accepts a literal that is a tracked selector followed by any number of zero
+    bytes, and ``shl(bits, literal)`` for a whole number of bytes that keeps the
+    selector inside the word. Names are not resolved here.
     """
     text = _strip_parentheses(_compact(expression))
     value = _literal_value(text)
     if value is not None:
-        if value in PATTERN_BY_SELECTOR:
-            return SelectorWord(value, Alignment.RIGHT)
-        return _left_aligned(value, _WORD_BYTES)
+        return _word_from_value(value)
     arguments = _call_arguments(text, "shl")
     if arguments is not None and len(arguments) == 2:
+        bits = _literal_value(arguments[0])
         shifted = selector_word(arguments[1])
-        if (
-            shifted is not None
-            and shifted.alignment is Alignment.RIGHT
-            and _literal_value(arguments[0]) == _LEFT_SHIFT_BITS
-        ):
-            return SelectorWord(shifted.selector, Alignment.LEFT)
+        if shifted is not None and bits is not None and bits % 8 == 0:
+            offset = shifted.offset - bits // 8
+            if offset >= LEFT_ALIGNED_OFFSET:
+                return SelectorWord(shifted.selector, offset)
     return None
 
 
-def _left_aligned(value: int, width_bytes: int) -> SelectorWord | None:
-    """Read ``value`` as ``width_bytes`` bytes that start with a tracked selector."""
-    if width_bytes < _SELECTOR_BYTES:
+def _word_from_value(value: int) -> SelectorWord | None:
+    """Read a 32-byte word as a tracked selector followed only by zero bytes.
+
+    ``None`` when the word is anything else, or when it could be read as two
+    different tracked selectors.
+    """
+    if value >= 1 << (_WORD_BYTES * 8):
         return None
-    selector, rest = divmod(value, 1 << ((width_bytes - _SELECTOR_BYTES) * 8))
-    if rest == 0 and selector in PATTERN_BY_SELECTOR:
-        return SelectorWord(selector, Alignment.LEFT)
-    return None
+    words: list[SelectorWord] = []
+    for trailing_zero_bytes in range(RIGHT_ALIGNED_OFFSET + 1):
+        selector, rest = divmod(value, 1 << (trailing_zero_bytes * 8))
+        if rest:
+            break
+        if selector in PATTERN_BY_SELECTOR:
+            words.append(SelectorWord(selector, RIGHT_ALIGNED_OFFSET - trailing_zero_bytes))
+    return words[0] if len(words) == 1 else None
 
 
 def _input_pointer(keyword: str, arguments: tuple[str, ...]) -> str | None:
@@ -182,30 +208,29 @@ def _selector_at_input(
     bindings: list[_Binding],
     imported: list[_Binding],
 ) -> int | None:
-    """The tracked selector whose four bytes were last stored where the input starts."""
-    candidates = (
-        (_normalise_pointer(pointer), Alignment.LEFT),
-        (_base_of_right_aligned(pointer), Alignment.RIGHT),
-    )
-    for target, alignment in candidates:
-        if target is None:
-            continue
-        store = _last_store(stores, target, call_offset)
-        if store is None:
-            continue
-        word = _word_at(store.value, store.offset, bindings, imported)
-        if word is not None and word.alignment is alignment:
-            return word.selector
-    return None
+    """The tracked selector whose four bytes were last stored where the input starts.
 
-
-def _last_store(stores: list[_Store], pointer: str, before: int) -> _Store | None:
-    """The latest store to ``pointer`` that comes before offset ``before``."""
-    latest: _Store | None = None
+    The last store before the call that writes any of the four bytes at the input
+    start decides: it must hold a tracked selector at exactly that position.
+    """
+    target = _location(pointer)
+    if target is None:
+        return None
+    latest: tuple[_Store, int] | None = None
     for store in stores:
-        if store.offset < before and store.pointer == pointer:
-            latest = store
-    return latest
+        if store.offset >= call_offset or store.location.base != target.base:
+            continue
+        # The store writes 32 bytes from its own position.
+        distance = target.delta - store.location.delta
+        if -_SELECTOR_BYTES < distance < _WORD_BYTES:
+            latest = (store, distance)
+    if latest is None:
+        return None
+    store, distance = latest
+    word = _word_at(store.value, store.offset, bindings, imported)
+    if word is not None and word.offset == distance:
+        return word.selector
+    return None
 
 
 def _word_at(
@@ -243,9 +268,9 @@ def _stores(source: str, start: int, end: int) -> list[_Store]:
         arguments = split_arguments(source, match.end() - 1)
         if arguments is None or len(arguments) != 2:
             continue
-        pointer = _normalise_pointer(arguments[0])
-        if pointer is not None:
-            stores.append(_Store(offset=match.start(), pointer=pointer, value=arguments[1]))
+        location = _location(arguments[0])
+        if location is not None:
+            stores.append(_Store(offset=match.start(), location=location, value=arguments[1]))
     return stores
 
 
@@ -275,8 +300,8 @@ def _bindings(source: str) -> list[_Binding]:
 def _declared_word(type_name: str, value: str) -> SelectorWord | None:
     """How a Solidity variable of ``type_name`` set to ``value`` holds a selector.
 
-    Inside assembly a ``bytesN`` value is left-aligned and a ``uintN`` value is
-    right-aligned, whatever the literal looks like.
+    Inside assembly a ``bytesN`` value is left-aligned in the word and a ``uintN``
+    value is right-aligned, whatever the literal looks like.
     """
     text = _strip_parentheses(_compact(value))
     cast = _CAST.match(text)
@@ -284,12 +309,15 @@ def _declared_word(type_name: str, value: str) -> SelectorWord | None:
         return _declared_word(cast.group("type"), text[cast.end() : -1])
     is_bytes = type_name.startswith("bytes")
     if _SELECTOR_MEMBER.fullmatch(text):
-        return SelectorWord(ERC1271_SELECTOR, Alignment.LEFT) if is_bytes else None
+        return SelectorWord(ERC1271_SELECTOR, LEFT_ALIGNED_OFFSET) if is_bytes else None
     literal = _literal_value(text)
     if literal is None:
         return None
     if is_bytes:
-        return _left_aligned(literal, int(type_name[len("bytes") :]))
+        width = int(type_name[len("bytes") :])
+        if not 1 <= width <= _WORD_BYTES or literal >= 1 << (width * 8):
+            return None
+        return _word_from_value(literal << ((_WORD_BYTES - width) * 8))
     return selector_word(text)
 
 
@@ -307,31 +335,26 @@ def _yul_expression(source: str, offset: int) -> str:
     return source[token.start(1) : end]
 
 
-def _normalise_pointer(expression: str) -> str | None:
-    """Put a pointer in a form that compares equal however it is spaced or written."""
+def _location(expression: str) -> _Location | None:
+    """Split a pointer expression into a base and a constant number of bytes.
+
+    A literal has the empty base. ``add`` with one literal argument moves the other
+    argument's position by that amount. Any other expression is its own base.
+    """
     text = _strip_parentheses(_compact(expression))
     if not text:
         return None
     value = _literal_value(text)
-    return text if value is None else str(value)
-
-
-def _base_of_right_aligned(expression: str) -> str | None:
-    """The pointer ``p`` when ``expression`` is ``p + 28``, in normal form."""
-    text = _strip_parentheses(_compact(expression))
-    value = _literal_value(text)
     if value is not None:
-        base = value - _RIGHT_ALIGNED_OFFSET
-        return str(base) if base >= 0 else None
+        return _Location("", value)
     arguments = _call_arguments(text, "add")
-    if arguments is None or len(arguments) != 2:
-        return None
-    first, second = arguments
-    if _literal_value(second) == _RIGHT_ALIGNED_OFFSET:
-        return _normalise_pointer(first)
-    if _literal_value(first) == _RIGHT_ALIGNED_OFFSET:
-        return _normalise_pointer(second)
-    return None
+    if arguments is not None and len(arguments) == 2:
+        for base, amount in (arguments, reversed(arguments)):
+            delta = _literal_value(amount)
+            if delta is not None:
+                inner = _location(base)
+                return None if inner is None else _Location(inner.base, inner.delta + delta)
+    return _Location(text, 0)
 
 
 def _call_arguments(text: str, function: str) -> list[str] | None:

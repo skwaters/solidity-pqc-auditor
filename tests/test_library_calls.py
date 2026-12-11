@@ -318,3 +318,127 @@ def test_every_library_pattern_has_a_primitive_and_a_model_route() -> None:
 def test_library_names_without_the_trailing_dot_are_not_patterns(pattern: str) -> None:
     with pytest.raises(ValueError, match="unsupported matched_pattern"):
         map_matched_pattern_to_primitive(pattern)
+
+
+# --- OpenZeppelin Upgradeable library names (issue #93) -----------------------------
+
+
+@pytest.mark.parametrize(
+    ("call", "expected"),
+    [
+        ("address a = ECDSAUpgradeable.recover(hash, sig);", "ECDSA."),
+        ("(address a, ) = ECDSAUpgradeable.tryRecover(hash, sig);", "ECDSA."),
+        ("address a = ECDSAUpgradeable . recover (hash, sig);", "ECDSA."),
+        (
+            "bool ok = SignatureCheckerUpgradeable.isValidSignatureNow(signer, hash, sig);",
+            "SignatureChecker.",
+        ),
+        (
+            "bool ok = SignatureCheckerUpgradeable.isValidERC1271SignatureNow(signer, hash, sig);",
+            "SignatureChecker.",
+        ),
+    ],
+)
+def test_qualified_upgradeable_call_is_reported(tmp_path: Path, call: str, expected: str) -> None:
+    assert _scan(tmp_path, _contract(call)) == [(4, expected)]
+
+
+@pytest.mark.parametrize(
+    ("directive", "call", "expected"),
+    [
+        ("using ECDSAUpgradeable for bytes32;", "address a = hash.recover(sig);", "ECDSA."),
+        (
+            "using ECDSAUpgradeable for bytes32;",
+            "(address a, ) = hash.tryRecover(sig);",
+            "ECDSA.",
+        ),
+        (
+            "using SignatureCheckerUpgradeable for address;",
+            "bool ok = signer.isValidSignatureNow(hash, sig);",
+            "SignatureChecker.",
+        ),
+        (
+            "using oz.SignatureCheckerUpgradeable for address;",
+            "bool ok = signer.isValidSignatureNow(hash, sig);",
+            "SignatureChecker.",
+        ),
+    ],
+)
+def test_attached_upgradeable_call_is_reported(
+    tmp_path: Path, directive: str, call: str, expected: str
+) -> None:
+    assert _scan(tmp_path, _contract(call, directives=directive)) == [(4, expected)]
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        "bytes32 d = ECDSAUpgradeable.toEthSignedMessageHash(hash);",
+        "ECDSAUpgradeable.RecoverError e;",
+        "address a = MyECDSAUpgradeable.recover(hash, sig);",
+        "address a = ECDSAUpgradeableV2.recover(hash, sig);",
+        "address a = ECDSAUpgradeables.recover(hash, sig);",
+        "address a = lib.ECDSAUpgradeable_.recover(hash, sig);",
+        "bool ok = SignatureCheckerUpgradeable.isContract(signer);",
+        "bool ok = P256Upgradeable.verify(hash, hash, hash, hash, hash);",
+        "bool ok = RSAUpgradeable.pkcs1Sha256(hash, sig, sig, sig);",
+    ],
+)
+def test_other_upgradeable_references_are_not_reported(tmp_path: Path, body: str) -> None:
+    assert _scan(tmp_path, _contract(body)) == []
+
+
+@pytest.mark.parametrize(
+    ("directive", "call"),
+    [
+        ("", "address a = hash.recover(sig);"),
+        ("", "bool ok = signer.isValidSignatureNow(hash, sig);"),
+        ("using ECDSAUpgradeable for bytes32;", "bool ok = signer.isValidSignatureNow(hash, sig);"),
+        ("using SignatureCheckerUpgradeable for address;", "address a = hash.recover(sig);"),
+        ("using AddressUpgradeable for address;", "address a = hash.recover(sig);"),
+    ],
+)
+def test_attached_member_needs_the_matching_upgradeable_directive(
+    tmp_path: Path, directive: str, call: str
+) -> None:
+    assert _scan(tmp_path, _contract(call, directives=directive)) == []
+
+
+def test_upgradeable_import_and_using_lines_are_not_sinks(tmp_path: Path) -> None:
+    source = (
+        'import {ECDSAUpgradeable} from "@openzeppelin/contracts-upgradeable/utils/'
+        'cryptography/ECDSAUpgradeable.sol";\n'
+        "contract A {\n"
+        "    using ECDSAUpgradeable for bytes32;\n"
+        "    using SignatureCheckerUpgradeable for address;\n"
+        "}\n"
+    )
+    assert _scan(tmp_path, source) == []
+
+
+def test_upgradeable_names_share_the_rule_of_their_base_library() -> None:
+    by_name = {name: rule for rule in LIBRARY_RULES for name in rule.libraries}
+    assert by_name["ECDSAUpgradeable"] is by_name["ECDSA"]
+    assert by_name["SignatureCheckerUpgradeable"] is by_name["SignatureChecker"]
+    assert by_name["ECDSAUpgradeable"].pattern == "ECDSA."
+    assert by_name["SignatureCheckerUpgradeable"].pattern == "SignatureChecker."
+
+
+def test_no_library_name_is_listed_twice() -> None:
+    names = [name for rule in LIBRARY_RULES for name in rule.libraries]
+    assert len(names) == len(set(names))
+    assert all(name.isidentifier() for name in names)
+
+
+def test_upgradeable_names_add_no_pattern_label() -> None:
+    assert not any("Upgradeable" in pattern for pattern in library_patterns())
+
+
+def test_upgradeable_finding_maps_to_the_base_primitive(tmp_path: Path) -> None:
+    source = _contract(
+        "bool ok = signer.isValidSignatureNow(hash, sig);",
+        directives="using SignatureCheckerUpgradeable for address;",
+    )
+    ((line, pattern),) = _scan(tmp_path, source)
+    assert line == 4
+    assert map_matched_pattern_to_primitive(pattern) is PrimitiveType.SIGNATURE_CHECKER

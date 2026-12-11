@@ -38,17 +38,18 @@ class LibraryRule:
 _SIGNATURE_CHECKER_MEMBERS = r"(?:is|are)Valid\w*Signatures?Now\w*"
 
 LIBRARY_RULES: tuple[LibraryRule, ...] = (
-    # OpenZeppelin and Solady ECDSA.
+    # OpenZeppelin and Solady ECDSA. The Upgradeable name is the copy of the library
+    # in @openzeppelin/contracts-upgradeable v4.
     LibraryRule(
         pattern="ECDSA.",
-        libraries=("ECDSA",),
+        libraries=("ECDSA", "ECDSAUpgradeable"),
         members=r"recover|tryRecover|recoverCalldata|tryRecoverCalldata",
         attachable=True,
     ),
-    # OpenZeppelin SignatureChecker.
+    # OpenZeppelin SignatureChecker, and its v4 Upgradeable copy.
     LibraryRule(
         pattern="SignatureChecker.",
-        libraries=("SignatureChecker",),
+        libraries=("SignatureChecker", "SignatureCheckerUpgradeable"),
         members=_SIGNATURE_CHECKER_MEMBERS,
         attachable=True,
     ),
