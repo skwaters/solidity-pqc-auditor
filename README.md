@@ -235,6 +235,36 @@ A live run is metered and stays out of default CI. Print the estimate first. The
 PQC_LIVE_LLM_EVAL=1 python evals/run_live_eval.py --live
 ```
 
+### Stored classifications
+
+The stored findings index is built by the scanner alone and is reproducible. What a model says about a finding is not, so it is kept in its own file, `website/data/classified_findings.json`, and the Findings page shows it beside each finding. Each classification names its finding by id and holds a SHA-256 of the source text the finding quotes. When the scanner or a source changes that text, the classification is out of date:
+
+```bash
+python -m llm.corpus_classifier --prune
+```
+
+removes the out-of-date ones without a new run. The tests fail until that is done.
+
+The command prints an estimate and makes no call:
+
+```bash
+python -m llm.corpus_classifier
+```
+
+A run is metered. It needs both switches and stops at a budget:
+
+```bash
+PQC_LIVE_LLM_CLASSIFY=1 python -m llm.corpus_classifier --live --budget-usd 2.00
+```
+
+- **Budget.** The default is 2.00 US dollars and the most a run accepts is 5.00. Before each call the worst cost of that call is reserved: every byte of the prompt counted as an input token, and the full output cap of 400 tokens. A call that could pass the budget is not made. A model with no recorded price is refused.
+- **Arithmetic.** At $0.15 / $0.60 per million tokens for `gpt-4o-mini` and $2.50 / $10.00 for `gpt-4o`, one call for each of the 45 stored findings is about $0.10. With every retry used (25 calls a finding) the ceiling is about $4.70, which is why the budget is enforced in code.
+- **What is sent.** Repository-relative paths and the public source text around each finding. A path of the local machine in a prompt stops the run.
+- **What is stored.** The usage category, the migration difficulty, a reason and guidance as one plain line each, and the model that gave them. The file also records the calls, tokens and cost of every run that wrote it.
+- **Resuming.** The file is written after every finding. A later run classifies only the findings that have no current classification; `--all` starts again.
+
+The classification is a model's judgement and can be wrong. The line number and the quoted source always come from the scanner.
+
 ## Documentation & Decisions
 
 * **[ADR-001](ADR-001-deterministic-slicing-before-llm-classification.md):** Architectural rationale for deterministic context slicing prior to LLM classification.

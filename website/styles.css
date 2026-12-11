@@ -662,6 +662,10 @@ a[target="_blank"]::after {
   overflow-wrap: anywhere;
 }
 
+.detail dd.prose {
+  font-family: var(--font-sans);
+}
+
 .status {
   min-height: 1.5rem;
   padding: 0 var(--space-md) var(--space-md);

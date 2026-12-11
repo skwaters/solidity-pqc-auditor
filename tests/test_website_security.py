@@ -13,6 +13,7 @@ from pipeline.web_runtime import PYODIDE_VERSION, RUNTIME_FILES
 from pipeline.web_scanner import ENTRY_FUNCTION, ENTRY_MODULE, load_bundle
 from scanner.limits import MAX_UNTRUSTED_FINDINGS
 from scanner.web import DEFAULT_FILE_NAME, WEB_MAX_SOURCE_CHARS
+from schemas.audit_schema import MigrationDifficulty, UsageCategory
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 WEBSITE = REPO_ROOT / "website"
@@ -398,3 +399,81 @@ def test_findings_script_reads_counts_as_numbers() -> None:
     cell = _named_function(text, "countCell")
     assert "Number.isInteger(count) && count > 0 ? count : 0" in cell
     assert "Object.hasOwn(counts, kind.kind)" in _named_function(text, "packageRow")
+
+
+# --- Model classifications on the Findings page ------------------------------------------------
+
+
+def _label_keys(text: str, name: str) -> list[str]:
+    """The keys of the object literal ``name`` in a script."""
+    start = text.index(f"const {name} = {{")
+    body = text[start : text.index("};", start)]
+    return re.findall(r"^\s+([A-Z0-9_]+): \"[^\"<>&]+\",$", body, flags=re.MULTILINE)
+
+
+def test_findings_page_has_the_classification_fields() -> None:
+    page = (WEBSITE / "findings.html").read_text(encoding="utf-8")
+    for element_id in [
+        "classified-note",
+        "i-usage",
+        "i-difficulty",
+        "i-rationale",
+        "i-guidance",
+        "i-model",
+    ]:
+        assert page.count(f'id="{element_id}"') == 1, element_id
+    # The note is shown only when stored classifications were loaded.
+    assert '<p class="note" id="classified-note" hidden></p>' in page
+    assert '<th scope="col">Usage</th>' in page
+    assert '<th scope="col">Migration</th>' in page
+
+
+def test_findings_script_has_a_label_for_every_usage_and_difficulty() -> None:
+    text = (WEBSITE / "index.js").read_text(encoding="utf-8")
+    assert _label_keys(text, "USAGE_LABELS") == [member.value for member in UsageCategory]
+    assert _label_keys(text, "DIFFICULTY_LABELS") == [
+        member.value for member in MigrationDifficulty
+    ]
+
+
+def test_findings_script_shows_an_unknown_value_as_text_not_as_a_property() -> None:
+    text = (WEBSITE / "index.js").read_text(encoding="utf-8")
+    label = _named_function(text, "labelFor")
+    assert 'if (typeof value !== "string") return "";' in label
+    assert "Object.hasOwn(labels, value) ? labels[value] : value" in label
+
+
+def test_findings_script_reads_only_the_site_data_files() -> None:
+    text = (WEBSITE / "index.js").read_text(encoding="utf-8")
+    urls = re.findall(r"const [A-Z_]+_URL = \"([^\"]+)\";", text)
+    assert sorted(urls) == [
+        "data/benchmarks.json",
+        "data/classified_findings.json",
+        "data/findings_index.json",
+        "data/sink_kinds.json",
+    ]
+    assert re.findall(r"fetch\(([^)]*)\)", text) == [
+        "INDEX_URL",
+        "CLASSIFIED_URL",
+        "BENCHMARKS_URL",
+        "SINK_KINDS_URL",
+    ]
+
+
+def test_findings_page_works_without_stored_classifications() -> None:
+    text = (WEBSITE / "index.js").read_text(encoding="utf-8")
+    loader = _named_function(text, "loadClassified")
+    assert "if (!response.ok) return null;" in loader
+    assert "} catch (_error) {\n    return null;" in loader
+    assert "Array.isArray(stored.classifications) ? stored : null" in loader
+    row = _named_function(text, "findingRow")
+    assert 'labelFor(USAGE_LABELS, answer.usage_category) : "Unclassified"' in row
+
+
+def test_findings_script_says_the_classification_is_a_model_judgement() -> None:
+    text = (WEBSITE / "index.js").read_text(encoding="utf-8")
+    note = _named_function(text, "describeClassified")
+    assert "come from the scanner" in note
+    assert "a model's judgement and can be wrong" in note or (
+        "a model's judgement and can be wrong" in note
+    )
