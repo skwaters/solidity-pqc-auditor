@@ -1008,6 +1008,54 @@
           "text": "staticcall(gas(), BLS12_PAIRING_CHECK,"
         }
       ]
+    },
+    {
+      "source_id": "oneinch-ecdsa",
+      "repository": "github.com/1inch/solidity-utils",
+      "ref": "main",
+      "commit": "c34e966abacd13c533cc462f3d38b5cc2abce118",
+      "upstream_path": "contracts/libraries/ECDSA.sol",
+      "local_path": "sources/solidity-utils/c34e966abacd13c533cc462f3d38b5cc2abce118/ECDSA.sol",
+      "license": "MIT",
+      "sha256": "2fcd3b52609402c579eae675f2ef48e486154dd0bc69fcd08cecd1f78453b4a1",
+      "role": "library",
+      "sinks": [
+        {
+          "line": 49,
+          "kind": "ECRECOVER",
+          "text": "staticcall(gas(), 0x1,"
+        },
+        {
+          "line": 78,
+          "kind": "ECRECOVER",
+          "text": "staticcall(gas(), 0x1,"
+        },
+        {
+          "line": 125,
+          "kind": "ECRECOVER",
+          "text": "staticcall(gas(), 0x1,"
+        },
+        {
+          "line": 244,
+          "kind": "ERC1271",
+          "text": "staticcall(gas(), signer, ptr,"
+        },
+        {
+          "line": 278,
+          "kind": "ERC1271",
+          "text": "staticcall(gas(), signer, ptr,"
+        },
+        {
+          "line": 311,
+          "kind": "ERC1271",
+          "text": "staticcall(gas(), signer, ptr,"
+        },
+        {
+          "line": 344,
+          "kind": "ERC1271",
+          "text": "staticcall(gas(), signer, ptr,"
+        }
+      ]
     }
   ]
 }

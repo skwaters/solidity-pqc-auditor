@@ -5,6 +5,7 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
+from scanner.assembly_selector_calls import find_assembly_erc1271_calls
 from scanner.indirect_calls import find_indirect_signature_calls
 from scanner.library_calls import find_library_calls
 from scanner.precompile_calls import find_precompile_calls
@@ -117,10 +118,15 @@ def _find_ecrecover_matches(line: str) -> list[str]:
 
 
 def _group_by_line(matches: list[tuple[int, str]]) -> dict[int, list[str]]:
-    """Group ``(0-based line index, pattern)`` pairs by line, keeping their order."""
+    """Group ``(0-based line index, pattern)`` pairs by line, keeping their order.
+
+    A pattern that two finders report on one line is kept once.
+    """
     by_line: dict[int, list[str]] = {}
     for line_index, pattern in matches:
-        by_line.setdefault(line_index, []).append(pattern)
+        patterns = by_line.setdefault(line_index, [])
+        if pattern not in patterns:
+            patterns.append(pattern)
     return by_line
 
 
@@ -157,8 +163,8 @@ def _find_p256_matches(line: str, *, p256_implementation: bool) -> list[str]:
 def _scan_line_for_sinks(line: str, *, p256_implementation: bool = False) -> list[str]:
     """Collect P256 implementation labels present on a single (comment-stripped) line.
 
-    Library, indirect and precompile calls can span lines, so they are located on the whole
-    source and merged in ``scan_solidity_file``.
+    Library, indirect, assembly selector and precompile calls can span lines, so they are
+    located on the whole source and merged in ``scan_solidity_file``.
     """
     return _find_p256_matches(line, p256_implementation=p256_implementation)
 
@@ -187,7 +193,10 @@ def scan_solidity_file(file_path: str, window_size: int = 15) -> list[dict[str, 
 
     p256_implementation = _is_p256_implementation(stripped_source)
     library_matches = _group_by_line(find_library_calls(stripped_source))
-    indirect_matches = _group_by_line(find_indirect_signature_calls(stripped_source))
+    indirect_matches = _group_by_line(
+        find_indirect_signature_calls(stripped_source)
+        + find_assembly_erc1271_calls(stripped_source)
+    )
     precompile_matches = _group_by_line(find_precompile_calls(stripped_source))
     findings: list[dict[str, str | int]] = []
     for index, stripped_line in enumerate(stripped_lines):

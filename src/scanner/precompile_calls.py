@@ -14,7 +14,8 @@ from __future__ import annotations
 import re
 from collections.abc import Iterator
 
-from scanner.brackets import matching_close, receiver_before, split_arguments
+from scanner.assembly import assembly_blocks, yul_calls
+from scanner.brackets import matching_close, receiver_before
 from scanner.source_lines import line_index, line_starts
 
 # ecrecover, modexp, BN254 add/mul/pairing, BLS12-381 operations, and the
@@ -23,10 +24,6 @@ TRACKED_PRECOMPILES: frozenset[int] = frozenset(
     {0x01, 0x05, 0x06, 0x07, 0x08, 0x0B, 0x0C, 0x0D, 0x0E, 0x0F, 0x10, 0x11, 0x100}
 )
 
-_ASSEMBLY_OPEN = re.compile(
-    r'\bassembly\b\s*(?:"[^"\n]*"\s*)?(?:\(\s*"[^"\n]*"(?:\s*,\s*"[^"\n]*")*\s*\)\s*)?\{'
-)
-_YUL_CALL = re.compile(r"(?<![.\w$])(staticcall|delegatecall|callcode|call)\s*\(")
 _MEMBER_CALL = re.compile(r"\.\s*(staticcall|delegatecall|call)\s*(?=[({])")
 _CONSTANT = re.compile(
     r"\b(?:address(?:\s+payable)?|uint\d*)\s+"
@@ -95,13 +92,10 @@ def _call_targets(source: str) -> Iterator[tuple[int, str]]:
 
 def _yul_call_targets(source: str) -> Iterator[tuple[int, str]]:
     """Yield the address argument of each call builtin inside an assembly block."""
-    blocks = _assembly_blocks(source)
-    for match in _YUL_CALL.finditer(source):
-        if not any(start <= match.start() < end for start, end in blocks):
-            continue
-        arguments = split_arguments(source, match.end() - 1)
-        if arguments is not None and len(arguments) >= 2:
-            yield match.start(1), arguments[1]
+    for start, end in assembly_blocks(source):
+        for call in yul_calls(source, start, end):
+            if len(call.arguments) >= 2:
+                yield call.offset, call.arguments[1]
 
 
 def _member_call_receivers(source: str) -> Iterator[tuple[int, str]]:
@@ -140,16 +134,6 @@ def _constant_table(source: str) -> dict[str, int]:
             if value is not None:
                 table[name] = value
     return table
-
-
-def _assembly_blocks(source: str) -> list[tuple[int, int]]:
-    """Return ``(start, end)`` offsets of each assembly block body."""
-    blocks: list[tuple[int, int]] = []
-    for match in _ASSEMBLY_OPEN.finditer(source):
-        open_index = match.end() - 1
-        close_index = matching_close(source, open_index)
-        blocks.append((open_index, len(source) if close_index is None else close_index))
-    return blocks
 
 
 def _unwrap(text: str) -> str | None:
