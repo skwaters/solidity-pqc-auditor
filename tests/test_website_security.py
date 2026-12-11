@@ -226,6 +226,43 @@ def test_page_script_stops_a_slow_scan_and_checks_size_first() -> None:
     assert "textContent" in text
 
 
+def _function_body(text: str, opening: str) -> str:
+    """The text of the arrow function that starts at ``opening``, up to its closing line."""
+    start = text.index(opening)
+    return text[start : text.index("\n  };\n", start)]
+
+
+def test_scan_button_is_disabled_for_the_length_of_a_sample_load() -> None:
+    """Regression: a scan started while a sample was loading discarded that sample."""
+    text = (WEBSITE / "auditor.js").read_text(encoding="utf-8")
+    body = _function_body(text, "  const applySample = async () => {")
+    disable = body.index("scan.disabled = true;")
+    load = body.index("await loadSample(name)")
+    put = body.index("source.value = text;")
+    assert disable < load < put
+    # The button is enabled again only after the sample is in the text box, or
+    # when the load failed, and only by the newest sample choice.
+    enables = [
+        index for index in range(len(body)) if body.startswith("scan.disabled = false;", index)
+    ]
+    assert len(enables) == 3
+    failed_load, before_scan, after_stored = enables
+    assert load < failed_load < put < before_scan < after_stored
+    assert "if (turn === latest) {\n        scan.disabled = false;" in body
+    assert "if (turn === latest) scan.disabled = false;" in body
+    # Nothing but a newer sample choice may supersede a load in flight.
+    assert body.index("if (turn !== latest) return;") < put
+    assert body.count("if (turn !== latest) return;") == 1
+
+
+def test_stored_result_is_shown_only_while_it_is_still_the_newest() -> None:
+    text = (WEBSITE / "auditor.js").read_text(encoding="utf-8")
+    body = _function_body(text, "  const showStored = async (name, note, turn) => {")
+    assert "if (turn === latest) renderFindings(name, findings, note);" in body
+    assert text.count("await showStored(") == 2
+    assert text.count("turn,\n          );") + text.count(", turn);") == 2
+
+
 def test_worker_loads_the_runtime_from_the_site_only() -> None:
     text = (WEBSITE / "scan-worker.mjs").read_text(encoding="utf-8")
     imports = re.findall(r'^import .* from "([^"]+)";$', text, flags=re.MULTILINE)
