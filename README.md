@@ -2,8 +2,8 @@
 
 **A hybrid static-analysis and LLM auditing tool that detects quantum-vulnerable cryptographic dependencies in Solidity smart contracts and maps migration paths for Ethereum's Post-Quantum transition.**
 
-[![License: MIT](https://shields.io)](LICENSE)
-[![Python 3.11+](https://shields.io)](https://python.org)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+[![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-blue.svg)](https://www.python.org/downloads/)
 
 ## Overview
 
