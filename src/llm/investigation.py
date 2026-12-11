@@ -14,6 +14,7 @@ from llm.classifier import (
     LLMCompletionClient,
     ModelRouterConfig,
     SinkMatch,
+    describe_classification_task,
     load_router_config_from_env,
     merge_sink_with_classification,
     select_model,
@@ -54,7 +55,9 @@ def investigate_sink(
 
     for step in range(max_steps):
         prompt = (
-            "Investigate the sink. Request an allowed tool or return classification JSON.\n"
+            describe_classification_task()
+            + "Investigate the sink. Request an allowed tool or return a classification.\n"
+            'Tool request JSON: {"tool": "<name>", "arguments": {}}\n'
             f"step: {step + 1}/{max_steps}\n"
             f"allowed_tools: {', '.join(sorted(ALLOWED_TOOLS))}\n"
             f"context_window:\n{sink['context_window']}\n"
