@@ -469,6 +469,34 @@
       "status": "ok",
       "findings": [
         {
+          "finding_id": "solady-safe-transfer-lib:ca783f241435e5c4662b0175a1fae58f8cf7e3c5:SafeTransferLib.sol:575:permit",
+          "corpus_id": "solady-safe-transfer-lib",
+          "revision": "ca783f241435e5c4662b0175a1fae58f8cf7e3c5",
+          "file_path": "SafeTransferLib.sol",
+          "line_number": 575,
+          "primitive_type": "ERC2612_PERMIT",
+          "matched_pattern": "permit",
+          "sink_line": "                    success := call(gas(), token, 0, add(m, 0x10), 0x104, codesize(), 0x00)",
+          "context_window": "                mstore(add(m, 0x20), shl(96, owner))\n                mstore(add(m, 0x74), deadline)\n                if eq(mload(0x00), DAI_DOMAIN_SEPARATOR) {\n                    mstore(0x14, owner)\n                    mstore(0x00, 0x7ecebe00000000000000000000000000) // `nonces(address)`.\n                    mstore(\n                        add(m, 0x94),\n                        lt(iszero(amount), staticcall(gas(), token, 0x10, 0x24, add(m, 0x54), 0x20))\n                    )\n                    mstore(m, 0x8fcbaf0c000000000000000000000000) // `IDAIPermit.permit`.\n                    // `nonces` is already at `add(m, 0x54)`.\n                    // `amount != 0` is already stored at `add(m, 0x94)`.\n                    mstore(add(m, 0xb4), and(0xff, v))\n                    mstore(add(m, 0xd4), r)\n                    mstore(add(m, 0xf4), s)\n                    success := call(gas(), token, 0, add(m, 0x10), 0x104, codesize(), 0x00)\n                    break\n                }\n                mstore(m, 0xd505accf000000000000000000000000) // `IERC20Permit.permit`.\n                mstore(add(m, 0x54), amount)\n                mstore(add(m, 0x94), and(0xff, v))\n                mstore(add(m, 0xb4), r)\n                mstore(add(m, 0xd4), s)\n                success := call(gas(), token, 0, add(m, 0x10), 0xe4, codesize(), 0x00)\n                break\n            }\n        }\n        if (!success) simplePermit2(token, owner, spender, amount, deadline, v, r, s);\n    }\n\n    /// @dev Simple permit on the Permit2 contract.\n",
+          "usage_category": "OTHER",
+          "migration_difficulty": "UNKNOWN",
+          "unclassified": true
+        },
+        {
+          "finding_id": "solady-safe-transfer-lib:ca783f241435e5c4662b0175a1fae58f8cf7e3c5:SafeTransferLib.sol:583:permit",
+          "corpus_id": "solady-safe-transfer-lib",
+          "revision": "ca783f241435e5c4662b0175a1fae58f8cf7e3c5",
+          "file_path": "SafeTransferLib.sol",
+          "line_number": 583,
+          "primitive_type": "ERC2612_PERMIT",
+          "matched_pattern": "permit",
+          "sink_line": "                success := call(gas(), token, 0, add(m, 0x10), 0xe4, codesize(), 0x00)",
+          "context_window": "                    )\n                    mstore(m, 0x8fcbaf0c000000000000000000000000) // `IDAIPermit.permit`.\n                    // `nonces` is already at `add(m, 0x54)`.\n                    // `amount != 0` is already stored at `add(m, 0x94)`.\n                    mstore(add(m, 0xb4), and(0xff, v))\n                    mstore(add(m, 0xd4), r)\n                    mstore(add(m, 0xf4), s)\n                    success := call(gas(), token, 0, add(m, 0x10), 0x104, codesize(), 0x00)\n                    break\n                }\n                mstore(m, 0xd505accf000000000000000000000000) // `IERC20Permit.permit`.\n                mstore(add(m, 0x54), amount)\n                mstore(add(m, 0x94), and(0xff, v))\n                mstore(add(m, 0xb4), r)\n                mstore(add(m, 0xd4), s)\n                success := call(gas(), token, 0, add(m, 0x10), 0xe4, codesize(), 0x00)\n                break\n            }\n        }\n        if (!success) simplePermit2(token, owner, spender, amount, deadline, v, r, s);\n    }\n\n    /// @dev Simple permit on the Permit2 contract.\n    function simplePermit2(\n        address token,\n        address owner,\n        address spender,\n        uint256 amount,\n        uint256 deadline,\n        uint8 v,\n        bytes32 r,\n",
+          "usage_category": "OTHER",
+          "migration_difficulty": "UNKNOWN",
+          "unclassified": true
+        },
+        {
           "finding_id": "solady-safe-transfer-lib:ca783f241435e5c4662b0175a1fae58f8cf7e3c5:SafeTransferLib.sol:636:Permit2.",
           "corpus_id": "solady-safe-transfer-lib",
           "revision": "ca783f241435e5c4662b0175a1fae58f8cf7e3c5",
@@ -640,7 +668,22 @@
       "source_identity": "Hyperlane Core ECDSAStakeRegistry",
       "revision": "e2801570c5ea3b14151c073a41577178047ffe41",
       "status": "ok",
-      "findings": [],
+      "findings": [
+        {
+          "finding_id": "hyperlane-ecdsa-stake-registry:e2801570c5ea3b14151c073a41577178047ffe41:ECDSAStakeRegistry.sol:585:SignatureChecker.",
+          "corpus_id": "hyperlane-ecdsa-stake-registry",
+          "revision": "e2801570c5ea3b14151c073a41577178047ffe41",
+          "file_path": "ECDSAStakeRegistry.sol",
+          "line_number": 585,
+          "primitive_type": "SIGNATURE_CHECKER",
+          "matched_pattern": "SignatureChecker.",
+          "sink_line": "        if (!_signer.isValidSignatureNow(_dataHash, _signature)) {",
+          "context_window": "    ) internal pure {\n        if (_lastSigner >= _currentSigner) {\n            revert NotSorted();\n        }\n    }\n\n    /// @notice Validates a given signature against the signer's address and data hash.\n    /// @param _signer The address of the signer to validate.\n    /// @param _dataHash The hash of the data that is signed.\n    /// @param _signature The signature to validate.\n    function _validateSignature(\n        address _signer,\n        bytes32 _dataHash,\n        bytes memory _signature\n    ) internal view {\n        if (!_signer.isValidSignatureNow(_dataHash, _signature)) {\n            revert InvalidSignature();\n        }\n    }\n\n    /// @notice Retrieves the operator weight for a signer, either at the last checkpoint or a specified block.\n    /// @param _operator The operator to query their signing key history for\n    /// @param _referenceBlock The block number to query the operator's weight at, or the maximum uint32 value for the last checkpoint.\n    /// @return The weight of the operator.\n    function _getOperatorSigningKey(\n        address _operator,\n        uint32 _referenceBlock\n    ) internal view returns (address) {\n        if (_referenceBlock >= block.number) {\n            revert InvalidReferenceBlock();\n        }\n",
+          "usage_category": "OTHER",
+          "migration_difficulty": "UNKNOWN",
+          "unclassified": true
+        }
+      ],
       "error": "",
       "file_count": 1,
       "scanned_revision": "e2801570c5ea3b14151c073a41577178047ffe41"
@@ -928,8 +971,8 @@
     "tracked_repositories": 31,
     "successful_scans": 31,
     "failed_scans": 0,
-    "repositories_without_named_sinks": 6,
-    "finding_count": 42,
-    "percent_without_named_sinks": 19.35483870967742
+    "repositories_without_named_sinks": 5,
+    "finding_count": 45,
+    "percent_without_named_sinks": 16.129032258064516
   }
 }

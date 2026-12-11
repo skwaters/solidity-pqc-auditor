@@ -11,7 +11,8 @@ from pipeline.audit import build_scan_only_report
 from scanner.assembly import YulCall, assembly_blocks, yul_calls
 from scanner.assembly_selector_calls import (
     ERC1271_SELECTOR,
-    Alignment,
+    LEFT_ALIGNED_OFFSET,
+    RIGHT_ALIGNED_OFFSET,
     SelectorWord,
     find_assembly_selector_calls,
     selector_word,
@@ -444,21 +445,22 @@ def test_source_without_assembly_has_no_assembly_calls() -> None:
 @pytest.mark.parametrize(
     ("expression", "expected"),
     [
-        ("0x1626ba7e", Alignment.RIGHT),
-        ("0x1626BA7E", Alignment.RIGHT),
-        ("0x000000001626ba7e", Alignment.RIGHT),
-        (" ( 0x1626ba7e ) ", Alignment.RIGHT),
-        (str(ERC1271_SELECTOR), Alignment.RIGHT),
-        (LEFT_WORD, Alignment.LEFT),
-        ("shl(224, 0x1626ba7e)", Alignment.LEFT),
-        ("shl(0xe0,0x1626ba7e)", Alignment.LEFT),
-        ("shl( 224 , ( 0x1626ba7e ) )", Alignment.LEFT),
+        ("0x1626ba7e", RIGHT_ALIGNED_OFFSET),
+        ("0x1626BA7E", RIGHT_ALIGNED_OFFSET),
+        ("0x000000001626ba7e", RIGHT_ALIGNED_OFFSET),
+        (" ( 0x1626ba7e ) ", RIGHT_ALIGNED_OFFSET),
+        (str(ERC1271_SELECTOR), RIGHT_ALIGNED_OFFSET),
+        (LEFT_WORD, LEFT_ALIGNED_OFFSET),
+        ("shl(224, 0x1626ba7e)", LEFT_ALIGNED_OFFSET),
+        ("shl(0xe0,0x1626ba7e)", LEFT_ALIGNED_OFFSET),
+        ("shl( 224 , ( 0x1626ba7e ) )", LEFT_ALIGNED_OFFSET),
         ("shl(224, 0x150b7a02)", None),
         ("shl(225, 0x1626ba7e)", None),
         ("shl(0x1626ba7e, 224)", None),
         ("shl(224, 0x1626ba7e, 0)", None),
         ("shr(224, 0x1626ba7e)", None),
-        ("0x1626ba7e00", None),
+        ("0x1626ba7e00", RIGHT_ALIGNED_OFFSET - 1),
+        ("0x1626ba7e01", None),
         ("0x1626ba7", None),
         ("0", None),
         ("", None),
@@ -467,9 +469,7 @@ def test_source_without_assembly_has_no_assembly_calls() -> None:
         ("shl(224, 0x1626ba7e", None),
     ],
 )
-def test_selector_word_for_the_erc1271_selector(
-    expression: str, expected: Alignment | None
-) -> None:
+def test_selector_word_for_the_erc1271_selector(expression: str, expected: int | None) -> None:
     word = selector_word(expression)
     if expected is None:
         assert word is None
@@ -480,9 +480,9 @@ def test_selector_word_for_the_erc1271_selector(
 @pytest.mark.parametrize("function", SIGNATURE_FUNCTIONS, ids=lambda f: f.signature[:40])
 def test_selector_word_reads_every_tracked_selector(function: object) -> None:
     value = function.selector  # type: ignore[attr-defined]
-    assert selector_word(hex(value)) == SelectorWord(value, Alignment.RIGHT)
-    assert selector_word(f"shl(224, {hex(value)})") == SelectorWord(value, Alignment.LEFT)
-    assert selector_word(hex(value << 224)) == SelectorWord(value, Alignment.LEFT)
+    assert selector_word(hex(value)) == SelectorWord(value, RIGHT_ALIGNED_OFFSET)
+    assert selector_word(f"shl(224, {hex(value)})") == SelectorWord(value, LEFT_ALIGNED_OFFSET)
+    assert selector_word(hex(value << 224)) == SelectorWord(value, LEFT_ALIGNED_OFFSET)
 
 
 @pytest.mark.parametrize("expression", ["0xa9059cbb", "shl(224, 0xa9059cbb)", "0x23b872dd"])
