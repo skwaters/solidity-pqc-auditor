@@ -41,6 +41,11 @@ def canonical_address(value: int) -> str:
     return f"0x{value:02x}"
 
 
+def precompile_patterns() -> tuple[str, ...]:
+    """Every ``matched_pattern`` label this module can report, lowest address first."""
+    return tuple(canonical_address(address) for address in sorted(TRACKED_PRECOMPILES))
+
+
 def parse_address_value(expression: str) -> int | None:
     """Return the integer behind a literal address expression, else ``None``.
 

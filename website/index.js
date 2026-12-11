@@ -269,3 +269,53 @@ async function bootBenchmarks() {
 }
 
 bootBenchmarks();
+
+const SINK_KINDS_URL = "data/sink_kinds.json";
+
+function sinkKindItem(kind) {
+  const item = document.createElement("li");
+  const title = document.createElement("strong");
+  title.textContent = kind.title;
+  const body = document.createElement("div");
+  const summary = document.createElement("span");
+  summary.textContent = kind.summary;
+  const labels = document.createElement("span");
+  labels.className = "sink-labels";
+  labels.textContent = "Pattern labels: " + kind.patterns.join(", ");
+  body.append(summary, labels);
+  item.append(title, body);
+  item.dataset.kind = kind.kind;
+  return item;
+}
+
+function renderSinkKinds(catalog) {
+  const container = document.querySelector("#sink-kinds");
+  if (!container) return;
+  container.replaceChildren();
+  for (const group of catalog.groups) {
+    const heading = document.createElement("h3");
+    heading.textContent = group.title;
+    const list = document.createElement("ul");
+    list.className = "sink-list";
+    list.dataset.group = group.group;
+    list.append(...group.kinds.map(sinkKindItem));
+    container.append(heading, list);
+  }
+}
+
+async function bootSinkKinds() {
+  const status = document.querySelector("#sink-kinds-status");
+  if (!status) return;
+  try {
+    const response = await fetch(SINK_KINDS_URL);
+    if (!response.ok) {
+      throw new Error("missing sink kinds");
+    }
+    renderSinkKinds(await response.json());
+    status.hidden = true;
+  } catch (_error) {
+    status.textContent = "The list of sink kinds could not be loaded.";
+  }
+}
+
+bootSinkKinds();
