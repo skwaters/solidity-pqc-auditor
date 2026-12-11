@@ -211,17 +211,17 @@ PQC_LIVE_LLM_EVAL=1 python evals/run_live_eval.py --live
 Intentional releases use git tags. Install a tagged revision with:
 
 ```bash
-git checkout v0.1.0
+git checkout v0.2.0
 pip install -e ".[dev]"
 ```
 
 Publish the GitHub Release for an existing tag without moving it:
 
 ```bash
-gh release create v0.1.0 --title "v0.1.0" --notes-file docs/releases/v0.1.0.md --verify-tag
+gh release create v0.2.0 --title "v0.2.0" --notes-file docs/releases/v0.2.0.md --verify-tag
 ```
 
-See `CHANGELOG.md` and `docs/releases/v0.1.0.md` for release notes. The `v0.1.0` notes record 100% sink recall, 0% control false positives, and 100% citation line-number accuracy.
+See `CHANGELOG.md` and `docs/releases/` for release notes. The `v0.2.0` notes record the golden results, 100% sink recall, 0% control false positives, and 100% citation line-number accuracy, and the held-out benchmark, 92% sink recall and 99% sink precision. The `v0.1.0` notes are in `docs/releases/v0.1.0.md`.
 
 ## Contributing
 
