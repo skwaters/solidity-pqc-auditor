@@ -28,6 +28,11 @@ DEFAULT_MANIFEST = DEFAULT_DATASET / "manifest.json"
 README_BLOCK_START = "<!-- heldout-benchmark:start -->"
 README_BLOCK_END = "<!-- heldout-benchmark:end -->"
 
+UNTOUCHED_DATASET = Path(__file__).resolve().parent / "untouched_dataset"
+UNTOUCHED_MANIFEST = UNTOUCHED_DATASET / "manifest.json"
+UNTOUCHED_BLOCK_START = "<!-- untouched-benchmark:start -->"
+UNTOUCHED_BLOCK_END = "<!-- untouched-benchmark:end -->"
+
 # A label's kind is the primitive type the scanner should report for that sink.
 LABEL_KINDS: frozenset[str] = frozenset(member.value for member in PrimitiveType)
 
@@ -40,6 +45,50 @@ SinkKey = tuple[int, str]
 
 class HeldoutError(Exception):
     """Raised when the held-out manifest, a pinned source, or a label is invalid."""
+
+
+@dataclass(frozen=True)
+class BenchmarkSplit:
+    """One separately reported set of labelled sources.
+
+    Attributes:
+        name: The value of the runner's ``--split`` option.
+        title: The heading of the plain-text report.
+        metric_label: The first column heading of the README table.
+        manifest: The manifest that lists the split's sources and labels.
+        block_start: The README marker that opens the split's table.
+        block_end: The README marker that closes it.
+    """
+
+    name: str
+    title: str
+    metric_label: str
+    manifest: Path
+    block_start: str
+    block_end: str
+
+
+HELDOUT_SPLIT = BenchmarkSplit(
+    name="heldout",
+    title="Held-out benchmark (per sink)",
+    metric_label="Held-out metric",
+    manifest=DEFAULT_MANIFEST,
+    block_start=README_BLOCK_START,
+    block_end=README_BLOCK_END,
+)
+# Files chosen and labelled before the scanner was first run on them. They are
+# reported apart from the held-out set and never added to its figures.
+UNTOUCHED_SPLIT = BenchmarkSplit(
+    name="untouched",
+    title="Untouched split (per sink)",
+    metric_label="Untouched-split metric",
+    manifest=UNTOUCHED_MANIFEST,
+    block_start=UNTOUCHED_BLOCK_START,
+    block_end=UNTOUCHED_BLOCK_END,
+)
+SPLITS: dict[str, BenchmarkSplit] = {
+    split.name: split for split in (HELDOUT_SPLIT, UNTOUCHED_SPLIT)
+}
 
 
 class SourceRole(StrEnum):
@@ -432,12 +481,12 @@ def format_rate(rate: float | None) -> str:
     return "n/a" if rate is None else f"{rate * 100:.0f}%"
 
 
-def render_readme_block(metrics: HeldoutMetrics) -> str:
-    """Render the README section between the held-out markers."""
+def render_readme_block(metrics: HeldoutMetrics, split: BenchmarkSplit = HELDOUT_SPLIT) -> str:
+    """Render the README section between the markers of ``split``."""
     controls = sum(1 for source in metrics.sources if source.role == SourceRole.CONTROL.value)
     lines = [
-        README_BLOCK_START,
-        "| Held-out metric | Result | Count |",
+        split.block_start,
+        f"| {split.metric_label} | Result | Count |",
         "| :--- | :--- | :--- |",
         f"| Sink recall | {format_rate(metrics.recall)} "
         f"| {metrics.true_positives} of {metrics.labelled} labelled sinks reported |",
@@ -451,18 +500,20 @@ def render_readme_block(metrics: HeldoutMetrics) -> str:
     lines.extend(
         f"| `{score.kind}` | {score.labelled} | {score.detected} |" for score in metrics.by_kind()
     )
-    lines.append(README_BLOCK_END)
+    lines.append(split.block_end)
     return "\n".join(lines)
 
 
-def replace_readme_block(readme_text: str, block: str) -> str:
-    """Swap the held-out section of the README for ``block``."""
-    if readme_text.count(README_BLOCK_START) != 1 or readme_text.count(README_BLOCK_END) != 1:
-        raise HeldoutError("README must contain exactly one held-out benchmark block")
-    start = readme_text.index(README_BLOCK_START)
-    end = readme_text.index(README_BLOCK_END) + len(README_BLOCK_END)
+def replace_readme_block(
+    readme_text: str, block: str, split: BenchmarkSplit = HELDOUT_SPLIT
+) -> str:
+    """Swap the README section of ``split`` for ``block``; other sections are kept."""
+    if readme_text.count(split.block_start) != 1 or readme_text.count(split.block_end) != 1:
+        raise HeldoutError(f"README must contain exactly one {split.name} benchmark block")
+    start = readme_text.index(split.block_start)
+    end = readme_text.index(split.block_end) + len(split.block_end)
     if end <= start:
-        raise HeldoutError("held-out benchmark markers are out of order in the README")
+        raise HeldoutError(f"{split.name} benchmark markers are out of order in the README")
     return readme_text[:start] + block + readme_text[end:]
 
 

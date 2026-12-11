@@ -1,15 +1,15 @@
 """Write ``THIRD_PARTY_NOTICES.md`` for the Solidity files copied from other projects.
 
 The repository vendors upstream Solidity files as scanner inputs: the tracked
-corpus, the held-out benchmark, and the golden fixtures and website samples that
-are copies of corpus files. Each keeps its own licence. This module lists every
-such file with its upstream repository, pinned commit and licence, and checks that
-the licence texts are in the repository.
+corpus, the held-out benchmark, the untouched benchmark split, and the golden
+fixtures and website samples that are copies of corpus files. Each keeps its own
+licence. This module lists every such file with its upstream repository, pinned
+commit and licence, and checks that the licence texts are in the repository.
 
 Inputs, all committed:
 
 * ``corpus/tracked_manifest.json`` and ``corpus/upstream_pins.json``
-* ``evals/heldout_dataset/manifest.json``
+* ``evals/heldout_dataset/manifest.json`` and ``evals/untouched_dataset/manifest.json``
 * ``third_party/licenses.json``, which records the licence files copied from each
   upstream at its pinned commit, and the standard licence texts
 
@@ -38,13 +38,16 @@ DEFAULT_OUTPUT = ROOT / "THIRD_PARTY_NOTICES.md"
 LICENCE_DIR = PurePosixPath("third_party/licenses")
 LICENCE_MANIFEST = PurePosixPath("third_party/licenses.json")
 HELDOUT_DIR = PurePosixPath("evals/heldout_dataset")
+UNTOUCHED_DIR = PurePosixPath("evals/untouched_dataset")
+# Benchmark directories; each has a ``manifest.json`` and a ``sources`` directory.
+BENCHMARK_DIRS = (HELDOUT_DIR, UNTOUCHED_DIR)
 CORPUS_DIR = PurePosixPath("corpus")
 # Directories whose files may be copies of a corpus source or written for the project.
 FIXTURE_DIRS = (PurePosixPath("evals/golden_dataset"), PurePosixPath("website/samples"))
 # Every directory that holds Solidity files; each file in them must be accounted for.
 VENDORED_DIRS = (
     PurePosixPath("corpus/sources"),
-    PurePosixPath("evals/heldout_dataset/sources"),
+    *(directory / "sources" for directory in BENCHMARK_DIRS),
     *FIXTURE_DIRS,
 )
 
@@ -62,6 +65,7 @@ _LICENCE_ALIASES: dict[str, tuple[str, ...]] = {
     "BSD-3-Clause": ("BSD-3-Clause",),
     "LGPL-3.0-only": ("LGPL-3.0-only",),
     "MIT OR Apache-2.0": ("MIT", "Apache-2.0"),
+    "MIT AND Apache-2.0": ("MIT", "Apache-2.0"),
 }
 # LGPL-3.0 is written as additions to GPL-3.0, so its text is needed too.
 _REQUIRED_WITH: dict[str, tuple[str, ...]] = {"LGPL-3.0-only": ("GPL-3.0-only",)}
@@ -278,11 +282,16 @@ def _repository_of(location: str) -> str:
 
 
 def heldout_files(root: Path = ROOT) -> list[VendoredFile]:
-    """Every held-out source and every file a held-out source imports."""
-    manifest_path = root / HELDOUT_DIR / "manifest.json"
+    """Every source of every benchmark directory, and every file such a source imports."""
+    return [item for directory in BENCHMARK_DIRS for item in benchmark_files(directory, root)]
+
+
+def benchmark_files(directory: PurePosixPath, root: Path = ROOT) -> list[VendoredFile]:
+    """Every source that one benchmark manifest lists, and every file a source imports."""
+    manifest_path = root / directory / "manifest.json"
     files: list[VendoredFile] = []
     for source in _records(_read_json(manifest_path), "sources", manifest_path):
-        where = f"held-out source {source.get('source_id')!r}"
+        where = f"{directory.name} source {source.get('source_id')!r}"
         repository = _repository_of(_text(source, "repository", where))
         commit = _text(source, "commit", where)
         entries = [source]
@@ -292,7 +301,7 @@ def heldout_files(root: Path = ROOT) -> list[VendoredFile]:
         for entry in entries:
             files.append(
                 VendoredFile(
-                    path=(HELDOUT_DIR / _text(entry, "local_path", where)).as_posix(),
+                    path=(directory / _text(entry, "local_path", where)).as_posix(),
                     repository=repository,
                     commit=commit,
                     licence=_text(entry, "license", where),
@@ -344,7 +353,7 @@ def build_inventory(root: Path = ROOT) -> Inventory:
 
     A golden fixture or website sample that is byte-identical to a corpus file is a
     copy of that upstream file. Any other fixture or sample was written for this
-    project. A file in the corpus or held-out source directories must be listed in
+    project. A file in the corpus or a benchmark source directory must be listed in
     its manifest.
     """
     vendored = corpus_files(root) + heldout_files(root)
@@ -423,7 +432,9 @@ def _link(path: PurePosixPath | str) -> str:
 
 
 def _licence_label(item: VendoredFile) -> str:
-    return " or ".join(item.spdx_ids)
+    """Name the licences of a file: "and" when its header says both apply, else "or"."""
+    both_apply = " AND " in " ".join(item.licence.split())
+    return (" and " if both_apply else " or ").join(item.spdx_ids)
 
 
 def _upstream_rows(inventory: Inventory, manifest: LicenceManifest) -> list[str]:
@@ -488,9 +499,10 @@ def render_notices(inventory: Inventory, manifest: LicenceManifest) -> str:
         "",
         f"The repository also holds {len(inventory.vendored)} copies of Solidity files from "
         f"{upstream_count} upstream revisions. They are inputs for the scanner: the tracked "
-        "corpus, the held-out benchmark, and the golden fixtures and website samples that are "
-        "copies of corpus files. Each copy is unmodified, keeps its own licence header, and "
-        "stays under its own licence. The project's MIT licence does not apply to them.",
+        "corpus, the held-out benchmark, the untouched benchmark split, and the golden "
+        "fixtures and website samples that are copies of corpus files. Each copy is "
+        "unmodified, keeps its own licence header, and stays under its own licence. The "
+        "project's MIT licence does not apply to them.",
         "",
         "## Licences of the copied files",
         "",
@@ -502,8 +514,9 @@ def render_notices(inventory: Inventory, manifest: LicenceManifest) -> str:
         lines.append(f"| {spdx_id} | {count} | {_link(LICENCE_DIR / standard[spdx_id].path)} |")
     lines += [
         "",
-        "A file offered under two licences is counted under both. LGPL-3.0 is written as a "
-        "set of additions to GPL-3.0, so the GPL-3.0 text is included although no file is "
+        "A file that names two licences, as a choice or together, is counted under both. "
+        "LGPL-3.0 is written as a set of additions to GPL-3.0, so the GPL-3.0 text is "
+        "included although no file is "
         f"under it alone. The standard texts come from the SPDX licence list, version "
         f"{manifest.spdx_list_version}.",
         "",

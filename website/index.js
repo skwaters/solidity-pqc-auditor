@@ -460,19 +460,28 @@ function describeMissedKinds(missedByKind) {
     .join(", ");
 }
 
-function renderBenchmarks(benchmarks) {
-  const heldout = benchmarks.heldout;
-  const golden = benchmarks.golden;
-  renderCountedRate("heldout-recall", heldout.sink_recall, "Labelled sinks reported");
-  renderCountedRate("heldout-precision", heldout.sink_precision, "Findings that match a label");
-  setText("#heldout-source-count", String(heldout.source_count));
-  setText("#heldout-control-count", "Controls with no sinks: " + String(heldout.control_count));
-  const missedByKind = heldout.missed_by_kind || {};
-  setText("#heldout-missed-kinds", describeMissedKinds(missedByKind));
-  const misses = document.querySelector("#heldout-misses");
+// Fills one per-sink block. `prefix` is "heldout" or "untouched"; both blocks
+// use the same element ids after the prefix.
+function renderSinkSplit(prefix, split) {
+  renderCountedRate(prefix + "-recall", split.sink_recall, "Labelled sinks reported");
+  renderCountedRate(prefix + "-precision", split.sink_precision, "Findings that match a label");
+  setText("#" + prefix + "-source-count", String(split.source_count));
+  setText(
+    "#" + prefix + "-control-count",
+    "Controls with no sinks: " + String(split.control_count)
+  );
+  const missedByKind = split.missed_by_kind || {};
+  setText("#" + prefix + "-missed-kinds", describeMissedKinds(missedByKind));
+  const misses = document.querySelector("#" + prefix + "-misses");
   if (misses) {
     misses.hidden = Object.keys(missedByKind).length === 0;
   }
+}
+
+function renderBenchmarks(benchmarks) {
+  const golden = benchmarks.golden;
+  renderSinkSplit("heldout", benchmarks.heldout);
+  renderSinkSplit("untouched", benchmarks.untouched);
   renderCountedRate(
     "golden-recall",
     golden.file_recall,

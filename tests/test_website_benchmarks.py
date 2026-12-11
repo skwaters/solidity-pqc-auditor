@@ -9,7 +9,10 @@ from typing import Any
 
 import pytest
 from evals.heldout import (
+    HELDOUT_SPLIT,
     LABEL_KINDS,
+    UNTOUCHED_MANIFEST,
+    UNTOUCHED_SPLIT,
     HeldoutMetrics,
     SourceRole,
     format_rate,
@@ -43,13 +46,21 @@ README = REPO_ROOT / "README.md"
 EXPECTED_SINKS = REPO_ROOT / "evals" / "golden_dataset" / "expected_sinks.json"
 REGENERATE = "run: python evals/website_benchmarks.py"
 
-RATE_IDS = (
-    "heldout-recall",
-    "heldout-precision",
-    "golden-recall",
-    "golden-control",
-    "golden-citation",
-)
+GOLDEN_RATE_IDS = ("golden-recall", "golden-control", "golden-citation")
+# The two per-sink blocks share one script function and the same id suffixes.
+SINK_SPLITS = ("heldout", "untouched")
+SINK_RATE_SUFFIXES = ("-recall", "-precision")
+SINK_TEXT_SUFFIXES = ("-source-count", "-control-count", "-missed-kinds", "-misses")
+
+
+def _all_payload(**overrides: Any) -> dict[str, Any]:
+    payload: dict[str, Any] = {
+        "golden": _golden_payload(),
+        "heldout": _heldout_payload(),
+        "untouched": _heldout_payload(source_count=2, control_count=0),
+    }
+    payload.update(overrides)
+    return payload
 
 
 def _rate(numerator: int, denominator: int) -> dict[str, Any]:
@@ -276,18 +287,18 @@ def test_heldout_benchmark_rejects_unknown_fields() -> None:
 
 
 def test_website_benchmarks_round_trip_through_json() -> None:
-    benchmarks = WebsiteBenchmarks.model_validate(
-        {"golden": _golden_payload(), "heldout": _heldout_payload()}
-    )
+    benchmarks = WebsiteBenchmarks.model_validate(_all_payload())
+    assert benchmarks.untouched.source_count == 2
+    assert benchmarks.heldout.source_count == 3
     assert WebsiteBenchmarks.model_validate_json(benchmarks.model_dump_json()) == benchmarks
     assert WebsiteBenchmarks.model_validate_json(render_website_benchmarks(benchmarks)) == (
         benchmarks
     )
 
 
-@pytest.mark.parametrize("field_name", ["golden", "heldout"])
-def test_website_benchmarks_require_both_sections(field_name: str) -> None:
-    payload = {"golden": _golden_payload(), "heldout": _heldout_payload()}
+@pytest.mark.parametrize("field_name", ["golden", "heldout", "untouched"])
+def test_website_benchmarks_require_every_section(field_name: str) -> None:
+    payload = _all_payload()
     del payload[field_name]
     with pytest.raises(ValidationError):
         WebsiteBenchmarks.model_validate(payload)
@@ -295,9 +306,27 @@ def test_website_benchmarks_require_both_sections(field_name: str) -> None:
 
 def test_website_benchmarks_reject_unknown_fields() -> None:
     with pytest.raises(ValidationError):
-        WebsiteBenchmarks.model_validate(
-            {"golden": _golden_payload(), "heldout": _heldout_payload(), "live": {}}
-        )
+        WebsiteBenchmarks.model_validate(_all_payload(live={}))
+
+
+@pytest.mark.parametrize(
+    "untouched",
+    [
+        None,
+        {},
+        [],
+        "91%",
+        _heldout_payload(source_count=0),
+        _heldout_payload(control_count=9),
+        _heldout_payload(missed_by_kind={}),
+        _heldout_payload(missed_by_kind={"KECCAK": 2}),
+        _heldout_payload(sink_recall={"rate": "99%", "numerator": 3, "denominator": 5}),
+        _heldout_payload(extra=1),
+    ],
+)
+def test_website_benchmarks_reject_an_invalid_untouched_section(untouched: Any) -> None:
+    with pytest.raises(ValidationError):
+        WebsiteBenchmarks.model_validate(_all_payload(untouched=untouched))
 
 
 # --- Building figures from eval results --------------------------------------------
@@ -411,18 +440,43 @@ def test_build_uses_the_eval_results_it_is_given() -> None:
             score_source(source_id="s", role="library", labelled=[(1, "RSA")], found=[(1, "RSA")]),
         )
     )
-    benchmarks = build_website_benchmarks(golden=golden, heldout=heldout)
+    untouched = HeldoutMetrics(
+        sources=(
+            score_source(
+                source_id="u",
+                role="consumer",
+                labelled=[(1, "ECDSA"), (2, "ECDSA")],
+                found=[(1, "ECDSA"), (9, "ECDSA")],
+            ),
+        )
+    )
+    benchmarks = build_website_benchmarks(golden=golden, heldout=heldout, untouched=untouched)
     assert benchmarks.golden.fixtures == ["Only.sol"]
     assert benchmarks.heldout.sink_recall == counted_rate(1, 1)
+    assert benchmarks.untouched.sink_recall == counted_rate(1, 2)
+    assert benchmarks.untouched.sink_precision == counted_rate(1, 2)
+    assert benchmarks.untouched.missed_by_kind == {"ECDSA": 1}
+    assert benchmarks.untouched.source_count == 1
+
+
+def test_build_keeps_the_two_per_sink_splits_apart() -> None:
+    """The untouched figures are never added to the held-out ones."""
+    benchmarks = build_website_benchmarks()
+    heldout, untouched = run_heldout_eval(), run_heldout_eval(UNTOUCHED_MANIFEST)
+    assert benchmarks.heldout == heldout_benchmark(heldout)
+    assert benchmarks.untouched == heldout_benchmark(untouched)
+    assert benchmarks.heldout.source_count == len(heldout.sources)
+    assert benchmarks.untouched.source_count == len(untouched.sources)
+    assert {source.source_id for source in heldout.sources}.isdisjoint(
+        source.source_id for source in untouched.sources
+    )
 
 
 # --- Reading and writing the file --------------------------------------------------
 
 
 def test_write_then_load_returns_the_same_figures(tmp_path: Path) -> None:
-    benchmarks = WebsiteBenchmarks.model_validate(
-        {"golden": _golden_payload(), "heldout": _heldout_payload()}
-    )
+    benchmarks = WebsiteBenchmarks.model_validate(_all_payload())
     path = tmp_path / "nested" / "benchmarks.json"
     write_website_benchmarks(benchmarks, path)
     assert load_website_benchmarks(path) == benchmarks
@@ -451,6 +505,8 @@ def test_cli_writes_the_measured_figures(
     output = capsys.readouterr().out
     assert f"Wrote {path}" in output
     assert "held-out sink recall:" in output
+    assert "untouched sink recall:" in output
+    assert "untouched sink precision:" in output
 
 
 # --- The published file ------------------------------------------------------------
@@ -504,22 +560,47 @@ def test_published_golden_fixtures_match_the_expected_sinks_file() -> None:
     assert golden.control_false_positives.denominator == len(golden.control_fixtures)
 
 
+def test_published_untouched_figures_match_a_fresh_untouched_run() -> None:
+    metrics = run_heldout_eval(UNTOUCHED_MANIFEST)
+    untouched = load_website_benchmarks().untouched
+    assert untouched.sink_recall == counted_rate(metrics.true_positives, metrics.labelled), (
+        REGENERATE
+    )
+    assert untouched.sink_precision == counted_rate(metrics.true_positives, metrics.reported), (
+        REGENERATE
+    )
+    assert untouched.source_count == len(metrics.sources), REGENERATE
+    assert untouched.control_count == sum(
+        1 for source in metrics.sources if source.role == "control"
+    ), REGENERATE
+    assert untouched.missed_by_kind == {
+        score.kind: score.labelled - score.detected
+        for score in metrics.by_kind()
+        if score.labelled > score.detected
+    }, REGENERATE
+
+
 def test_published_figures_agree_with_the_readme() -> None:
     readme = README.read_text(encoding="utf-8")
     published = load_website_benchmarks()
-    recall, precision = published.heldout.sink_recall, published.heldout.sink_precision
-    assert (
-        f"| Sink recall | {recall.rate} "
-        f"| {recall.numerator} of {recall.denominator} labelled sinks reported |"
-    ) in readme
-    assert (
-        f"| Sink precision | {precision.rate} "
-        f"| {precision.numerator} of {precision.denominator} findings match a label |"
-    ) in readme
-    assert (
-        f"| Sources | {published.heldout.source_count} "
-        f"| {published.heldout.control_count} are controls with no sinks |"
-    ) in readme
+    for split, figures in (
+        (HELDOUT_SPLIT, published.heldout),
+        (UNTOUCHED_SPLIT, published.untouched),
+    ):
+        block = readme[readme.index(split.block_start) : readme.index(split.block_end)]
+        recall, precision = figures.sink_recall, figures.sink_precision
+        assert (
+            f"| Sink recall | {recall.rate} "
+            f"| {recall.numerator} of {recall.denominator} labelled sinks reported |"
+        ) in block, split.name
+        assert (
+            f"| Sink precision | {precision.rate} "
+            f"| {precision.numerator} of {precision.denominator} findings match a label |"
+        ) in block, split.name
+        assert (
+            f"| Sources | {figures.source_count} "
+            f"| {figures.control_count} are controls with no sinks |"
+        ) in block, split.name
     golden = published.golden
     assert f"| Deterministic sink recall | 100% | {golden.file_recall.rate} |" in readme
     assert (
@@ -553,13 +634,21 @@ def test_homepage_reads_figures_from_the_data_file() -> None:
     script = (WEBSITE / "index.js").read_text(encoding="utf-8")
     assert f'"data/{DEFAULT_OUTPUT.name}"' in script
     assert DEFAULT_OUTPUT.parent == WEBSITE / "data"
-    for prefix in RATE_IDS:
+    for prefix in GOLDEN_RATE_IDS:
         assert f'id="{prefix}-rate"' in html
         assert f'id="{prefix}-count"' in html
         assert f'"{prefix}"' in script
-    for element_id in ("heldout-source-count", "heldout-control-count", "golden-fixtures"):
-        assert f'id="{element_id}"' in html
-        assert f'"#{element_id}"' in script
+    assert 'id="golden-fixtures"' in html
+    assert '"#golden-fixtures"' in script
+    for split in SINK_SPLITS:
+        assert f'renderSinkSplit("{split}", benchmarks.{split});' in script
+        for suffix in SINK_RATE_SUFFIXES:
+            assert html.count(f'id="{split}{suffix}-rate"') == 1
+            assert html.count(f'id="{split}{suffix}-count"') == 1
+        for suffix in SINK_TEXT_SUFFIXES:
+            assert html.count(f'id="{split}{suffix}"') == 1
+    for suffix in SINK_RATE_SUFFIXES + SINK_TEXT_SUFFIXES:
+        assert f'prefix + "{suffix}"' in script
     for key in (
         "sink_recall",
         "sink_precision",
@@ -577,10 +666,16 @@ def test_homepage_reads_figures_from_the_data_file() -> None:
 def test_homepage_script_only_reads_keys_the_data_file_has() -> None:
     script = (WEBSITE / "index.js").read_text(encoding="utf-8")
     published = json.loads(DEFAULT_OUTPUT.read_text(encoding="utf-8"))
-    for section_name, section in published.items():
-        used = set(re.findall(rf"\b{section_name}\.([a-z_]+)", script))
-        assert used, section_name
-        assert used <= set(section), section_name
+    # The lookahead skips the file name in the URL string, "data/benchmarks.json".
+    assert set(re.findall(r"\bbenchmarks\.([a-z_]+)\b(?!\")", script)) == set(published)
+    used = set(re.findall(r"\bgolden\.([a-z_]+)", script))
+    assert used
+    assert used <= set(published["golden"])
+    # Both per-sink sections are read through the one `split` parameter.
+    used = set(re.findall(r"\bsplit\.([a-z_]+)", script))
+    assert used
+    for section_name in SINK_SPLITS:
+        assert used <= set(published[section_name]), section_name
 
 
 def test_homepage_has_loading_and_error_states() -> None:
@@ -602,17 +697,33 @@ def test_homepage_states_how_each_benchmark_is_scored() -> None:
     assert "evals/heldout_dataset/README.md" in section
 
 
+def test_homepage_states_what_sets_the_untouched_split_apart() -> None:
+    section = _section((WEBSITE / "index.html").read_text(encoding="utf-8"))
+    heldout_heading = section.index("<h3>Held-out sources, scored per sink</h3>")
+    untouched_heading = section.index("<h3>Untouched split, scored per sink</h3>")
+    golden_heading = section.index("<h3>Golden fixtures, scored per file</h3>")
+    assert heldout_heading < untouched_heading < golden_heading
+    block = section[untouched_heading:golden_heading]
+    assert "chosen and labelled before the scanner was first run on it" in block
+    assert "no scanner rule was changed for it afterwards" in block
+    assert "reported apart from them" in block
+    assert "evals/untouched_dataset/README.md" in block
+    assert "evals/heldout_dataset/README.md" not in block
+    assert "Three sets of files, scored in two ways." in section
+
+
 def test_homepage_lists_missed_kinds_from_the_data_file() -> None:
     """Regression: the page named one missed kind in prose, which went stale as the set grew."""
     section = _section((WEBSITE / "index.html").read_text(encoding="utf-8"))
     script = (WEBSITE / "index.js").read_text(encoding="utf-8")
-    assert 'id="heldout-misses"' in section
-    assert 'id="heldout-missed-kinds"' in section
+    for split in SINK_SPLITS:
+        assert f'id="{split}-misses"' in section
+        assert f'id="{split}-missed-kinds"' in section
     assert "ERC-1271" not in section
     for kind in LABEL_KINDS:
         assert kind not in section
-    assert "heldout.missed_by_kind" in script
-    assert '"#heldout-missed-kinds"' in script
+    assert "split.missed_by_kind" in script
+    assert 'prefix + "-missed-kinds"' in script
     assert "misses.hidden" in script
 
 

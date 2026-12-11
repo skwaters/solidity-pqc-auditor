@@ -479,6 +479,121 @@
           "sha256": "e7fbb242901f0dba28f9395b4406093dacd3f8af4289fe1b99b7c28d56d6bff9"
         }
       ]
+    },
+    {
+      "repository": "github.com/circlefin/stablecoin-evm",
+      "commit": "fc85788bc7c23cefe3df1a757133048bfddadeaa",
+      "files": [
+        {
+          "path": "circlefin__stablecoin-evm/fc85788bc7c23cefe3df1a757133048bfddadeaa/LICENSE",
+          "sha256": "58d1e17ffe5109a7ae296caafcadfdbe6a7d176f0bc4ab01e12a689b0499d8bd"
+        }
+      ]
+    },
+    {
+      "repository": "github.com/0xsequence/wallet-contracts",
+      "commit": "bd0db973a66023ad734e5ea7ac2837a27ba42834",
+      "files": [
+        {
+          "path": "0xsequence__wallet-contracts/bd0db973a66023ad734e5ea7ac2837a27ba42834/LICENSE",
+          "sha256": "0fd3d259a0ac6e64fdb1fad33863624f50eaea49ecf89f3693385869dc5842d5"
+        }
+      ]
+    },
+    {
+      "repository": "github.com/celestiaorg/blobstream-contracts",
+      "commit": "60e0c0a949b52aacd7b84b82cedb6d706f1e2584",
+      "files": [
+        {
+          "path": "celestiaorg__blobstream-contracts/60e0c0a949b52aacd7b84b82cedb6d706f1e2584/LICENSE",
+          "sha256": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4"
+        }
+      ]
+    },
+    {
+      "repository": "github.com/nounsDAO/nouns-monorepo",
+      "commit": "2213eea1c15f331f786784c2621d53bdecf907e2",
+      "files": [
+        {
+          "path": "nounsdao__nouns-monorepo/2213eea1c15f331f786784c2621d53bdecf907e2/LICENSE",
+          "sha256": "3972dc9744f6499f0f9b2dbf76696f2ae7ad8af9b23dde66d6af86c9dfb36986"
+        }
+      ],
+      "note": "The repository's `LICENSE` is GPL-3.0. The header of the copied file names BSD-3-Clause, and the file says it uses and modifies BSD-3-Clause code from Compound's `Comp.sol`."
+    },
+    {
+      "repository": "github.com/bartjellema/BoringSolidity",
+      "commit": "78f4817d9c0d95fe9c45cd42e307ccd22cf5f4fc",
+      "files": []
+    },
+    {
+      "repository": "github.com/MetaMask/delegation-framework",
+      "commit": "b4b8c41fc912455a1af2300bfcd1276676b92a2e",
+      "files": [
+        {
+          "path": "metamask__delegation-framework/b4b8c41fc912455a1af2300bfcd1276676b92a2e/LICENSE-APACHE2.md",
+          "sha256": "21431eb295c928c2391e10e0034111d8f80d45a86967eb4859b90b74167c9db3"
+        },
+        {
+          "path": "metamask__delegation-framework/b4b8c41fc912455a1af2300bfcd1276676b92a2e/LICENSE-MIT.md",
+          "sha256": "f9d70bd8c861208b4dc40cd90dfe83ed2af15d718d6fad5ef01904f5b99a7031"
+        }
+      ]
+    },
+    {
+      "repository": "github.com/farcasterxyz/contracts",
+      "commit": "98945092577e4bce9dcdfd0b961b12c41db326ce",
+      "files": [
+        {
+          "path": "farcasterxyz__contracts/98945092577e4bce9dcdfd0b961b12c41db326ce/LICENSE.md",
+          "sha256": "5035cd31da20359a1ce5b207be7ad3017de5301e0e7cd9cd115119bd3de62b15"
+        }
+      ]
+    },
+    {
+      "repository": "github.com/rdubois-crypto/FreshCryptoLib",
+      "commit": "b1bf47c4c9d120e7cf8502af40f9eed36dd7a6be",
+      "files": [
+        {
+          "path": "rdubois-crypto__freshcryptolib/b1bf47c4c9d120e7cf8502af40f9eed36dd7a6be/LICENSE",
+          "sha256": "817b1b0cf7bcab992fc6b5f76c35da0aa078959038ba5c14c4c5351660d8c6dc"
+        }
+      ]
+    },
+    {
+      "repository": "github.com/privacy-ethereum/maci",
+      "commit": "919c433d09aa776a05ca2d89a0074324d6199e91",
+      "files": [
+        {
+          "path": "privacy-ethereum__maci/919c433d09aa776a05ca2d89a0074324d6199e91/LICENSE",
+          "sha256": "cfcf88f57e7bdeeae0a02b1ed1c2e320b88ebfe527fd25b5237b7dc829c7620c"
+        }
+      ]
+    },
+    {
+      "repository": "github.com/soundxyz/sound-protocol",
+      "commit": "cd04022e178d071c3e86d201106335bc960161c4",
+      "files": [
+        {
+          "path": "soundxyz__sound-protocol/cd04022e178d071c3e86d201106335bc960161c4/LICENSE",
+          "sha256": "cb57fb5fce41992a6bae7e57e2d938f290aa487326521b209c79db36a62195e9"
+        }
+      ]
+    },
+    {
+      "repository": "github.com/nomad-xyz/ExcessivelySafeCall",
+      "commit": "81cd99ce3e69117d665d7601c330ea03b97acce0",
+      "files": []
+    },
+    {
+      "repository": "github.com/PaulRBerg/prb-proxy",
+      "commit": "e16fe853b94b5f60c2498e719cc4f28bf0fb394d",
+      "files": [
+        {
+          "path": "paulrberg__prb-proxy/e16fe853b94b5f60c2498e719cc4f28bf0fb394d/LICENSE.md",
+          "sha256": "9b156f38a8989f2390eb7e7794fe770cf00378848a9e191f04e6737d275e5fcf"
+        }
+      ]
     }
   ]
 }

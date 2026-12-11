@@ -146,7 +146,7 @@
         <div class="wrap bench">
           <h2>How the scanner was measured</h2>
           <p>
-            Two benchmarks, scored in different ways. Each figure is shown with the counts behind it.
+            Three sets of files, scored in two ways. Each figure is shown with the counts behind it.
           </p>
           <p class="share-label" id="benchmarks-status">Loading stored benchmark results.</p>
 
@@ -174,6 +174,32 @@
           <p id="heldout-misses">
             Missed sinks by kind: <span id="heldout-missed-kinds">–</span>. Each one is listed with its cause in the
             <a href="https://github.com/skwaters/solidity-pqc-auditor/blob/main/evals/heldout_dataset/README.md">held-out benchmark notes</a>.
+          </p>
+
+          <h3>Untouched split, scored per sink</h3>
+          <p>
+            A smaller set from projects that are in neither of the other sets. Each file was chosen and labelled before the scanner was first run on it, and no scanner rule was changed for it afterwards. It is scored like the held-out sources and reported apart from them.
+          </p>
+          <div class="metrics">
+            <div>
+              <strong id="untouched-recall-rate">–</strong>
+              <span>Sink recall</span>
+              <span class="metric-count" id="untouched-recall-count"></span>
+            </div>
+            <div>
+              <strong id="untouched-precision-rate">–</strong>
+              <span>Sink precision</span>
+              <span class="metric-count" id="untouched-precision-count"></span>
+            </div>
+            <div>
+              <strong id="untouched-source-count">–</strong>
+              <span>Upstream sources</span>
+              <span class="metric-count" id="untouched-control-count"></span>
+            </div>
+          </div>
+          <p id="untouched-misses">
+            Missed sinks by kind: <span id="untouched-missed-kinds">–</span>. Each one is listed with its cause in the
+            <a href="https://github.com/skwaters/solidity-pqc-auditor/blob/main/evals/untouched_dataset/README.md">untouched split notes</a>.
           </p>
 
           <h3>Golden fixtures, scored per file</h3>
