@@ -125,8 +125,8 @@ The golden recall figure is scored per file: a fixture counts as detected when t
 <!-- heldout-benchmark:start -->
 | Held-out metric | Result | Count |
 | :--- | :--- | :--- |
-| Sink recall | 67% | 29 of 43 labelled sinks reported |
-| Sink precision | 100% | 29 of 29 findings match a label |
+| Sink recall | 72% | 31 of 43 labelled sinks reported |
+| Sink precision | 100% | 31 of 31 findings match a label |
 | Sources | 13 | 2 are controls with no sinks |
 
 | Sink kind | Labelled | Reported |
@@ -134,12 +134,14 @@ The golden recall figure is scored per file: a fixture counts as detected when t
 | `BN254_PRECOMPILE` | 4 | 4 |
 | `ECDSA` | 2 | 2 |
 | `ECRECOVER` | 15 | 15 |
-| `ERC1271` | 13 | 0 |
-| `ERC2612_PERMIT` | 1 | 0 |
+| `ERC1271` | 13 | 1 |
+| `ERC2612_PERMIT` | 1 | 1 |
 | `MODEXP_PRECOMPILE` | 1 | 1 |
 | `P256` | 3 | 3 |
 | `SIGNATURE_CHECKER` | 4 | 4 |
 <!-- heldout-benchmark:end -->
+
+The sinks still missed are ERC-1271 calls written in assembly, where the selector is stored in memory before a raw `staticcall`. They are listed in `evals/heldout_dataset/README.md`.
 
 ```bash
 python evals/run_heldout_eval.py
@@ -152,7 +154,7 @@ python evals/run_live_eval.py --estimate
 python evals/run_live_eval.py
 ```
 
-A live run is metered and stays out of default CI. Print the estimate first. The current golden set has 19 sinks: 10 fast-model calls and 9 reasoning-model calls. Using $0.15 / $0.60 per million tokens for `gpt-4o-mini` and $2.50 / $10.00 per million tokens for `gpt-4o`, with about 4 characters per token and 200 output tokens per call, one pass is about $0.028524. Schema retries and citation retries can raise that to 171 calls and about $0.256719. A live call happens only when `--live` is passed and `PQC_LIVE_LLM_EVAL=1` is set with a real `LLM_API_KEY`.
+A live run is metered and stays out of default CI. Print the estimate first. The current golden set has 20 sinks: 10 fast-model calls and 10 reasoning-model calls. Using $0.15 / $0.60 per million tokens for `gpt-4o-mini` and $2.50 / $10.00 per million tokens for `gpt-4o`, with about 4 characters per token and 200 output tokens per call, one pass is about $0.032364. Schema retries and citation retries can raise that to 180 calls and about $0.291279. A live call happens only when `--live` is passed and `PQC_LIVE_LLM_EVAL=1` is set with a real `LLM_API_KEY`.
 
 ```bash
 PQC_LIVE_LLM_EVAL=1 python evals/run_live_eval.py --live

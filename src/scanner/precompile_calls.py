@@ -14,6 +14,7 @@ from __future__ import annotations
 import re
 from collections.abc import Iterator
 
+from scanner.brackets import matching_close, receiver_before, split_arguments
 from scanner.source_lines import line_index, line_starts
 
 # ecrecover, modexp, BN254 add/mul/pairing, BLS12-381 operations, and the
@@ -36,9 +37,6 @@ _IDENTIFIER = re.compile(r"[A-Za-z_$][\w$]*")
 _HEX_LITERAL = re.compile(r"0[xX][0-9a-fA-F]+")
 _DECIMAL_LITERAL = re.compile(r"[0-9]+")
 _CAST_OPEN = re.compile(r"(?:address|payable|uint\d*)\s*\(")
-
-_OPENERS = "([{"
-_CLOSERS = ")]}"
 
 
 def canonical_address(value: int) -> str:
@@ -101,7 +99,7 @@ def _yul_call_targets(source: str) -> Iterator[tuple[int, str]]:
     for match in _YUL_CALL.finditer(source):
         if not any(start <= match.start() < end for start, end in blocks):
             continue
-        arguments = _split_arguments(source, match.end() - 1)
+        arguments = split_arguments(source, match.end() - 1)
         if arguments is not None and len(arguments) >= 2:
             yield match.start(1), arguments[1]
 
@@ -109,7 +107,7 @@ def _yul_call_targets(source: str) -> Iterator[tuple[int, str]]:
 def _member_call_receivers(source: str) -> Iterator[tuple[int, str]]:
     """Yield the receiver expression of each Solidity ``.call``-style member call."""
     for match in _MEMBER_CALL.finditer(source):
-        yield match.start(1), _receiver_before(source, match.start())
+        yield match.start(1), receiver_before(source, match.start())
 
 
 def _resolve_target(target: str, constants: dict[str, int]) -> int | None:
@@ -149,7 +147,7 @@ def _assembly_blocks(source: str) -> list[tuple[int, int]]:
     blocks: list[tuple[int, int]] = []
     for match in _ASSEMBLY_OPEN.finditer(source):
         open_index = match.end() - 1
-        close_index = _matching_close(source, open_index)
+        close_index = matching_close(source, open_index)
         blocks.append((open_index, len(source) if close_index is None else close_index))
     return blocks
 
@@ -163,91 +161,6 @@ def _unwrap(text: str) -> str | None:
         if cast is None:
             return None
         open_index = cast.end() - 1
-    if _matching_close(text, open_index) != len(text) - 1:
+    if matching_close(text, open_index) != len(text) - 1:
         return None
     return text[open_index + 1 : -1]
-
-
-def _matching_close(text: str, open_index: int) -> int | None:
-    """Index of the bracket that closes the one at ``open_index``, if balanced."""
-    depth = 0
-    for index in range(open_index, len(text)):
-        char = text[index]
-        if char in _OPENERS:
-            depth += 1
-        elif char in _CLOSERS:
-            depth -= 1
-            if depth == 0:
-                return index
-    return None
-
-
-def _matching_open(text: str, close_index: int) -> int | None:
-    """Index of the bracket that opens the one at ``close_index``, if balanced."""
-    depth = 0
-    for index in range(close_index, -1, -1):
-        char = text[index]
-        if char in _CLOSERS:
-            depth += 1
-        elif char in _OPENERS:
-            depth -= 1
-            if depth == 0:
-                return index
-    return None
-
-
-def _split_arguments(text: str, open_index: int) -> list[str] | None:
-    """Split a call's arguments at top-level commas; ``None`` if it never closes."""
-    arguments: list[str] = []
-    depth = 0
-    start = open_index + 1
-    for index in range(open_index, len(text)):
-        char = text[index]
-        if char in _OPENERS:
-            depth += 1
-        elif char in _CLOSERS:
-            depth -= 1
-            if depth == 0:
-                arguments.append(text[start:index])
-                return arguments
-        elif char == "," and depth == 1:
-            arguments.append(text[start:index])
-            start = index + 1
-    return None
-
-
-def _skip_space_back(text: str, index: int) -> int:
-    while index >= 0 and text[index].isspace():
-        index -= 1
-    return index
-
-
-def _skip_identifier_back(text: str, index: int) -> int:
-    while index >= 0 and (text[index].isalnum() or text[index] in "_$"):
-        index -= 1
-    return index
-
-
-def _receiver_before(text: str, dot_index: int) -> str:
-    """Return the expression a member call is made on, or ``""`` if not a simple one.
-
-    Handles a cast or parenthesised expression such as ``address(8)`` and a bare
-    identifier such as ``VERIFIER``. A member access such as ``config.VERIFIER``
-    is not resolved.
-    """
-    end = _skip_space_back(text, dot_index - 1)
-    if end < 0:
-        return ""
-    if text[end] == ")":
-        open_index = _matching_open(text, end)
-        if open_index is None:
-            return ""
-        name_end = _skip_space_back(text, open_index - 1)
-        name_start = _skip_identifier_back(text, name_end) + 1
-        start = name_start if name_start <= name_end else open_index
-        return text[start : end + 1]
-    start = _skip_identifier_back(text, end) + 1
-    before = _skip_space_back(text, start - 1)
-    if before >= 0 and text[before] == ".":
-        return ""
-    return text[start : end + 1]

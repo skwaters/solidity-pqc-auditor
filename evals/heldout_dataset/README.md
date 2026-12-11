@@ -52,7 +52,11 @@ Further rules:
 
 A scanner finding is a true positive when its file, line and kind match a label. A finding with no matching label is a false positive. A label with no matching finding is a false negative. Several scanner patterns of one kind on one line count once.
 
-`ERC1271` and `ERC2612_PERMIT` are labelled even though the scanner has no primitive type for them yet, so they count as false negatives until it does.
+## Known misses
+
+The scanner does not report 12 of the 43 labelled sinks. All 12 are `ERC1271` calls in Solady `SignatureCheckerLib` that are written in assembly: the code stores the `isValidSignature` selector in memory and makes a raw `staticcall` to the signer, or calls an ERC-6492 verifier at a fixed address. The scanner recognises ERC-1271 calls written in Solidity, as a member call or through `abi.encodeCall` or `abi.encodeWithSelector`. It does not follow selectors through memory in assembly.
+
+No rule has been added for these lines, because a rule shaped to this one file would make the benchmark meaningless.
 
 ## Limits
 

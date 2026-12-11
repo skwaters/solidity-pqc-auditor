@@ -28,10 +28,8 @@ DEFAULT_MANIFEST = DEFAULT_DATASET / "manifest.json"
 README_BLOCK_START = "<!-- heldout-benchmark:start -->"
 README_BLOCK_END = "<!-- heldout-benchmark:end -->"
 
-# Labelled kinds the scanner has no primitive type for yet. Labels of these kinds
-# count as false negatives until the scanner can report them.
-UNSCANNED_KINDS: frozenset[str] = frozenset({"ERC1271", "ERC2612_PERMIT"})
-LABEL_KINDS: frozenset[str] = frozenset(member.value for member in PrimitiveType) | UNSCANNED_KINDS
+# A label's kind is the primitive type the scanner should report for that sink.
+LABEL_KINDS: frozenset[str] = frozenset(member.value for member in PrimitiveType)
 
 _COMMIT_PATTERN = re.compile(r"^[0-9a-f]{40}$")
 _SHA256_PATTERN = re.compile(r"^[0-9a-f]{64}$")

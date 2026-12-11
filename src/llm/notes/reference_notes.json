@@ -52,5 +52,17 @@
     "primitive": "MODEXP_PRECOMPILE",
     "usage_category": null,
     "text": "modexp is commonly used for RSA-style arithmetic and should be reviewed for quantum-vulnerable use."
+  },
+  {
+    "note_id": "note-erc1271-general",
+    "primitive": "ERC1271",
+    "usage_category": null,
+    "text": "An ERC-1271 call delegates signature validation to the signer contract, so the signer chooses the scheme and the caller does not. Exposure depends on what that contract verifies, which today is usually secp256k1 owner keys. The call site itself needs no change to accept a post-quantum scheme once signer contracts adopt one."
+  },
+  {
+    "note_id": "note-erc2612-permit-general",
+    "primitive": "ERC2612_PERMIT",
+    "usage_category": null,
+    "text": "An ERC-2612 permit call relies on the token verifying a secp256k1 ECDSA signature from the owner. The caller cannot change that scheme. Migration needs an approval path that does not depend on ECDSA, such as an on-chain approve or a token whose permit accepts contract signatures."
   }
 ]
