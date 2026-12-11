@@ -125,19 +125,19 @@ The golden recall figure is scored per file: a fixture counts as detected when t
 <!-- heldout-benchmark:start -->
 | Held-out metric | Result | Count |
 | :--- | :--- | :--- |
-| Sink recall | 33% | 14 of 43 labelled sinks reported |
-| Sink precision | 82% | 14 of 17 findings match a label |
+| Sink recall | 56% | 24 of 43 labelled sinks reported |
+| Sink precision | 92% | 24 of 26 findings match a label |
 | Sources | 13 | 2 are controls with no sinks |
 
 | Sink kind | Labelled | Reported |
 | :--- | :--- | :--- |
-| `BN254_PRECOMPILE` | 4 | 0 |
+| `BN254_PRECOMPILE` | 4 | 4 |
 | `ECDSA` | 2 | 1 |
-| `ECRECOVER` | 15 | 11 |
+| `ECRECOVER` | 15 | 15 |
 | `ERC1271` | 13 | 0 |
 | `ERC2612_PERMIT` | 1 | 0 |
-| `MODEXP_PRECOMPILE` | 1 | 0 |
-| `P256` | 3 | 0 |
+| `MODEXP_PRECOMPILE` | 1 | 1 |
+| `P256` | 3 | 1 |
 | `SIGNATURE_CHECKER` | 4 | 2 |
 <!-- heldout-benchmark:end -->
 

@@ -91,7 +91,9 @@ contract Padded {
     findings = scan_solidity_file(str(path))
 
     assert len(findings) == 1
-    assert findings[0]["matched_pattern"] == "0x0000000000000000000000000000000000000008"
+    # Reported in canonical form, so one precompile has one identity in any notation.
+    assert findings[0]["matched_pattern"] == "0x08"
+    assert "0x0000000000000000000000000000000000000008" in str(findings[0]["sink_line"])
 
 
 def test_ignores_matches_inside_comments(tmp_path: Path) -> None:
