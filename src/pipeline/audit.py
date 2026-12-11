@@ -7,6 +7,7 @@ and llm; scanner/schemas remain LLM-free.
 
 from __future__ import annotations
 
+import unicodedata
 from enum import StrEnum
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -223,8 +224,20 @@ def run_path_audit(
     return AuditReport(findings=findings, summary=summary or default_summary)
 
 
+# Pasted source is written under this name, whatever the caller calls it.
+_TEMPORARY_FILE_NAME = "source.sol"
+
+
 def _safe_sol_file_name(file_name: str) -> str:
-    """Return a basename that always ends with ``.sol`` (no directory components)."""
+    """Return a basename that always ends with ``.sol`` (no directory components).
+
+    Raises:
+        PipelineError: The name holds a control, formatting or unpaired surrogate
+            character. Such a name could rewrite a terminal line or hide its
+            real extension where the report is shown.
+    """
+    if any(unicodedata.category(character).startswith("C") for character in file_name):
+        raise PipelineError("file_name has characters that are not allowed in a file name")
     raw = Path(file_name).name.strip() or "uploaded.sol"
     if not raw.lower().endswith(".sol"):
         raw = f"{raw}.sol"
@@ -247,6 +260,9 @@ def run_source_audit(
 
     Intended for HTTP/API upload flows. Reuses ``run_audit`` so citation
     guardrails still validate against on-disk contents for the request lifetime.
+    The temporary file has a fixed name. ``file_name`` is only how the report
+    names the source: each finding's ``file_path`` is its base name, ending in
+    ``.sol``, and never a path on this machine.
 
     Imports are not followed. The text arrives without its project, so a relative
     import would name a file next to the temporary file, not the one the author
@@ -265,12 +281,16 @@ def run_source_audit(
         raise PipelineError(f"file_name is longer than {MAX_FILE_NAME_CHARS} characters")
     if not 0 <= window_size <= MAX_WINDOW_SIZE:
         raise PipelineError(f"window_size must be between 0 and {MAX_WINDOW_SIZE}")
+    try:
+        encoded = source.encode("utf-8")
+    except UnicodeEncodeError as exc:
+        raise PipelineError("source is not valid Unicode text") from exc
 
-    safe_name = _safe_sol_file_name(file_name)
+    display_name = _safe_sol_file_name(file_name)
     with TemporaryDirectory(prefix="pqc-audit-") as tmp_dir:
-        path = Path(tmp_dir) / safe_name
-        path.write_text(source, encoding="utf-8")
-        return run_audit(
+        path = Path(tmp_dir) / _TEMPORARY_FILE_NAME
+        path.write_bytes(encoded)
+        report = run_audit(
             path,
             mode=mode,
             client=client,
@@ -283,3 +303,7 @@ def run_source_audit(
             max_findings=MAX_UNTRUSTED_FINDINGS,
             max_context_chars=MAX_UNTRUSTED_CONTEXT_CHARS,
         )
+    findings = [
+        finding.model_copy(update={"file_path": display_name}) for finding in report.findings
+    ]
+    return report.model_copy(update={"findings": findings})

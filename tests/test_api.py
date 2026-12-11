@@ -50,9 +50,13 @@ def _valid_llm_json(**overrides: object) -> str:
     return json.dumps(payload)
 
 
+# The API only answers requests addressed to a local host name.
+LOCAL_URL = "http://127.0.0.1:8000"
+
+
 @pytest.fixture
 def client() -> TestClient:
-    return TestClient(create_app())
+    return TestClient(create_app(), base_url=LOCAL_URL)
 
 
 def test_health(client: TestClient) -> None:
@@ -220,7 +224,7 @@ def test_audit_full_with_injected_client() -> None:
     source = ECDSA_PATH.read_text(encoding="utf-8")
     # One scripted response per expected sink; ECDSA.sol has one ecrecover sink.
     scripted = ScriptedClient([_valid_llm_json()])
-    api = TestClient(create_app(llm_client=scripted))
+    api = TestClient(create_app(llm_client=scripted), base_url=LOCAL_URL)
     response = api.post(
         "/audit",
         json={"source": source, "file_name": "ECDSA.sol", "mode": "full"},
