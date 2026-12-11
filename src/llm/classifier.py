@@ -41,6 +41,8 @@ _SIMPLE_LIBRARY_PATTERNS = frozenset(
         "WebAuthn.",
         "FCL_ecdsa.",
         "RSA.",
+        "isValidSignature",
+        "permit",
         "verifyNative",
         "verifySolidity",
         "P256.verify",
@@ -120,6 +122,10 @@ def map_matched_pattern_to_primitive(matched_pattern: str) -> PrimitiveType:
         return PrimitiveType.P256
     if matched_pattern == "RSA.":
         return PrimitiveType.RSA
+    if matched_pattern == "isValidSignature":
+        return PrimitiveType.ERC1271
+    if matched_pattern == "permit":
+        return PrimitiveType.ERC2612_PERMIT
     if _PRECOMPILE_PATTERN.fullmatch(matched_pattern):
         return _precompile_hex_to_primitive(matched_pattern)
     raise ValueError(f"unsupported matched_pattern: {matched_pattern!r}")

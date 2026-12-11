@@ -203,7 +203,7 @@ def test_native_and_solidity_p256_members_keep_their_extra_labels(tmp_path: Path
         "address a = ECDSA.recoverSigner(hash, sig);",
         "address a = MyECDSA.recover(hash, sig);",
         "address a = lib.ECDSA.recover(hash, sig);",
-        "bool ok = SignatureChecker.isValidSignature(signer, hash, sig);",
+        "bool ok = SignatureChecker.isValidSignatureLater(signer, hash, sig);",
         # A member reference without a call.
         "function(bytes32, bytes memory) pure returns (address) g = ECDSA.recover;",
     ],

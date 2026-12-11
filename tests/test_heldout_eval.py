@@ -13,7 +13,6 @@ from evals.heldout import (
     LABEL_KINDS,
     README_BLOCK_END,
     README_BLOCK_START,
-    UNSCANNED_KINDS,
     HeldoutError,
     HeldoutManifest,
     HeldoutMetrics,
@@ -89,11 +88,11 @@ ECRECOVER_SOURCE = (
 # --- Label and manifest contracts -------------------------------------------------
 
 
-def test_label_accepts_every_primitive_type_and_unscanned_kind() -> None:
+def test_label_accepts_every_primitive_type() -> None:
     for kind in sorted(LABEL_KINDS):
         assert LabelledSink(line=1, kind=kind, text="x").key == (1, kind)
-    assert {member.value for member in PrimitiveType} <= LABEL_KINDS
-    assert UNSCANNED_KINDS <= LABEL_KINDS
+    assert {member.value for member in PrimitiveType} == LABEL_KINDS
+    assert {"ERC1271", "ERC2612_PERMIT"} <= LABEL_KINDS
 
 
 @pytest.mark.parametrize("line", [0, -1])

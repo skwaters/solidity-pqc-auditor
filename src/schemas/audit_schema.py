@@ -18,7 +18,11 @@ class StrictAuditModel(BaseModel):
 
 
 class PrimitiveType(StrEnum):
-    """Quantum-vulnerable cryptographic primitive detected in Solidity."""
+    """Quantum-vulnerable cryptographic dependency detected in Solidity.
+
+    Most members name a primitive the contract verifies itself. ``ERC1271`` and
+    ``ERC2612_PERMIT`` are indirect: another contract verifies the signature.
+    """
 
     ECRECOVER = "ECRECOVER"
     ECDSA = "ECDSA"
@@ -28,6 +32,8 @@ class PrimitiveType(StrEnum):
     BN254_PRECOMPILE = "BN254_PRECOMPILE"
     BLS12_PRECOMPILE = "BLS12_PRECOMPILE"
     MODEXP_PRECOMPILE = "MODEXP_PRECOMPILE"
+    ERC1271 = "ERC1271"
+    ERC2612_PERMIT = "ERC2612_PERMIT"
 
 
 class UsageCategory(StrEnum):

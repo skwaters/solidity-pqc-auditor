@@ -24,8 +24,8 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 def test_mocked_eval_scores_schema_valid_classifications() -> None:
     result = run_mocked_eval()
     assert result.live is False
-    assert result.sink_count == 19
-    assert result.classified_count == 19
+    assert result.sink_count == 20
+    assert result.classified_count == 20
     assert result.schema_valid_rate == 1.0
     assert result.citation_valid_rate == 1.0
     assert result.failed_count == 0
@@ -35,7 +35,7 @@ def test_mocked_client_records_one_call_per_sink() -> None:
     client = MockClassificationClient()
     result = run_classification_eval(client)
     assert len(client.calls) == result.sink_count
-    assert result.classified_count == 19
+    assert result.classified_count == 20
 
 
 def test_invalid_mock_payload_counts_as_failure() -> None:
@@ -81,18 +81,18 @@ def test_live_eval_accepts_injected_client_without_network() -> None:
         client=client,
     )
     assert result.live is True
-    assert result.classified_count == 19
-    assert len(client.calls) == 19
+    assert result.classified_count == 20
+    assert len(client.calls) == 20
 
 
 def test_estimate_counts_golden_requests_and_cost() -> None:
     estimate = estimate_live_eval_cost()
-    assert estimate.sink_count == 19
-    assert estimate.fast_calls + estimate.reasoning_calls == 19
+    assert estimate.sink_count == 20
+    assert estimate.fast_calls + estimate.reasoning_calls == 20
     assert estimate.fast_calls == 10
-    assert estimate.reasoning_calls == 9
+    assert estimate.reasoning_calls == 10
     assert estimate.one_pass_usd > 0
-    assert estimate.retry_ceiling_calls == 19 * 3 * 3
+    assert estimate.retry_ceiling_calls == 20 * 3 * 3
     assert estimate.retry_ceiling_usd == pytest.approx(estimate.one_pass_usd * 9)
     assert estimate.estimated_input_tokens > 0
 
@@ -100,7 +100,7 @@ def test_estimate_counts_golden_requests_and_cost() -> None:
 def test_cli_estimate_does_not_classify(capsys: pytest.CaptureFixture[str]) -> None:
     assert main(["--estimate"]) == 0
     output = capsys.readouterr().out
-    assert "sink_count: 19" in output
+    assert "sink_count: 20" in output
     assert "one_pass_usd:" in output
 
 
@@ -110,7 +110,7 @@ def test_cli_mocked_path_succeeds(capsys: pytest.CaptureFixture[str]) -> None:
     payload = json.loads(output[output.index("{") :])
     assert payload["live"] is False
     assert payload["schema_valid_rate"] == 1.0
-    assert payload["sink_count"] == 19
+    assert payload["sink_count"] == 20
 
 
 def test_cli_live_path_refuses_without_flag(

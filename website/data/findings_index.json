@@ -32,6 +32,20 @@
       "status": "ok",
       "findings": [
         {
+          "finding_id": "safe-smart-account:bf943f80fec5ac647159d26161446ac5d716a294:Safe.sol:315:isValidSignature",
+          "corpus_id": "safe-smart-account",
+          "revision": "bf943f80fec5ac647159d26161446ac5d716a294",
+          "file_path": "Safe.sol",
+          "line_number": 315,
+          "primitive_type": "ERC1271",
+          "matched_pattern": "isValidSignature",
+          "sink_line": "                require(ISignatureValidator(currentOwner).isValidSignature(data, contractSignature) == EIP1271_MAGIC_VALUE, \"GS024\");",
+          "context_window": "                // Check if the contract signature is in bounds: start of data is s + 32 and end is start + signature length\n                uint256 contractSignatureLen;\n                // solhint-disable-next-line no-inline-assembly\n                assembly {\n                    contractSignatureLen := mload(add(add(signatures, s), 0x20))\n                }\n                require(uint256(s).add(32).add(contractSignatureLen) <= signatures.length, \"GS023\");\n\n                // Check signature\n                bytes memory contractSignature;\n                // solhint-disable-next-line no-inline-assembly\n                assembly {\n                    // The signature data for contract signatures is appended to the concatenated signatures and the offset is stored in s\n                    contractSignature := add(add(signatures, s), 0x20)\n                }\n                require(ISignatureValidator(currentOwner).isValidSignature(data, contractSignature) == EIP1271_MAGIC_VALUE, \"GS024\");\n            } else if (v == 1) {\n                // If v is 1 then it is an approved hash\n                // When handling approved hashes the address of the approver is encoded into r\n                currentOwner = address(uint160(uint256(r)));\n                // Hashes are automatically approved by the sender of the message or when they have been pre-approved via a separate transaction\n                require(msg.sender == currentOwner || approvedHashes[currentOwner][dataHash] != 0, \"GS025\");\n            } else if (v > 30) {\n                // If v > 30 then default va (27,28) has been adjusted for eth_sign flow\n                // To support eth_sign and similar we adjust v and hash the messageHash with the Ethereum message prefix before applying ecrecover\n                currentOwner = ecrecover(keccak256(abi.encodePacked(\"\\x19Ethereum Signed Message:\\n32\", dataHash)), v - 4, r, s);\n            } else {\n                // Default is the ecrecover flow with the provided data hash\n                // Use ecrecover with the messageHash for EOA signatures\n                currentOwner = ecrecover(dataHash, v, r, s);\n            }\n",
+          "usage_category": "OTHER",
+          "migration_difficulty": "UNKNOWN",
+          "unclassified": true
+        },
+        {
           "finding_id": "safe-smart-account:bf943f80fec5ac647159d26161446ac5d716a294:Safe.sol:325:ecrecover",
           "corpus_id": "safe-smart-account",
           "revision": "bf943f80fec5ac647159d26161446ac5d716a294",
@@ -188,6 +202,20 @@
           "usage_category": "OTHER",
           "migration_difficulty": "UNKNOWN",
           "unclassified": true
+        },
+        {
+          "finding_id": "openzeppelin-signature-checker:69c8def5f222ff96f2b5beff05dfba996368aa79:SignatureChecker.sol:44:isValidSignature",
+          "corpus_id": "openzeppelin-signature-checker",
+          "revision": "69c8def5f222ff96f2b5beff05dfba996368aa79",
+          "file_path": "SignatureChecker.sol",
+          "line_number": 44,
+          "primitive_type": "ERC1271",
+          "matched_pattern": "isValidSignature",
+          "sink_line": "            abi.encodeCall(IERC1271.isValidSignature, (hash, signature))",
+          "context_window": "    }\n\n    /**\n     * @dev Checks if a signature is valid for a given signer and data hash. The signature is validated\n     * against the signer smart contract using ERC-1271.\n     *\n     * NOTE: Unlike ECDSA signatures, contract signatures are revocable, and the outcome of this function can thus\n     * change through time. It could return true at block N and false at block N+1 (or the opposite).\n     */\n    function isValidERC1271SignatureNow(\n        address signer,\n        bytes32 hash,\n        bytes memory signature\n    ) internal view returns (bool) {\n        (bool success, bytes memory result) = signer.staticcall(\n            abi.encodeCall(IERC1271.isValidSignature, (hash, signature))\n        );\n        return (success &&\n            result.length >= 32 &&\n            abi.decode(result, (bytes32)) == bytes32(IERC1271.isValidSignature.selector));\n    }\n}\n",
+          "usage_category": "OTHER",
+          "migration_difficulty": "UNKNOWN",
+          "unclassified": true
         }
       ],
       "error": "",
@@ -263,7 +291,7 @@
     "successful_scans": 7,
     "failed_scans": 0,
     "repositories_without_named_sinks": 2,
-    "finding_count": 13,
+    "finding_count": 15,
     "percent_without_named_sinks": 28.57142857142857
   }
 }

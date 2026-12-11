@@ -287,6 +287,21 @@
     "findings": [
       {
         "file_path": "website/samples/Safe.sol",
+        "line_number": 315,
+        "primitive_type": "ERC1271",
+        "usage_category": "OTHER",
+        "migration_difficulty": "UNKNOWN",
+        "matched_pattern": "isValidSignature",
+        "sink_line": "                require(ISignatureValidator(currentOwner).isValidSignature(data, contractSignature) == EIP1271_MAGIC_VALUE, \"GS024\");",
+        "context_window": "                // Check if the contract signature is in bounds: start of data is s + 32 and end is start + signature length\n                uint256 contractSignatureLen;\n                // solhint-disable-next-line no-inline-assembly\n                assembly {\n                    contractSignatureLen := mload(add(add(signatures, s), 0x20))\n                }\n                require(uint256(s).add(32).add(contractSignatureLen) <= signatures.length, \"GS023\");\n\n                // Check signature\n                bytes memory contractSignature;\n                // solhint-disable-next-line no-inline-assembly\n                assembly {\n                    // The signature data for contract signatures is appended to the concatenated signatures and the offset is stored in s\n                    contractSignature := add(add(signatures, s), 0x20)\n                }\n                require(ISignatureValidator(currentOwner).isValidSignature(data, contractSignature) == EIP1271_MAGIC_VALUE, \"GS024\");\n            } else if (v == 1) {\n                // If v is 1 then it is an approved hash\n                // When handling approved hashes the address of the approver is encoded into r\n                currentOwner = address(uint160(uint256(r)));\n                // Hashes are automatically approved by the sender of the message or when they have been pre-approved via a separate transaction\n                require(msg.sender == currentOwner || approvedHashes[currentOwner][dataHash] != 0, \"GS025\");\n            } else if (v > 30) {\n                // If v > 30 then default va (27,28) has been adjusted for eth_sign flow\n                // To support eth_sign and similar we adjust v and hash the messageHash with the Ethereum message prefix before applying ecrecover\n                currentOwner = ecrecover(keccak256(abi.encodePacked(\"\\x19Ethereum Signed Message:\\n32\", dataHash)), v - 4, r, s);\n            } else {\n                // Default is the ecrecover flow with the provided data hash\n                // Use ecrecover with the messageHash for EOA signatures\n                currentOwner = ecrecover(dataHash, v, r, s);\n            }\n",
+        "rationale": "",
+        "migration_guidance": "",
+        "reference_note_ids": [],
+        "notes_attached": false,
+        "similar_finding_ids": []
+      },
+      {
+        "file_path": "website/samples/Safe.sol",
         "line_number": 325,
         "primitive_type": "ECRECOVER",
         "usage_category": "OTHER",
@@ -316,7 +331,7 @@
         "similar_finding_ids": []
       }
     ],
-    "summary": "scan-only: 2 cryptographic sink(s); semantic fields unset (OTHER / UNKNOWN)"
+    "summary": "scan-only: 3 cryptographic sink(s); semantic fields unset (OTHER / UNKNOWN)"
   },
   "SignatureChecker.sol": {
     "findings": [
