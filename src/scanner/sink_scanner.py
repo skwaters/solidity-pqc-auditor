@@ -5,6 +5,8 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
+from scanner.precompile_calls import find_precompile_calls
+
 # Quantum-vulnerable function / library call patterns (name -> compiled regex).
 _LIBRARY_PATTERNS: dict[str, re.Pattern[str]] = {
     "ecrecover": re.compile(r"\becrecover\b"),
@@ -13,16 +15,6 @@ _LIBRARY_PATTERNS: dict[str, re.Pattern[str]] = {
     "P256.": re.compile(r"\bP256\."),
     "RSA.": re.compile(r"\bRSA\."),
 }
-
-_CALL_PATTERN = re.compile(r"\b(?:staticcall|delegatecall|call)\b", re.IGNORECASE)
-_HEX_LITERAL_PATTERN = re.compile(r"\b0x([0-9a-fA-F]+)\b")
-
-# EVM precompiles: ecrecover, modexp, bn254, and BLS12-381 ops.
-_PRECOMPILE_ADDRESSES: frozenset[int] = frozenset(
-    {0x01, 0x05, 0x06, 0x07, 0x08, 0x0B, 0x0C, 0x0D, 0x0E, 0x0F, 0x10, 0x11}
-)
-# RIP-7212 / EIP-7212 secp256r1 verification precompile.
-_P256_PRECOMPILE_ADDRESS = 0x100
 
 _VERIFY_NATIVE_PATTERN = re.compile(r"\bverifyNative\b")
 _VERIFY_SOLIDITY_PATTERN = re.compile(r"\bverifySolidity\b")
@@ -124,31 +116,17 @@ def _consume_line_comment(source: str, start: int, result: list[str]) -> int:
     return i
 
 
-def _is_precompile_address(hex_digits: str) -> bool:
-    """Return True if the hex literal (without 0x) is a tracked precompile address."""
-    try:
-        value = int(hex_digits, 16)
-    except ValueError:
-        return False
-    return value in _PRECOMPILE_ADDRESSES or value == _P256_PRECOMPILE_ADDRESS
-
-
 def _find_library_matches(line: str) -> list[str]:
     """Return library/function pattern names matched on a single line."""
     return [name for name, pattern in _LIBRARY_PATTERNS.items() if pattern.search(line)]
 
 
-def _find_precompile_matches(line: str) -> list[str]:
-    """Return precompile address patterns when paired with a low-level call on the line."""
-    if not _CALL_PATTERN.search(line):
-        return []
-
-    matches: list[str] = []
-    for hex_match in _HEX_LITERAL_PATTERN.finditer(line):
-        hex_digits = hex_match.group(1)
-        if _is_precompile_address(hex_digits):
-            matches.append(f"0x{hex_digits}")
-    return matches
+def _precompile_matches_by_line(prepared_source: str) -> dict[int, list[str]]:
+    """Group precompile call addresses by 0-based line index."""
+    by_line: dict[int, list[str]] = {}
+    for line_index, address in find_precompile_calls(prepared_source):
+        by_line.setdefault(line_index, []).append(address)
+    return by_line
 
 
 def _extract_context_window(
@@ -182,11 +160,13 @@ def _find_p256_matches(line: str, *, p256_implementation: bool) -> list[str]:
 
 
 def _scan_line_for_sinks(line: str, *, p256_implementation: bool = False) -> list[str]:
-    """Collect all sink pattern labels present on a single (comment-stripped) line."""
-    return (
-        _find_library_matches(line)
-        + _find_p256_matches(line, p256_implementation=p256_implementation)
-        + _find_precompile_matches(line)
+    """Collect library and P256 sink labels present on a single (comment-stripped) line.
+
+    Precompile calls can span lines, so they are located on the whole source by
+    ``find_precompile_calls`` and merged in ``scan_solidity_file``.
+    """
+    return _find_library_matches(line) + _find_p256_matches(
+        line, p256_implementation=p256_implementation
     )
 
 
@@ -213,12 +193,14 @@ def scan_solidity_file(file_path: str, window_size: int = 15) -> list[dict[str, 
         stripped_lines.append("")
 
     p256_implementation = _is_p256_implementation(stripped_source)
+    precompile_matches = _precompile_matches_by_line(stripped_source)
     findings: list[dict[str, str | int]] = []
     for index, stripped_line in enumerate(stripped_lines):
-        for matched_pattern in _scan_line_for_sinks(
+        line_matches = _scan_line_for_sinks(
             stripped_line,
             p256_implementation=p256_implementation,
-        ):
+        ) + precompile_matches.get(index, [])
+        for matched_pattern in line_matches:
             findings.append(
                 {
                     "file_path": str(path),
