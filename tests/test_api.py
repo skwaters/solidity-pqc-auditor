@@ -109,6 +109,35 @@ def test_audit_missing_path_returns_400(client: TestClient) -> None:
     assert "does not exist" in response.json()["detail"]
 
 
+def test_audit_inline_source_does_not_read_imported_local_files(
+    client: TestClient, tmp_path: Path
+) -> None:
+    """An import in posted text must not make the server read a file it names."""
+    constants = tmp_path / "Constants.sol"
+    constants.write_text("address constant MODEXP = address(0x05);\n", encoding="utf-8")
+    climb = "../" * 40
+    source = (
+        f'import "./{climb}{constants.as_posix().lstrip("/")}";\n'
+        "contract A {\n"
+        "    function f(bytes memory input) external view returns (bool ok) {\n"
+        "        (ok, ) = MODEXP.staticcall(input);\n"
+        "    }\n"
+        "}\n"
+    )
+    by_source = client.post("/audit", json={"source": source, "mode": "scan-only"})
+    assert by_source.status_code == 200
+    assert by_source.json()["findings"] == []
+
+    # The same text as a file in a project on disk does resolve the import.
+    contract = tmp_path / "A.sol"
+    contract.write_text(source, encoding="utf-8")
+    by_path = client.post("/audit", json={"path": str(contract), "mode": "scan-only"})
+    assert by_path.status_code == 200
+    assert [finding["primitive_type"] for finding in by_path.json()["findings"]] == [
+        "MODEXP_PRECOMPILE"
+    ]
+
+
 def test_audit_rejects_both_path_and_source(client: TestClient) -> None:
     response = client.post(
         "/audit",

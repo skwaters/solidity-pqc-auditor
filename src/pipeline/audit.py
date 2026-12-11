@@ -101,6 +101,7 @@ def run_audit(
     max_citation_attempts: int = 3,
     index_path: str | Path | None = None,
     max_tool_calls: int = 3,
+    follow_imports: bool = True,
 ) -> AuditReport:
     """Run the audit pipeline for one Solidity file.
 
@@ -113,13 +114,15 @@ def run_audit(
         max_citation_attempts: Guardrail retries per sink in ``full`` mode.
         index_path: Optional stored findings index used as supporting context.
         max_tool_calls: Maximum read-only context tool calls per sink.
+        follow_imports: Let the scanner read files that the source imports with
+            a relative path, to resolve constants they declare.
 
     Returns:
         A validated ``AuditReport``.
     """
     path = _require_solidity_file(Path(file_path))
     resolved_mode = AuditMode(mode)
-    sinks = scan_solidity_file(str(path), window_size=window_size)
+    sinks = scan_solidity_file(str(path), window_size=window_size, follow_imports=follow_imports)
 
     if resolved_mode is AuditMode.SCAN_ONLY:
         return build_scan_only_report(sinks, summary=summary)
@@ -218,6 +221,10 @@ def run_source_audit(
 
     Intended for HTTP/API upload flows. Reuses ``run_audit`` so citation
     guardrails still validate against on-disk contents for the request lifetime.
+
+    Imports are not followed. The text arrives without its project, so a relative
+    import would name a file next to the temporary file, not the one the author
+    meant, and the result must not depend on what else is on this machine.
     """
     if not source.strip():
         raise PipelineError("source is empty")
@@ -235,4 +242,5 @@ def run_source_audit(
             max_citation_attempts=max_citation_attempts,
             index_path=index_path,
             max_tool_calls=max_tool_calls,
+            follow_imports=False,
         )

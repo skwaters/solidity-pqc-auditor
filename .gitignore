@@ -69,3 +69,7 @@ Thumbs.db
 .hallmark/
 .taste-skill/
 website/.hallmark/
+
+# Vendored benchmark sources keep their upstream paths, which may use names that
+# are ignored above, such as lib/.
+!evals/heldout_dataset/sources/**

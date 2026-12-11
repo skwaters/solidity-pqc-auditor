@@ -149,32 +149,34 @@ The golden recall figure is scored per file: a fixture counts as detected when t
 
 ### Held-out benchmark
 
-`evals/heldout_dataset/` measures the scanner on upstream sources its rules were not written against. They come from 35 repositories, including Solady, Permit2, Seaport, Uniswap v4, 1inch, 0x Settler, Compound, Wormhole, Chainlink, Semaphore, SP1, and OpenZeppelin consumers. Every sink is labelled by hand and scored per sink: a finding counts only when its line and kind match a label. The labelling rules and limits are in `evals/heldout_dataset/README.md`.
+`evals/heldout_dataset/` measures the scanner on upstream sources its rules were not written against. They come from 37 repositories, including Solady, Permit2, Seaport, Uniswap v4, 1inch, 0x Settler, Compound, Wormhole, Chainlink, Semaphore, SP1, and OpenZeppelin consumers. Every sink is labelled by hand and scored per sink: a finding counts only when its line and kind match a label. The labelling rules and limits are in `evals/heldout_dataset/README.md`.
 
 <!-- heldout-benchmark:start -->
 | Held-out metric | Result | Count |
 | :--- | :--- | :--- |
-| Sink recall | 85% | 102 of 120 labelled sinks reported |
-| Sink precision | 99% | 102 of 103 findings match a label |
-| Sources | 46 | 6 are controls with no sinks |
+| Sink recall | 92% | 113 of 123 labelled sinks reported |
+| Sink precision | 99% | 113 of 114 findings match a label |
+| Sources | 48 | 6 are controls with no sinks |
 
 | Sink kind | Labelled | Reported |
 | :--- | :--- | :--- |
-| `BLS12_PRECOMPILE` | 12 | 9 |
+| `BLS12_PRECOMPILE` | 12 | 12 |
 | `BN254_PRECOMPILE` | 17 | 17 |
 | `ECDSA` | 8 | 8 |
-| `ECRECOVER` | 25 | 24 |
-| `ERC1271` | 21 | 16 |
+| `ECRECOVER` | 25 | 25 |
+| `ERC1271` | 21 | 17 |
 | `ERC2612_PERMIT` | 5 | 5 |
 | `ERC721_PERMIT` | 5 | 3 |
-| `MODEXP_PRECOMPILE` | 6 | 3 |
+| `MODEXP_PRECOMPILE` | 9 | 9 |
 | `P256` | 5 | 3 |
 | `PERMIT2` | 5 | 5 |
 | `RSA` | 1 | 1 |
 | `SIGNATURE_CHECKER` | 10 | 8 |
 <!-- heldout-benchmark:end -->
 
-The missed sinks are listed by kind and cause in `evals/heldout_dataset/README.md`. The largest group is calls whose precompile address or selector is a constant that another file defines, because the scanner reads one file at a time.
+The missed sinks are listed by kind and cause in `evals/heldout_dataset/README.md`. The largest group is calls to an ERC-6492 verifier contract, which the standard gives no fixed address or function name.
+
+A precompile address or a selector is often a constant that another file defines. The scanner follows the relative imports of the file it scans and uses the constants they declare. It does not resolve imports through a remapping or a package name, or namespace imports. Source posted to the API as text is scanned on its own, without following imports.
 
 ```bash
 python evals/run_heldout_eval.py

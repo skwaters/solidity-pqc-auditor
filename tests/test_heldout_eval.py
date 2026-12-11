@@ -316,6 +316,7 @@ def test_heldout_notes_state_the_measured_misses_and_set_size() -> None:
 def test_every_vendored_file_is_listed_in_the_manifest() -> None:
     manifest = load_heldout_manifest()
     listed = {source.local_path for source in manifest.sources}
+    listed |= {item.local_path for source in manifest.sources for item in source.imports}
     on_disk = {
         path.relative_to(DEFAULT_DATASET).as_posix()
         for path in (DEFAULT_DATASET / "sources").rglob("*.sol")

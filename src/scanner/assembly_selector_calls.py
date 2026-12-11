@@ -20,8 +20,9 @@ The value may be a literal, a Yul ``let`` variable, or a Solidity variable or
 constant declared in the same file, including one set to
 ``IERC1271.isValidSignature.selector``. A name is resolved to its nearest
 declaration above the use, or to the first one below when there is none above.
-A constant that another file defines is not resolved. ``Interface.permit.selector``
-is not resolved either, because several permit functions share that name.
+A constant that an import makes visible is resolved when the caller passes its
+declaration in (see ``scanner.imports``). ``Interface.permit.selector`` is not
+resolved, because several permit functions share that name.
 A selector compared with a return value, returned from an implementation, or
 declared and never stored before a call is not reported.
 
@@ -101,13 +102,20 @@ class _Store:
     value: str
 
 
-def find_assembly_selector_calls(prepared_source: str) -> list[tuple[int, str]]:
+def find_assembly_selector_calls(
+    prepared_source: str,
+    imported_declarations: str = "",
+) -> list[tuple[int, str]]:
     """Return ``(0-based line index, pattern)`` for each assembly signature call.
 
     The line is the one holding the ``call`` or ``staticcall`` keyword. Results are
     in line order, and a pattern is reported once per line.
+
+    ``imported_declarations`` holds constant declarations that the file's imports
+    make visible. A name is looked up there only when the file does not declare it.
     """
     bindings = _bindings(prepared_source)
+    imported = _bindings(imported_declarations) if imported_declarations else []
     starts = line_starts(prepared_source)
     hits: set[tuple[int, str]] = set()
     for start, end in assembly_blocks(prepared_source):
@@ -118,7 +126,7 @@ def find_assembly_selector_calls(prepared_source: str) -> list[tuple[int, str]]:
             pointer = _input_pointer(call.keyword, call.arguments)
             if pointer is None:
                 continue
-            selector = _selector_at_input(pointer, call.offset, stores, bindings)
+            selector = _selector_at_input(pointer, call.offset, stores, bindings, imported)
             if selector is not None:
                 hits.add((line_index(starts, call.offset), PATTERN_BY_SELECTOR[selector]))
     return sorted(hits)
@@ -172,6 +180,7 @@ def _selector_at_input(
     call_offset: int,
     stores: list[_Store],
     bindings: list[_Binding],
+    imported: list[_Binding],
 ) -> int | None:
     """The tracked selector whose four bytes were last stored where the input starts."""
     candidates = (
@@ -184,7 +193,7 @@ def _selector_at_input(
         store = _last_store(stores, target, call_offset)
         if store is None:
             continue
-        word = _word_at(store.value, store.offset, bindings)
+        word = _word_at(store.value, store.offset, bindings, imported)
         if word is not None and word.alignment is alignment:
             return word.selector
     return None
@@ -199,8 +208,17 @@ def _last_store(stores: list[_Store], pointer: str, before: int) -> _Store | Non
     return latest
 
 
-def _word_at(expression: str, offset: int, bindings: list[_Binding]) -> SelectorWord | None:
-    """Resolve a stored value, following a name to its nearest declaration above."""
+def _word_at(
+    expression: str,
+    offset: int,
+    bindings: list[_Binding],
+    imported: list[_Binding],
+) -> SelectorWord | None:
+    """Resolve a stored value, following a name to its nearest declaration above.
+
+    A name the file does not declare is looked up among the imported constants. It
+    resolves there only when every imported declaration of it holds the same word.
+    """
     word = selector_word(expression)
     if word is not None:
         return word
@@ -212,7 +230,10 @@ def _word_at(expression: str, offset: int, bindings: list[_Binding]) -> Selector
     if above:
         return above[-1].word
     # A contract-level constant may be declared below the function that uses it.
-    return declared[0].word if declared else None
+    if declared:
+        return declared[0].word
+    words = {binding.word for binding in imported if binding.name == name}
+    return next(iter(words)) if len(words) == 1 else None
 
 
 def _stores(source: str, start: int, end: int) -> list[_Store]:
