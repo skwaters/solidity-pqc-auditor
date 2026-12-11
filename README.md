@@ -143,6 +143,15 @@ Interactive docs: `http://127.0.0.1:8000/docs`.
 
 Source sent in `source` is not trusted, so it is limited. The API refuses a `source` longer than 1,000,000 characters, a `file_name` longer than 255 and a `window_size` above 200 with status 422. It refuses a source whose report would hold more than 500 findings, or quote more than 5,000,000 characters of the source, with status 400. Imports in posted source are never followed. A path audited from the command line has no report limit.
 
+The API is meant for the machine it runs on. It can read local Solidity files and, in `full` mode, spend your LLM budget, so it refuses any request that is not plainly local:
+
+- `Host` must be `127.0.0.1`, `localhost` or `[::1]` (status 400). To serve it under another name, build the app with `create_app(allowed_hosts=[...])`.
+- `Origin`, when a browser sends one, must be a page served from this machine (status 403).
+- A `POST` must have the content type `application/json` (status 415).
+- A request body may be up to 8 MiB (status 413).
+
+A report for posted source names the file by `file_name`, never by a path on the server. A `file_name` with control characters is refused, and a validation error does not repeat the rejected input.
+
 ## Evaluation Benchmarks
 
 Golden fixtures in `evals/golden_dataset/` (OpenZeppelin `ECDSA.sol`, Safe `Safe.sol`, `P256.sol`, `SignatureChecker.sol`, `RSA.sol`, `Groth16Verifier.sol`, `BLS12Verifier.sol`, `Modexp.sol`, `ERC20Permit.sol`, `CompatibilityFallbackHandler.sol`, and the `ERC20.sol` control):

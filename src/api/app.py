@@ -2,9 +2,19 @@
 
 from __future__ import annotations
 
-from fastapi import FastAPI, HTTPException, Request
-from fastapi.middleware.cors import CORSMiddleware
+from collections.abc import Sequence
 
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
+
+from api.guards import (
+    LOCAL_HOSTS,
+    LOCAL_ORIGIN_PATTERN,
+    MAX_REQUEST_BYTES,
+    RequestGuardMiddleware,
+)
 from api.schemas import AuditRequest
 from llm.classifier import ClassificationError, LLMCompletionClient
 from pipeline.audit import PipelineError, run_path_audit, run_source_audit
@@ -13,9 +23,43 @@ from schemas.audit_schema import AuditReport
 
 API_VERSION = "0.2.0"
 
+# A request with more validation errors than this is told about the first ones only.
+MAX_REPORTED_VALIDATION_ERRORS = 20
 
-def create_app(*, llm_client: LLMCompletionClient | None = None) -> FastAPI:
-    """Build the API app. Optional ``llm_client`` is used for ``mode=full`` (tests)."""
+
+def validation_error_detail(exc: RequestValidationError) -> list[dict[str, object]]:
+    """Where and why a request failed validation, without the rejected input.
+
+    The input may be very large, and it may hold values that cannot be written
+    as JSON at all.
+    """
+    detail: list[dict[str, object]] = []
+    for error in exc.errors()[:MAX_REPORTED_VALIDATION_ERRORS]:
+        location = [part if isinstance(part, int) else str(part) for part in error.get("loc", ())]
+        detail.append(
+            {
+                "loc": location,
+                "msg": str(error.get("msg", "")),
+                "type": str(error.get("type", "")),
+            }
+        )
+    return detail
+
+
+def create_app(
+    *,
+    llm_client: LLMCompletionClient | None = None,
+    allowed_hosts: Sequence[str] = LOCAL_HOSTS,
+    max_request_bytes: int = MAX_REQUEST_BYTES,
+) -> FastAPI:
+    """Build the API app.
+
+    Args:
+        llm_client: Used for ``mode=full``. Tests pass a scripted one.
+        allowed_hosts: ``Host`` names, without a port, that requests may use.
+            The default allows only names that reach this machine.
+        max_request_bytes: Largest request body read.
+    """
     app = FastAPI(
         title="Solidity PQC Auditor API",
         version=API_VERSION,
@@ -27,10 +71,21 @@ def create_app(*, llm_client: LLMCompletionClient | None = None) -> FastAPI:
     app.state.llm_client = llm_client
     app.add_middleware(
         CORSMiddleware,
-        allow_origin_regex=r"https?://(localhost|127\.0\.0\.1)(:\d+)?",
+        allow_origin_regex=LOCAL_ORIGIN_PATTERN,
         allow_methods=["GET", "POST", "OPTIONS"],
         allow_headers=["Content-Type"],
     )
+    # Added last, so it runs first: nothing else sees a request it refuses.
+    app.add_middleware(
+        RequestGuardMiddleware,
+        allowed_hosts=allowed_hosts,
+        max_request_bytes=max_request_bytes,
+    )
+
+    @app.exception_handler(RequestValidationError)
+    async def validation_error(_request: Request, exc: RequestValidationError) -> JSONResponse:
+        """Report what was wrong with a request, without echoing it."""
+        return JSONResponse(status_code=422, content={"detail": validation_error_detail(exc)})
 
     @app.get("/health")
     def health() -> dict[str, str]:
