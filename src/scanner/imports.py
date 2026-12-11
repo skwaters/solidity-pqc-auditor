@@ -42,29 +42,31 @@ from __future__ import annotations
 
 import os
 import re
+from bisect import bisect_right
 from dataclasses import dataclass, replace
 from pathlib import Path
 
 from scanner.brackets import matching_close
 from scanner.lexer import prepare_source_for_scan, strip_solidity_comments
+from scanner.statements import statements
 
 MAX_IMPORT_DEPTH = 8
 MAX_IMPORTED_FILES = 64
 MAX_IMPORTED_FILE_BYTES = 1_000_000
 
-_IMPORT = re.compile(r"(?<![.\w$])import\b(?P<body>[^;]*);")
+_IMPORT_HEAD = re.compile(r"(?<![.\w$])import\b")
 _NAMED = re.compile(r"\{(?P<names>[^{}]*)\}\s*from")
 _NAMESPACE_BEFORE = re.compile(r"\*\s*as\s+[A-Za-z_$][\w$]*\s+from")
 _NAMESPACE_AFTER = re.compile(r"as\s+[A-Za-z_$][\w$]*")
 _SYMBOL = re.compile(r"(?P<name>[A-Za-z_$][\w$]*)(?:\s+as\s+(?P<alias>[A-Za-z_$][\w$]*))?")
-_CONSTANT = re.compile(
+# A declaration runs from this head to the next ``;``, with no brace in between.
+_CONSTANT_HEAD = re.compile(
     r"(?<![.\w$])(?P<type>address(?:\s+payable)?|uint\d*|bytes\d+)\s+"
     r"(?P<modifiers>(?:(?:public|private|internal|constant|immutable)\s+)+)"
-    r"(?P<name>[A-Za-z_$][\w$]*)\s*=\s*(?P<value>[^;{}]+);"
+    r"(?P<name>[A-Za-z_$][\w$]*)\s*="
 )
-_SCOPE = re.compile(
-    r"(?<![.\w$])(?:contract|library|interface)\s+(?P<name>[A-Za-z_$][\w$]*)[^{};]*\{"
-)
+# A scope runs from this head to the next ``{``, with no ``}`` or ``;`` in between.
+_SCOPE_HEAD = re.compile(r"(?<![.\w$])(?:contract|library|interface)\s+(?P<name>[A-Za-z_$][\w$]*)")
 
 
 @dataclass(frozen=True)
@@ -111,15 +113,22 @@ def parse_imports(prepared_source: str, readable_source: str) -> list[ImportDire
     if len(prepared_source) != len(readable_source):
         return []
     directives: list[ImportDirective] = []
-    for match in _IMPORT.finditer(prepared_source):
-        body = match.group("body")
+    found = statements(
+        prepared_source,
+        _IMPORT_HEAD,
+        stop_characters=";",
+        terminator=";",
+        allow_empty_body=True,
+    )
+    for statement in found:
+        start = statement.body_start
+        body = prepared_source[start : statement.body_end]
         quote = re.search(r"[\"']", body)
         if quote is None:
             continue
         close = body.find(quote.group(), quote.end())
         if close == -1:
             continue
-        start = match.start("body")
         path = readable_source[start + quote.end() : start + close]
         directive = _directive(path, body[: quote.start()].strip(), body[close + 1 :].strip())
         if directive is not None:
@@ -158,34 +167,65 @@ def _directive(path: str, before: str, after: str) -> ImportDirective | None:
 def constant_declarations(prepared_source: str) -> list[ConstantDeclaration]:
     """Return every ``constant`` or ``immutable`` declaration that has a value."""
     scopes = _scopes(prepared_source)
+    scope_starts = [start for start, _, _ in scopes]
     declarations: list[ConstantDeclaration] = []
-    for match in _CONSTANT.finditer(prepared_source):
+    found = statements(
+        prepared_source,
+        _CONSTANT_HEAD,
+        stop_characters=";{}",
+        terminator=";",
+        allow_empty_body=False,
+    )
+    for statement in found:
+        match = statement.head
         modifiers = match.group("modifiers").split()
         if "constant" not in modifiers and "immutable" not in modifiers:
             continue
-        scope = next(
-            (name for start, end, name in scopes if start < match.start() < end),
-            None,
-        )
         declarations.append(
             ConstantDeclaration(
                 type_name=" ".join(match.group("type").split()),
                 name=match.group("name"),
-                value=" ".join(match.group("value").split()),
-                scope=scope,
+                value=" ".join(prepared_source[statement.body_start : statement.body_end].split()),
+                scope=_scope_at(scopes, scope_starts, match.start()),
             )
         )
     return declarations
 
 
+def _scope_at(
+    scopes: list[tuple[int, int, str]], scope_starts: list[int], offset: int
+) -> str | None:
+    """Name of the scope whose braces enclose ``offset``, if one does."""
+    index = bisect_right(scope_starts, offset - 1) - 1
+    if index < 0:
+        return None
+    start, end, name = scopes[index]
+    return name if start < offset < end else None
+
+
 def _scopes(source: str) -> list[tuple[int, int, str]]:
-    """``(open brace, close brace, name)`` for each contract, library and interface."""
+    """``(open brace, close brace, name)`` for each contract, library and interface.
+
+    Scopes are in source order and do not overlap: a header found inside a scope's
+    braces belongs to that scope. A scope whose brace never closes is left out.
+    """
     scopes: list[tuple[int, int, str]] = []
-    for match in _SCOPE.finditer(source):
-        open_index = match.end() - 1
+    covered_until = -1
+    found = statements(
+        source,
+        _SCOPE_HEAD,
+        stop_characters="{};",
+        terminator="{",
+        allow_empty_body=True,
+    )
+    for statement in found:
+        open_index = statement.body_end
+        if open_index < covered_until:
+            continue
         close = matching_close(source, open_index)
         if close is not None:
-            scopes.append((open_index, close, match.group("name")))
+            scopes.append((open_index, close, statement.head.group("name")))
+            covered_until = close
     return scopes
 
 

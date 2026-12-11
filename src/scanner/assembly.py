@@ -34,19 +34,29 @@ class YulCall:
 
 
 def assembly_blocks(source: str) -> list[tuple[int, int]]:
-    """Return ``(start, end)`` offsets of each assembly block body."""
+    """Return ``(start, end)`` offsets of each assembly block body.
+
+    Blocks do not overlap. Solidity has no nested assembly blocks, so an
+    ``assembly {`` found inside a block is part of that block's body. A block that
+    never closes runs to the end of the source.
+    """
     blocks: list[tuple[int, int]] = []
+    covered_until = -1
     for match in _ASSEMBLY_OPEN.finditer(source):
         open_index = match.end() - 1
+        if open_index < covered_until:
+            continue
         close_index = matching_close(source, open_index)
-        blocks.append((open_index, len(source) if close_index is None else close_index))
+        covered_until = len(source) if close_index is None else close_index
+        blocks.append((open_index, covered_until))
     return blocks
 
 
 def yul_calls(source: str, start: int, end: int) -> Iterator[YulCall]:
     """Yield each call builtin between ``start`` and ``end``, in source order.
 
-    A call whose brackets never close is skipped.
+    A call whose brackets never close is skipped, and so is one whose brackets are
+    more than ``scanner.limits.MAX_CALL_SPAN`` characters apart.
     """
     for match in _YUL_CALL.finditer(source, start, end):
         arguments = split_arguments(source, match.end() - 1)

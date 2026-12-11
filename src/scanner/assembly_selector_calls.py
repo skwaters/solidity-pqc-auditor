@@ -43,12 +43,15 @@ offsets and line numbers match the original file. Standard library only.
 from __future__ import annotations
 
 import re
+from bisect import bisect_left
 from dataclasses import dataclass
 
 from scanner.assembly import assembly_blocks, yul_calls
 from scanner.brackets import matching_close, split_arguments
+from scanner.limits import MAX_EXPRESSION_CHARS
 from scanner.signature_functions import PATTERN_BY_SELECTOR
 from scanner.source_lines import line_index, line_starts
+from scanner.statements import statements
 
 ERC1271_SELECTOR = 0x1626BA7E
 """``bytes4(keccak256("isValidSignature(bytes32,bytes)"))``."""
@@ -70,11 +73,14 @@ _HEX_LITERAL = re.compile(r"0[xX][0-9a-fA-F]+")
 _DECIMAL_LITERAL = re.compile(r"[0-9]+")
 _MSTORE = re.compile(r"(?<![.\w$])mstore\s*\(")
 _YUL_LET = re.compile(r"\blet\s+(?P<name>[A-Za-z_$][\w$]*)\s*:=\s*")
-_SOLIDITY_DECLARATION = re.compile(
+# A declaration runs from this head to the next ``;``, with no brace in between.
+_SOLIDITY_DECLARATION_HEAD = re.compile(
     r"\b(?P<type>bytes\d+|uint\d*)\s+"
     r"(?:(?:public|private|internal|constant|immutable)\s+)*"
-    r"(?P<name>[A-Za-z_$][\w$]*)\s*=\s*(?P<value>[^;{}]+);"
+    r"(?P<name>[A-Za-z_$][\w$]*)\s*="
 )
+_YUL_TOKEN = re.compile(r"\s*([A-Za-z_$0-9][\w$.]*)")
+_OPEN_PARENTHESIS = re.compile(r"\s*\(")
 _SELECTOR_MEMBER = re.compile(r"(?:[\w$]+\s*\.\s*)+isValidSignature\s*\.\s*selector")
 _CAST = re.compile(r"(?P<type>bytes\d+|uint\d*)\s*\(")
 
@@ -122,6 +128,66 @@ class _Store:
     value: str
 
 
+class _Stores:
+    """The stores of one assembly block, looked up by the place they write to."""
+
+    def __init__(self, stores: list[_Store]) -> None:
+        self._offsets: dict[_Location, list[int]] = {}
+        self._stores: dict[_Location, list[_Store]] = {}
+        for store in stores:
+            self._offsets.setdefault(store.location, []).append(store.offset)
+            self._stores.setdefault(store.location, []).append(store)
+
+    def __bool__(self) -> bool:
+        return bool(self._stores)
+
+    def last_over(self, target: _Location, before: int) -> _Store | None:
+        """The latest store before offset ``before`` that writes a selector byte at ``target``.
+
+        A store writes 32 bytes from its own position, so the ones that matter
+        start between 31 bytes below ``target`` and 3 bytes above it.
+        """
+        latest: _Store | None = None
+        for delta in range(target.delta - _WORD_BYTES + 1, target.delta + _SELECTOR_BYTES):
+            place = _Location(target.base, delta)
+            offsets = self._offsets.get(place)
+            if offsets is None:
+                continue
+            index = bisect_left(offsets, before) - 1
+            if index >= 0 and (latest is None or offsets[index] > latest.offset):
+                latest = self._stores[place][index]
+        return latest
+
+
+class _Bindings:
+    """Declared names, looked up by name."""
+
+    def __init__(self, bindings: list[_Binding]) -> None:
+        self._by_name: dict[str, list[_Binding]] = {}
+        self._offsets: dict[str, list[int]] = {}
+        for binding in sorted(bindings, key=lambda item: item.offset):
+            self._by_name.setdefault(binding.name, []).append(binding)
+            self._offsets.setdefault(binding.name, []).append(binding.offset)
+
+    def nearest(self, name: str, offset: int) -> tuple[bool, SelectorWord | None]:
+        """Whether ``name`` is declared, and the word of its nearest declaration.
+
+        The nearest declaration is the last one above ``offset``, or the first one
+        in the file when none is above. A contract-level constant may be declared
+        below the function that uses it.
+        """
+        declared = self._by_name.get(name)
+        if not declared:
+            return False, None
+        index = bisect_left(self._offsets[name], offset) - 1
+        return True, declared[max(index, 0)].word
+
+    def agreed(self, name: str) -> SelectorWord | None:
+        """The word every declaration of ``name`` holds, when they all hold the same one."""
+        words = {binding.word for binding in self._by_name.get(name, [])}
+        return next(iter(words)) if len(words) == 1 else None
+
+
 def find_assembly_selector_calls(
     prepared_source: str,
     imported_declarations: str = "",
@@ -134,8 +200,8 @@ def find_assembly_selector_calls(
     ``imported_declarations`` holds constant declarations that the file's imports
     make visible. A name is looked up there only when the file does not declare it.
     """
-    bindings = _bindings(prepared_source)
-    imported = _bindings(imported_declarations) if imported_declarations else []
+    bindings = _Bindings(_bindings(prepared_source))
+    imported = _Bindings(_bindings(imported_declarations) if imported_declarations else [])
     starts = line_starts(prepared_source)
     hits: set[tuple[int, str]] = set()
     for start, end in assembly_blocks(prepared_source):
@@ -157,8 +223,11 @@ def selector_word(expression: str) -> SelectorWord | None:
 
     Accepts a literal that is a tracked selector followed by any number of zero
     bytes, and ``shl(bits, literal)`` for a whole number of bytes that keeps the
-    selector inside the word. Names are not resolved here.
+    selector inside the word. Names are not resolved here, and neither is an
+    expression longer than ``MAX_EXPRESSION_CHARS``.
     """
+    if len(expression) > MAX_EXPRESSION_CHARS:
+        return None
     text = _strip_parentheses(_compact(expression))
     value = _literal_value(text)
     if value is not None:
@@ -204,9 +273,9 @@ def _input_pointer(keyword: str, arguments: tuple[str, ...]) -> str | None:
 def _selector_at_input(
     pointer: str,
     call_offset: int,
-    stores: list[_Store],
-    bindings: list[_Binding],
-    imported: list[_Binding],
+    stores: _Stores,
+    bindings: _Bindings,
+    imported: _Bindings,
 ) -> int | None:
     """The tracked selector whose four bytes were last stored where the input starts.
 
@@ -216,19 +285,11 @@ def _selector_at_input(
     target = _location(pointer)
     if target is None:
         return None
-    latest: tuple[_Store, int] | None = None
-    for store in stores:
-        if store.offset >= call_offset or store.location.base != target.base:
-            continue
-        # The store writes 32 bytes from its own position.
-        distance = target.delta - store.location.delta
-        if -_SELECTOR_BYTES < distance < _WORD_BYTES:
-            latest = (store, distance)
-    if latest is None:
+    store = stores.last_over(target, call_offset)
+    if store is None:
         return None
-    store, distance = latest
     word = _word_at(store.value, store.offset, bindings, imported)
-    if word is not None and word.offset == distance:
+    if word is not None and word.offset == target.delta - store.location.delta:
         return word.selector
     return None
 
@@ -236,33 +297,28 @@ def _selector_at_input(
 def _word_at(
     expression: str,
     offset: int,
-    bindings: list[_Binding],
-    imported: list[_Binding],
+    bindings: _Bindings,
+    imported: _Bindings,
 ) -> SelectorWord | None:
     """Resolve a stored value, following a name to its nearest declaration above.
 
     A name the file does not declare is looked up among the imported constants. It
     resolves there only when every imported declaration of it holds the same word.
     """
+    if len(expression) > MAX_EXPRESSION_CHARS:
+        return None
     word = selector_word(expression)
     if word is not None:
         return word
     name = _strip_parentheses(_compact(expression))
     if _IDENTIFIER.fullmatch(name) is None:
         return None
-    declared = [binding for binding in bindings if binding.name == name]
-    above = [binding for binding in declared if binding.offset < offset]
-    if above:
-        return above[-1].word
-    # A contract-level constant may be declared below the function that uses it.
-    if declared:
-        return declared[0].word
-    words = {binding.word for binding in imported if binding.name == name}
-    return next(iter(words)) if len(words) == 1 else None
+    declared, declared_word = bindings.nearest(name, offset)
+    return declared_word if declared else imported.agreed(name)
 
 
-def _stores(source: str, start: int, end: int) -> list[_Store]:
-    """Every two-argument ``mstore`` between ``start`` and ``end``, in source order."""
+def _stores(source: str, start: int, end: int) -> _Stores:
+    """Every two-argument ``mstore`` between ``start`` and ``end``."""
     stores: list[_Store] = []
     for match in _MSTORE.finditer(source, start, end):
         arguments = split_arguments(source, match.end() - 1)
@@ -271,7 +327,7 @@ def _stores(source: str, start: int, end: int) -> list[_Store]:
         location = _location(arguments[0])
         if location is not None:
             stores.append(_Store(offset=match.start(), location=location, value=arguments[1]))
-    return stores
+    return _Stores(stores)
 
 
 def _bindings(source: str) -> list[_Binding]:
@@ -286,14 +342,20 @@ def _bindings(source: str) -> list[_Binding]:
                 word=selector_word(expression),
             )
         )
-    for match in _SOLIDITY_DECLARATION.finditer(source):
-        bindings.append(
-            _Binding(
-                offset=match.start(),
-                name=match.group("name"),
-                word=_declared_word(match.group("type"), match.group("value")),
-            )
-        )
+    declarations = statements(
+        source,
+        _SOLIDITY_DECLARATION_HEAD,
+        stop_characters=";{}",
+        terminator=";",
+        allow_empty_body=False,
+    )
+    for statement in declarations:
+        match = statement.head
+        word: SelectorWord | None = None
+        if statement.body_end - statement.body_start <= MAX_EXPRESSION_CHARS:
+            value = source[statement.body_start : statement.body_end]
+            word = _declared_word(match.group("type"), value)
+        bindings.append(_Binding(offset=match.start(), name=match.group("name"), word=word))
     return sorted(bindings, key=lambda binding: binding.offset)
 
 
@@ -322,16 +384,21 @@ def _declared_word(type_name: str, value: str) -> SelectorWord | None:
 
 
 def _yul_expression(source: str, offset: int) -> str:
-    """The Yul expression that starts at ``offset``: a literal, a name, or one call."""
-    token = re.compile(r"\s*([A-Za-z_$0-9][\w$.]*)").match(source, offset)
+    """The Yul expression that starts at ``offset``: a literal, a name, or one call.
+
+    ``""`` when there is none, or when it is longer than ``MAX_EXPRESSION_CHARS``.
+    """
+    token = _YUL_TOKEN.match(source, offset)
     if token is None:
         return ""
     end = token.end()
-    after = re.compile(r"\s*\(").match(source, end)
+    after = _OPEN_PARENTHESIS.match(source, end)
     if after is not None:
         close = matching_close(source, after.end() - 1)
         if close is not None:
             end = close + 1
+    if end - token.start(1) > MAX_EXPRESSION_CHARS:
+        return ""
     return source[token.start(1) : end]
 
 
@@ -339,8 +406,11 @@ def _location(expression: str) -> _Location | None:
     """Split a pointer expression into a base and a constant number of bytes.
 
     A literal has the empty base. ``add`` with one literal argument moves the other
-    argument's position by that amount. Any other expression is its own base.
+    argument's position by that amount. Any other expression is its own base. An
+    expression longer than ``MAX_EXPRESSION_CHARS`` has no position.
     """
+    if len(expression) > MAX_EXPRESSION_CHARS:
+        return None
     text = _strip_parentheses(_compact(expression))
     if not text:
         return None

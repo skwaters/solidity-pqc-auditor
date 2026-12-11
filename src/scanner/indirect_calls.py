@@ -31,7 +31,8 @@ import re
 from collections.abc import Iterator
 from dataclasses import dataclass
 
-from scanner.brackets import receiver_before, split_arguments
+from scanner.brackets import argument_count, argument_spans, receiver_before
+from scanner.limits import MAX_EXPRESSION_CHARS
 from scanner.signature_functions import (
     ERC20_PERMIT_PATTERN,
     ERC721_PERMIT_PATTERN,
@@ -153,10 +154,15 @@ def _call_offsets(source: str, rule: IndirectRule) -> Iterator[int]:
     yield from _encode_with_selector_offsets(source, rule)
 
 
-def _has_expected_arguments(arguments: list[str] | None, expected: frozenset[int] | None) -> bool:
-    if arguments is None:
+def _has_expected_arguments(count: int | None, expected: frozenset[int] | None) -> bool:
+    """True when a call closes and has one of the ``expected`` numbers of arguments.
+
+    Arguments are counted and never copied, so a very long call costs no more
+    than a short one.
+    """
+    if count is None:
         return False
-    return expected is None or len(arguments) in expected
+    return expected is None or count in expected
 
 
 def _names_receiver(text: str, rule: IndirectRule) -> bool:
@@ -173,8 +179,8 @@ def _member_call_offsets(source: str, rule: IndirectRule) -> Iterator[int]:
             continue
         if not _names_receiver(receiver or _trailing_name(source, match.start()), rule):
             continue
-        arguments = split_arguments(source, match.start("open"))
-        if _has_expected_arguments(arguments, rule.argument_counts):
+        count = argument_count(source, match.start("open"))
+        if _has_expected_arguments(count, rule.argument_counts):
             yield match.start("name")
 
 
@@ -202,10 +208,10 @@ def _encode_call_offsets(source: str, rule: IndirectRule) -> Iterator[int]:
     for match in pattern.finditer(source):
         if not _names_receiver(match.group("path"), rule):
             continue
-        outer = split_arguments(source, match.start("open"))
+        outer = argument_spans(source, match.start("open"))
         if outer is None or len(outer) != 2:
             continue
-        if _has_expected_arguments(_tuple_items(outer[1]), rule.argument_counts):
+        if _has_expected_arguments(_tuple_item_count(source, *outer[1]), rule.argument_counts):
             yield match.start("name")
 
 
@@ -218,10 +224,11 @@ def _encode_with_selector_offsets(source: str, rule: IndirectRule) -> Iterator[i
     for match in pattern.finditer(source):
         if not _names_receiver(match.group("path"), rule):
             continue
-        outer = split_arguments(source, match.start("open"))
-        if outer is None:
+        count = argument_count(source, match.start("open"))
+        if count is None:
             continue
-        if _has_expected_arguments(outer[1:], rule.argument_counts):
+        # The first argument is the selector.
+        if _has_expected_arguments(count - 1, rule.argument_counts):
             yield match.start("name")
 
 
@@ -232,10 +239,13 @@ _ENCODE_WITH_SIGNATURE = re.compile(r"\babi\s*\.\s*encodeWithSignature\s*\(\s*(?
 def _literal_selector_offsets(source: str) -> Iterator[tuple[int, str]]:
     """``abi.encodeWithSelector(0x1626ba7e, ...)``, bare or wrapped in ``bytes4(...)``."""
     for match in _ENCODE_WITH_SELECTOR.finditer(source):
-        arguments = split_arguments(source, match.start("open"))
-        if not arguments:
+        spans = argument_spans(source, match.start("open"))
+        if not spans:
             continue
-        first = "".join(arguments[0].split())
+        start, end = spans[0]
+        if end - start > MAX_EXPRESSION_CHARS:
+            continue
+        first = "".join(source[start:end].split())
         cast = _BYTES4_CAST.fullmatch(first)
         literal = cast.group(1) if cast is not None else first
         if _HEX_LITERAL.fullmatch(literal) is None:
@@ -264,12 +274,15 @@ def _encode_with_signature_offsets(prepared: str, readable: str) -> Iterator[tup
             yield start, pattern
 
 
-def _tuple_items(expression: str) -> list[str] | None:
-    """Split a parenthesised tuple such as ``(hash, signature)`` into its items."""
-    text = expression.strip()
-    if not text.startswith("("):
+def _tuple_item_count(source: str, start: int, end: int) -> int | None:
+    """How many items the tuple in ``source[start:end]`` has, such as 2 for ``(hash, signature)``.
+
+    ``None`` when the text does not start with ``(`` and end with ``)``.
+    """
+    while start < end and source[start].isspace():
+        start += 1
+    while end > start and source[end - 1].isspace():
+        end -= 1
+    if start == end or source[start] != "(" or source[end - 1] != ")":
         return None
-    items = split_arguments(text, 0)
-    if items is None or text[len(text) - 1] != ")":
-        return None
-    return items
+    return argument_count(source, start)
