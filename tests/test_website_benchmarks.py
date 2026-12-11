@@ -9,6 +9,7 @@ from typing import Any
 
 import pytest
 from evals.heldout import (
+    LABEL_KINDS,
     HeldoutMetrics,
     SourceRole,
     format_rate,
@@ -601,17 +602,27 @@ def test_homepage_states_how_each_benchmark_is_scored() -> None:
     assert "evals/heldout_dataset/README.md" in section
 
 
-def test_homepage_description_of_missed_sinks_matches_the_kinds_missed() -> None:
-    """The page says the misses are ERC-1271 calls; fail when another kind is missed."""
+def test_homepage_lists_missed_kinds_from_the_data_file() -> None:
+    """Regression: the page named one missed kind in prose, which went stale as the set grew."""
     section = _section((WEBSITE / "index.html").read_text(encoding="utf-8"))
     script = (WEBSITE / "index.js").read_text(encoding="utf-8")
-    missed = run_heldout_eval().by_kind()
-    missed_kinds = {score.kind for score in missed if score.labelled > score.detected}
     assert 'id="heldout-misses"' in section
-    assert "ERC-1271 calls written in assembly" in section
-    assert missed_kinds == {"ERC1271"}, "update the missed-sink sentence in website/index.html"
-    assert set(load_website_benchmarks().heldout.missed_by_kind) == missed_kinds
+    assert 'id="heldout-missed-kinds"' in section
+    assert "ERC-1271" not in section
+    for kind in LABEL_KINDS:
+        assert kind not in section
+    assert "heldout.missed_by_kind" in script
+    assert '"#heldout-missed-kinds"' in script
     assert "misses.hidden" in script
+
+
+def test_published_missed_kinds_match_a_fresh_heldout_run() -> None:
+    missed = {
+        score.kind: score.labelled - score.detected
+        for score in run_heldout_eval().by_kind()
+        if score.labelled > score.detected
+    }
+    assert load_website_benchmarks().heldout.missed_by_kind == missed, REGENERATE
 
 
 def test_heldout_readme_names_the_website_regeneration_step() -> None:

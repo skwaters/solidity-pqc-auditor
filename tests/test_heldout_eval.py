@@ -38,6 +38,11 @@ from schemas.audit_schema import PrimitiveType
 REPO_ROOT = Path(__file__).resolve().parents[1]
 README = REPO_ROOT / "README.md"
 
+# SPDX identifiers as the upstream headers spell them; Wormhole writes "Apache 2".
+PERMISSIVE_LICENCES = frozenset(
+    {"MIT", "BSD-3-Clause", "Apache-2.0", "Apache 2", "MIT OR Apache-2.0"}
+)
+
 COMMIT = "a" * 40
 SHA256 = "b" * 64
 
@@ -259,6 +264,53 @@ def test_committed_dataset_has_controls_libraries_and_consumers() -> None:
     roles = {source.role for source in manifest.sources}
     assert roles == set(SourceRole)
     assert sum(len(source.sinks) for source in manifest.sources) >= 40
+    controls = [source for source in manifest.sources if source.role is SourceRole.CONTROL]
+    assert len(controls) >= 4
+
+
+def test_committed_dataset_is_spread_over_many_repositories() -> None:
+    manifest = load_heldout_manifest()
+    assert len(manifest.sources) >= 28
+    assert len({source.repository for source in manifest.sources}) >= 12
+    labels = sum(len(source.sinks) for source in manifest.sources)
+    largest = max(len(source.sinks) for source in manifest.sources)
+    assert largest * 3 <= labels, "one file holds more than a third of the labels"
+
+
+def test_committed_dataset_labels_every_sink_kind_but_none_twice_on_a_line() -> None:
+    manifest = load_heldout_manifest()
+    kinds = {sink.kind for source in manifest.sources for sink in source.sinks}
+    assert kinds == LABEL_KINDS
+    for source in manifest.sources:
+        keys = [sink.key for sink in source.sinks]
+        assert len(keys) == len(set(keys)), source.source_id
+
+
+def test_committed_sources_have_permissive_licences() -> None:
+    manifest = load_heldout_manifest()
+    for source in manifest.sources:
+        assert source.license in PERMISSIVE_LICENCES, source.source_id
+
+
+def test_heldout_notes_state_the_measured_misses_and_set_size() -> None:
+    """The notes list misses by hand; fail when the counts no longer match a fresh run."""
+    notes = (DEFAULT_DATASET / "README.md").read_text(encoding="utf-8")
+    manifest = load_heldout_manifest()
+    metrics = run_heldout_eval()
+    assert (
+        f"does not report {metrics.false_negatives} of the {metrics.labelled} labelled sinks"
+        in notes
+    )
+    repositories = len({source.repository for source in manifest.sources})
+    assert f"{len(manifest.sources)} files from {repositories} repositories" in notes
+    largest = max(manifest.sources, key=lambda source: len(source.sinks))
+    assert f"holds {len(largest.sinks)} of the {metrics.labelled} labels" in notes
+    known_misses = notes[notes.index("## Known misses") : notes.index("## Limits")]
+    table_rows = [line for line in known_misses.splitlines() if line.startswith("| ")][2:]
+    assert sum(int(row.split("|")[3]) for row in table_rows) == metrics.false_negatives
+    for score in metrics.by_kind():
+        assert (f"`{score.kind}`" in known_misses) == (score.labelled > score.detected), score.kind
+    assert f"from {repositories} repositories" in README.read_text(encoding="utf-8")
 
 
 def test_every_vendored_file_is_listed_in_the_manifest() -> None:

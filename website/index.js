@@ -215,6 +215,13 @@ function describeGoldenFixtures(golden) {
   return text;
 }
 
+function describeMissedKinds(missedByKind) {
+  return Object.entries(missedByKind)
+    .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+    .map(([kind, count]) => kind + " " + String(count))
+    .join(", ");
+}
+
 function renderBenchmarks(benchmarks) {
   const heldout = benchmarks.heldout;
   const golden = benchmarks.golden;
@@ -222,9 +229,11 @@ function renderBenchmarks(benchmarks) {
   renderCountedRate("heldout-precision", heldout.sink_precision, "Findings that match a label");
   setText("#heldout-source-count", String(heldout.source_count));
   setText("#heldout-control-count", "Controls with no sinks: " + String(heldout.control_count));
+  const missedByKind = heldout.missed_by_kind || {};
+  setText("#heldout-missed-kinds", describeMissedKinds(missedByKind));
   const misses = document.querySelector("#heldout-misses");
   if (misses) {
-    misses.hidden = heldout.sink_recall.numerator === heldout.sink_recall.denominator;
+    misses.hidden = Object.keys(missedByKind).length === 0;
   }
   renderCountedRate(
     "golden-recall",
