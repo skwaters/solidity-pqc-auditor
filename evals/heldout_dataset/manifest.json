@@ -1,0 +1,386 @@
+{
+  "sources": [
+    {
+      "source_id": "solady-ecdsa",
+      "repository": "github.com/Vectorized/solady",
+      "ref": "v0.1.26",
+      "commit": "acd959aa4bd04720d640bf4e6a5c71037510cc4b",
+      "upstream_path": "src/utils/ECDSA.sol",
+      "local_path": "sources/solady/acd959aa4bd04720d640bf4e6a5c71037510cc4b/ECDSA.sol",
+      "license": "MIT",
+      "sha256": "0b68e5d43f68add72d3ab0f77458bbcc68e197b8e78303b3a92639712d84d516",
+      "role": "library",
+      "sinks": [
+        {
+          "line": 70,
+          "kind": "ECRECOVER",
+          "text": "staticcall(gas(), 1, 0x00, 0x80,"
+        },
+        {
+          "line": 104,
+          "kind": "ECRECOVER",
+          "text": "staticcall(gas(), 1, 0x00, 0x80,"
+        },
+        {
+          "line": 123,
+          "kind": "ECRECOVER",
+          "text": "staticcall(gas(), 1, 0x00, 0x80,"
+        },
+        {
+          "line": 148,
+          "kind": "ECRECOVER",
+          "text": "staticcall(gas(), 1, 0x00, 0x80,"
+        },
+        {
+          "line": 191,
+          "kind": "ECRECOVER",
+          "text": "staticcall(gas(), 1, 0x00, 0x80,"
+        },
+        {
+          "line": 223,
+          "kind": "ECRECOVER",
+          "text": "staticcall(gas(), 1, 0x00, 0x80,"
+        },
+        {
+          "line": 247,
+          "kind": "ECRECOVER",
+          "text": "staticcall(gas(), 1, 0x00, 0x80,"
+        },
+        {
+          "line": 269,
+          "kind": "ECRECOVER",
+          "text": "staticcall(gas(), 1, 0x00, 0x80,"
+        }
+      ]
+    },
+    {
+      "source_id": "solady-signature-checker-lib",
+      "repository": "github.com/Vectorized/solady",
+      "ref": "v0.1.26",
+      "commit": "acd959aa4bd04720d640bf4e6a5c71037510cc4b",
+      "upstream_path": "src/utils/SignatureCheckerLib.sol",
+      "local_path": "sources/solady/acd959aa4bd04720d640bf4e6a5c71037510cc4b/SignatureCheckerLib.sol",
+      "license": "MIT",
+      "sha256": "b67fa4ac16387785d2c4d271fecd8872db043cc0dcdfc2cbf70eeb0c2aa287e5",
+      "role": "library",
+      "sinks": [
+        {
+          "line": 56,
+          "kind": "ECRECOVER",
+          "text": "staticcall(gas(), 1, 0x00, 0x80,"
+        },
+        {
+          "line": 70,
+          "kind": "ERC1271",
+          "text": "isValid := staticcall(gas(), signer, m,"
+        },
+        {
+          "line": 104,
+          "kind": "ECRECOVER",
+          "text": "staticcall(gas(), 1, 0x00, 0x80,"
+        },
+        {
+          "line": 118,
+          "kind": "ERC1271",
+          "text": "isValid := staticcall(gas(), signer, m,"
+        },
+        {
+          "line": 143,
+          "kind": "ECRECOVER",
+          "text": "staticcall(gas(), 1, 0x00, 0x80,"
+        },
+        {
+          "line": 158,
+          "kind": "ERC1271",
+          "text": "isValid := staticcall(gas(), signer, m,"
+        },
+        {
+          "line": 183,
+          "kind": "ECRECOVER",
+          "text": "staticcall(gas(), 1, 0x00, 0x80,"
+        },
+        {
+          "line": 198,
+          "kind": "ERC1271",
+          "text": "isValid := staticcall(gas(), signer, m,"
+        },
+        {
+          "line": 228,
+          "kind": "ERC1271",
+          "text": "isValid := staticcall(gas(), signer, m,"
+        },
+        {
+          "line": 250,
+          "kind": "ERC1271",
+          "text": "isValid := staticcall(gas(), signer, m,"
+        },
+        {
+          "line": 274,
+          "kind": "ERC1271",
+          "text": "isValid := staticcall(gas(), signer, m,"
+        },
+        {
+          "line": 298,
+          "kind": "ERC1271",
+          "text": "isValid := staticcall(gas(), signer, m,"
+        },
+        {
+          "line": 335,
+          "kind": "ERC1271",
+          "text": "_isValid := staticcall(gas(), signer_, m_,"
+        },
+        {
+          "line": 354,
+          "kind": "ERC1271",
+          "text": "call("
+        },
+        {
+          "line": 383,
+          "kind": "ECRECOVER",
+          "text": "staticcall(gas(), 1, 0x00, 0x80,"
+        },
+        {
+          "line": 415,
+          "kind": "ERC1271",
+          "text": "_isValid := staticcall(gas(), signer_, m_,"
+        },
+        {
+          "line": 434,
+          "kind": "ERC1271",
+          "text": "call("
+        },
+        {
+          "line": 462,
+          "kind": "ECRECOVER",
+          "text": "staticcall(gas(), 1, 0x00, 0x80,"
+        }
+      ]
+    },
+    {
+      "source_id": "solady-erc4337",
+      "repository": "github.com/Vectorized/solady",
+      "ref": "v0.1.26",
+      "commit": "acd959aa4bd04720d640bf4e6a5c71037510cc4b",
+      "upstream_path": "src/accounts/ERC4337.sol",
+      "local_path": "sources/solady/acd959aa4bd04720d640bf4e6a5c71037510cc4b/ERC4337.sol",
+      "license": "MIT",
+      "sha256": "fba7c50535a5f99a6cd2e3c81e147f5299261310d582e5abb991690e7ef91912",
+      "role": "consumer",
+      "sinks": [
+        {
+          "line": 125,
+          "kind": "SIGNATURE_CHECKER",
+          "text": "SignatureCheckerLib.isValidSignatureNowCalldata("
+        }
+      ]
+    },
+    {
+      "source_id": "permit2-signature-verification",
+      "repository": "github.com/Uniswap/permit2",
+      "ref": "main",
+      "commit": "a9f1e5cd88aa4899b027861837498353857a1f50",
+      "upstream_path": "src/libraries/SignatureVerification.sol",
+      "local_path": "sources/permit2/a9f1e5cd88aa4899b027861837498353857a1f50/SignatureVerification.sol",
+      "license": "MIT",
+      "sha256": "1804b3d7b1183225419ec8ee45daf89174ff3668315d71d28111d5fcc179f8e4",
+      "role": "library",
+      "sinks": [
+        {
+          "line": 39,
+          "kind": "ECRECOVER",
+          "text": "ecrecover(hash, v, r, s)"
+        },
+        {
+          "line": 43,
+          "kind": "ERC1271",
+          "text": "IERC1271(claimedSigner).isValidSignature(hash, signature)"
+        }
+      ]
+    },
+    {
+      "source_id": "coinbase-smart-wallet",
+      "repository": "github.com/coinbase/smart-wallet",
+      "ref": "v1.0.0",
+      "commit": "facf1a5a00a393c859c77a7cff38de1e557c393f",
+      "upstream_path": "src/CoinbaseSmartWallet.sol",
+      "local_path": "sources/smart-wallet/facf1a5a00a393c859c77a7cff38de1e557c393f/CoinbaseSmartWallet.sol",
+      "license": "MIT",
+      "sha256": "c7c572f6efa96de83e11a11da04836c6ca9c68824581de04ac7e1750fc5ad64b",
+      "role": "consumer",
+      "sinks": [
+        {
+          "line": 313,
+          "kind": "SIGNATURE_CHECKER",
+          "text": "SignatureCheckerLib.isValidSignatureNow("
+        },
+        {
+          "line": 321,
+          "kind": "P256",
+          "text": "WebAuthn.verify("
+        }
+      ]
+    },
+    {
+      "source_id": "webauthn-sol",
+      "repository": "github.com/base-org/webauthn-sol",
+      "ref": "v1.0.0",
+      "commit": "619f20ab0f074fef41066ee4ab24849a913263b2",
+      "upstream_path": "src/WebAuthn.sol",
+      "local_path": "sources/webauthn-sol/619f20ab0f074fef41066ee4ab24849a913263b2/WebAuthn.sol",
+      "license": "MIT",
+      "sha256": "0024204ac0efacff84af8f82fdbc68bf805d01ad8b998e68eea33f83c8f57312",
+      "role": "library",
+      "sinks": [
+        {
+          "line": 153,
+          "kind": "P256",
+          "text": "_VERIFIER.staticcall(args)"
+        },
+        {
+          "line": 162,
+          "kind": "P256",
+          "text": "FCL_ecdsa.ecdsa_verify("
+        }
+      ]
+    },
+    {
+      "source_id": "openzeppelin-erc2771-forwarder",
+      "repository": "github.com/OpenZeppelin/openzeppelin-contracts",
+      "ref": "v5.1.0",
+      "commit": "69c8def5f222ff96f2b5beff05dfba996368aa79",
+      "upstream_path": "contracts/metatx/ERC2771Forwarder.sol",
+      "local_path": "sources/openzeppelin-contracts/69c8def5f222ff96f2b5beff05dfba996368aa79/ERC2771Forwarder.sol",
+      "license": "MIT",
+      "sha256": "1e6659e3efa4ead550f6d3023ed30d56d499ddcb63916893ce7d5dbf58843498",
+      "role": "consumer",
+      "sinks": [
+        {
+          "line": 235,
+          "kind": "ECDSA",
+          "text": ").tryRecover(request.signature)"
+        }
+      ]
+    },
+    {
+      "source_id": "openzeppelin-governor",
+      "repository": "github.com/OpenZeppelin/openzeppelin-contracts",
+      "ref": "v5.1.0",
+      "commit": "69c8def5f222ff96f2b5beff05dfba996368aa79",
+      "upstream_path": "contracts/governance/Governor.sol",
+      "local_path": "sources/openzeppelin-contracts/69c8def5f222ff96f2b5beff05dfba996368aa79/Governor.sol",
+      "license": "MIT",
+      "sha256": "0e94dff852ecc526a7fa21b8af8e91d799a1e50e5edbd1f3b933782936f704f6",
+      "role": "consumer",
+      "sinks": [
+        {
+          "line": 563,
+          "kind": "SIGNATURE_CHECKER",
+          "text": "SignatureChecker.isValidSignatureNow("
+        },
+        {
+          "line": 587,
+          "kind": "SIGNATURE_CHECKER",
+          "text": "SignatureChecker.isValidSignatureNow("
+        }
+      ]
+    },
+    {
+      "source_id": "openzeppelin-votes",
+      "repository": "github.com/OpenZeppelin/openzeppelin-contracts",
+      "ref": "v5.1.0",
+      "commit": "69c8def5f222ff96f2b5beff05dfba996368aa79",
+      "upstream_path": "contracts/governance/utils/Votes.sol",
+      "local_path": "sources/openzeppelin-contracts/69c8def5f222ff96f2b5beff05dfba996368aa79/Votes.sol",
+      "license": "MIT",
+      "sha256": "dea1532e5e0d920d9c40a6719a84e71b5de91391c1e2f65bb50d03878e7270bb",
+      "role": "consumer",
+      "sinks": [
+        {
+          "line": 153,
+          "kind": "ECDSA",
+          "text": "ECDSA.recover("
+        }
+      ]
+    },
+    {
+      "source_id": "openzeppelin-safe-erc20-v4",
+      "repository": "github.com/OpenZeppelin/openzeppelin-contracts",
+      "ref": "v4.9.6",
+      "commit": "dc44c9f1a4c3b10af99492eed84f83ed244203f6",
+      "upstream_path": "contracts/token/ERC20/utils/SafeERC20.sol",
+      "local_path": "sources/openzeppelin-contracts/dc44c9f1a4c3b10af99492eed84f83ed244203f6/SafeERC20.sol",
+      "license": "MIT",
+      "sha256": "82dc918d8df553e2461b96595580e565424b407d73dab8a7ce4bde479810fb2a",
+      "role": "consumer",
+      "sinks": [
+        {
+          "line": 106,
+          "kind": "ERC2612_PERMIT",
+          "text": "token.permit(owner, spender, value, deadline, v, r, s)"
+        }
+      ]
+    },
+    {
+      "source_id": "eigenlayer-bn254",
+      "repository": "github.com/Layr-Labs/eigenlayer-middleware",
+      "ref": "v1.5.0",
+      "commit": "a7a5492b5a0107745c7f4938d37a8f64985274d6",
+      "upstream_path": "src/libraries/BN254.sol",
+      "local_path": "sources/eigenlayer-middleware/a7a5492b5a0107745c7f4938d37a8f64985274d6/BN254.sol",
+      "license": "MIT",
+      "sha256": "de33043ed4357f7a5a2ca2c1800d2c9fd7f3f82696ae7c5091003f7cc44d289d",
+      "role": "library",
+      "sinks": [
+        {
+          "line": 130,
+          "kind": "BN254_PRECOMPILE",
+          "text": "staticcall(sub(gas(), 2000), 6,"
+        },
+        {
+          "line": 198,
+          "kind": "BN254_PRECOMPILE",
+          "text": "staticcall(sub(gas(), 2000), 7,"
+        },
+        {
+          "line": 238,
+          "kind": "BN254_PRECOMPILE",
+          "text": "staticcall(sub(gas(), 2000), 8,"
+        },
+        {
+          "line": 280,
+          "kind": "BN254_PRECOMPILE",
+          "text": "staticcall(pairingGas, 8,"
+        },
+        {
+          "line": 370,
+          "kind": "MODEXP_PRECOMPILE",
+          "text": "staticcall(sub(gas(), 2000), 5,"
+        }
+      ]
+    },
+    {
+      "source_id": "openzeppelin-address-control",
+      "repository": "github.com/OpenZeppelin/openzeppelin-contracts",
+      "ref": "v5.1.0",
+      "commit": "69c8def5f222ff96f2b5beff05dfba996368aa79",
+      "upstream_path": "contracts/utils/Address.sol",
+      "local_path": "sources/openzeppelin-contracts/69c8def5f222ff96f2b5beff05dfba996368aa79/Address.sol",
+      "license": "MIT",
+      "sha256": "8228692ef1ccb4cfe5b7cc58324cadd06045e10e386185f9e4d45173d6d6c633",
+      "role": "control",
+      "sinks": []
+    },
+    {
+      "source_id": "openzeppelin-proxy-control",
+      "repository": "github.com/OpenZeppelin/openzeppelin-contracts",
+      "ref": "v5.1.0",
+      "commit": "69c8def5f222ff96f2b5beff05dfba996368aa79",
+      "upstream_path": "contracts/proxy/Proxy.sol",
+      "local_path": "sources/openzeppelin-contracts/69c8def5f222ff96f2b5beff05dfba996368aa79/Proxy.sol",
+      "license": "MIT",
+      "sha256": "5f5081378d4bc82b814b0d64990b7f7b9c69697593b73a3341f4a269940ba540",
+      "role": "control",
+      "sinks": []
+    }
+  ]
+}

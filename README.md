@@ -108,13 +108,42 @@ Interactive docs: `http://127.0.0.1:8000/docs`.
 
 ## Evaluation Benchmarks
 
-Tested against contracts in `evals/golden_dataset/` (OpenZeppelin `ECDSA.sol`, Safe `Safe.sol`, `P256.sol`, `SignatureChecker.sol`, `RSA.sol`, `Groth16Verifier.sol`, `BLS12Verifier.sol`, `Modexp.sol`, `ERC20Permit.sol`, `CompatibilityFallbackHandler.sol`, and the `ERC20.sol` control):
+Golden fixtures in `evals/golden_dataset/` (OpenZeppelin `ECDSA.sol`, Safe `Safe.sol`, `P256.sol`, `SignatureChecker.sol`, `RSA.sol`, `Groth16Verifier.sol`, `BLS12Verifier.sol`, `Modexp.sol`, `ERC20Permit.sol`, `CompatibilityFallbackHandler.sol`, and the `ERC20.sol` control):
 
 | Metric | Target | Current |
 | :--- | :--- | :--- |
 | Deterministic sink recall | 100% | 100% |
 | Control contract false positives | 0% | 0% |
 | Citation line-number accuracy | 100% | 100% |
+
+The golden recall figure is scored per file: a fixture counts as detected when the scanner reports at least one expected sink in it. These fixtures are also the files the scanner rules were written against.
+
+### Held-out benchmark
+
+`evals/heldout_dataset/` measures the scanner on upstream sources its rules were not written against, including Solady, Permit2, Coinbase Smart Wallet, webauthn-sol, and OpenZeppelin consumers. Every sink is labelled by hand and scored per sink: a finding counts only when its line and kind match a label. The labelling rules and limits are in `evals/heldout_dataset/README.md`.
+
+<!-- heldout-benchmark:start -->
+| Held-out metric | Result | Count |
+| :--- | :--- | :--- |
+| Sink recall | 33% | 14 of 43 labelled sinks reported |
+| Sink precision | 82% | 14 of 17 findings match a label |
+| Sources | 13 | 2 are controls with no sinks |
+
+| Sink kind | Labelled | Reported |
+| :--- | :--- | :--- |
+| `BN254_PRECOMPILE` | 4 | 0 |
+| `ECDSA` | 2 | 1 |
+| `ECRECOVER` | 15 | 11 |
+| `ERC1271` | 13 | 0 |
+| `ERC2612_PERMIT` | 1 | 0 |
+| `MODEXP_PRECOMPILE` | 1 | 0 |
+| `P256` | 3 | 0 |
+| `SIGNATURE_CHECKER` | 4 | 2 |
+<!-- heldout-benchmark:end -->
+
+```bash
+python evals/run_heldout_eval.py
+```
 
 Optional classification evaluation lives in `evals/run_live_eval.py`. The default command uses a mocked client:
 

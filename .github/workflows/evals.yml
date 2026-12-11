@@ -34,3 +34,6 @@ jobs:
           else
             echo "evals/run_eval.py not present yet (tracked in Issue #10); skipping."
           fi
+
+      - name: Run held-out benchmark
+        run: python evals/run_heldout_eval.py
