@@ -158,6 +158,43 @@ def test_run_source_audit_scan_only() -> None:
     assert report.findings[0].file_path.endswith("Auth.sol")
 
 
+def _source_importing(constants: Path) -> str:
+    """Solidity text whose relative import reaches ``constants`` from any directory."""
+    climb = "../" * 40
+    return (
+        f'import "./{climb}{constants.as_posix().lstrip("/")}";\n'
+        "contract A {\n"
+        "    function f(bytes memory input) external view returns (bool ok) {\n"
+        "        (ok, ) = MODEXP.staticcall(input);\n"
+        "    }\n"
+        "}\n"
+    )
+
+
+def test_run_audit_follows_relative_imports_of_a_file_on_disk(tmp_path: Path) -> None:
+    constants = tmp_path / "lib" / "Constants.sol"
+    constants.parent.mkdir()
+    constants.write_text("address constant MODEXP = address(0x05);\n", encoding="utf-8")
+    contract = tmp_path / "src" / "A.sol"
+    contract.parent.mkdir()
+    contract.write_text(_source_importing(constants), encoding="utf-8")
+
+    report = run_audit(contract, mode=AuditMode.SCAN_ONLY)
+    assert [finding.primitive_type.value for finding in report.findings] == ["MODEXP_PRECOMPILE"]
+    assert [finding.line_number for finding in report.findings] == [4]
+    assert run_audit(contract, mode=AuditMode.SCAN_ONLY, follow_imports=False).findings == []
+
+
+def test_run_source_audit_does_not_read_files_named_by_imports(tmp_path: Path) -> None:
+    """Pasted text has no project around it, so its imports must not reach local files."""
+    constants = tmp_path / "Constants.sol"
+    constants.write_text("address constant MODEXP = address(0x05);\n", encoding="utf-8")
+    source = _source_importing(constants)
+
+    report = run_source_audit(source, file_name="A.sol", mode=AuditMode.SCAN_ONLY)
+    assert report.findings == []
+
+
 def test_run_source_audit_rejects_empty() -> None:
     with pytest.raises(PipelineError, match="source is empty"):
         run_source_audit("   ", mode=AuditMode.SCAN_ONLY)

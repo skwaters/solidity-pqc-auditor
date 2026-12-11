@@ -76,6 +76,51 @@ class LabelledSink(StrictAuditModel):
         return (self.line, self.kind)
 
 
+def _validate_dataset_path(value: str) -> str:
+    path = PurePosixPath(value)
+    if path.is_absolute() or ".." in path.parts:
+        raise ValueError("local_path must stay inside the dataset directory")
+    if path.suffix != ".sol":
+        raise ValueError("local_path must name a .sol file")
+    return value
+
+
+def _validate_sha256(value: str) -> str:
+    if _SHA256_PATTERN.fullmatch(value) is None:
+        raise ValueError("sha256 must be a 64-character lowercase hex digest")
+    return value
+
+
+class ImportedFile(StrictAuditModel):
+    """A file that a held-out source imports, vendored so the scanner can read it.
+
+    It comes from the same repository and commit as the source. It is not scored:
+    it has no labels and the scanner is not run on it.
+    """
+
+    upstream_path: str = Field(..., min_length=1)
+    local_path: str = Field(..., min_length=1)
+    license: str = Field(..., min_length=1)
+    sha256: str
+
+    @field_validator("upstream_path", "license")
+    @classmethod
+    def reject_blank_strings(cls, value: str) -> str:
+        if not value.strip():
+            raise ValueError("imported file fields must be non-empty")
+        return value
+
+    @field_validator("sha256")
+    @classmethod
+    def validate_sha256(cls, value: str) -> str:
+        return _validate_sha256(value)
+
+    @field_validator("local_path")
+    @classmethod
+    def validate_local_path(cls, value: str) -> str:
+        return _validate_dataset_path(value)
+
+
 class HeldoutSource(StrictAuditModel):
     """One vendored upstream file with its pin and its labelled sinks."""
 
@@ -89,6 +134,7 @@ class HeldoutSource(StrictAuditModel):
     sha256: str
     role: SourceRole
     sinks: list[LabelledSink] = Field(default_factory=list)
+    imports: list[ImportedFile] = Field(default_factory=list)
 
     @field_validator("source_id", "repository", "ref", "upstream_path", "license")
     @classmethod
@@ -107,19 +153,35 @@ class HeldoutSource(StrictAuditModel):
     @field_validator("sha256")
     @classmethod
     def validate_sha256(cls, value: str) -> str:
-        if _SHA256_PATTERN.fullmatch(value) is None:
-            raise ValueError("sha256 must be a 64-character lowercase hex digest")
-        return value
+        return _validate_sha256(value)
 
     @field_validator("local_path")
     @classmethod
     def validate_local_path(cls, value: str) -> str:
-        path = PurePosixPath(value)
-        if path.is_absolute() or ".." in path.parts:
-            raise ValueError("local_path must stay inside the dataset directory")
-        if path.suffix != ".sol":
-            raise ValueError("local_path must name a .sol file")
-        return value
+        return _validate_dataset_path(value)
+
+    @model_validator(mode="after")
+    def validate_imports(self) -> HeldoutSource:
+        """Imports sit beside the source in the upstream layout, so relative paths resolve."""
+        if not self.imports:
+            return self
+        if not self.local_path.endswith("/" + self.upstream_path):
+            raise ValueError(
+                f"source {self.source_id} has imports, so its local_path must end with "
+                "its upstream_path"
+            )
+        root = self.local_path[: -len(self.upstream_path)]
+        paths = [self.local_path]
+        for imported in self.imports:
+            if imported.local_path != root + imported.upstream_path:
+                raise ValueError(
+                    f"import {imported.upstream_path} of {self.source_id} must be stored at "
+                    f"{root + imported.upstream_path}"
+                )
+            paths.append(imported.local_path)
+        if len(set(paths)) != len(paths):
+            raise ValueError(f"duplicate import in {self.source_id}")
+        return self
 
     @model_validator(mode="after")
     def validate_labels(self) -> HeldoutSource:
@@ -144,6 +206,11 @@ class HeldoutManifest(StrictAuditModel):
             values = [getattr(source, field_name) for source in self.sources]
             if len(set(values)) != len(values):
                 raise ValueError(f"duplicate {field_name} in held-out manifest")
+        scored = {source.local_path for source in self.sources}
+        for source in self.sources:
+            for imported in source.imports:
+                if imported.local_path in scored:
+                    raise ValueError(f"{imported.local_path} is both a scored source and an import")
         return self
 
 
@@ -275,6 +342,8 @@ def load_verified_source(source: HeldoutSource, dataset_dir: Path = DEFAULT_DATA
         raise HeldoutError(
             f"sha256 mismatch for {source.source_id}: expected {source.sha256}, got {digest}"
         )
+    for imported in source.imports:
+        verify_imported_file(source, imported, dataset_dir)
     text = data.decode("utf-8")
     lines = text.splitlines()
     for sink in source.sinks:
@@ -287,6 +356,23 @@ def load_verified_source(source: HeldoutSource, dataset_dir: Path = DEFAULT_DATA
                 f"label text {sink.text!r} is not on line {sink.line} of {source.source_id}"
             )
     return text
+
+
+def verify_imported_file(
+    source: HeldoutSource,
+    imported: ImportedFile,
+    dataset_dir: Path = DEFAULT_DATASET,
+) -> None:
+    """Check that a vendored import exists and matches its recorded hash."""
+    path = dataset_dir / imported.local_path
+    if not path.is_file():
+        raise HeldoutError(f"import of {source.source_id} not found: {path}")
+    digest = hashlib.sha256(path.read_bytes()).hexdigest()
+    if digest != imported.sha256:
+        raise HeldoutError(
+            f"sha256 mismatch for import {imported.upstream_path} of {source.source_id}: "
+            f"expected {imported.sha256}, got {digest}"
+        )
 
 
 def finding_keys(sinks: Iterable[dict[str, str | int]]) -> set[SinkKey]:

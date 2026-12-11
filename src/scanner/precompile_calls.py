@@ -65,13 +65,25 @@ def parse_address_value(expression: str) -> int | None:
     return None
 
 
-def find_precompile_calls(prepared_source: str) -> list[tuple[int, str]]:
+def find_precompile_calls(
+    prepared_source: str,
+    imported_declarations: str = "",
+) -> list[tuple[int, str]]:
     """Return ``(0-based line index, canonical address)`` for each precompile call.
 
     Results are in source order. The line is the one holding the call keyword.
     The same address reported twice on one line is returned once.
+
+    ``imported_declarations`` holds constant declarations that the file's imports
+    make visible (see ``scanner.imports``). A name the file declares itself is
+    never taken from there.
     """
     constants = _constant_table(prepared_source)
+    if imported_declarations:
+        local_names = _declared_names(prepared_source)
+        for name, address in _constant_table(imported_declarations).items():
+            if name not in local_names:
+                constants[name] = address
     starts = line_starts(prepared_source)
     hits: list[tuple[int, str]] = []
     for offset, target in _call_targets(prepared_source):
@@ -139,6 +151,11 @@ def _constant_table(source: str) -> dict[str, int]:
             if value is not None:
                 table[name] = value
     return table
+
+
+def _declared_names(source: str) -> set[str]:
+    """Every name the source declares as a constant or immutable, resolved or not."""
+    return {match.group("name") for match in _CONSTANT.finditer(source)}
 
 
 def _unwrap(text: str) -> str | None:

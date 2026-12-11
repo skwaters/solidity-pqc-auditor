@@ -388,7 +388,7 @@
       "ref": "1.5",
       "commit": "ab3b5cb6e10580ea979d63983e409e679935c702",
       "upstream_path": "contracts/lib/SignatureVerification.sol",
-      "local_path": "sources/seaport/ab3b5cb6e10580ea979d63983e409e679935c702/SignatureVerification.sol",
+      "local_path": "sources/seaport/ab3b5cb6e10580ea979d63983e409e679935c702/tree/contracts/lib/SignatureVerification.sol",
       "license": "MIT",
       "sha256": "68609d360bbb11159884aae5651d705bc642feac6d97d54895145e108e27c75c",
       "role": "library",
@@ -402,6 +402,32 @@
           "line": 223,
           "kind": "ERC1271",
           "text": "success := staticcall("
+        }
+      ],
+      "imports": [
+        {
+          "upstream_path": "contracts/interfaces/SignatureVerificationErrors.sol",
+          "local_path": "sources/seaport/ab3b5cb6e10580ea979d63983e409e679935c702/tree/contracts/interfaces/SignatureVerificationErrors.sol",
+          "license": "MIT",
+          "sha256": "e483b247a68db9c063b41002920ac12e6b56a06562b54240e2ddc16e7db15e81"
+        },
+        {
+          "upstream_path": "contracts/lib/LowLevelHelpers.sol",
+          "local_path": "sources/seaport/ab3b5cb6e10580ea979d63983e409e679935c702/tree/contracts/lib/LowLevelHelpers.sol",
+          "license": "MIT",
+          "sha256": "9990d41ebf6d79257ab0daadcfc8fce052413516dfe992dbb7984166bb4de725"
+        },
+        {
+          "upstream_path": "contracts/lib/ConsiderationConstants.sol",
+          "local_path": "sources/seaport/ab3b5cb6e10580ea979d63983e409e679935c702/tree/contracts/lib/ConsiderationConstants.sol",
+          "license": "MIT",
+          "sha256": "53301c202b3fc6c0dcb5058d67f7327f5a24e2c2046a8f77e27d4efe28eb3426"
+        },
+        {
+          "upstream_path": "contracts/lib/ConsiderationErrorConstants.sol",
+          "local_path": "sources/seaport/ab3b5cb6e10580ea979d63983e409e679935c702/tree/contracts/lib/ConsiderationErrorConstants.sol",
+          "license": "MIT",
+          "sha256": "1371fc706ec84387791a947a3121c1fbfcc0e264136bd56bb6407e43aff9f987"
         }
       ]
     },
@@ -972,7 +998,7 @@
       "ref": "main",
       "commit": "11af179a8287d978659aae07adb66aa60f64b8a6",
       "upstream_path": "src/libraries/BLS2.sol",
-      "local_path": "sources/bls-solidity/11af179a8287d978659aae07adb66aa60f64b8a6/BLS2.sol",
+      "local_path": "sources/bls-solidity/11af179a8287d978659aae07adb66aa60f64b8a6/tree/src/libraries/BLS2.sol",
       "license": "MIT",
       "sha256": "b29b7c5c8da40380fb823a862dc07e38eabf649711003a7154a60dd256f7acbc",
       "role": "library",
@@ -1006,6 +1032,14 @@
           "line": 359,
           "kind": "BLS12_PRECOMPILE",
           "text": "staticcall(gas(), BLS12_PAIRING_CHECK,"
+        }
+      ],
+      "imports": [
+        {
+          "upstream_path": "src/libraries/Precompiles.sol",
+          "local_path": "sources/bls-solidity/11af179a8287d978659aae07adb66aa60f64b8a6/tree/src/libraries/Precompiles.sol",
+          "license": "MIT",
+          "sha256": "ca7ca28f0811a20e0b67d0c7efccea0a185e05ec749ec72060ffd26769183c4f"
         }
       ]
     },
@@ -1189,6 +1223,81 @@
           "line": 46,
           "kind": "ERC721_PERMIT",
           "text": "POSITION_MANAGER.permit(address(this), tokenId, deadline, v, r, s)"
+        }
+      ]
+    },
+    {
+      "source_id": "smooth-crypto-lib-modular",
+      "repository": "github.com/get-smooth/crypto-lib",
+      "ref": "main",
+      "commit": "5d261bd33446a6eb974f4478e36ff7dacf924120",
+      "upstream_path": "src/modular/SCL_modular.sol",
+      "local_path": "sources/crypto-lib/5d261bd33446a6eb974f4478e36ff7dacf924120/tree/src/modular/SCL_modular.sol",
+      "license": "MIT",
+      "sha256": "a70bfc31c44bd6b4396360e0fed2c3f91428367339a09bee316e2e79fe1a086e",
+      "role": "library",
+      "sinks": [
+        {
+          "line": 40,
+          "kind": "MODEXP_PRECOMPILE",
+          "text": "staticcall(not(0), MODEXP_PRECOMPILE,"
+        },
+        {
+          "line": 63,
+          "kind": "MODEXP_PRECOMPILE",
+          "text": "staticcall(not(0), MODEXP_PRECOMPILE,"
+        }
+      ],
+      "imports": [
+        {
+          "upstream_path": "src/include/SCL_mask.h.sol",
+          "local_path": "sources/crypto-lib/5d261bd33446a6eb974f4478e36ff7dacf924120/tree/src/include/SCL_mask.h.sol",
+          "license": "MIT",
+          "sha256": "5cce1364ae0f21c84776782b89ed7e5ba31573ee93f23cc71e91e5f7798d0e08"
+        },
+        {
+          "upstream_path": "src/include/SCL_field.h.sol",
+          "local_path": "sources/crypto-lib/5d261bd33446a6eb974f4478e36ff7dacf924120/tree/src/include/SCL_field.h.sol",
+          "license": "MIT",
+          "sha256": "62d5c8e637fbeeafd1629860b3a9ad831d7708806d08644073849e1d63bba6a2"
+        },
+        {
+          "upstream_path": "src/include/SCL_errcodes.sol",
+          "local_path": "sources/crypto-lib/5d261bd33446a6eb974f4478e36ff7dacf924120/tree/src/include/SCL_errcodes.sol",
+          "license": "MIT",
+          "sha256": "0478ccae17e0c7a82215fef16c18ee5de36010bd1286f74922b92fb7f55c32b9"
+        }
+      ]
+    },
+    {
+      "source_id": "smooth-secp256r1-verify",
+      "repository": "github.com/get-smooth/secp256r1-verify",
+      "ref": "main",
+      "commit": "02e1cba5752abb8df37c3b9f54b44ee72f68a2e7",
+      "upstream_path": "src/ECDSA256r1.sol",
+      "local_path": "sources/secp256r1-verify/02e1cba5752abb8df37c3b9f54b44ee72f68a2e7/tree/src/ECDSA256r1.sol",
+      "license": "MIT",
+      "sha256": "466f0b76c037afdc42f4ea8c016fc567a3a9fa9f2f6706603c6168f9b071cdc3",
+      "role": "library",
+      "sinks": [
+        {
+          "line": 206,
+          "kind": "MODEXP_PRECOMPILE",
+          "text": "call(not(0), MODEXP_PRECOMPILE,"
+        }
+      ],
+      "imports": [
+        {
+          "upstream_path": "src/utils/ECDSA.sol",
+          "local_path": "sources/secp256r1-verify/02e1cba5752abb8df37c3b9f54b44ee72f68a2e7/tree/src/utils/ECDSA.sol",
+          "license": "MIT",
+          "sha256": "300e385808e509341a25524e10ee3e1ebcf060f388976f6c75faf63c7bfacabf"
+        },
+        {
+          "upstream_path": "src/utils/secp256r1.sol",
+          "local_path": "sources/secp256r1-verify/02e1cba5752abb8df37c3b9f54b44ee72f68a2e7/tree/src/utils/secp256r1.sol",
+          "license": "MIT",
+          "sha256": "ab5b3a02ba2c1d463caee6a4749b8878487a353b95a19bb60f6913a0d5ab1932"
         }
       ]
     }

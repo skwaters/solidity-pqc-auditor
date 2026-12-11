@@ -6,9 +6,23 @@ import re
 from pathlib import Path
 
 from scanner.assembly_selector_calls import find_assembly_selector_calls
+from scanner.imports import imported_constant_source
 from scanner.indirect_calls import find_indirect_signature_calls, indirect_patterns
+from scanner.lexer import (
+    mask_string_literals,
+    prepare_source_for_scan,
+    strip_solidity_comments,
+)
 from scanner.library_calls import find_library_calls, library_patterns
 from scanner.precompile_calls import find_precompile_calls, precompile_patterns
+
+__all__ = [
+    "mask_string_literals",
+    "prepare_source_for_scan",
+    "scan_solidity_file",
+    "scanner_patterns",
+    "strip_solidity_comments",
+]
 
 ECRECOVER_LABEL = "ecrecover"
 VERIFY_NATIVE_LABEL = "verifyNative"
@@ -46,99 +60,6 @@ def scanner_patterns() -> tuple[str, ...]:
         *P256_IMPLEMENTATION_LABELS,
         *precompile_patterns(),
     )
-
-
-def strip_solidity_comments(source: str) -> str:
-    """Remove `//` and `/* */` comments while preserving original line numbers.
-
-    Comment characters are replaced with spaces; newlines inside block comments
-    are kept so subsequent line indices still match the original file.
-    String literals are left intact so comment markers inside them are ignored.
-    """
-    return _transform_source(source, mask_strings=False)
-
-
-def mask_string_literals(source: str) -> str:
-    """Replace string literal contents with spaces, preserving quotes and newlines."""
-    return _transform_source(source, mask_strings=True)
-
-
-def prepare_source_for_scan(source: str) -> str:
-    """Strip comments and mask strings so sink patterns only match executable code."""
-    return _transform_source(source, mask_strings=True)
-
-
-def _transform_source(source: str, *, mask_strings: bool) -> str:
-    """Shared lexer that strips comments and optionally blanks string interiors."""
-    result: list[str] = []
-    i = 0
-    length = len(source)
-    in_block_comment = False
-    string_delimiter: str | None = None
-
-    while i < length:
-        char = source[i]
-        next_char = source[i + 1] if i + 1 < length else ""
-
-        if in_block_comment:
-            if char == "*" and next_char == "/":
-                result.append("  ")
-                i += 2
-                in_block_comment = False
-                continue
-            result.append("\n" if char == "\n" else " ")
-            i += 1
-            continue
-
-        if string_delimiter is not None:
-            if char == "\\" and i + 1 < length:
-                if mask_strings:
-                    result.extend([" ", " "])
-                else:
-                    result.extend([char, source[i + 1]])
-                i += 2
-                continue
-            if char == string_delimiter:
-                result.append(char)
-                string_delimiter = None
-                i += 1
-                continue
-            if mask_strings:
-                result.append("\n" if char == "\n" else " ")
-            else:
-                result.append(char)
-            i += 1
-            continue
-
-        if char in {'"', "'"}:
-            string_delimiter = char
-            result.append(char)
-            i += 1
-            continue
-
-        if char == "/" and next_char == "/":
-            i = _consume_line_comment(source, i, result)
-            continue
-
-        if char == "/" and next_char == "*":
-            result.append("  ")
-            i += 2
-            in_block_comment = True
-            continue
-
-        result.append(char)
-        i += 1
-
-    return "".join(result)
-
-
-def _consume_line_comment(source: str, start: int, result: list[str]) -> int:
-    """Replace a `//` comment with spaces up to (but not including) the newline."""
-    i = start
-    while i < len(source) and source[i] != "\n":
-        result.append(" ")
-        i += 1
-    return i
 
 
 def _find_ecrecover_matches(line: str) -> list[str]:
@@ -198,12 +119,20 @@ def _scan_line_for_sinks(line: str, *, p256_implementation: bool = False) -> lis
     return _find_p256_matches(line, p256_implementation=p256_implementation)
 
 
-def scan_solidity_file(file_path: str, window_size: int = 15) -> list[dict[str, str | int]]:
+def scan_solidity_file(
+    file_path: str,
+    window_size: int = 15,
+    *,
+    follow_imports: bool = True,
+) -> list[dict[str, str | int]]:
     """Scan a Solidity file for quantum-vulnerable cryptographic sinks.
 
     Args:
         file_path: Path to a ``.sol`` source file.
         window_size: Number of lines of context before and after each match.
+        follow_imports: Read the files that the source imports with a relative
+            path, to resolve constants they declare. Pass ``False`` for source
+            that does not sit in its project, such as text pasted into a form.
 
     Returns:
         A list of match dictionaries with keys ``file_path``, ``line_number``,
@@ -221,12 +150,17 @@ def scan_solidity_file(file_path: str, window_size: int = 15) -> list[dict[str, 
         stripped_lines.append("")
 
     p256_implementation = _is_p256_implementation(stripped_source)
+    readable_source = strip_solidity_comments(source)
+    # Constants the file's relative imports make visible, read from those files.
+    imported = (
+        imported_constant_source(path, stripped_source, readable_source) if follow_imports else ""
+    )
     library_matches = _group_by_line(find_library_calls(stripped_source))
     indirect_matches = _group_by_line(
-        find_indirect_signature_calls(stripped_source, strip_solidity_comments(source))
-        + find_assembly_selector_calls(stripped_source)
+        find_indirect_signature_calls(stripped_source, readable_source)
+        + find_assembly_selector_calls(stripped_source, imported)
     )
-    precompile_matches = _group_by_line(find_precompile_calls(stripped_source))
+    precompile_matches = _group_by_line(find_precompile_calls(stripped_source, imported))
     findings: list[dict[str, str | int]] = []
     for index, stripped_line in enumerate(stripped_lines):
         line_matches = (
