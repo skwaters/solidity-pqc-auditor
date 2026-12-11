@@ -70,4 +70,6 @@ No rule has been added for these lines, because a rule shaped to this one file w
 1. Pick a permissively licensed upstream file and a commit.
 2. Copy the file, unmodified, to `sources/<repository>/<commit>/`.
 3. Add an entry to `manifest.json` with the pin, the SHA-256 and the labels.
-4. Run `python evals/run_heldout_eval.py --update-readme` and `pytest`.
+4. Run `python evals/run_heldout_eval.py --update-readme` to update the README numbers.
+5. Run `python evals/website_benchmarks.py` to update the figures the website homepage shows.
+6. Run `pytest`.

@@ -1,0 +1,52 @@
+{
+  "golden": {
+    "fixtures": [
+      "BLS12Verifier.sol",
+      "CompatibilityFallbackHandler.sol",
+      "ECDSA.sol",
+      "ERC20.sol",
+      "ERC20Permit.sol",
+      "Groth16Verifier.sol",
+      "Modexp.sol",
+      "P256.sol",
+      "RSA.sol",
+      "Safe.sol",
+      "SignatureChecker.sol"
+    ],
+    "control_fixtures": [
+      "ERC20.sol"
+    ],
+    "file_recall": {
+      "rate": "100%",
+      "numerator": 10,
+      "denominator": 10
+    },
+    "control_false_positives": {
+      "rate": "0%",
+      "numerator": 0,
+      "denominator": 1
+    },
+    "citation_accuracy": {
+      "rate": "100%",
+      "numerator": 20,
+      "denominator": 20
+    }
+  },
+  "heldout": {
+    "source_count": 13,
+    "control_count": 2,
+    "sink_recall": {
+      "rate": "72%",
+      "numerator": 31,
+      "denominator": 43
+    },
+    "sink_precision": {
+      "rate": "100%",
+      "numerator": 31,
+      "denominator": 31
+    },
+    "missed_by_kind": {
+      "ERC1271": 12
+    }
+  }
+}
