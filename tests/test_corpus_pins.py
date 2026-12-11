@@ -253,4 +253,7 @@ def test_published_index_matches_pinned_tracked_scan(tmp_path: Path) -> None:
     assert revisions["groth16-pairing-verifier"] == "eval-fixture-v1"
     written = tmp_path / "index.json"
     write_findings_index(scanned, written)
-    assert json.loads(written.read_text(encoding="utf-8"))["summary"]["successful_scans"] == 7
+    tracked = load_corpus_manifest(TRACKED)
+    assert len(tracked.entries) >= 7
+    written_summary = json.loads(written.read_text(encoding="utf-8"))["summary"]
+    assert written_summary["successful_scans"] == len(tracked.entries)

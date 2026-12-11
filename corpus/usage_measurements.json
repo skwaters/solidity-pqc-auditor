@@ -1,17 +1,109 @@
 {
-  "retrieved_on": "2026-12-10",
+  "retrieved_on": "2026-12-11",
   "window_start": "2026-12-03",
   "window_end": "2026-12-09",
   "packages": [
     {
       "package": "@openzeppelin/contracts",
       "downloads": 1548557,
-      "source": "https://api.npmjs.org/downloads/point/last-week/@openzeppelin/contracts"
+      "source": "https://api.npmjs.org/downloads/point/last-week/@openzeppelin/contracts",
+      "decision": "admitted"
     },
     {
       "package": "@safe-global/safe-contracts",
       "downloads": 16787,
-      "source": "https://api.npmjs.org/downloads/point/last-week/@safe-global/safe-contracts"
+      "source": "https://api.npmjs.org/downloads/point/last-week/@safe-global/safe-contracts",
+      "decision": "admitted"
+    },
+    {
+      "package": "solady",
+      "downloads": 182421,
+      "source": "https://api.npmjs.org/downloads/point/2026-12-03:2026-12-09/solady",
+      "decision": "admitted"
+    },
+    {
+      "package": "@eth-optimism/contracts-bedrock",
+      "downloads": 96148,
+      "source": "https://api.npmjs.org/downloads/point/2026-12-03:2026-12-09/@eth-optimism/contracts-bedrock",
+      "decision": "admitted"
+    },
+    {
+      "package": "@chainlink/contracts",
+      "downloads": 52700,
+      "source": "https://api.npmjs.org/downloads/point/2026-12-03:2026-12-09/@chainlink/contracts",
+      "decision": "admitted"
+    },
+    {
+      "package": "@hyperlane-xyz/core",
+      "downloads": 51741,
+      "source": "https://api.npmjs.org/downloads/point/2026-12-03:2026-12-09/@hyperlane-xyz/core",
+      "decision": "admitted"
+    },
+    {
+      "package": "@axelar-network/axelar-gmp-sdk-solidity",
+      "downloads": 37886,
+      "source": "https://api.npmjs.org/downloads/point/2026-12-03:2026-12-09/@axelar-network/axelar-gmp-sdk-solidity",
+      "decision": "admitted"
+    },
+    {
+      "package": "@ethereum-attestation-service/eas-contracts",
+      "downloads": 23784,
+      "source": "https://api.npmjs.org/downloads/point/2026-12-03:2026-12-09/@ethereum-attestation-service/eas-contracts",
+      "decision": "admitted"
+    },
+    {
+      "package": "@thirdweb-dev/contracts",
+      "downloads": 13557,
+      "source": "https://api.npmjs.org/downloads/point/2026-12-03:2026-12-09/@thirdweb-dev/contracts",
+      "decision": "admitted"
+    },
+    {
+      "package": "@uniswap/v3-periphery",
+      "downloads": 182210,
+      "source": "https://api.npmjs.org/downloads/point/2026-12-03:2026-12-09/@uniswap/v3-periphery",
+      "decision": "licence not permissive"
+    },
+    {
+      "package": "@uniswap/universal-router",
+      "downloads": 126967,
+      "source": "https://api.npmjs.org/downloads/point/2026-12-03:2026-12-09/@uniswap/universal-router",
+      "decision": "licence not permissive"
+    },
+    {
+      "package": "@account-abstraction/contracts",
+      "downloads": 29557,
+      "source": "https://api.npmjs.org/downloads/point/2026-12-03:2026-12-09/@account-abstraction/contracts",
+      "decision": "licence not permissive"
+    },
+    {
+      "package": "@matterlabs/zksync-contracts",
+      "downloads": 8052,
+      "source": "https://api.npmjs.org/downloads/point/2026-12-03:2026-12-09/@matterlabs/zksync-contracts",
+      "decision": "below threshold"
+    },
+    {
+      "package": "@uniswap/v4-periphery",
+      "downloads": 5384,
+      "source": "https://api.npmjs.org/downloads/point/2026-12-03:2026-12-09/@uniswap/v4-periphery",
+      "decision": "below threshold"
+    },
+    {
+      "package": "@ensdomains/ens-contracts",
+      "downloads": 2396,
+      "source": "https://api.npmjs.org/downloads/point/2026-12-03:2026-12-09/@ensdomains/ens-contracts",
+      "decision": "below threshold"
+    },
+    {
+      "package": "@1inch/solidity-utils",
+      "downloads": 2315,
+      "source": "https://api.npmjs.org/downloads/point/2026-12-03:2026-12-09/@1inch/solidity-utils",
+      "decision": "below threshold"
+    },
+    {
+      "package": "@semaphore-protocol/contracts",
+      "downloads": 2042,
+      "source": "https://api.npmjs.org/downloads/point/2026-12-03:2026-12-09/@semaphore-protocol/contracts",
+      "decision": "below threshold"
     }
   ]
 }

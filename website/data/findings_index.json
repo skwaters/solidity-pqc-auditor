@@ -284,14 +284,652 @@
       "error": "",
       "file_count": 1,
       "scanned_revision": "eval-fixture-v1"
+    },
+    {
+      "corpus_id": "openzeppelin-erc20-permit",
+      "source_identity": "OpenZeppelin Contracts ERC20Permit",
+      "revision": "69c8def5f222ff96f2b5beff05dfba996368aa79",
+      "status": "ok",
+      "findings": [
+        {
+          "finding_id": "openzeppelin-erc20-permit:69c8def5f222ff96f2b5beff05dfba996368aa79:ERC20Permit.sol:61:ECDSA.",
+          "corpus_id": "openzeppelin-erc20-permit",
+          "revision": "69c8def5f222ff96f2b5beff05dfba996368aa79",
+          "file_path": "ERC20Permit.sol",
+          "line_number": 61,
+          "primitive_type": "ECDSA",
+          "matched_pattern": "ECDSA.",
+          "sink_line": "        address signer = ECDSA.recover(hash, v, r, s);",
+          "context_window": "        address spender,\n        uint256 value,\n        uint256 deadline,\n        uint8 v,\n        bytes32 r,\n        bytes32 s\n    ) public virtual {\n        if (block.timestamp > deadline) {\n            revert ERC2612ExpiredSignature(deadline);\n        }\n\n        bytes32 structHash = keccak256(abi.encode(PERMIT_TYPEHASH, owner, spender, value, _useNonce(owner), deadline));\n\n        bytes32 hash = _hashTypedDataV4(structHash);\n\n        address signer = ECDSA.recover(hash, v, r, s);\n        if (signer != owner) {\n            revert ERC2612InvalidSigner(signer, owner);\n        }\n\n        _approve(owner, spender, value);\n    }\n\n    /**\n     * @inheritdoc IERC20Permit\n     */\n    function nonces(address owner) public view virtual override(IERC20Permit, Nonces) returns (uint256) {\n        return super.nonces(owner);\n    }\n\n    /**\n",
+          "usage_category": "OTHER",
+          "migration_difficulty": "UNKNOWN",
+          "unclassified": true
+        }
+      ],
+      "error": "",
+      "file_count": 1,
+      "scanned_revision": "69c8def5f222ff96f2b5beff05dfba996368aa79"
+    },
+    {
+      "corpus_id": "openzeppelin-math",
+      "source_identity": "OpenZeppelin Contracts Math",
+      "revision": "69c8def5f222ff96f2b5beff05dfba996368aa79",
+      "status": "ok",
+      "findings": [
+        {
+          "finding_id": "openzeppelin-math:69c8def5f222ff96f2b5beff05dfba996368aa79:Math.sol:358:0x05",
+          "corpus_id": "openzeppelin-math",
+          "revision": "69c8def5f222ff96f2b5beff05dfba996368aa79",
+          "file_path": "Math.sol",
+          "line_number": 358,
+          "primitive_type": "MODEXP_PRECOMPILE",
+          "matched_pattern": "0x05",
+          "sink_line": "            success := staticcall(gas(), 0x05, ptr, 0xc0, 0x00, 0x20)",
+          "context_window": "            // | 0x00:0x1f | size of b  | 0x0000000000000000000000000000000000000000000000000000000000000020 |\n            // | 0x20:0x3f | size of e  | 0x0000000000000000000000000000000000000000000000000000000000000020 |\n            // | 0x40:0x5f | size of m  | 0x0000000000000000000000000000000000000000000000000000000000000020 |\n            // | 0x60:0x7f | value of b | 0x<.............................................................b> |\n            // | 0x80:0x9f | value of e | 0x<.............................................................e> |\n            // | 0xa0:0xbf | value of m | 0x<.............................................................m> |\n            mstore(ptr, 0x20)\n            mstore(add(ptr, 0x20), 0x20)\n            mstore(add(ptr, 0x40), 0x20)\n            mstore(add(ptr, 0x60), b)\n            mstore(add(ptr, 0x80), e)\n            mstore(add(ptr, 0xa0), m)\n\n            // Given the result < m, it's guaranteed to fit in 32 bytes,\n            // so we can use the memory scratch space located at offset 0.\n            success := staticcall(gas(), 0x05, ptr, 0xc0, 0x00, 0x20)\n            result := mload(0x00)\n        }\n    }\n\n    /**\n     * @dev Variant of {modExp} that supports inputs of arbitrary length.\n     */\n    function modExp(bytes memory b, bytes memory e, bytes memory m) internal view returns (bytes memory) {\n        (bool success, bytes memory result) = tryModExp(b, e, m);\n        if (!success) {\n            Panic.panic(Panic.DIVISION_BY_ZERO);\n        }\n        return result;\n    }\n\n",
+          "usage_category": "OTHER",
+          "migration_difficulty": "UNKNOWN",
+          "unclassified": true
+        },
+        {
+          "finding_id": "openzeppelin-math:69c8def5f222ff96f2b5beff05dfba996368aa79:Math.sol:392:0x05",
+          "corpus_id": "openzeppelin-math",
+          "revision": "69c8def5f222ff96f2b5beff05dfba996368aa79",
+          "file_path": "Math.sol",
+          "line_number": 392,
+          "primitive_type": "MODEXP_PRECOMPILE",
+          "matched_pattern": "0x05",
+          "sink_line": "            success := staticcall(gas(), 0x05, dataPtr, mload(result), dataPtr, mLen)",
+          "context_window": "    function tryModExp(\n        bytes memory b,\n        bytes memory e,\n        bytes memory m\n    ) internal view returns (bool success, bytes memory result) {\n        if (_zeroBytes(m)) return (false, new bytes(0));\n\n        uint256 mLen = m.length;\n\n        // Encode call args in result and move the free memory pointer\n        result = abi.encodePacked(b.length, e.length, mLen, b, e, m);\n\n        assembly (\"memory-safe\") {\n            let dataPtr := add(result, 0x20)\n            // Write result on top of args to avoid allocating extra memory.\n            success := staticcall(gas(), 0x05, dataPtr, mload(result), dataPtr, mLen)\n            // Overwrite the length.\n            // result.length > returndatasize() is guaranteed because returndatasize() == m.length\n            mstore(result, mLen)\n            // Set the memory pointer after the returned data.\n            mstore(0x40, add(dataPtr, mLen))\n        }\n    }\n\n    /**\n     * @dev Returns whether the provided byte array is zero.\n     */\n    function _zeroBytes(bytes memory byteArray) private pure returns (bool) {\n        for (uint256 i = 0; i < byteArray.length; ++i) {\n            if (byteArray[i] != 0) {\n                return false;\n",
+          "usage_category": "OTHER",
+          "migration_difficulty": "UNKNOWN",
+          "unclassified": true
+        }
+      ],
+      "error": "",
+      "file_count": 1,
+      "scanned_revision": "69c8def5f222ff96f2b5beff05dfba996368aa79"
+    },
+    {
+      "corpus_id": "openzeppelin-merkle-proof",
+      "source_identity": "OpenZeppelin Contracts MerkleProof",
+      "revision": "69c8def5f222ff96f2b5beff05dfba996368aa79",
+      "status": "ok",
+      "findings": [],
+      "error": "",
+      "file_count": 1,
+      "scanned_revision": "69c8def5f222ff96f2b5beff05dfba996368aa79"
+    },
+    {
+      "corpus_id": "solady-p256",
+      "source_identity": "Solady P256",
+      "revision": "ca783f241435e5c4662b0175a1fae58f8cf7e3c5",
+      "status": "ok",
+      "findings": [
+        {
+          "finding_id": "solady-p256:ca783f241435e5c4662b0175a1fae58f8cf7e3c5:P256.sol:62:0x100",
+          "corpus_id": "solady-p256",
+          "revision": "ca783f241435e5c4662b0175a1fae58f8cf7e3c5",
+          "file_path": "P256.sol",
+          "line_number": 62,
+          "primitive_type": "P256",
+          "matched_pattern": "0x100",
+          "sink_line": "            pop(staticcall(gas(), RIP_PRECOMPILE, m, 0xa0, 0x00, 0x20))",
+          "context_window": "        bytes32 hash,\n        bytes32 r,\n        bytes32 s,\n        bytes32 x,\n        bytes32 y\n    ) internal view returns (bool isValid) {\n        /// @solidity memory-safe-assembly\n        assembly {\n            let m := mload(0x40)\n            mstore(m, hash)\n            mstore(add(m, 0x20), r)\n            mstore(add(m, 0x40), s)\n            mstore(add(m, 0x60), x)\n            mstore(add(m, 0x80), y)\n            mstore(0x00, 0) // Zeroize the return slot before the staticcalls.\n            pop(staticcall(gas(), RIP_PRECOMPILE, m, 0xa0, 0x00, 0x20))\n            // RIP-7212 dictates that success returns `uint256(1)`.\n            // But failure returns zero returndata, which is ambiguous.\n            if iszero(returndatasize()) {\n                if iszero(extcodesize(CANARY)) {\n                    // The verifier will never revert when given sufficient gas.\n                    // The `invalid` upon `staticcall` failure is solely for gas estimation.\n                    if iszero(staticcall(gas(), VERIFIER, m, 0xa0, 0x00, 0x20)) { invalid() }\n                }\n                // Unlike RIP-7212, the verifier returns `uint256(0)` on failure.\n                // We shall not revert even if the verifier does not exist,\n                // to allow for workflows where reverting can cause trouble.\n            }\n            isValid := eq(1, mload(0x00))\n        }\n    }\n",
+          "usage_category": "OTHER",
+          "migration_difficulty": "UNKNOWN",
+          "unclassified": true
+        },
+        {
+          "finding_id": "solady-p256:ca783f241435e5c4662b0175a1fae58f8cf7e3c5:P256.sol:95:0x100",
+          "corpus_id": "solady-p256",
+          "revision": "ca783f241435e5c4662b0175a1fae58f8cf7e3c5",
+          "file_path": "P256.sol",
+          "line_number": 95,
+          "primitive_type": "P256",
+          "matched_pattern": "0x100",
+          "sink_line": "            pop(staticcall(gas(), RIP_PRECOMPILE, m, 0xa0, 0x00, 0x20))",
+          "context_window": "    /// Includes the malleability check.\n    function verifySignature(bytes32 hash, bytes32 r, bytes32 s, bytes32 x, bytes32 y)\n        internal\n        view\n        returns (bool isValid)\n    {\n        /// @solidity memory-safe-assembly\n        assembly {\n            let m := mload(0x40)\n            mstore(m, hash)\n            mstore(add(m, 0x20), r)\n            mstore(add(m, 0x40), s)\n            mstore(add(m, 0x60), x)\n            mstore(add(m, 0x80), y)\n            mstore(0x00, 0) // Zeroize the return slot before the staticcalls.\n            pop(staticcall(gas(), RIP_PRECOMPILE, m, 0xa0, 0x00, 0x20))\n            // RIP-7212 dictates that success returns `uint256(1)`.\n            // But failure returns zero returndata, which is ambiguous.\n            if iszero(returndatasize()) {\n                if iszero(extcodesize(CANARY)) {\n                    // The verifier will never revert when given sufficient gas.\n                    // The `invalid` upon `staticcall` failure is solely for gas estimation.\n                    if iszero(staticcall(gas(), VERIFIER, m, 0xa0, 0x00, 0x20)) { invalid() }\n                }\n                // Unlike RIP-7212, the verifier returns `uint256(0)` on failure.\n                // We shall not revert even if the verifier does not exist,\n                // to allow for workflows where reverting can cause trouble.\n            }\n            // Optimize for happy path. Users are unlikely to pass in malleable signatures.\n            isValid := lt(gt(s, _HALF_N), eq(1, mload(0x00)))\n        }\n",
+          "usage_category": "OTHER",
+          "migration_difficulty": "UNKNOWN",
+          "unclassified": true
+        },
+        {
+          "finding_id": "solady-p256:ca783f241435e5c4662b0175a1fae58f8cf7e3c5:P256.sol:126:0x100",
+          "corpus_id": "solady-p256",
+          "revision": "ca783f241435e5c4662b0175a1fae58f8cf7e3c5",
+          "file_path": "P256.sol",
+          "line_number": 126,
+          "primitive_type": "P256",
+          "matched_pattern": "0x100",
+          "sink_line": "            if iszero(staticcall(gas(), RIP_PRECOMPILE, m, 0xa0, m, 0x20)) { invalid() }",
+          "context_window": "    }\n\n    /// @dev Returns if the RIP-7212 precompile exists.\n    function hasPrecompile() internal view returns (bool result) {\n        /// @solidity memory-safe-assembly\n        assembly {\n            let m := mload(0x40)\n            // These values are taken from the standard Wycheproof test vectors.\n            // https://github.com/C2SP/wycheproof/blob/aca47066256c167f0ce04d611d718cc85654341e/testvectors/ecdsa_webcrypto_test.json#L1197\n            mstore(m, 0x532eaabd9574880dbf76b9b8cc00832c20a6ec113d682299550d7a6e0f345e25) // `hash`.\n            mstore(add(m, 0x20), 0x5) // `r`.\n            mstore(add(m, 0x40), 0x1) // `s`.\n            mstore(add(m, 0x60), 0x4a03ef9f92eb268cafa601072489a56380fa0dc43171d7712813b3a19a1eb5e5) // `x`.\n            mstore(add(m, 0x80), 0x3e213e28a608ce9a2f4a17fd830c6654018a79b3e0263d91a8ba90622df6f2f0) // `y`.\n            // The `invalid` upon `staticcall` failure is solely for gas estimation.\n            if iszero(staticcall(gas(), RIP_PRECOMPILE, m, 0xa0, m, 0x20)) { invalid() }\n            result := eq(1, mload(m))\n        }\n    }\n\n    /// @dev Returns if either the RIP-7212 precompile or the verifier exists.\n    /// Since `verifySignature` is made not reverting, this function can be used to\n    /// manually implement a revert if the current chain does not have the contracts\n    /// to support secp256r1 signature recovery.\n    function hasPrecompileOrVerifier() internal view returns (bool result) {\n        result = hasPrecompile();\n        /// @solidity memory-safe-assembly\n        assembly {\n            result := iszero(iszero(or(result, extcodesize(VERIFIER))))\n        }\n    }\n",
+          "usage_category": "OTHER",
+          "migration_difficulty": "UNKNOWN",
+          "unclassified": true
+        }
+      ],
+      "error": "",
+      "file_count": 1,
+      "scanned_revision": "ca783f241435e5c4662b0175a1fae58f8cf7e3c5"
+    },
+    {
+      "corpus_id": "solady-webauthn",
+      "source_identity": "Solady WebAuthn",
+      "revision": "ca783f241435e5c4662b0175a1fae58f8cf7e3c5",
+      "status": "ok",
+      "findings": [
+        {
+          "finding_id": "solady-webauthn:ca783f241435e5c4662b0175a1fae58f8cf7e3c5:WebAuthn.sol:142:P256.",
+          "corpus_id": "solady-webauthn",
+          "revision": "ca783f241435e5c4662b0175a1fae58f8cf7e3c5",
+          "file_path": "WebAuthn.sol",
+          "line_number": 142,
+          "primitive_type": "P256",
+          "matched_pattern": "P256.",
+          "sink_line": "        if (result) result = P256.verifySignature(messageHash, auth.r, auth.s, x, y);",
+          "context_window": "            if result {\n                let p := add(mload(auth), 0x20) // Start of `authenticatorData`'s bytes.\n                let e := add(p, l) // Location of the word after `authenticatorData`.\n                let w := mload(e) // Cache the word after `authenticatorData`.\n                // 19. Compute `sha256(clientDataJSON)`.\n                // 20. Compute `sha256(authenticatorData ‖ sha256(clientDataJSON))`.\n                // forgefmt: disable-next-item\n                messageHash := mload(staticcall(gas(),\n                    shl(1, staticcall(gas(), 2, o, n, e, 0x20)), p, add(l, 0x20), 0x01, 0x20))\n                mstore(e, w) // Restore the word after `authenticatorData`, in case of reuse.\n                // `returndatasize()` is `0x20` on `sha256` success, and `0x00` otherwise.\n                if iszero(returndatasize()) { invalid() }\n            }\n        }\n        // `P256.verifySignature` returns false if `s > N/2` due to the malleability check.\n        if (result) result = P256.verifySignature(messageHash, auth.r, auth.s, x, y);\n    }\n\n    /// @dev Plain variant of verify.\n    function verify(\n        bytes memory challenge,\n        bool requireUserVerification,\n        bytes memory authenticatorData,\n        string memory clientDataJSON,\n        uint256 challengeIndex,\n        uint256 typeIndex,\n        bytes32 r,\n        bytes32 s,\n        bytes32 x,\n        bytes32 y\n    ) internal view returns (bool) {\n",
+          "usage_category": "OTHER",
+          "migration_difficulty": "UNKNOWN",
+          "unclassified": true
+        }
+      ],
+      "error": "",
+      "file_count": 1,
+      "scanned_revision": "ca783f241435e5c4662b0175a1fae58f8cf7e3c5"
+    },
+    {
+      "corpus_id": "solady-erc20",
+      "source_identity": "Solady ERC20",
+      "revision": "ca783f241435e5c4662b0175a1fae58f8cf7e3c5",
+      "status": "ok",
+      "findings": [
+        {
+          "finding_id": "solady-erc20:ca783f241435e5c4662b0175a1fae58f8cf7e3c5:ERC20.sol:448:0x01",
+          "corpus_id": "solady-erc20",
+          "revision": "ca783f241435e5c4662b0175a1fae58f8cf7e3c5",
+          "file_path": "ERC20.sol",
+          "line_number": 448,
+          "primitive_type": "ECRECOVER",
+          "matched_pattern": "0x01",
+          "sink_line": "            let t := staticcall(gas(), 1, 0x00, 0x80, 0x20, 0x20)",
+          "context_window": "            mstore(add(m, 0x80), address())\n            mstore(0x2e, keccak256(m, 0xa0))\n            // Prepare the struct hash.\n            mstore(m, _PERMIT_TYPEHASH)\n            mstore(add(m, 0x20), owner)\n            mstore(add(m, 0x40), spender)\n            mstore(add(m, 0x60), value)\n            mstore(add(m, 0x80), nonceValue)\n            mstore(add(m, 0xa0), deadline)\n            mstore(0x4e, keccak256(m, 0xc0))\n            // Prepare the ecrecover calldata.\n            mstore(0x00, keccak256(0x2c, 0x42))\n            mstore(0x20, and(0xff, v))\n            mstore(0x40, r)\n            mstore(0x60, s)\n            let t := staticcall(gas(), 1, 0x00, 0x80, 0x20, 0x20)\n            // If the ecrecover fails, the returndatasize will be 0x00,\n            // `owner` will be checked if it equals the hash at 0x00,\n            // which evaluates to false (i.e. 0), and we will revert.\n            // If the ecrecover succeeds, the returndatasize will be 0x20,\n            // `owner` will be compared against the returned address at 0x20.\n            if iszero(eq(mload(returndatasize()), owner)) {\n                mstore(0x00, 0xddafbaef) // `InvalidPermit()`.\n                revert(0x1c, 0x04)\n            }\n            // Increment and store the updated nonce.\n            sstore(nonceSlot, add(nonceValue, t)) // `t` is 1 if ecrecover succeeds.\n            // Compute the allowance slot and store the value.\n            // The `owner` is already at slot 0x20.\n            mstore(0x40, or(shl(160, _ALLOWANCE_SLOT_SEED), spender))\n            sstore(keccak256(0x2c, 0x34), value)\n",
+          "usage_category": "OTHER",
+          "migration_difficulty": "UNKNOWN",
+          "unclassified": true
+        }
+      ],
+      "error": "",
+      "file_count": 1,
+      "scanned_revision": "ca783f241435e5c4662b0175a1fae58f8cf7e3c5"
+    },
+    {
+      "corpus_id": "solady-safe-transfer-lib",
+      "source_identity": "Solady SafeTransferLib",
+      "revision": "ca783f241435e5c4662b0175a1fae58f8cf7e3c5",
+      "status": "ok",
+      "findings": [
+        {
+          "finding_id": "solady-safe-transfer-lib:ca783f241435e5c4662b0175a1fae58f8cf7e3c5:SafeTransferLib.sol:636:Permit2.",
+          "corpus_id": "solady-safe-transfer-lib",
+          "revision": "ca783f241435e5c4662b0175a1fae58f8cf7e3c5",
+          "file_path": "SafeTransferLib.sol",
+          "line_number": 636,
+          "primitive_type": "PERMIT2",
+          "matched_pattern": "Permit2.",
+          "sink_line": "                mul(extcodesize(token), call(gas(), p, 0, add(m, 0x1c), 0x184, codesize(), 0x00))",
+          "context_window": "            }\n            mstore(m, 0x2b67b570) // `Permit2.permit` (PermitSingle variant).\n            // `owner` is already `add(m, 0x20)`.\n            // `token` is already at `add(m, 0x40)`.\n            mstore(add(m, 0x60), amount)\n            mstore(add(m, 0x80), 0xffffffffffff) // `expiration = type(uint48).max`.\n            // `nonce` is already at `add(m, 0xa0)`.\n            // `spender` is already at `add(m, 0xc0)`.\n            mstore(add(m, 0xe0), deadline)\n            mstore(add(m, 0x100), 0x100) // `signature` offset.\n            mstore(add(m, 0x120), 0x41) // `signature` length.\n            mstore(add(m, 0x140), r)\n            mstore(add(m, 0x160), s)\n            mstore(add(m, 0x180), shl(248, v))\n            if iszero( // Revert if token does not have code, or if the call fails.\n                mul(extcodesize(token), call(gas(), p, 0, add(m, 0x1c), 0x184, codesize(), 0x00))\n            ) {\n                mstore(0x00, 0x6b836e6b) // `Permit2Failed()`.\n                revert(0x1c, 0x04)\n            }\n        }\n    }\n\n    /// @dev Approves `spender` to spend `amount` of `token` for `address(this)`.\n    function permit2Approve(address token, address spender, uint160 amount, uint48 expiration)\n        internal\n    {\n        /// @solidity memory-safe-assembly\n        assembly {\n            let addressMask := shr(96, not(0))\n            let m := mload(0x40)\n",
+          "usage_category": "OTHER",
+          "migration_difficulty": "UNKNOWN",
+          "unclassified": true
+        }
+      ],
+      "error": "",
+      "file_count": 1,
+      "scanned_revision": "ca783f241435e5c4662b0175a1fae58f8cf7e3c5"
+    },
+    {
+      "corpus_id": "solady-merkle-proof-lib",
+      "source_identity": "Solady MerkleProofLib",
+      "revision": "ca783f241435e5c4662b0175a1fae58f8cf7e3c5",
+      "status": "ok",
+      "findings": [],
+      "error": "",
+      "file_count": 1,
+      "scanned_revision": "ca783f241435e5c4662b0175a1fae58f8cf7e3c5"
+    },
+    {
+      "corpus_id": "solady-erc1271",
+      "source_identity": "Solady ERC1271",
+      "revision": "ca783f241435e5c4662b0175a1fae58f8cf7e3c5",
+      "status": "ok",
+      "findings": [
+        {
+          "finding_id": "solady-erc1271:ca783f241435e5c4662b0175a1fae58f8cf7e3c5:ERC1271.sol:71:SignatureCheckerLib.",
+          "corpus_id": "solady-erc1271",
+          "revision": "ca783f241435e5c4662b0175a1fae58f8cf7e3c5",
+          "file_path": "ERC1271.sol",
+          "line_number": 71,
+          "primitive_type": "SIGNATURE_CHECKER",
+          "matched_pattern": "SignatureCheckerLib.",
+          "sink_line": "        return SignatureCheckerLib.isValidSignatureNowCalldata(_erc1271Signer(), hash, signature);",
+          "context_window": "    /// See: https://mirror.xyz/curiousapple.eth/pFqAdW2LiJ-6S4sg_u1z08k4vK6BCJ33LcyXpnNb8yU\n    function _erc1271CallerIsSafe() internal view virtual returns (bool) {\n        // The canonical `MulticallerWithSigner` at 0x000000000000D9ECebf3C23529de49815Dac1c4c\n        // is known to include the account in the hash to be signed.\n        return msg.sender == 0x000000000000D9ECebf3C23529de49815Dac1c4c;\n    }\n\n    /// @dev Returns whether the `hash` and `signature` are valid.\n    /// Override if you need non-ECDSA logic.\n    function _erc1271IsValidSignatureNowCalldata(bytes32 hash, bytes calldata signature)\n        internal\n        view\n        virtual\n        returns (bool)\n    {\n        return SignatureCheckerLib.isValidSignatureNowCalldata(_erc1271Signer(), hash, signature);\n    }\n\n    /// @dev Unwraps and returns the signature.\n    function _erc1271UnwrapSignature(bytes calldata signature)\n        internal\n        view\n        virtual\n        returns (bytes calldata result)\n    {\n        result = signature;\n        /// @solidity memory-safe-assembly\n        assembly {\n            // Unwraps the ERC6492 wrapper if it exists.\n            // See: https://eips.ethereum.org/EIPS/eip-6492\n            if eq(\n",
+          "usage_category": "OTHER",
+          "migration_difficulty": "UNKNOWN",
+          "unclassified": true
+        }
+      ],
+      "error": "",
+      "file_count": 1,
+      "scanned_revision": "ca783f241435e5c4662b0175a1fae58f8cf7e3c5"
+    },
+    {
+      "corpus_id": "solady-erc6551",
+      "source_identity": "Solady ERC6551",
+      "revision": "ca783f241435e5c4662b0175a1fae58f8cf7e3c5",
+      "status": "ok",
+      "findings": [],
+      "error": "",
+      "file_count": 1,
+      "scanned_revision": "ca783f241435e5c4662b0175a1fae58f8cf7e3c5"
+    },
+    {
+      "corpus_id": "chainlink-vrf",
+      "source_identity": "Chainlink Contracts VRF",
+      "revision": "e162754ee3348c8c44a691669f710a06761dd67f",
+      "status": "ok",
+      "findings": [
+        {
+          "finding_id": "chainlink-vrf:e162754ee3348c8c44a691669f710a06761dd67f:VRF.sol:160:0x05",
+          "corpus_id": "chainlink-vrf",
+          "revision": "e162754ee3348c8c44a691669f710a06761dd67f",
+          "file_path": "VRF.sol",
+          "line_number": 160,
+          "primitive_type": "MODEXP_PRECOMPILE",
+          "matched_pattern": "0x05",
+          "sink_line": "      callResult := staticcall(",
+          "context_window": "  // Cribbed from https://medium.com/@rbkhmrcr/precompiles-solidity-e5d29bd428c4\n  function _bigModExp(\n    uint256 base,\n    uint256 exponent\n  ) internal view returns (uint256 exponentiation) {\n    uint256 callResult;\n    uint256[6] memory bigModExpContractInputs;\n    bigModExpContractInputs[0] = WORD_LENGTH_BYTES; // Length of base\n    bigModExpContractInputs[1] = WORD_LENGTH_BYTES; // Length of exponent\n    bigModExpContractInputs[2] = WORD_LENGTH_BYTES; // Length of modulus\n    bigModExpContractInputs[3] = base;\n    bigModExpContractInputs[4] = exponent;\n    bigModExpContractInputs[5] = FIELD_SIZE;\n    uint256[1] memory output;\n    assembly {\n      callResult := staticcall(\n        not(0), // Gas cost: no limit\n        0x05, // Bigmodexp contract address\n        bigModExpContractInputs,\n        0xc0, // Length of input segment: 6*0x20-bytes\n        output,\n        0x20 // Length of output segment\n      )\n    }\n    if (callResult == 0) {\n      // solhint-disable-next-line gas-custom-errors\n      revert(\"bigModExp failure!\");\n    }\n    return output[0];\n  }\n\n",
+          "usage_category": "OTHER",
+          "migration_difficulty": "UNKNOWN",
+          "unclassified": true
+        },
+        {
+          "finding_id": "chainlink-vrf:e162754ee3348c8c44a691669f710a06761dd67f:VRF.sol:298:ecrecover",
+          "corpus_id": "chainlink-vrf",
+          "revision": "e162754ee3348c8c44a691669f710a06761dd67f",
+          "file_path": "VRF.sol",
+          "line_number": 298,
+          "primitive_type": "ECRECOVER",
+          "matched_pattern": "ecrecover",
+          "sink_line": "    address actual = ecrecover(bytes32(0), v, bytes32(x), scalarTimesX);",
+          "context_window": "   */\n  function _ecmulVerify(\n    uint256[2] memory multiplicand,\n    uint256 scalar,\n    uint256[2] memory product\n  ) internal pure returns (bool verifies) {\n    // solhint-disable-next-line gas-custom-errors\n    require(scalar != 0, \"zero scalar\"); // Rules out an ecrecover failure case\n    uint256 x = multiplicand[0]; // x ordinate of multiplicand\n    uint8 v = multiplicand[1] % 2 == 0 ? 27 : 28; // parity of y ordinate\n    // https://ethresear.ch/t/you-can-kinda-abuse-ecrecover-to-do-ecmul-in-secp256k1-today/2384/9\n    // Point corresponding to address ecrecover(0, v, x, s=scalar*x) is\n    // (x⁻¹ mod GROUP_ORDER) * (scalar * x * multiplicand - 0 * g), i.e.\n    // scalar*multiplicand. See https://crypto.stackexchange.com/a/18106\n    bytes32 scalarTimesX = bytes32(mulmod(scalar, x, GROUP_ORDER));\n    address actual = ecrecover(bytes32(0), v, bytes32(x), scalarTimesX);\n    // Explicit conversion to address takes bottom 160 bits\n    address expected = address(uint160(uint256(keccak256(abi.encodePacked(product)))));\n    return (actual == expected);\n  }\n\n  // Returns x1/z1-x2/z2=(x1z2-x2z1)/(z1z2) in projective coordinates on P¹(𝔽ₙ)\n  function _projectiveSub(\n    uint256 x1,\n    uint256 z1,\n    uint256 x2,\n    uint256 z2\n  ) internal pure returns (uint256 x3, uint256 z3) {\n    unchecked {\n      uint256 num1 = mulmod(z2, x1, FIELD_SIZE);\n      // Note this cannot wrap since x2 is a point in [0, FIELD_SIZE-1]\n",
+          "usage_category": "OTHER",
+          "migration_difficulty": "UNKNOWN",
+          "unclassified": true
+        },
+        {
+          "finding_id": "chainlink-vrf:e162754ee3348c8c44a691669f710a06761dd67f:VRF.sol:461:ecrecover",
+          "corpus_id": "chainlink-vrf",
+          "revision": "e162754ee3348c8c44a691669f710a06761dd67f",
+          "file_path": "VRF.sol",
+          "line_number": 461,
+          "primitive_type": "ECRECOVER",
+          "matched_pattern": "ecrecover",
+          "sink_line": "      address computed = ecrecover(pseudoHash, v, bytes32(p[0]), pseudoSignature);",
+          "context_window": "    // Rule out ecrecover failure modes which return address 0.\n    unchecked {\n      // solhint-disable-next-line gas-custom-errors\n      require(lcWitness != address(0), \"bad witness\");\n      uint8 v = (p[1] % 2 == 0) ? 27 : 28; // parity of y-ordinate of p\n      // Note this cannot wrap (X - Y % X), but we use unchecked to save\n      // gas.\n      bytes32 pseudoHash = bytes32(GROUP_ORDER - mulmod(p[0], s, GROUP_ORDER)); // -s*p[0]\n      bytes32 pseudoSignature = bytes32(mulmod(c, p[0], GROUP_ORDER)); // c*p[0]\n      // https://ethresear.ch/t/you-can-kinda-abuse-ecrecover-to-do-ecmul-in-secp256k1-today/2384/9\n      // The point corresponding to the address returned by\n      // ecrecover(-s*p[0],v,p[0],c*p[0]) is\n      // (p[0]⁻¹ mod GROUP_ORDER)*(c*p[0]-(-s)*p[0]*g)=c*p+s*g.\n      // See https://crypto.stackexchange.com/a/18106\n      // https://bitcoin.stackexchange.com/questions/38351/ecdsa-v-r-s-what-is-v\n      address computed = ecrecover(pseudoHash, v, bytes32(p[0]), pseudoSignature);\n      return computed == lcWitness;\n    }\n  }\n\n  // c*p1 + s*p2. Requires cp1Witness=c*p1 and sp2Witness=s*p2. Also\n  // requires cp1Witness != sp2Witness (which is fine for this application,\n  // since it is cryptographically impossible for them to be equal. In the\n  // (cryptographically impossible) case that a prover accidentally derives\n  // a proof with equal c*p1 and s*p2, they should retry with a different\n  // proof nonce.) Assumes that all points are on secp256k1\n  // (which is checked in _verifyVRFProof below.)\n  function _linearCombination(\n    uint256 c,\n    uint256[2] memory p1,\n    uint256[2] memory cp1Witness,\n",
+          "usage_category": "OTHER",
+          "migration_difficulty": "UNKNOWN",
+          "unclassified": true
+        }
+      ],
+      "error": "",
+      "file_count": 1,
+      "scanned_revision": "e162754ee3348c8c44a691669f710a06761dd67f"
+    },
+    {
+      "corpus_id": "chainlink-ocr2-base",
+      "source_identity": "Chainlink Contracts OCR2Base",
+      "revision": "e162754ee3348c8c44a691669f710a06761dd67f",
+      "status": "ok",
+      "findings": [
+        {
+          "finding_id": "chainlink-ocr2-base:e162754ee3348c8c44a691669f710a06761dd67f:OCR2Base.sol:328:ecrecover",
+          "corpus_id": "chainlink-ocr2-base",
+          "revision": "e162754ee3348c8c44a691669f710a06761dd67f",
+          "file_path": "OCR2Base.sol",
+          "line_number": 328,
+          "primitive_type": "ECRECOVER",
+          "matched_pattern": "ecrecover",
+          "sink_line": "        address signer = ecrecover(h, uint8(rawVs[i]) + 27, rs[i], ss[i]);",
+          "context_window": "      require( // Check that sender is authorized to report\n        transmitter.role == Role.Transmitter && msg.sender == s_transmitters[transmitter.index],\n        \"unauthorized transmitter\"\n      );\n    }\n\n    address[MAX_NUM_ORACLES] memory signed;\n    uint8 signerCount = 0;\n\n    {\n      // Verify signatures attached to report\n      bytes32 h = keccak256(abi.encodePacked(keccak256(report), reportContext));\n\n      Oracle memory o;\n      for (uint256 i = 0; i < rs.length; ++i) {\n        address signer = ecrecover(h, uint8(rawVs[i]) + 27, rs[i], ss[i]);\n        o = s_oracles[signer];\n        require(o.role == Role.Signer, \"address not authorized to sign\");\n        require(signed[o.index] == address(0), \"non-unique signature\");\n        signed[o.index] = signer;\n        signerCount += 1;\n      }\n    }\n\n    _report(initialGas, msg.sender, signerCount, signed, report);\n  }\n}\n",
+          "usage_category": "OTHER",
+          "migration_difficulty": "UNKNOWN",
+          "unclassified": true
+        }
+      ],
+      "error": "",
+      "file_count": 1,
+      "scanned_revision": "e162754ee3348c8c44a691669f710a06761dd67f"
+    },
+    {
+      "corpus_id": "chainlink-llo-verifier",
+      "source_identity": "Chainlink Contracts Verifier",
+      "revision": "e162754ee3348c8c44a691669f710a06761dd67f",
+      "status": "ok",
+      "findings": [
+        {
+          "finding_id": "chainlink-llo-verifier:e162754ee3348c8c44a691669f710a06761dd67f:Verifier.sol:259:ecrecover",
+          "corpus_id": "chainlink-llo-verifier",
+          "revision": "e162754ee3348c8c44a691669f710a06761dd67f",
+          "file_path": "Verifier.sol",
+          "line_number": 259,
+          "primitive_type": "ECRECOVER",
+          "matched_pattern": "ecrecover",
+          "sink_line": "      signerAddress = ecrecover(h, uint8(rawVs[i]) + 27, rs[i], ss[i]);",
+          "context_window": "    bytes32 hashedReport,\n    bytes32[3] memory reportContext,\n    bytes32[] memory rs,\n    bytes32[] memory ss,\n    bytes32 rawVs,\n    VerifierState storage config\n  ) private view {\n    bytes32 h = keccak256(abi.encodePacked(hashedReport, reportContext));\n    // i-th byte counts number of sigs made by i-th signer\n    uint256 signedCount;\n\n    Signer memory o;\n    address signerAddress;\n    uint256 numSigners = rs.length;\n    for (uint256 i; i < numSigners; ++i) {\n      signerAddress = ecrecover(h, uint8(rawVs[i]) + 27, rs[i], ss[i]);\n      o = config.oracles[signerAddress];\n      if (o.role != Role.Signer) revert BadVerification();\n      unchecked {\n        signedCount += 1 << (8 * o.index);\n      }\n    }\n\n    if (signedCount & ORACLE_MASK != signedCount) revert BadVerification();\n  }\n\n  /// @inheritdoc IVerifier\n  function updateConfig(\n    bytes32 configDigest,\n    address[] calldata prevSigners,\n    address[] calldata newSigners,\n",
+          "usage_category": "OTHER",
+          "migration_difficulty": "UNKNOWN",
+          "unclassified": true
+        }
+      ],
+      "error": "",
+      "file_count": 1,
+      "scanned_revision": "e162754ee3348c8c44a691669f710a06761dd67f"
+    },
+    {
+      "corpus_id": "hyperlane-ecdsa-stake-registry",
+      "source_identity": "Hyperlane Core ECDSAStakeRegistry",
+      "revision": "e2801570c5ea3b14151c073a41577178047ffe41",
+      "status": "ok",
+      "findings": [],
+      "error": "",
+      "file_count": 1,
+      "scanned_revision": "e2801570c5ea3b14151c073a41577178047ffe41"
+    },
+    {
+      "corpus_id": "hyperlane-validator-announce",
+      "source_identity": "Hyperlane Core ValidatorAnnounce",
+      "revision": "e2801570c5ea3b14151c073a41577178047ffe41",
+      "status": "ok",
+      "findings": [
+        {
+          "finding_id": "hyperlane-validator-announce:e2801570c5ea3b14151c073a41577178047ffe41:ValidatorAnnounce.sol:74:ECDSA.",
+          "corpus_id": "hyperlane-validator-announce",
+          "revision": "e2801570c5ea3b14151c073a41577178047ffe41",
+          "file_path": "ValidatorAnnounce.sol",
+          "line_number": 74,
+          "primitive_type": "ECDSA",
+          "matched_pattern": "ECDSA.",
+          "sink_line": "        address _signer = ECDSA.recover(_announcementDigest, _signature);",
+          "context_window": "    function announce(\n        address _validator,\n        string calldata _storageLocation,\n        bytes calldata _signature\n    ) external returns (bool) {\n        // Ensure that the same storage metadata isn't being announced\n        // multiple times for the same validator.\n        bytes32 _replayId = keccak256(\n            abi.encodePacked(_validator, _storageLocation)\n        );\n        require(replayProtection[_replayId] == false, \"replay\");\n        replayProtection[_replayId] = true;\n\n        // Verify that the signature matches the declared validator\n        bytes32 _announcementDigest = getAnnouncementDigest(_storageLocation);\n        address _signer = ECDSA.recover(_announcementDigest, _signature);\n        require(_signer == _validator, \"!signature\");\n\n        // Store the announcement\n        if (!validators.contains(_validator)) {\n            validators.add(_validator);\n        }\n        storageLocations[_validator].push(_storageLocation);\n        emit ValidatorAnnouncement(_validator, _storageLocation);\n        return true;\n    }\n\n    /**\n     * @notice Returns a list of all announced storage locations\n     * @param _validators The list of validators to get registrations for\n     * @return A list of registered storage metadata\n",
+          "usage_category": "OTHER",
+          "migration_difficulty": "UNKNOWN",
+          "unclassified": true
+        }
+      ],
+      "error": "",
+      "file_count": 1,
+      "scanned_revision": "e2801570c5ea3b14151c073a41577178047ffe41"
+    },
+    {
+      "corpus_id": "hyperlane-abstract-weighted-multisig-ism",
+      "source_identity": "Hyperlane Core AbstractWeightedMultisigIsm",
+      "revision": "e2801570c5ea3b14151c073a41577178047ffe41",
+      "status": "ok",
+      "findings": [
+        {
+          "finding_id": "hyperlane-abstract-weighted-multisig-ism:e2801570c5ea3b14151c073a41577178047ffe41:AbstractWeightedMultisigIsm.sol:73:ECDSA.",
+          "corpus_id": "hyperlane-abstract-weighted-multisig-ism",
+          "revision": "e2801570c5ea3b14151c073a41577178047ffe41",
+          "file_path": "AbstractWeightedMultisigIsm.sol",
+          "line_number": 73,
+          "primitive_type": "ECDSA",
+          "matched_pattern": "ECDSA.",
+          "sink_line": "            address _signer = ECDSA.recover(",
+          "context_window": "        require(\n            _thresholdWeight > 0 && _thresholdWeight <= TOTAL_WEIGHT,\n            \"Invalid threshold weight\"\n        );\n\n        uint256 _signatureCount = signatureCount(_metadata);\n        uint256 _validatorIndex = 0;\n        uint96 _totalWeight = 0;\n\n        // assumes that signatures are ordered by validator\n        for (\n            uint256 signatureIndex = 0;\n            _totalWeight < _thresholdWeight && signatureIndex < _signatureCount;\n            ++signatureIndex\n        ) {\n            address _signer = ECDSA.recover(\n                _digest,\n                signatureAt(_metadata, signatureIndex)\n            );\n            // loop through remaining validators until we find a match\n            while (\n                _validatorIndex < _validators.length &&\n                _signer != _validators[_validatorIndex].signingAddress\n            ) {\n                ++_validatorIndex;\n            }\n            // fail if we never found a match\n            require(_validatorIndex < _validators.length, \"Invalid signer\");\n\n            // add the weight of the current validator\n            _totalWeight += _validators[_validatorIndex].weight;\n",
+          "usage_category": "OTHER",
+          "migration_difficulty": "UNKNOWN",
+          "unclassified": true
+        }
+      ],
+      "error": "",
+      "file_count": 1,
+      "scanned_revision": "e2801570c5ea3b14151c073a41577178047ffe41"
+    },
+    {
+      "corpus_id": "axelar-ecdsa",
+      "source_identity": "Axelar GMP SDK ECDSA",
+      "revision": "30196ca7cb9479fd5f79f0668523bd2a488093ed",
+      "status": "ok",
+      "findings": [
+        {
+          "finding_id": "axelar-ecdsa:30196ca7cb9479fd5f79f0668523bd2a488093ed:ECDSA.sol:62:ecrecover",
+          "corpus_id": "axelar-ecdsa",
+          "revision": "30196ca7cb9479fd5f79f0668523bd2a488093ed",
+          "file_path": "ECDSA.sol",
+          "line_number": 62,
+          "primitive_type": "ECRECOVER",
+          "matched_pattern": "ecrecover",
+          "sink_line": "        signer = ecrecover(hash, v, r, s);",
+          "context_window": "        }\n\n        // EIP-2 still allows signature malleability for ecrecover(). Remove this possibility and make the signature\n        // unique. Appendix F in the Ethereum Yellow paper (https://ethereum.github.io/yellowpaper/paper.pdf), defines\n        // the valid range for s in (281): 0 < s < secp256k1n ÷ 2 + 1, and for v in (282): v ∈ {27, 28}. Most\n        // signatures from current libraries generate a unique signature with an s-value in the lower half order.\n        //\n        // If your library generates malleable signatures, such as s-values in the upper range, calculate a new s-value\n        // with 0xFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFEBAAEDCE6AF48A03BBFD25E8CD0364141 - s1 and flip v from 27 to 28 or\n        // vice versa. If your library also generates signatures with 0/1 for v instead 27/28, add 27 to v to accept\n        // these malleable signatures as well.\n        if (uint256(s) > 0x7FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF5D576E7357A4501DDFE92F46681B20A0) revert InvalidS();\n\n        if (v != 27 && v != 28) revert InvalidV();\n\n        signer = ecrecover(hash, v, r, s);\n\n        // If the signature is valid (and not malleable), return the signer address\n        if (signer == address(0)) revert InvalidSignature();\n    }\n}\n",
+          "usage_category": "OTHER",
+          "migration_difficulty": "UNKNOWN",
+          "unclassified": true
+        }
+      ],
+      "error": "",
+      "file_count": 1,
+      "scanned_revision": "30196ca7cb9479fd5f79f0668523bd2a488093ed"
+    },
+    {
+      "corpus_id": "axelar-base-weighted-multisig",
+      "source_identity": "Axelar GMP SDK BaseWeightedMultisig",
+      "revision": "30196ca7cb9479fd5f79f0668523bd2a488093ed",
+      "status": "ok",
+      "findings": [
+        {
+          "finding_id": "axelar-base-weighted-multisig:30196ca7cb9479fd5f79f0668523bd2a488093ed:BaseWeightedMultisig.sol:204:ECDSA.",
+          "corpus_id": "axelar-base-weighted-multisig",
+          "revision": "30196ca7cb9479fd5f79f0668523bd2a488093ed",
+          "file_path": "BaseWeightedMultisig.sol",
+          "line_number": 204,
+          "primitive_type": "ECDSA",
+          "matched_pattern": "ECDSA.",
+          "sink_line": "            address recoveredSigner = ECDSA.recover(messageHash, signatures[i]);",
+          "context_window": "    function _validateSignatures(\n        bytes32 messageHash,\n        WeightedSigners calldata weightedSigners,\n        bytes[] calldata signatures\n    ) internal pure {\n        WeightedSigner[] calldata signers = weightedSigners.signers;\n        uint256 signersLength = signers.length;\n        uint256 signaturesLength = signatures.length;\n        uint256 signerIndex;\n        uint256 totalWeight;\n\n        // looking for signers within signers\n        // this requires both signers and signatures to be sorted\n        // having it sorted allows us to avoid the full inner loop to find a match\n        for (uint256 i; i < signaturesLength; ++i) {\n            address recoveredSigner = ECDSA.recover(messageHash, signatures[i]);\n\n            // looping through remaining signers to find a match\n            for (; signerIndex < signersLength && recoveredSigner != signers[signerIndex].signer; ++signerIndex) {}\n\n            // checking if we are out of signers\n            if (signerIndex == signersLength) revert MalformedSignatures();\n\n            // accumulating signatures weight\n            totalWeight = totalWeight + signers[signerIndex].weight;\n\n            // weight needs to reach threshold\n            if (totalWeight >= weightedSigners.threshold) {\n                // validate the proof if there are no redundant signatures\n                if (i + 1 == signaturesLength) return;\n\n",
+          "usage_category": "OTHER",
+          "migration_difficulty": "UNKNOWN",
+          "unclassified": true
+        }
+      ],
+      "error": "",
+      "file_count": 1,
+      "scanned_revision": "30196ca7cb9479fd5f79f0668523bd2a488093ed"
+    },
+    {
+      "corpus_id": "eas-eip712-proxy",
+      "source_identity": "Ethereum Attestation Service EIP712Proxy",
+      "revision": "d223e17208aa110dd5ec694d77324a2321d93201",
+      "status": "ok",
+      "findings": [
+        {
+          "finding_id": "eas-eip712-proxy:d223e17208aa110dd5ec694d77324a2321d93201:EIP712Proxy.sol:388:ECDSA.",
+          "corpus_id": "eas-eip712-proxy",
+          "revision": "d223e17208aa110dd5ec694d77324a2321d93201",
+          "file_path": "EIP712Proxy.sol",
+          "line_number": 388,
+          "primitive_type": "ECDSA",
+          "matched_pattern": "ECDSA.",
+          "sink_line": "        if (ECDSA.recover(digest, signature.v, signature.r, signature.s) != request.attester) {",
+          "context_window": "                abi.encode(\n                    ATTEST_PROXY_TYPEHASH,\n                    request.attester,\n                    request.schema,\n                    data.recipient,\n                    data.expirationTime,\n                    data.revocable,\n                    data.refUID,\n                    keccak256(data.data),\n                    data.value,\n                    request.deadline\n                )\n            )\n        );\n\n        if (ECDSA.recover(digest, signature.v, signature.r, signature.s) != request.attester) {\n            revert InvalidSignature();\n        }\n    }\n\n    /// @dev Verifies delegated revocation request.\n    /// @param request The arguments of the delegated revocation request.\n    function _verifyRevoke(DelegatedProxyRevocationRequest memory request) internal {\n        if (request.deadline != NO_EXPIRATION_TIME && request.deadline < _time()) {\n            revert DeadlineExpired();\n        }\n\n        RevocationRequestData memory data = request.data;\n\n        // Allow only original attesters to revoke their attestations.\n        address attester = _attesters[data.uid];\n",
+          "usage_category": "OTHER",
+          "migration_difficulty": "UNKNOWN",
+          "unclassified": true
+        },
+        {
+          "finding_id": "eas-eip712-proxy:d223e17208aa110dd5ec694d77324a2321d93201:EIP712Proxy.sol:429:ECDSA.",
+          "corpus_id": "eas-eip712-proxy",
+          "revision": "d223e17208aa110dd5ec694d77324a2321d93201",
+          "file_path": "EIP712Proxy.sol",
+          "line_number": 429,
+          "primitive_type": "ECDSA",
+          "matched_pattern": "ECDSA.",
+          "sink_line": "        if (ECDSA.recover(digest, signature.v, signature.r, signature.s) != request.revoker) {",
+          "context_window": "        _verifyUnusedSignature(signature);\n\n        bytes32 digest = _hashTypedDataV4(\n            keccak256(\n                abi.encode(\n                    REVOKE_PROXY_TYPEHASH,\n                    request.revoker,\n                    request.schema,\n                    data.uid,\n                    data.value,\n                    request.deadline\n                )\n            )\n        );\n\n        if (ECDSA.recover(digest, signature.v, signature.r, signature.s) != request.revoker) {\n            revert InvalidSignature();\n        }\n    }\n\n    /// @dev Ensures that the provided EIP712 signature wasn't already used.\n    /// @param signature The EIP712 signature data.\n    function _verifyUnusedSignature(Signature memory signature) internal {\n        bytes memory packedSignature = abi.encodePacked(signature.v, signature.r, signature.s);\n\n        if (_signatures[packedSignature]) {\n            revert UsedSignature();\n        }\n\n        _signatures[packedSignature] = true;\n    }\n",
+          "usage_category": "OTHER",
+          "migration_difficulty": "UNKNOWN",
+          "unclassified": true
+        }
+      ],
+      "error": "",
+      "file_count": 1,
+      "scanned_revision": "d223e17208aa110dd5ec694d77324a2321d93201"
+    },
+    {
+      "corpus_id": "thirdweb-signature-mint-erc20",
+      "source_identity": "thirdweb Contracts SignatureMintERC20",
+      "revision": "5c96c223f53a6b3e9c9db2c0a8d1766727d901c1",
+      "status": "ok",
+      "findings": [
+        {
+          "finding_id": "thirdweb-signature-mint-erc20:5c96c223f53a6b3e9c9db2c0a8d1766727d901c1:SignatureMintERC20.sol:52:ECDSA.",
+          "corpus_id": "thirdweb-signature-mint-erc20",
+          "revision": "5c96c223f53a6b3e9c9db2c0a8d1766727d901c1",
+          "file_path": "SignatureMintERC20.sol",
+          "line_number": 52,
+          "primitive_type": "ECDSA",
+          "matched_pattern": "ECDSA.",
+          "sink_line": "        return _hashTypedDataV4(keccak256(_encodeRequest(_req))).recover(_signature);",
+          "context_window": "        (success, signer) = verify(_req, _signature);\n\n        require(success, \"Invalid request\");\n        require(\n            _req.validityStartTimestamp <= block.timestamp && block.timestamp <= _req.validityEndTimestamp,\n            \"Request expired\"\n        );\n        require(_req.to != address(0), \"recipient undefined\");\n        require(_req.quantity > 0, \"0 qty\");\n\n        minted[_req.uid] = true;\n    }\n\n    /// @dev Returns the address of the signer of the mint request.\n    function _recoverAddress(MintRequest calldata _req, bytes calldata _signature) internal view returns (address) {\n        return _hashTypedDataV4(keccak256(_encodeRequest(_req))).recover(_signature);\n    }\n\n    /// @dev Resolves 'stack too deep' error in `recoverAddress`.\n    function _encodeRequest(MintRequest calldata _req) internal pure returns (bytes memory) {\n        return\n            abi.encode(\n                TYPEHASH,\n                _req.to,\n                _req.primarySaleRecipient,\n                _req.quantity,\n                _req.price,\n                _req.currency,\n                _req.validityStartTimestamp,\n                _req.validityEndTimestamp,\n                _req.uid\n",
+          "usage_category": "OTHER",
+          "migration_difficulty": "UNKNOWN",
+          "unclassified": true
+        }
+      ],
+      "error": "",
+      "file_count": 1,
+      "scanned_revision": "5c96c223f53a6b3e9c9db2c0a8d1766727d901c1"
+    },
+    {
+      "corpus_id": "thirdweb-account-core",
+      "source_identity": "thirdweb Contracts AccountCore",
+      "revision": "5c96c223f53a6b3e9c9db2c0a8d1766727d901c1",
+      "status": "ok",
+      "findings": [
+        {
+          "finding_id": "thirdweb-account-core:5c96c223f53a6b3e9c9db2c0a8d1766727d901c1:AccountCore.sol:215:ECDSA.",
+          "corpus_id": "thirdweb-account-core",
+          "revision": "5c96c223f53a6b3e9c9db2c0a8d1766727d901c1",
+          "file_path": "AccountCore.sol",
+          "line_number": 215,
+          "primitive_type": "ECDSA",
+          "matched_pattern": "ECDSA.",
+          "sink_line": "        address signer = hash.recover(userOp.signature);",
+          "context_window": "\n    function decodeExecuteBatchCalldata(\n        bytes calldata data\n    ) internal pure returns (address[] memory _targets, uint256[] memory _values, bytes[] memory _callData) {\n        require(data.length >= 4 + 32 + 32 + 32, \"!Data\");\n\n        (_targets, _values, _callData) = abi.decode(data[4:], (address[], uint256[], bytes[]));\n    }\n\n    /// @notice Validates the signature of a user operation.\n    function _validateSignature(\n        UserOperation calldata userOp,\n        bytes32 userOpHash\n    ) internal virtual override returns (uint256 validationData) {\n        bytes32 hash = userOpHash.toEthSignedMessageHash();\n        address signer = hash.recover(userOp.signature);\n\n        if (!isValidSigner(signer, userOp)) return SIG_VALIDATION_FAILED;\n\n        SignerPermissionsStatic memory permissions = _accountPermissionsStorage().signerPermissions[signer];\n\n        uint48 validAfter = uint48(permissions.startTimestamp);\n        uint48 validUntil = uint48(permissions.endTimestamp);\n\n        return _packValidationData(ValidationData(address(0), validAfter, validUntil));\n    }\n\n    /// @notice Makes the given account an admin.\n    function _setAdmin(address _account, bool _isAdmin) internal virtual override {\n        super._setAdmin(_account, _isAdmin);\n        if (factory.code.length > 0) {\n",
+          "usage_category": "OTHER",
+          "migration_difficulty": "UNKNOWN",
+          "unclassified": true
+        }
+      ],
+      "error": "",
+      "file_count": 1,
+      "scanned_revision": "5c96c223f53a6b3e9c9db2c0a8d1766727d901c1"
+    },
+    {
+      "corpus_id": "thirdweb-forwarder",
+      "source_identity": "thirdweb Contracts Forwarder",
+      "revision": "5c96c223f53a6b3e9c9db2c0a8d1766727d901c1",
+      "status": "ok",
+      "findings": [
+        {
+          "finding_id": "thirdweb-forwarder:5c96c223f53a6b3e9c9db2c0a8d1766727d901c1:Forwarder.sol:47:ECDSA.",
+          "corpus_id": "thirdweb-forwarder",
+          "revision": "5c96c223f53a6b3e9c9db2c0a8d1766727d901c1",
+          "file_path": "Forwarder.sol",
+          "line_number": 47,
+          "primitive_type": "ECDSA",
+          "matched_pattern": "ECDSA.",
+          "sink_line": "        ).recover(signature);",
+          "context_window": "\n    bytes32 private constant TYPEHASH =\n        keccak256(\"ForwardRequest(address from,address to,uint256 value,uint256 gas,uint256 nonce,bytes data)\");\n\n    mapping(address => uint256) private _nonces;\n\n    constructor() EIP712(\"GSNv2 Forwarder\", \"0.0.1\") {}\n\n    function getNonce(address from) public view returns (uint256) {\n        return _nonces[from];\n    }\n\n    function verify(ForwardRequest calldata req, bytes calldata signature) public view returns (bool) {\n        address signer = _hashTypedDataV4(\n            keccak256(abi.encode(TYPEHASH, req.from, req.to, req.value, req.gas, req.nonce, keccak256(req.data)))\n        ).recover(signature);\n\n        return _nonces[req.from] == req.nonce && signer == req.from;\n    }\n\n    function execute(\n        ForwardRequest calldata req,\n        bytes calldata signature\n    ) public payable returns (bool, bytes memory) {\n        require(verify(req, signature), \"MinimalForwarder: signature does not match request\");\n        _nonces[req.from] = req.nonce + 1;\n\n        // solhint-disable-next-line avoid-low-level-calls\n        (bool success, bytes memory result) = req.to.call{ gas: req.gas, value: req.value }(\n            abi.encodePacked(req.data, req.from)\n        );\n",
+          "usage_category": "OTHER",
+          "migration_difficulty": "UNKNOWN",
+          "unclassified": true
+        }
+      ],
+      "error": "",
+      "file_count": 1,
+      "scanned_revision": "5c96c223f53a6b3e9c9db2c0a8d1766727d901c1"
+    },
+    {
+      "corpus_id": "thirdweb-account",
+      "source_identity": "thirdweb Contracts Account",
+      "revision": "5c96c223f53a6b3e9c9db2c0a8d1766727d901c1",
+      "status": "ok",
+      "findings": [
+        {
+          "finding_id": "thirdweb-account:5c96c223f53a6b3e9c9db2c0a8d1766727d901c1:Account.sol:76:ECDSA.",
+          "corpus_id": "thirdweb-account",
+          "revision": "5c96c223f53a6b3e9c9db2c0a8d1766727d901c1",
+          "file_path": "Account.sol",
+          "line_number": 76,
+          "primitive_type": "ECDSA",
+          "matched_pattern": "ECDSA.",
+          "sink_line": "        address signer = targetDigest.recover(_signature);",
+          "context_window": "            interfaceId == type(IERC721Receiver).interfaceId ||\n            super.supportsInterface(interfaceId);\n    }\n\n    /**\n     *  @notice See EIP-1271\n     *\n     *  @param _hash The original message hash of the data to sign (before mixing this contract's domain separator)\n     *  @param _signature The signature produced on signing the typed data hash (result of `getMessageHash(abi.encode(rawData))`)\n     */\n    function isValidSignature(\n        bytes32 _hash,\n        bytes memory _signature\n    ) public view virtual override returns (bytes4 magicValue) {\n        bytes32 targetDigest = getMessageHash(_hash);\n        address signer = targetDigest.recover(_signature);\n\n        if (isAdmin(signer)) {\n            return MAGICVALUE;\n        }\n\n        address caller = msg.sender;\n        EnumerableSet.AddressSet storage approvedTargets = _accountPermissionsStorage().approvedTargets[signer];\n\n        require(\n            approvedTargets.contains(caller) || (approvedTargets.length() == 1 && approvedTargets.at(0) == address(0)),\n            \"Account: caller not approved target.\"\n        );\n\n        if (isActiveSigner(signer)) {\n            magicValue = MAGICVALUE;\n",
+          "usage_category": "OTHER",
+          "migration_difficulty": "UNKNOWN",
+          "unclassified": true
+        }
+      ],
+      "error": "",
+      "file_count": 1,
+      "scanned_revision": "5c96c223f53a6b3e9c9db2c0a8d1766727d901c1"
+    },
+    {
+      "corpus_id": "optimism-safe-signers",
+      "source_identity": "Optimism Bedrock Contracts SafeSigners",
+      "revision": "e6d1ee00cff31b4648361455617d519438886b28",
+      "status": "ok",
+      "findings": [
+        {
+          "finding_id": "optimism-safe-signers:e6d1ee00cff31b4648361455617d519438886b28:SafeSigners.sol:76:ecrecover",
+          "corpus_id": "optimism-safe-signers",
+          "revision": "e6d1ee00cff31b4648361455617d519438886b28",
+          "file_path": "SafeSigners.sol",
+          "line_number": 76,
+          "primitive_type": "ECRECOVER",
+          "matched_pattern": "ecrecover",
+          "sink_line": "                    ecrecover(keccak256(abi.encodePacked(\"\\x19Ethereum Signed Message:\\n32\", dataHash)), v - 4, r, s);",
+          "context_window": "        for (i = 0; i < requiredSignatures; i++) {\n            (v, r, s) = signatureSplit(signatures, i);\n            if (v == 0) {\n                // If v is 0 then it is a contract signature\n                // When handling contract signatures the address of the contract is encoded into r\n                currentOwner = address(uint160(uint256(r)));\n            } else if (v == 1) {\n                // If v is 1 then it is an approved hash\n                // When handling approved hashes the address of the approver is encoded into r\n                currentOwner = address(uint160(uint256(r)));\n            } else if (v > 30) {\n                // If v > 30 then default va (27,28) has been adjusted for eth_sign flow\n                // To support eth_sign and similar we adjust v and hash the messageHash with the Ethereum message prefix\n                // before applying ecrecover\n                currentOwner =\n                    ecrecover(keccak256(abi.encodePacked(\"\\x19Ethereum Signed Message:\\n32\", dataHash)), v - 4, r, s);\n            } else {\n                // Default is the ecrecover flow with the provided data hash\n                // Use ecrecover with the messageHash for EOA signatures\n                currentOwner = ecrecover(dataHash, v, r, s);\n            }\n            _owners[i] = currentOwner;\n        }\n    }\n}\n",
+          "usage_category": "OTHER",
+          "migration_difficulty": "UNKNOWN",
+          "unclassified": true
+        },
+        {
+          "finding_id": "optimism-safe-signers:e6d1ee00cff31b4648361455617d519438886b28:SafeSigners.sol:80:ecrecover",
+          "corpus_id": "optimism-safe-signers",
+          "revision": "e6d1ee00cff31b4648361455617d519438886b28",
+          "file_path": "SafeSigners.sol",
+          "line_number": 80,
+          "primitive_type": "ECRECOVER",
+          "matched_pattern": "ecrecover",
+          "sink_line": "                currentOwner = ecrecover(dataHash, v, r, s);",
+          "context_window": "                // When handling contract signatures the address of the contract is encoded into r\n                currentOwner = address(uint160(uint256(r)));\n            } else if (v == 1) {\n                // If v is 1 then it is an approved hash\n                // When handling approved hashes the address of the approver is encoded into r\n                currentOwner = address(uint160(uint256(r)));\n            } else if (v > 30) {\n                // If v > 30 then default va (27,28) has been adjusted for eth_sign flow\n                // To support eth_sign and similar we adjust v and hash the messageHash with the Ethereum message prefix\n                // before applying ecrecover\n                currentOwner =\n                    ecrecover(keccak256(abi.encodePacked(\"\\x19Ethereum Signed Message:\\n32\", dataHash)), v - 4, r, s);\n            } else {\n                // Default is the ecrecover flow with the provided data hash\n                // Use ecrecover with the messageHash for EOA signatures\n                currentOwner = ecrecover(dataHash, v, r, s);\n            }\n            _owners[i] = currentOwner;\n        }\n    }\n}\n",
+          "usage_category": "OTHER",
+          "migration_difficulty": "UNKNOWN",
+          "unclassified": true
+        }
+      ],
+      "error": "",
+      "file_count": 1,
+      "scanned_revision": "e6d1ee00cff31b4648361455617d519438886b28"
     }
   ],
   "summary": {
-    "tracked_repositories": 7,
-    "successful_scans": 7,
+    "tracked_repositories": 31,
+    "successful_scans": 31,
     "failed_scans": 0,
-    "repositories_without_named_sinks": 2,
-    "finding_count": 15,
-    "percent_without_named_sinks": 28.57142857142857
+    "repositories_without_named_sinks": 6,
+    "finding_count": 42,
+    "percent_without_named_sinks": 19.35483870967742
   }
 }
