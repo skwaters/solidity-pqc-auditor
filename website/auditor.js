@@ -1,0 +1,323 @@
+// The Auditor page: scan pasted Solidity with the project's scanner, in this browser.
+//
+// The scan runs in a Web Worker (scan-worker.mjs). This script only talks to the
+// worker and shows what comes back. It treats both the pasted source and the
+// worker's answer as untrusted: the source is size-checked before it is sent, a
+// scan that runs too long is stopped, and every value is written with
+// textContent, never as HTML.
+
+const SCAN_WORKER_URL = "scan-worker.mjs";
+const STORED_SCANS_URL = "data/sample_scans.json";
+// The same limits scanner/web.py applies. Checked here first to save the round trip.
+const MAX_SOURCE_CHARS = 300000;
+const MAX_FINDINGS = 500;
+// The first scan downloads the runtime (about 6 MB compressed).
+const LOAD_TIMEOUT_MS = 90000;
+// A scan of the largest accepted source takes about a second.
+const SCAN_TIMEOUT_MS = 10000;
+const PASTED_NAME = "pasted.sol";
+
+const MESSAGES = {
+  unavailable: "The scanner could not start in this browser.",
+  loadSlow: "The scanner took too long to load. Check the connection and scan again.",
+  scanSlow: "The scan took longer than 10 seconds and was stopped.",
+  tooLong: "The source is longer than 300,000 characters. The page scans up to that size.",
+  empty: "Paste Solidity source before scanning.",
+  unreadable: "The scanner gave an answer the page could not read.",
+};
+
+function createScanner() {
+  let worker = null;
+  let ready = null;
+  let kinds = {};
+  let nextId = 1;
+  const waiting = new Map();
+
+  function stop(reason) {
+    if (worker) worker.terminate();
+    worker = null;
+    ready = null;
+    waiting.forEach((entry) => {
+      clearTimeout(entry.timer);
+      entry.reject(new Error(reason));
+    });
+    waiting.clear();
+  }
+
+  function start() {
+    if (ready) return ready;
+    const starting = new Promise((resolve, reject) => {
+      let created;
+      try {
+        created = new Worker(SCAN_WORKER_URL, { type: "module" });
+      } catch (_error) {
+        reject(new Error(MESSAGES.unavailable));
+        return;
+      }
+      worker = created;
+      const fail = (reason) => {
+        clearTimeout(timer);
+        if (worker === created) stop(reason);
+        reject(new Error(reason));
+      };
+      const timer = setTimeout(() => fail(MESSAGES.loadSlow), LOAD_TIMEOUT_MS);
+      created.addEventListener("message", (event) => {
+        const message = event.data || {};
+        if (message.type === "ready") {
+          clearTimeout(timer);
+          kinds = message.kinds && typeof message.kinds === "object" ? message.kinds : {};
+          resolve();
+        } else if (message.type === "failed") {
+          fail(MESSAGES.unavailable);
+        } else if (message.type === "result") {
+          const entry = waiting.get(message.id);
+          if (!entry) return;
+          waiting.delete(message.id);
+          clearTimeout(entry.timer);
+          entry.resolve(message.payload);
+        }
+      });
+      created.addEventListener("error", () => fail(MESSAGES.unavailable));
+    });
+    ready = starting;
+    starting.catch(() => {
+      if (ready === starting) ready = null;
+    });
+    return starting;
+  }
+
+  async function scan(source, fileName) {
+    await start();
+    const payload = await new Promise((resolve, reject) => {
+      const id = nextId;
+      nextId += 1;
+      const timer = setTimeout(() => {
+        waiting.delete(id);
+        stop(MESSAGES.scanSlow);
+        reject(new Error(MESSAGES.scanSlow));
+      }, SCAN_TIMEOUT_MS);
+      waiting.set(id, { resolve, reject, timer });
+      worker.postMessage({ id, source, fileName });
+    });
+    return readOutcome(payload, kinds);
+  }
+
+  return { scan, start, isLoaded: () => worker !== null && ready !== null };
+}
+
+function kindOf(kinds, pattern) {
+  return Object.prototype.hasOwnProperty.call(kinds, pattern) && typeof kinds[pattern] === "string"
+    ? kinds[pattern]
+    : "UNKNOWN";
+}
+
+// Turn the worker's JSON into the findings the table shows, trusting none of it.
+function readOutcome(payload, kinds) {
+  let outcome = null;
+  try {
+    outcome = JSON.parse(String(payload));
+  } catch (_error) {
+    outcome = null;
+  }
+  if (!outcome || typeof outcome !== "object") throw new Error(MESSAGES.unreadable);
+  if (outcome.ok !== true) {
+    throw new Error(typeof outcome.error === "string" ? outcome.error : MESSAGES.unreadable);
+  }
+  if (!Array.isArray(outcome.findings)) throw new Error(MESSAGES.unreadable);
+  return outcome.findings.slice(0, MAX_FINDINGS).map((finding) => {
+    const item = finding && typeof finding === "object" ? finding : {};
+    const pattern = String(item.matched_pattern);
+    return {
+      line_number: Number(item.line_number) || 0,
+      matched_pattern: pattern,
+      primitive_type: kindOf(kinds, pattern),
+      context_window: String(item.context_window),
+      usage_category: "OTHER",
+      migration_difficulty: "UNKNOWN",
+    };
+  });
+}
+
+function usageLabel(finding) {
+  if (finding.usage_category === "OTHER") return "Unclassified (OTHER)";
+  return String(finding.usage_category);
+}
+
+function migrationLabel(finding) {
+  if (finding.migration_difficulty === "UNKNOWN") return "Unclassified (UNKNOWN)";
+  return String(finding.migration_difficulty);
+}
+
+function clearFindings() {
+  const rows = document.querySelector("#rows");
+  const detail = document.querySelector("#detail");
+  if (rows) rows.replaceChildren();
+  if (detail) detail.hidden = true;
+}
+
+function renderFindings(fileName, findings, how) {
+  const rows = document.querySelector("#rows");
+  const status = document.querySelector("#status");
+  const detail = document.querySelector("#detail");
+  if (!rows || !status || !detail) return;
+  rows.replaceChildren();
+  detail.hidden = true;
+  if (findings.length === 0) {
+    status.textContent = `No named sinks in ${fileName}. ${how}`;
+    return;
+  }
+  const count = `${findings.length} finding${findings.length === 1 ? "" : "s"}`;
+  status.textContent = `${count} in ${fileName}. ${how}`;
+  findings.forEach((finding, index) => {
+    const tr = document.createElement("tr");
+    tr.tabIndex = 0;
+    tr.setAttribute("aria-selected", index === 0 ? "true" : "false");
+    const line = document.createElement("td");
+    line.className = "num";
+    line.textContent = String(finding.line_number);
+    const primitive = document.createElement("td");
+    primitive.textContent = String(finding.primitive_type);
+    const pattern = document.createElement("td");
+    pattern.textContent = String(finding.matched_pattern);
+    tr.append(line, primitive, pattern);
+    const show = () => {
+      rows.querySelectorAll("tr").forEach((row) => row.setAttribute("aria-selected", "false"));
+      tr.setAttribute("aria-selected", "true");
+      detail.hidden = false;
+      document.querySelector("#d-file").textContent = fileName;
+      document.querySelector("#d-line").textContent = String(finding.line_number);
+      document.querySelector("#d-usage").textContent = usageLabel(finding);
+      document.querySelector("#d-mig").textContent = migrationLabel(finding);
+      document.querySelector("#d-context").textContent = String(finding.context_window);
+    };
+    tr.addEventListener("click", show);
+    tr.addEventListener("keydown", (event) => {
+      if (event.key === "Enter" || event.key === " ") {
+        event.preventDefault();
+        show();
+      }
+    });
+    rows.append(tr);
+    if (index === 0) show();
+  });
+}
+
+async function storedSampleFindings(fileName) {
+  const response = await fetch(STORED_SCANS_URL);
+  if (!response.ok) throw new Error("Stored sample results could not be loaded.");
+  const payload = await response.json();
+  const report = payload && Object.prototype.hasOwnProperty.call(payload, fileName)
+    ? payload[fileName]
+    : null;
+  if (!report || !Array.isArray(report.findings)) {
+    throw new Error("There is no stored result for this sample.");
+  }
+  return report.findings;
+}
+
+async function loadSample(name) {
+  const response = await fetch(`samples/${encodeURIComponent(name)}`);
+  if (!response.ok) throw new Error("Sample could not be loaded.");
+  return response.text();
+}
+
+async function setupAuditor() {
+  const source = document.querySelector("#source");
+  const sample = document.querySelector("#sample");
+  const scan = document.querySelector("#scan");
+  const status = document.querySelector("#status");
+  if (!source || !sample || !scan || !status) return;
+
+  const scanner = createScanner();
+  let fileName = sample.value || PASTED_NAME;
+  // Each scan and each sample load takes a number; only the newest may show its result.
+  let latest = 0;
+
+  const showStored = async (name, note) => {
+    const findings = await storedSampleFindings(name);
+    renderFindings(name, findings, note);
+  };
+
+  const run = async () => {
+    const text = source.value;
+    const name = fileName;
+    clearFindings();
+    if (!text.trim()) {
+      status.textContent = MESSAGES.empty;
+      return;
+    }
+    if (text.length > MAX_SOURCE_CHARS) {
+      status.textContent = MESSAGES.tooLong;
+      return;
+    }
+    latest += 1;
+    const turn = latest;
+    status.textContent = scanner.isLoaded()
+      ? "Scanning in your browser."
+      : "Loading the scanner. The first scan downloads about 6 MB.";
+    scan.disabled = true;
+    try {
+      const started = performance.now();
+      const findings = await scanner.scan(text, name);
+      const elapsed = Math.max(1, Math.round(performance.now() - started));
+      if (turn !== latest) return;
+      renderFindings(name, findings, `Scanned in your browser in ${elapsed} ms.`);
+    } catch (error) {
+      if (turn !== latest) return;
+      const message = error instanceof Error ? error.message : MESSAGES.unavailable;
+      const canFallBack = message === MESSAGES.unavailable || message === MESSAGES.loadSlow;
+      if (canFallBack && name !== PASTED_NAME) {
+        try {
+          await showStored(name, "Stored result: the scanner could not start in this browser.");
+          return;
+        } catch (_fallbackError) {
+          // Fall through to the scanner's own message.
+        }
+      }
+      status.textContent = message;
+    } finally {
+      if (turn === latest) scan.disabled = false;
+    }
+  };
+
+  const applySample = async () => {
+    latest += 1;
+    const turn = latest;
+    const name = sample.value;
+    scan.disabled = false;
+    try {
+      const text = await loadSample(name);
+      if (turn !== latest) return;
+      source.value = text;
+      fileName = name;
+    } catch (_error) {
+      if (turn !== latest) return;
+      status.textContent = "The sample could not be loaded. Paste a contract and scan it here.";
+      return;
+    }
+    if (scanner.isLoaded()) {
+      await run();
+      return;
+    }
+    try {
+      await showStored(name, "Stored result. Press Scan source to run the scanner here.");
+    } catch (_error) {
+      if (turn === latest) status.textContent = "Press Scan source to scan this sample.";
+    }
+  };
+
+  sample.addEventListener("change", () => {
+    void applySample();
+  });
+  source.addEventListener("input", () => {
+    fileName = PASTED_NAME;
+  });
+  // Start fetching the runtime as soon as the visitor shows they will use it.
+  source.addEventListener("focus", () => void scanner.start().catch(() => {}), { once: true });
+  scan.addEventListener("click", () => {
+    void run();
+  });
+  await applySample();
+}
+
+setupAuditor();

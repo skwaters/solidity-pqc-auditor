@@ -2,9 +2,10 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; worker-src 'self'; connect-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; base-uri 'none'; form-action 'none'" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Auditor · PQC Auditor</title>
-    <meta name="description" content="Preview scan of Solidity source for named cryptographic sinks." />
+    <meta name="description" content="Scan Solidity source for named cryptographic sinks, in your browser." />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
@@ -36,7 +37,7 @@
       <header class="page-head">
         <h1>Inspect a Solidity source</h1>
         <p class="lede">
-          Load a golden fixture or paste a contract. Scans use the local audit API.
+          Load a sample or paste a contract. The scan runs in your browser, and the source never leaves it.
         </p>
       </header>
 
@@ -44,7 +45,7 @@
         <section class="panel" aria-labelledby="source-title">
           <h2 id="source-title">Source</h2>
           <div class="toolbar">
-            <label class="field" for="sample" style="padding: 0; flex: 1">
+            <label class="field field-inline" for="sample">
               Sample
               <select id="sample">
                 <option value="ECDSA.sol">ECDSA.sol</option>
@@ -66,7 +67,10 @@
             Solidity
             <textarea id="source" spellcheck="false"></textarea>
           </label>
-          <p class="note">Scans call the local audit API on port 8000. When that API is unavailable, sample files show stored scan-only results. Stored corpus results are on the Findings page.</p>
+          <p class="note">
+            The page runs the project's Python scanner in this browser, on
+            <a href="https://pyodide.org/">Pyodide</a> <span id="runtime-version">314.0.8</span> (MPL-2.0), served from this site. Nothing you paste is uploaded. The first scan downloads the runtime, about 6 MB. Source up to 300,000 characters is scanned, and a scan that runs past 10 seconds is stopped. Samples show a stored result until then. Stored corpus results are on the Findings page.
+          </p>
         </section>
 
         <section class="panel" aria-labelledby="findings-title">
@@ -74,7 +78,7 @@
           <p class="status" id="status" role="status">Load a sample to begin.</p>
           <div class="table-wrap">
             <table>
-              <caption>Scan-only results from the audit API. Usage and difficulty stay unclassified until full mode.</caption>
+              <caption>Scan-only results. Usage and difficulty stay unclassified until full mode, which the command line runs.</caption>
               <thead>
                 <tr>
                   <th class="num" scope="col">Line</th>
@@ -104,10 +108,11 @@
 
     <footer class="site-footer">
       <div class="wrap">
-        <span>Audit API · scan-only fields</span>
+        <span>In-browser scan · scan-only fields</span>
         <a href="docs.html">CLI commands</a>
       </div>
     </footer>
     <script src="site.js"></script>
+    <script src="auditor.js"></script>
   </body>
 </html>

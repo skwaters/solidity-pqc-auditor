@@ -513,6 +513,11 @@ label.field {
   font-size: var(--fs-small);
 }
 
+label.field-inline {
+  flex: 1;
+  padding: 0;
+}
+
 textarea,
 select {
   width: 100%;
