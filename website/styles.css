@@ -420,6 +420,17 @@ h3 {
   font-size: var(--fs-small);
 }
 
+.metrics .metric-count {
+  display: block;
+  margin-top: 0.25rem;
+}
+
+.bench h3 {
+  margin-top: var(--space-2xl);
+  font-size: var(--fs-h3);
+  letter-spacing: -0.02em;
+}
+
 .site-footer {
   padding-block: var(--space-xl);
   border-top: 1px solid var(--line);

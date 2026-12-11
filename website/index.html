@@ -158,24 +158,60 @@
         </div>
       </section>
 
-      <section class="section">
-        <div class="wrap">
-          <h2>Measured on the golden contracts</h2>
+      <section class="section" id="benchmarks">
+        <div class="wrap bench">
+          <h2>How the scanner was measured</h2>
           <p>
-            These figures come from this repository’s evaluation set: OpenZeppelin ECDSA, Safe, and an ERC-20 control.
+            Two benchmarks, scored in different ways. Each figure is shown with the counts behind it.
+          </p>
+          <p class="share-label" id="benchmarks-status">Loading stored benchmark results.</p>
+
+          <h3>Held-out sources, scored per sink</h3>
+          <p>
+            Upstream files the scanner rules were not written against. Every sink is labelled by hand, and a finding counts only when its line and kind match a label.
           </p>
           <div class="metrics">
             <div>
-              <strong>100%</strong>
-              <span>Deterministic sink recall on scored fixtures</span>
+              <strong id="heldout-recall-rate">–</strong>
+              <span>Sink recall</span>
+              <span class="metric-count" id="heldout-recall-count"></span>
             </div>
             <div>
-              <strong>0%</strong>
-              <span>False positives on the ERC-20 control</span>
+              <strong id="heldout-precision-rate">–</strong>
+              <span>Sink precision</span>
+              <span class="metric-count" id="heldout-precision-count"></span>
             </div>
             <div>
-              <strong>100%</strong>
+              <strong id="heldout-source-count">–</strong>
+              <span>Upstream sources</span>
+              <span class="metric-count" id="heldout-control-count"></span>
+            </div>
+          </div>
+          <p id="heldout-misses">
+            The missed sinks are ERC-1271 calls written in assembly, where the selector is stored in memory before a raw staticcall. They are listed in the
+            <a href="https://github.com/skwaters/solidity-pqc-auditor/blob/main/evals/heldout_dataset/README.md">held-out benchmark notes</a>.
+          </p>
+
+          <h3>Golden fixtures, scored per file</h3>
+          <p>
+            A fixture counts as detected when the scanner reports at least one expected sink in it. These fixtures are also the files the scanner rules were written against, so these figures show that the rules still work on them. They do not show how the scanner does on new code.
+          </p>
+          <p class="share-label" id="golden-fixtures"></p>
+          <div class="metrics">
+            <div>
+              <strong id="golden-recall-rate">–</strong>
+              <span>Sink recall, per file</span>
+              <span class="metric-count" id="golden-recall-count"></span>
+            </div>
+            <div>
+              <strong id="golden-control-rate">–</strong>
+              <span>Control false positives</span>
+              <span class="metric-count" id="golden-control-count"></span>
+            </div>
+            <div>
+              <strong id="golden-citation-rate">–</strong>
               <span>Citation line-number accuracy</span>
+              <span class="metric-count" id="golden-citation-count"></span>
             </div>
           </div>
         </div>

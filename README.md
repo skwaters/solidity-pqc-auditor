@@ -147,6 +147,12 @@ The sinks still missed are ERC-1271 calls written in assembly, where the selecto
 python evals/run_heldout_eval.py
 ```
 
+The website homepage shows the golden and held-out figures from `website/data/benchmarks.json`. After a change to the scanner, the fixtures or the labels, regenerate it:
+
+```bash
+python evals/website_benchmarks.py
+```
+
 Optional classification evaluation lives in `evals/run_live_eval.py`. The default command uses a mocked client:
 
 ```bash

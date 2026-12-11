@@ -183,3 +183,80 @@ async function bootIndexViews() {
 }
 
 bootIndexViews();
+
+const BENCHMARKS_URL = "data/benchmarks.json";
+
+function setText(selector, text) {
+  const el = document.querySelector(selector);
+  if (el) el.textContent = text;
+}
+
+function renderCountedRate(prefix, counted, description) {
+  setText("#" + prefix + "-rate", counted.rate);
+  setText(
+    "#" + prefix + "-count",
+    description + ": " + String(counted.numerator) + " of " + String(counted.denominator)
+  );
+}
+
+function describeGoldenFixtures(golden) {
+  const controls = golden.control_fixtures || [];
+  const scored = golden.fixtures.filter((name) => !controls.includes(name));
+  let text =
+    String(golden.fixtures.length) +
+    " fixtures. Scored (" +
+    String(scored.length) +
+    "): " +
+    scored.join(", ") +
+    ".";
+  if (controls.length > 0) {
+    text += " Control with no sinks (" + String(controls.length) + "): " + controls.join(", ") + ".";
+  }
+  return text;
+}
+
+function renderBenchmarks(benchmarks) {
+  const heldout = benchmarks.heldout;
+  const golden = benchmarks.golden;
+  renderCountedRate("heldout-recall", heldout.sink_recall, "Labelled sinks reported");
+  renderCountedRate("heldout-precision", heldout.sink_precision, "Findings that match a label");
+  setText("#heldout-source-count", String(heldout.source_count));
+  setText("#heldout-control-count", "Controls with no sinks: " + String(heldout.control_count));
+  const misses = document.querySelector("#heldout-misses");
+  if (misses) {
+    misses.hidden = heldout.sink_recall.numerator === heldout.sink_recall.denominator;
+  }
+  renderCountedRate(
+    "golden-recall",
+    golden.file_recall,
+    "Scored fixtures with an expected sink reported"
+  );
+  renderCountedRate(
+    "golden-control",
+    golden.control_false_positives,
+    "Control fixtures with a finding"
+  );
+  renderCountedRate(
+    "golden-citation",
+    golden.citation_accuracy,
+    "Findings that cite a real source line"
+  );
+  setText("#golden-fixtures", describeGoldenFixtures(golden));
+}
+
+async function bootBenchmarks() {
+  const status = document.querySelector("#benchmarks-status");
+  if (!status) return;
+  try {
+    const response = await fetch(BENCHMARKS_URL);
+    if (!response.ok) {
+      throw new Error("missing benchmarks");
+    }
+    renderBenchmarks(await response.json());
+    status.hidden = true;
+  } catch (_error) {
+    status.textContent = "The stored benchmark figures could not be loaded.";
+  }
+}
+
+bootBenchmarks();
