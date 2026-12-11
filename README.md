@@ -229,4 +229,12 @@ Contributions are welcome. Please open an issue to discuss major changes before 
 
 ## License
 
-This project is licensed under the MIT License.
+This project is licensed under the MIT License. The licence in `LICENSE` covers the code, tests and documents written for it.
+
+The repository also holds unmodified copies of Solidity files from other projects, kept as inputs for the scanner. Each one stays under its own licence, which its header names. Most are MIT, some are Apache-2.0 or BSD-3-Clause, and `Safe.sol` is LGPL-3.0. [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md) lists every copied file with its upstream repository, pinned commit and licence, and `third_party/licenses/` holds the licence texts.
+
+After adding or removing a copied file, put the upstream's licence files at the pinned commit under `third_party/licenses/`, record them in `third_party/licenses.json`, and regenerate the notices:
+
+```bash
+python -m pipeline.third_party_notices
+```

@@ -1,0 +1,484 @@
+{
+  "spdx_list_version": "v3.29.0",
+  "standard": [
+    {
+      "spdx_id": "Apache-2.0",
+      "path": "spdx/Apache-2.0.txt",
+      "sha256": "074e6e32c86a4c0ef8b3ed25b721ca23aca83df277cd88106ef7177c354615ff"
+    },
+    {
+      "spdx_id": "BSD-3-Clause",
+      "path": "spdx/BSD-3-Clause.txt",
+      "sha256": "5a93d5831e1297ab10fe643e1a631e83be392896da14ee2951285a79012df69d"
+    },
+    {
+      "spdx_id": "GPL-3.0-only",
+      "path": "spdx/GPL-3.0-only.txt",
+      "sha256": "fb981668c18a279e285fc4d83fba1e836cc84dd4daa73c9697d3cfd2d8aca6e0"
+    },
+    {
+      "spdx_id": "LGPL-3.0-only",
+      "path": "spdx/LGPL-3.0-only.txt",
+      "sha256": "996af0513df21f7496288951c41428a03c174e9e4a9d63665c57d670f845ccb1"
+    },
+    {
+      "spdx_id": "MIT",
+      "path": "spdx/MIT.txt",
+      "sha256": "b05785f9f18e6716bab63424b11454513b9943a222595b70411009202fc592b5"
+    }
+  ],
+  "upstreams": [
+    {
+      "repository": "github.com/0xProject/0x-settler",
+      "commit": "18f11b3bc516ed932a67c4bc617ae19f69e3a419",
+      "files": [
+        {
+          "path": "0xproject__0x-settler/18f11b3bc516ed932a67c4bc617ae19f69e3a419/LICENSE.txt",
+          "sha256": "ef3c23ac1e1dd244db33bd7b08f48c9f6e163ab3132325789d54fef8e8535cb1"
+        }
+      ]
+    },
+    {
+      "repository": "github.com/0xProject/protocol",
+      "commit": "2c8e51e36ccbafa39f7c9003f4087710665acb02",
+      "files": [
+        {
+          "path": "0xproject__protocol/2c8e51e36ccbafa39f7c9003f4087710665acb02/LICENSE",
+          "sha256": "37c1de367c1711ccec6aaacf231e55d5cd67dd4d890781e7828428a628bc2c86"
+        }
+      ]
+    },
+    {
+      "repository": "github.com/1inch/solidity-utils",
+      "commit": "c34e966abacd13c533cc462f3d38b5cc2abce118",
+      "files": [
+        {
+          "path": "1inch__solidity-utils/c34e966abacd13c533cc462f3d38b5cc2abce118/LICENSE.md",
+          "sha256": "9cbbc10de1ddafc5d8e875e8d27e7137de4a7242e84473822e817389e819c76d"
+        }
+      ]
+    },
+    {
+      "repository": "github.com/JhChoy/uniswap-v3-lp-locker",
+      "commit": "6b155c15b76b0f32f7eb0ae2c92f1214579039ac",
+      "files": [
+        {
+          "path": "jhchoy__uniswap-v3-lp-locker/6b155c15b76b0f32f7eb0ae2c92f1214579039ac/LICENSE",
+          "sha256": "72c41fc3c4d478ce7849c0848e39cd9a4d99623ba229d17fbb288aa95819337b"
+        }
+      ]
+    },
+    {
+      "repository": "github.com/KyberNetwork/ks-common-sc",
+      "commit": "5ed40b137934a86ef2d2879bfe4869e4378026ce",
+      "files": []
+    },
+    {
+      "repository": "github.com/Layr-Labs/eigenlayer-middleware",
+      "commit": "a7a5492b5a0107745c7f4938d37a8f64985274d6",
+      "files": [
+        {
+          "path": "layr-labs__eigenlayer-middleware/a7a5492b5a0107745c7f4938d37a8f64985274d6/LICENSE",
+          "sha256": "8fef5f95dd082f4a97b52294a0bf2613b7520caf7599352ae4e44d4c25b5cf63"
+        }
+      ],
+      "note": "The repository's `LICENSE` is the Business Source License 1.1. The header of the copied file names MIT, and the file says its functions are taken or adapted from MIT-licensed code."
+    },
+    {
+      "repository": "github.com/OpenZeppelin/openzeppelin-contracts",
+      "commit": "69c8def5f222ff96f2b5beff05dfba996368aa79",
+      "files": [
+        {
+          "path": "openzeppelin__openzeppelin-contracts/69c8def5f222ff96f2b5beff05dfba996368aa79/LICENSE",
+          "sha256": "8b3fddff3cff904ab9bd7c48a9288fb08ab4f47b179c07af6df7886b12cb04d6"
+        }
+      ]
+    },
+    {
+      "repository": "github.com/OpenZeppelin/openzeppelin-contracts",
+      "commit": "c64a1edb67b6e3f4a15cca8909c9482ad33a02b0",
+      "files": [
+        {
+          "path": "openzeppelin__openzeppelin-contracts/c64a1edb67b6e3f4a15cca8909c9482ad33a02b0/LICENSE",
+          "sha256": "13cd784a6c31361f0e0c6aa3b410a1cb9a079868b7314c13e3eb8a75351746b9"
+        }
+      ]
+    },
+    {
+      "repository": "github.com/OpenZeppelin/openzeppelin-contracts",
+      "commit": "dc44c9f1a4c3b10af99492eed84f83ed244203f6",
+      "files": [
+        {
+          "path": "openzeppelin__openzeppelin-contracts/dc44c9f1a4c3b10af99492eed84f83ed244203f6/LICENSE",
+          "sha256": "0e05b4f45c8769ece14ba2d202bf6f5ed7132600b642c981266f7255e0187ea3"
+        }
+      ]
+    },
+    {
+      "repository": "github.com/ProjectOpenSea/seaport",
+      "commit": "ab3b5cb6e10580ea979d63983e409e679935c702",
+      "files": [
+        {
+          "path": "projectopensea__seaport/ab3b5cb6e10580ea979d63983e409e679935c702/LICENSE",
+          "sha256": "4b5375d99c1fa3740bd3c5592b6f338cbbe77b5ea11d88d3e87b53e03a1233af"
+        }
+      ]
+    },
+    {
+      "repository": "github.com/Sol-DAO/solbase",
+      "commit": "e12d00b9ff196667e3199d61971907510948583b",
+      "files": [
+        {
+          "path": "sol-dao__solbase/e12d00b9ff196667e3199d61971907510948583b/LICENSE",
+          "sha256": "d427808a2c00c2c736bd7b6f7aa6ec2b9103865f0bbbe784f8fc070746d2607d"
+        }
+      ]
+    },
+    {
+      "repository": "github.com/Uniswap/permit2",
+      "commit": "a9f1e5cd88aa4899b027861837498353857a1f50",
+      "files": [
+        {
+          "path": "uniswap__permit2/a9f1e5cd88aa4899b027861837498353857a1f50/LICENSE",
+          "sha256": "e0e163f93b3c53b5af417ba2395506ecc7c043b50481a15017f3a6b0875a5e78"
+        }
+      ]
+    },
+    {
+      "repository": "github.com/Uniswap/v4-core",
+      "commit": "bea7f6d1c11cd5dc4f0d5151ffa37a1c239feee6",
+      "files": [
+        {
+          "path": "uniswap__v4-core/bea7f6d1c11cd5dc4f0d5151ffa37a1c239feee6/MIT_LICENSE",
+          "sha256": "b7b0c4379346af0701f5e4df9c861295d4a3af91dc3b15eb4356ebc571303df9"
+        }
+      ]
+    },
+    {
+      "repository": "github.com/Uniswap/v4-periphery",
+      "commit": "b7cab4b22d5df30ba2ab947aa1fcc9e878ad0fef",
+      "files": [
+        {
+          "path": "uniswap__v4-periphery/b7cab4b22d5df30ba2ab947aa1fcc9e878ad0fef/LICENSE",
+          "sha256": "66eb4bd7506d0a33cc953ed77c1fee2fe6a34d8c0ac40d4e852e6bfbf754f80e"
+        }
+      ]
+    },
+    {
+      "repository": "github.com/Vectorized/solady",
+      "commit": "acd959aa4bd04720d640bf4e6a5c71037510cc4b",
+      "files": [
+        {
+          "path": "vectorized__solady/acd959aa4bd04720d640bf4e6a5c71037510cc4b/LICENSE.txt",
+          "sha256": "493162a2c0272e52d0fcb05f6e5c9ca6891dccffb4cb4d252384eebe0f69e91b"
+        }
+      ]
+    },
+    {
+      "repository": "github.com/axelarnetwork/axelar-cgp-solidity",
+      "commit": "a4367a0006ab5852fe705e7e4cd15ee6d6ea6bef",
+      "files": [
+        {
+          "path": "axelarnetwork__axelar-cgp-solidity/a4367a0006ab5852fe705e7e4cd15ee6d6ea6bef/LICENSE",
+          "sha256": "4855dc1485fbd563d83b4b1bfea0b06e66d316fe101540441c943a8a22d9e569"
+        }
+      ]
+    },
+    {
+      "repository": "github.com/axelarnetwork/axelar-gmp-sdk-solidity",
+      "commit": "30196ca7cb9479fd5f79f0668523bd2a488093ed",
+      "files": [
+        {
+          "path": "axelarnetwork__axelar-gmp-sdk-solidity/30196ca7cb9479fd5f79f0668523bd2a488093ed/LICENSE",
+          "sha256": "60cac31d52584ca5356bf22919858ed734649af2f21df57af60b8f8c6524ef3b"
+        }
+      ]
+    },
+    {
+      "repository": "github.com/base-org/webauthn-sol",
+      "commit": "619f20ab0f074fef41066ee4ab24849a913263b2",
+      "files": [
+        {
+          "path": "base-org__webauthn-sol/619f20ab0f074fef41066ee4ab24849a913263b2/LICENSE.md",
+          "sha256": "87c3673568358e61b15c9748afe89bae56b06c76fb618751bd5c4fb9e4585d8f"
+        }
+      ]
+    },
+    {
+      "repository": "github.com/bcnmy/nexus",
+      "commit": "9007ba1352e606575e32456512e25c41a9bf449c",
+      "files": [
+        {
+          "path": "bcnmy__nexus/9007ba1352e606575e32456512e25c41a9bf449c/LICENSE",
+          "sha256": "28acab3a207dbd7a7f7525eae7486837b05ffdc9c16d59828d674e7b4c031893"
+        }
+      ]
+    },
+    {
+      "repository": "github.com/coinbase/magicspend",
+      "commit": "988d48c4d61eefa10e44b873380d6587dff1884e",
+      "files": [
+        {
+          "path": "coinbase__magicspend/988d48c4d61eefa10e44b873380d6587dff1884e/LICENSE.md",
+          "sha256": "d093fdb9e352b418e6ff9ee737d998b96367effa88f1d196e227204323616d66"
+        }
+      ]
+    },
+    {
+      "repository": "github.com/coinbase/smart-wallet",
+      "commit": "facf1a5a00a393c859c77a7cff38de1e557c393f",
+      "files": [
+        {
+          "path": "coinbase__smart-wallet/facf1a5a00a393c859c77a7cff38de1e557c393f/LICENSE.md",
+          "sha256": "d093fdb9e352b418e6ff9ee737d998b96367effa88f1d196e227204323616d66"
+        }
+      ]
+    },
+    {
+      "repository": "github.com/coinbase/spend-permissions",
+      "commit": "e0004e63edc4e17de7aa978293800ac7a16892e5",
+      "files": [
+        {
+          "path": "coinbase__spend-permissions/e0004e63edc4e17de7aa978293800ac7a16892e5/LICENSE.md",
+          "sha256": "0547ceb110840bd6cce5fce11dcdfd31bbebd44b60d858109a5cc4eb153705b1"
+        }
+      ]
+    },
+    {
+      "repository": "github.com/compound-finance/compound-protocol",
+      "commit": "a3214f67b73310d547e00fc578e8355911c9d376",
+      "files": [
+        {
+          "path": "compound-finance__compound-protocol/a3214f67b73310d547e00fc578e8355911c9d376/LICENSE",
+          "sha256": "a5313ddb37e6343a90656fd17d8bc1421a7291ece9f67f4d10bfd89350f0c4dc"
+        }
+      ]
+    },
+    {
+      "repository": "github.com/daimo-eth/p256-verifier",
+      "commit": "607d3ec8377a3f59d65eca60d87dee8485d2ebcc",
+      "files": [
+        {
+          "path": "daimo-eth__p256-verifier/607d3ec8377a3f59d65eca60d87dee8485d2ebcc/LICENSE",
+          "sha256": "5127a5abd0fa2631a2155420d85027d552fd11d3208e9e55506f4376cb4b2922"
+        }
+      ]
+    },
+    {
+      "repository": "github.com/ensdomains/ens-contracts",
+      "commit": "e2287fceb943ba06f4cace5c53bb01fa5c7521f1",
+      "files": [
+        {
+          "path": "ensdomains__ens-contracts/e2287fceb943ba06f4cace5c53bb01fa5c7521f1/LICENSE.txt",
+          "sha256": "f0f278a499885353a25c0c900ffbb2c3add914bb7a4c451f548b91bcee596325"
+        }
+      ]
+    },
+    {
+      "repository": "github.com/erc6551/reference",
+      "commit": "da16a63fb53db6375175a9dca22f1e19e652a193",
+      "files": []
+    },
+    {
+      "repository": "github.com/eth-infinitism/account-abstraction",
+      "commit": "1c6b669d0eea734e09a87e095ba15e076151718a",
+      "files": [
+        {
+          "path": "eth-infinitism__account-abstraction/1c6b669d0eea734e09a87e095ba15e076151718a/LICENSE",
+          "sha256": "3972dc9744f6499f0f9b2dbf76696f2ae7ad8af9b23dde66d6af86c9dfb36986"
+        }
+      ],
+      "note": "The repository's `LICENSE` is GPL-3.0. The header of the copied file names MIT."
+    },
+    {
+      "repository": "github.com/ethereum-attestation-service/eas-contracts",
+      "commit": "d223e17208aa110dd5ec694d77324a2321d93201",
+      "files": [
+        {
+          "path": "ethereum-attestation-service__eas-contracts/d223e17208aa110dd5ec694d77324a2321d93201/LICENSE",
+          "sha256": "2737477c1d2dfa4ed0ee0e1f8e810d1d2fae0265a31ebdcd9c9eb6a3ce65b46f"
+        }
+      ]
+    },
+    {
+      "repository": "github.com/ethereum-attestation-service/eas-contracts",
+      "commit": "e6e970286ff18bbdfc5d8eff2742c5ece46040e4",
+      "files": [
+        {
+          "path": "ethereum-attestation-service__eas-contracts/e6e970286ff18bbdfc5d8eff2742c5ece46040e4/LICENSE",
+          "sha256": "2737477c1d2dfa4ed0ee0e1f8e810d1d2fae0265a31ebdcd9c9eb6a3ce65b46f"
+        }
+      ]
+    },
+    {
+      "repository": "github.com/ethereum-optimism/optimism",
+      "commit": "a760e163eadd3f8061a9f744b014e6137aab6d0c",
+      "files": [
+        {
+          "path": "ethereum-optimism__optimism/a760e163eadd3f8061a9f744b014e6137aab6d0c/LICENSE",
+          "sha256": "1c7806fae35858a40b2f69dfe2a08e5fabdabf658d8337759078767b96fa3b8c"
+        }
+      ]
+    },
+    {
+      "repository": "github.com/ethereum-optimism/optimism",
+      "commit": "e6d1ee00cff31b4648361455617d519438886b28",
+      "files": [
+        {
+          "path": "ethereum-optimism__optimism/e6d1ee00cff31b4648361455617d519438886b28/LICENSE",
+          "sha256": "7e4560074842903a176d972d9964bea1f17dabf5a5e82f473ebe05ab22ad33b2"
+        }
+      ]
+    },
+    {
+      "repository": "github.com/get-smooth/crypto-lib",
+      "commit": "5d261bd33446a6eb974f4478e36ff7dacf924120",
+      "files": [
+        {
+          "path": "get-smooth__crypto-lib/5d261bd33446a6eb974f4478e36ff7dacf924120/LICENSE",
+          "sha256": "3d1d72d138fe69058becf7fcbe0ae559bf58d35f2948f1e0e98f01aeb350aadb"
+        }
+      ]
+    },
+    {
+      "repository": "github.com/get-smooth/secp256r1-verify",
+      "commit": "02e1cba5752abb8df37c3b9f54b44ee72f68a2e7",
+      "files": [
+        {
+          "path": "get-smooth__secp256r1-verify/02e1cba5752abb8df37c3b9f54b44ee72f68a2e7/LICENSE.md",
+          "sha256": "4f48e2d4cf0dae90d34ab5d02f00ed18dcbfb732da53785f1007713b2b4792fb"
+        }
+      ]
+    },
+    {
+      "repository": "github.com/hyperlane-xyz/hyperlane-monorepo",
+      "commit": "219a7a438152f26ab227f2e60ed92c0cbb6e685b",
+      "files": [
+        {
+          "path": "hyperlane-xyz__hyperlane-monorepo/219a7a438152f26ab227f2e60ed92c0cbb6e685b/LICENSE.md",
+          "sha256": "039d076ba28e1be5e075ba29bffd79ed094464e2c436ddbf2e2539ca89795d1e"
+        }
+      ]
+    },
+    {
+      "repository": "github.com/hyperlane-xyz/hyperlane-monorepo",
+      "commit": "e2801570c5ea3b14151c073a41577178047ffe41",
+      "files": [
+        {
+          "path": "hyperlane-xyz__hyperlane-monorepo/e2801570c5ea3b14151c073a41577178047ffe41/LICENSE.md",
+          "sha256": "039d076ba28e1be5e075ba29bffd79ed094464e2c436ddbf2e2539ca89795d1e"
+        }
+      ]
+    },
+    {
+      "repository": "github.com/lens-protocol/core",
+      "commit": "d4c662aac780e669cd23769730cdc4f0189ee5be",
+      "files": [
+        {
+          "path": "lens-protocol__core/d4c662aac780e669cd23769730cdc4f0189ee5be/LICENSE",
+          "sha256": "c6024529edd7ed41d2688e9456ed800c1f78725c0b5aa01b3094b1a75e7b5e7c"
+        }
+      ]
+    },
+    {
+      "repository": "github.com/mds1/multicall",
+      "commit": "b667d67ecfa5361a81e8f110234ce242613b0012",
+      "files": [
+        {
+          "path": "mds1__multicall/b667d67ecfa5361a81e8f110234ce242613b0012/LICENSE",
+          "sha256": "2f7380c80b2911360de7778ba9fb8a829c6b04ca9eecdd7aae68222484cb3dd1"
+        }
+      ]
+    },
+    {
+      "repository": "github.com/pimlicolabs/singleton-paymaster",
+      "commit": "1e2305d1102242379b582142f62bd17add12b8c2",
+      "files": []
+    },
+    {
+      "repository": "github.com/randa-mu/bls-solidity",
+      "commit": "11af179a8287d978659aae07adb66aa60f64b8a6",
+      "files": [
+        {
+          "path": "randa-mu__bls-solidity/11af179a8287d978659aae07adb66aa60f64b8a6/LICENSE",
+          "sha256": "5ce92df6e28d3512986f4304bf70eead8d8088b2cf6d16b6fb1a603334100906"
+        }
+      ]
+    },
+    {
+      "repository": "github.com/safe-global/safe-smart-account",
+      "commit": "bf943f80fec5ac647159d26161446ac5d716a294",
+      "files": [
+        {
+          "path": "safe-global__safe-smart-account/bf943f80fec5ac647159d26161446ac5d716a294/LICENSE",
+          "sha256": "da7eabb7bafdf7d3ae5e9f223aa5bdc1eece45ac569dc21b3b037520b4464768"
+        }
+      ]
+    },
+    {
+      "repository": "github.com/semaphore-protocol/semaphore",
+      "commit": "cffa357aea3de26119713fdef9edf675b720c453",
+      "files": [
+        {
+          "path": "semaphore-protocol__semaphore/cffa357aea3de26119713fdef9edf675b720c453/LICENSE",
+          "sha256": "cfcf88f57e7bdeeae0a02b1ed1c2e320b88ebfe527fd25b5237b7dc829c7620c"
+        }
+      ]
+    },
+    {
+      "repository": "github.com/smartcontractkit/chainlink-evm",
+      "commit": "e162754ee3348c8c44a691669f710a06761dd67f",
+      "files": [
+        {
+          "path": "smartcontractkit__chainlink-evm/e162754ee3348c8c44a691669f710a06761dd67f/LICENSE",
+          "sha256": "25a502f8fd39602de8a98cc4835a4bf81851b095d6f2c5c130bf0863afac6c99"
+        }
+      ]
+    },
+    {
+      "repository": "github.com/smartcontractkit/libocr",
+      "commit": "7112dc75ac4720640a4aa9816ded8fc2ee398f7c",
+      "files": [
+        {
+          "path": "smartcontractkit__libocr/7112dc75ac4720640a4aa9816ded8fc2ee398f7c/LICENSE",
+          "sha256": "56fe8f146e27508149f6b7fc377a25f1b55181e54ea9878889c1f5a3d95dcaa8"
+        }
+      ]
+    },
+    {
+      "repository": "github.com/succinctlabs/sp1-contracts",
+      "commit": "d3629729c3216eb51bd4859d027a8eb729399fa4",
+      "files": []
+    },
+    {
+      "repository": "github.com/thirdweb-dev/contracts",
+      "commit": "5c96c223f53a6b3e9c9db2c0a8d1766727d901c1",
+      "files": [
+        {
+          "path": "thirdweb-dev__contracts/5c96c223f53a6b3e9c9db2c0a8d1766727d901c1/LICENSE.md",
+          "sha256": "5168faffb767f4c28bf8c78ed189011870e452f58fb04a34a1f546f575d7608e"
+        }
+      ]
+    },
+    {
+      "repository": "github.com/vectorized/solady",
+      "commit": "ca783f241435e5c4662b0175a1fae58f8cf7e3c5",
+      "files": [
+        {
+          "path": "vectorized__solady/ca783f241435e5c4662b0175a1fae58f8cf7e3c5/LICENSE.txt",
+          "sha256": "627432254a6c7a01368c6b72ad662a925aeb6370c53ce1139e183824f4bcecdc"
+        }
+      ]
+    },
+    {
+      "repository": "github.com/wormhole-foundation/wormhole",
+      "commit": "6c77a63b2cbc16b645f5a4398df3299392755b1f",
+      "files": [
+        {
+          "path": "wormhole-foundation__wormhole/6c77a63b2cbc16b645f5a4398df3299392755b1f/LICENSE",
+          "sha256": "e7fbb242901f0dba28f9395b4406093dacd3f8af4289fe1b99b7c28d56d6bff9"
+        }
+      ]
+    }
+  ]
+}
