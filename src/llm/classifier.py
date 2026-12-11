@@ -172,6 +172,41 @@ def _requires_reasoning_model(matched_pattern: str, context_window: str) -> bool
     return _ASSEMBLY_HINT.search(context_window) is not None
 
 
+MAX_ERROR_FEEDBACK_CHARS = 600
+
+
+def describe_classification_task() -> str:
+    """Return what every classification prompt must say: the task, the keys and the values.
+
+    The allowed values are read from the enums. A model that is not shown them answers
+    in its own words, and the answer fails validation.
+    """
+    allowed_usage = ", ".join(member.value for member in UsageCategory)
+    allowed_difficulty = ", ".join(member.value for member in MigrationDifficulty)
+    return (
+        "You are classifying a quantum-vulnerable cryptographic sink in Solidity: code that "
+        "depends on a signature scheme or curve operation a large quantum computer would "
+        "break.\n"
+        "A classification is a JSON object with exactly these keys:\n"
+        f"- usage_category: one of [{allowed_usage}]\n"
+        f"- migration_difficulty: one of [{allowed_difficulty}], the effort to move this "
+        "code to a post-quantum scheme\n"
+        "- rationale: one or two sentences on what this code uses the sink for, naming the "
+        "function it is in\n"
+        "- migration_guidance: one or two sentences on what would have to change here to use "
+        "a post-quantum scheme\n"
+        "Write each value exactly as listed, in capitals. Do not include extra keys.\n"
+    )
+
+
+def error_feedback(error: BaseException | str) -> str:
+    """Return the lines that tell the model its previous answer was not valid."""
+    text = str(error)
+    if len(text) > MAX_ERROR_FEEDBACK_CHARS:
+        text = text[:MAX_ERROR_FEEDBACK_CHARS] + " ..."
+    return f"\nThe previous answer was not valid:\n{text}\nReturn corrected JSON only.\n"
+
+
 def build_classification_prompt(
     sink: SinkMatch,
     *,

@@ -14,6 +14,8 @@ from llm.classifier import (
     LLMCompletionClient,
     ModelRouterConfig,
     SinkMatch,
+    describe_classification_task,
+    error_feedback,
     load_router_config_from_env,
     merge_sink_with_classification,
     parse_classification_payload,
@@ -62,14 +64,17 @@ def classify_sink_with_tools(
     observations: list[str] = []
     tool_calls = 0
     last_error: Exception | None = None
+    # The answer the model is told about in the next prompt, when it could not be used.
+    rejected: Exception | None = None
 
     for _ in range(max_tool_calls + cfg.max_attempts + 1):
         prompt = (
-            "Classify the Solidity sink or request one read-only tool.\n"
+            describe_classification_task()
+            + "Answer with a classification, or first request one read-only tool to see more "
+            "of the file.\n"
             'Tool request JSON: {"tool": "enclosing_function"|"nearby_declarations", '
             '"arguments": {}}\n'
-            "Classification JSON keys: usage_category, migration_difficulty, rationale, "
-            "migration_guidance.\n"
+            "A tool request holds only those two keys.\n"
             f"file_path: {sink['file_path']}\n"
             f"line_number: {sink['line_number']}\n"
             f"matched_pattern: {sink['matched_pattern']}\n"
@@ -77,12 +82,15 @@ def classify_sink_with_tools(
         )
         if observations:
             prompt += "tool_results:\n" + "\n".join(observations) + "\n"
+        if rejected is not None:
+            prompt += error_feedback(rejected)
         raw = client.complete(prompt, model=model)
         try:
             message = _parse_model_message(raw)
         except (json.JSONDecodeError, ValueError, TypeError) as exc:
-            last_error = exc
+            last_error = rejected = exc
             continue
+        rejected = None
 
         if "tool" in message:
             tool_calls += 1
@@ -107,7 +115,7 @@ def classify_sink_with_tools(
         try:
             classification = ClassificationPayload.model_validate(message)
         except ValidationError as exc:
-            last_error = exc
+            last_error = rejected = exc
             continue
         finding = merge_sink_with_classification(sink, classification)
         source = source_text
