@@ -11,12 +11,14 @@ from pipeline.audit import PipelineError, run_path_audit, run_source_audit
 from scanner.citation_guardrails import CitationGuardrailError
 from schemas.audit_schema import AuditReport
 
+API_VERSION = "0.2.0"
+
 
 def create_app(*, llm_client: LLMCompletionClient | None = None) -> FastAPI:
     """Build the API app. Optional ``llm_client`` is used for ``mode=full`` (tests)."""
     app = FastAPI(
         title="Solidity PQC Auditor API",
-        version="0.1.0",
+        version=API_VERSION,
         description=(
             "Thin HTTP wrapper around the shared audit pipeline "
             "(scan → optional LLM classify → citation guardrails)."
