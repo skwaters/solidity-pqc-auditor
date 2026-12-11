@@ -41,8 +41,8 @@
         <h1>Stored corpus findings</h1>
         <p class="lede">
           These rows come from the pinned tracked scan. A finding in a public file links to that line at the
-          recorded commit, so it can be checked at its source. Scan-only usage and migration fields stay
-          unclassified.
+          recorded commit, so it can be checked at its source. The scanner finds each line. A language model
+          then says what the line is used for and how hard it would be to migrate.
         </p>
       </header>
 
@@ -74,6 +74,7 @@
       <section class="panel index-panel" aria-labelledby="index-title">
         <h2 id="index-title">Findings</h2>
         <p class="note" id="index-total">Finding total: pending.</p>
+        <p class="note" id="classified-note" hidden></p>
         <p class="note">
           Select a row to read the source around it. A line number that is a link opens that line on GitHub
           in a new tab.
@@ -87,7 +88,8 @@
                 <th scope="col">File</th>
                 <th class="num" scope="col">Line</th>
                 <th scope="col">Primitive</th>
-                <th scope="col">Status</th>
+                <th scope="col">Usage</th>
+                <th scope="col">Migration</th>
               </tr>
             </thead>
             <tbody id="index-rows"></tbody>
@@ -107,6 +109,16 @@
             <dd id="i-package"></dd>
             <dt>Upstream</dt>
             <dd id="i-upstream"></dd>
+            <dt>Usage</dt>
+            <dd id="i-usage"></dd>
+            <dt>Migration</dt>
+            <dd id="i-difficulty"></dd>
+            <dt>Reason</dt>
+            <dd class="prose" id="i-rationale"></dd>
+            <dt>Guidance</dt>
+            <dd class="prose" id="i-guidance"></dd>
+            <dt>Classified by</dt>
+            <dd id="i-model"></dd>
           </dl>
           <pre id="i-context"></pre>
         </div>

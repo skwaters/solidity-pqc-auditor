@@ -353,6 +353,15 @@ def _validate_sink_match(sink: SinkMatch) -> None:
         raise ValueError(f"sink match missing required keys: {missing}")
 
 
+@dataclass(frozen=True)
+class Completion:
+    """One answer from the model, with the token counts the endpoint reported for it."""
+
+    text: str
+    prompt_tokens: int | None = None
+    completion_tokens: int | None = None
+
+
 @dataclass
 class OpenAICompatibleClient:
     """Minimal Chat Completions client (OpenAI-compatible HTTP API)."""
@@ -373,21 +382,37 @@ class OpenAICompatibleClient:
 
     def complete(self, prompt: str, *, model: str) -> str:
         """Call an OpenAI-compatible chat completions endpoint."""
+        return self.complete_with_usage(prompt, model=model).text
+
+    def complete_with_usage(
+        self,
+        prompt: str,
+        *,
+        model: str,
+        max_output_tokens: int | None = None,
+    ) -> Completion:
+        """Call the endpoint and return the text with the token counts it reports.
+
+        ``max_output_tokens`` limits the length of the answer when it is given.
+        """
         url = f"{self.api_base}/chat/completions"
-        body = json.dumps(
-            {
-                "model": model,
-                "temperature": 0,
-                "response_format": {"type": "json_object"},
-                "messages": [
-                    {
-                        "role": "system",
-                        "content": "Return only valid JSON for the requested schema.",
-                    },
-                    {"role": "user", "content": prompt},
-                ],
-            }
-        ).encode("utf-8")
+        fields: dict[str, object] = {
+            "model": model,
+            "temperature": 0,
+            "response_format": {"type": "json_object"},
+            "messages": [
+                {
+                    "role": "system",
+                    "content": "Return only valid JSON for the requested schema.",
+                },
+                {"role": "user", "content": prompt},
+            ],
+        }
+        if max_output_tokens is not None:
+            if max_output_tokens < 1:
+                raise ValueError("max_output_tokens must be >= 1")
+            fields["max_tokens"] = max_output_tokens
+        body = json.dumps(fields).encode("utf-8")
         request = urllib.request.Request(
             url,
             data=body,
@@ -412,4 +437,19 @@ class OpenAICompatibleClient:
             raise ClassificationError(f"unexpected LLM response shape: {payload!r}") from exc
         if not isinstance(content, str) or not content.strip():
             raise ClassificationError("LLM returned empty content")
-        return content
+        usage = payload.get("usage") if isinstance(payload, dict) else None
+        return Completion(
+            text=content,
+            prompt_tokens=_reported_tokens(usage, "prompt_tokens"),
+            completion_tokens=_reported_tokens(usage, "completion_tokens"),
+        )
+
+
+def _reported_tokens(usage: object, key: str) -> int | None:
+    """Return a token count the endpoint reported, or ``None`` when it gave none."""
+    if not isinstance(usage, dict):
+        return None
+    value = usage.get(key)
+    if isinstance(value, bool) or not isinstance(value, int) or value < 0:
+        return None
+    return value

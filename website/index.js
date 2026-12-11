@@ -1,4 +1,20 @@
 const INDEX_URL = "data/findings_index.json";
+const CLASSIFIED_URL = "data/classified_findings.json";
+
+// What a language model said about a finding, in the words the page shows.
+const USAGE_LABELS = {
+  AUTH_SIGNER_CHECK: "Signer check",
+  ZK_PROOF_VERIFICATION: "Proof verification",
+  TOKEN_PERMIT: "Token permit",
+  MULTISIG_THRESHOLD: "Multisig threshold",
+  OTHER: "Other",
+};
+const DIFFICULTY_LABELS = {
+  LOW: "Low",
+  MEDIUM: "Medium",
+  HIGH: "High",
+  UNKNOWN: "Unknown",
+};
 
 function prefersReducedMotion() {
   return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -10,6 +26,32 @@ async function loadIndex() {
     throw new Error("missing index");
   }
   return response.json();
+}
+
+// The stored classifications are optional: without them every finding is unclassified.
+async function loadClassified() {
+  try {
+    const response = await fetch(CLASSIFIED_URL);
+    if (!response.ok) return null;
+    const stored = await response.json();
+    return stored && Array.isArray(stored.classifications) ? stored : null;
+  } catch (_error) {
+    return null;
+  }
+}
+
+function classificationsById(classified) {
+  const byId = new Map();
+  if (!classified) return byId;
+  for (const entry of classified.classifications) {
+    if (entry && typeof entry.finding_id === "string") byId.set(entry.finding_id, entry);
+  }
+  return byId;
+}
+
+function labelFor(labels, value) {
+  if (typeof value !== "string") return "";
+  return Object.hasOwn(labels, value) ? labels[value] : value;
 }
 
 function flattenFindings(index) {
@@ -167,10 +209,36 @@ function lineLink(entry, finding, text) {
   );
 }
 
-function showFinding(entry, finding) {
+function showClassification(answer) {
+  setText("#i-usage", answer ? labelFor(USAGE_LABELS, answer.usage_category) : "Unclassified");
+  setText("#i-difficulty", answer ? labelFor(DIFFICULTY_LABELS, answer.migration_difficulty) : "");
+  setText("#i-rationale", answer ? String(answer.rationale || "") : "");
+  setText("#i-guidance", answer ? String(answer.migration_guidance || "") : "");
+  setText("#i-model", answer ? String(answer.model || "") : "");
+}
+
+function describeClassified(classified, shown, total) {
+  const models = (Array.isArray(classified.usage) ? classified.usage : [])
+    .map((record) => String(record.model))
+    .join(" and ");
+  return (
+    String(shown) +
+    " of " +
+    String(total) +
+    " findings were classified in full mode" +
+    (models ? " by " + models : "") +
+    " on " +
+    String(classified.generated_on) +
+    ". The line and the quoted source come from the scanner. The usage, the difficulty and the" +
+    " reasons are a model's judgement and can be wrong."
+  );
+}
+
+function showFinding(entry, finding, answer) {
   const detail = document.querySelector("#index-detail");
   if (!detail) return;
   detail.hidden = false;
+  showClassification(answer);
   setText("#i-corpus", finding.corpus_id);
   setText("#i-file", finding.file_path);
   setText("#i-line", String(finding.line_number));
@@ -185,7 +253,7 @@ function showFinding(entry, finding) {
   }
 }
 
-function findingRow(entry, finding) {
+function findingRow(entry, finding, answer) {
   const tr = document.createElement("tr");
   tr.tabIndex = 0;
   const line = String(finding.line_number);
@@ -194,21 +262,22 @@ function findingRow(entry, finding) {
     tableCell("td", finding.file_path),
     tableCell("td", lineLink(entry, finding, line) || line, "num"),
     tableCell("td", finding.primitive_type),
-    tableCell("td", finding.unclassified ? "Unclassified" : "Classified")
+    tableCell("td", answer ? labelFor(USAGE_LABELS, answer.usage_category) : "Unclassified"),
+    tableCell("td", answer ? labelFor(DIFFICULTY_LABELS, answer.migration_difficulty) : "")
   );
-  tr.addEventListener("click", () => showFinding(entry, finding));
+  tr.addEventListener("click", () => showFinding(entry, finding, answer));
   tr.addEventListener("keydown", (event) => {
     // A key pressed on the link inside the row belongs to the link.
     if (event.target !== tr) return;
     if (event.key === "Enter" || event.key === " ") {
       event.preventDefault();
-      showFinding(entry, finding);
+      showFinding(entry, finding, answer);
     }
   });
   return tr;
 }
 
-function renderFindingsPage(index) {
+function renderFindingsPage(index, classified) {
   const status = document.querySelector("#index-status");
   const empty = document.querySelector("#index-empty");
   const total = document.querySelector("#index-total");
@@ -229,7 +298,19 @@ function renderFindingsPage(index) {
 
   if (empty) empty.hidden = true;
   status.textContent = String(rows.length) + " stored findings.";
-  rowsEl.replaceChildren(...rows.map(({ entry, finding }) => findingRow(entry, finding)));
+  const answers = classificationsById(classified);
+  rowsEl.replaceChildren(
+    ...rows.map(({ entry, finding }) =>
+      findingRow(entry, finding, answers.get(finding.finding_id) || null)
+    )
+  );
+  const note = document.querySelector("#classified-note");
+  const shown = rows.filter(({ finding }) => answers.has(finding.finding_id)).length;
+  if (note && classified && shown > 0) {
+    note.textContent = describeClassified(classified, shown, rows.length);
+    note.dataset.classifiedCount = String(shown);
+    note.hidden = false;
+  }
 }
 
 function renderShare(index) {
@@ -315,8 +396,12 @@ async function bootIndexViews() {
     document.querySelector("#opening-scene");
   if (!needsIndex) return;
   try {
-    const index = await loadIndex();
-    renderFindingsPage(index);
+    const wantsClassified = Boolean(document.querySelector("#index-rows"));
+    const [index, classified] = await Promise.all([
+      loadIndex(),
+      wantsClassified ? loadClassified() : null,
+    ]);
+    renderFindingsPage(index, classified);
     renderShare(index);
     animateOpeningScene(index);
   } catch (_error) {
