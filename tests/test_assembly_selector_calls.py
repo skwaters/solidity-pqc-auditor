@@ -1,4 +1,4 @@
-"""ERC-1271 calls written in assembly are reported when the selector is stored before the call."""
+"""Signature calls written in assembly are reported when the selector is stored before the call."""
 
 from __future__ import annotations
 
@@ -10,15 +10,23 @@ from llm.classifier import map_matched_pattern_to_primitive
 from pipeline.audit import build_scan_only_report
 from scanner.assembly import YulCall, assembly_blocks, yul_calls
 from scanner.assembly_selector_calls import (
-    ERC1271_ASSEMBLY_PATTERN,
     ERC1271_SELECTOR,
     Alignment,
-    find_assembly_erc1271_calls,
-    selector_alignment,
+    SelectorWord,
+    find_assembly_selector_calls,
+    selector_word,
 )
 from scanner.citation_guardrails import validate_finding_against_source
+from scanner.signature_functions import (
+    ERC1271_PATTERN,
+    PATTERN_BY_SELECTOR,
+    PATTERN_BY_SIGNATURE,
+    SIGNATURE_FUNCTIONS,
+    pattern_for_signature,
+)
 from scanner.sink_scanner import prepare_source_for_scan, scan_solidity_file
 from schemas.audit_schema import PrimitiveType
+from tests.keccak import keccak256, selector
 
 LEFT_WORD = "0x1626ba7e" + "00" * 28
 
@@ -36,7 +44,7 @@ def _find(source: str) -> list[tuple[int, str]]:
     """1-based lines of assembly ERC-1271 calls in ``source``."""
     return [
         (line + 1, pattern)
-        for line, pattern in find_assembly_erc1271_calls(prepare_source_for_scan(source))
+        for line, pattern in find_assembly_selector_calls(prepare_source_for_scan(source))
     ]
 
 
@@ -459,14 +467,142 @@ def test_source_without_assembly_has_no_assembly_calls() -> None:
         ("shl(224, 0x1626ba7e", None),
     ],
 )
-def test_selector_alignment(expression: str, expected: Alignment | None) -> None:
-    assert selector_alignment(expression) is expected
+def test_selector_word_for_the_erc1271_selector(
+    expression: str, expected: Alignment | None
+) -> None:
+    word = selector_word(expression)
+    if expected is None:
+        assert word is None
+    else:
+        assert word == SelectorWord(ERC1271_SELECTOR, expected)
+
+
+@pytest.mark.parametrize("function", SIGNATURE_FUNCTIONS, ids=lambda f: f.signature[:40])
+def test_selector_word_reads_every_tracked_selector(function: object) -> None:
+    value = function.selector  # type: ignore[attr-defined]
+    assert selector_word(hex(value)) == SelectorWord(value, Alignment.RIGHT)
+    assert selector_word(f"shl(224, {hex(value)})") == SelectorWord(value, Alignment.LEFT)
+    assert selector_word(hex(value << 224)) == SelectorWord(value, Alignment.LEFT)
+
+
+@pytest.mark.parametrize("expression", ["0xa9059cbb", "shl(224, 0xa9059cbb)", "0x23b872dd"])
+def test_selector_word_ignores_untracked_selectors(expression: str) -> None:
+    assert selector_word(expression) is None
 
 
 def test_selector_constant_matches_the_function_signature() -> None:
-    assert ERC1271_SELECTOR == 0x1626BA7E
-    assert ERC1271_ASSEMBLY_PATTERN == "isValidSignature"
-    assert map_matched_pattern_to_primitive(ERC1271_ASSEMBLY_PATTERN) is PrimitiveType.ERC1271
+    assert ERC1271_SELECTOR == selector("isValidSignature(bytes32,bytes)") == 0x1626BA7E
+    assert PATTERN_BY_SELECTOR[ERC1271_SELECTOR] == ERC1271_PATTERN == "isValidSignature"
+    assert map_matched_pattern_to_primitive(ERC1271_PATTERN) is PrimitiveType.ERC1271
+
+
+# --- The selector table ------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("data", "digest"),
+    [
+        (b"", "c5d2460186f7233c927e7db2dcc703c0e500b653ca82273b7bfad8045d85a470"),
+        (b"abc", "4e03657aea45a94fc7d47ba826c8d667c0d1e6e33a64a036ec44f58fa12d6c45"),
+    ],
+)
+def test_keccak_helper_matches_known_digests(data: bytes, digest: str) -> None:
+    assert keccak256(data).hex() == digest
+
+
+def test_keccak_helper_handles_input_longer_than_one_block() -> None:
+    assert len(keccak256(b"a" * 135)) == 32
+    assert keccak256(b"a" * 136) != keccak256(b"a" * 137)
+    assert selector("transfer(address,uint256)") == 0xA9059CBB
+
+
+@pytest.mark.parametrize("function", SIGNATURE_FUNCTIONS, ids=lambda f: f.signature[:40])
+def test_every_listed_selector_is_the_hash_of_its_signature(function: object) -> None:
+    assert selector(function.signature) == function.selector  # type: ignore[attr-defined]
+    assert map_matched_pattern_to_primitive(function.pattern)  # type: ignore[attr-defined]
+
+
+def test_selector_table_has_no_duplicates_and_covers_each_pattern() -> None:
+    assert len(PATTERN_BY_SELECTOR) == len(SIGNATURE_FUNCTIONS) == len(PATTERN_BY_SIGNATURE)
+    assert set(PATTERN_BY_SELECTOR.values()) == {
+        "isValidSignature",
+        "permit",
+        "ERC721.permit",
+        "Permit2.",
+    }
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        ("isValidSignature(bytes32,bytes)", "isValidSignature"),
+        (" isValidSignature( bytes32 , bytes ) ", "isValidSignature"),
+        ("permit(address,address,uint256,uint256,uint8,bytes32,bytes32)", "permit"),
+        ("permit(address,address,uint256,uint256,bool,uint8,bytes32,bytes32)", "permit"),
+        ("permit(address,uint256,uint256,uint8,bytes32,bytes32)", "ERC721.permit"),
+        ("isValidSignature(bytes32,bytes memory)", None),
+        ("isValidSignature(bytes,bytes)", None),
+        ("isValidSignature", None),
+        ("permit(address,address,uint256)", None),
+        ("transfer(address,uint256)", None),
+        ("", None),
+    ],
+)
+def test_pattern_for_signature(text: str, expected: str | None) -> None:
+    assert pattern_for_signature(text) == expected
+
+
+# --- Other selectors in assembly ---------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("selector_literal", "pattern", "primitive"),
+    [
+        ("0xd505accf", "permit", PrimitiveType.ERC2612_PERMIT),
+        ("0x8fcbaf0c", "permit", PrimitiveType.ERC2612_PERMIT),
+        ("0x7ac2ff7b", "ERC721.permit", PrimitiveType.ERC721_PERMIT),
+        ("0x2b67b570", "Permit2.", PrimitiveType.PERMIT2),
+        ("0x2a2d80d1", "Permit2.", PrimitiveType.PERMIT2),
+        ("0x30f28b7a", "Permit2.", PrimitiveType.PERMIT2),
+        ("0xedd9444b", "Permit2.", PrimitiveType.PERMIT2),
+        ("0x137c29fe", "Permit2.", PrimitiveType.PERMIT2),
+        ("0xfe8ec1a7", "Permit2.", PrimitiveType.PERMIT2),
+    ],
+)
+def test_permit_selectors_stored_before_a_call_are_reported(
+    tmp_path: Path, selector_literal: str, pattern: str, primitive: PrimitiveType
+) -> None:
+    body = (
+        "let ptr := mload(0x40)\n"
+        f"mstore(ptr, {selector_literal})\n"
+        "mstore(add(0x20, ptr), hash)\n"
+        "if iszero(call(gas(), signer, 0x00, add(0x1c, ptr), 0x124, 0x00, 0x00)) {\n"
+        "    revert(0x00, 0x00)\n"
+        "}\n"
+    )
+    assert _scan(tmp_path, _function(body)) == [(9, pattern)]
+    assert map_matched_pattern_to_primitive(pattern) is primitive
+
+
+def test_two_selectors_in_one_block_are_each_reported(tmp_path: Path) -> None:
+    body = (
+        "mstore(0x00, 0xd505accf)\n"
+        "pop(call(gas(), signer, 0, 0x1c, 0xe4, 0x00, 0x00))\n"
+        "mstore(0x00, 0x8fcbaf0c)\n"
+        "pop(call(gas(), signer, 0, 0x1c, 0x104, 0x00, 0x00))\n"
+        "mstore(0x00, 0x30f28b7a)\n"
+        "pop(call(gas(), signer, 0, 0x1c, 0x104, 0x00, 0x00))\n"
+    )
+    assert _scan(tmp_path, _function(body)) == [(7, "permit"), (9, "permit"), (11, "Permit2.")]
+
+
+def test_a_permit_selector_member_is_not_resolved() -> None:
+    """Several permit functions share the name, so the selector is unknown."""
+    source = _function(
+        "mstore(0x00, sel)\nok := call(gas(), signer, 0, 0x00, 0xe4, 0x00, 0x00)\n",
+        before="bytes4 sel = IERC20Permit.permit.selector;",
+    )
+    assert _find(source) == []
 
 
 # --- Assembly helpers --------------------------------------------------------------

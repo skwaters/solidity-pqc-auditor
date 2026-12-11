@@ -20,8 +20,19 @@ class StrictAuditModel(BaseModel):
 class PrimitiveType(StrEnum):
     """Quantum-vulnerable cryptographic dependency detected in Solidity.
 
-    Most members name a primitive the contract verifies itself. ``ERC1271`` and
-    ``ERC2612_PERMIT`` are indirect: another contract verifies the signature.
+    Most members name a primitive the contract verifies itself. The last four are
+    indirect: another contract verifies the signature.
+
+    * ``ERC1271``: the signer contract validates, so it chooses the scheme.
+    * ``ERC2612_PERMIT``: an ERC-20 permit that passes ``v, r, s``, so the token
+      verifies secp256k1 ECDSA. This covers ERC-2612 and the DAI-style permit that
+      predates it.
+    * ``ERC721_PERMIT``: an ERC-721 permit that passes ``v, r, s``, as Uniswap v3
+      positions do. The interface carries an ECDSA signature. It is kept apart from
+      ``ERC2612_PERMIT`` because the approval is for one token id, not an amount.
+    * ``PERMIT2``: a call to Uniswap Permit2 that passes a signature as ``bytes``.
+      Permit2 checks ECDSA for an externally owned account and ERC-1271 for a
+      contract, so the interface does not fix the scheme.
     """
 
     ECRECOVER = "ECRECOVER"
@@ -34,6 +45,8 @@ class PrimitiveType(StrEnum):
     MODEXP_PRECOMPILE = "MODEXP_PRECOMPILE"
     ERC1271 = "ERC1271"
     ERC2612_PERMIT = "ERC2612_PERMIT"
+    ERC721_PERMIT = "ERC721_PERMIT"
+    PERMIT2 = "PERMIT2"
 
 
 class UsageCategory(StrEnum):

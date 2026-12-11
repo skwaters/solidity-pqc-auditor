@@ -162,11 +162,12 @@ def test_permit_call_spanning_lines_cites_the_function_name_line(tmp_path: Path)
 @pytest.mark.parametrize(
     "body",
     [
-        # Other permit shapes are not ERC-2612.
-        "permit2.permit(owner, permitSingle, signature);",
-        "dai.permit(holder, spender, nonce, expiry, true, v, r, s);",
-        "positions.permit(spender, tokenId, deadline, v, r, s);",
+        # Argument counts that no tracked permit has.
         "token.permit();",
+        "guard.permit(src, dst, sig);",
+        "token.permit(spender, tokenId, deadline, sig);",
+        "token.permit(spender, tokenId, deadline, nonce, sig);",
+        "token.permit(a, b, c, d, e, f, g, h, i);",
         # Internal calls and other names.
         f"permit({PERMIT_ARGS});",
         f"_permit({PERMIT_ARGS});",
@@ -176,12 +177,12 @@ def test_permit_call_spanning_lines_cites_the_function_name_line(tmp_path: Path)
         # Selector references.
         "bytes4 sel = IERC20Permit.permit.selector;",
         # Encoded calls with the wrong number of arguments.
-        "bytes memory d = abi.encodeCall(IPermit2.permit, (owner, permitSingle, signature));",
-        "bytes memory d = abi.encodeWithSelector(IPermit2.permit.selector, owner, single, sig);",
+        "bytes memory d = abi.encodeCall(IGuard.permit, (src, dst, sig));",
+        "bytes memory d = abi.encodeWithSelector(IGuard.permit.selector, src, dst, sig);",
         "bytes memory d = abi.encodeCall(IERC20Permit.permit, permitArguments);",
     ],
 )
-def test_permit_references_that_are_not_erc2612_calls(tmp_path: Path, body: str) -> None:
+def test_permit_references_that_are_not_permit_calls(tmp_path: Path, body: str) -> None:
     assert _scan(tmp_path, _contract(body)) == []
 
 
@@ -250,10 +251,10 @@ def test_find_indirect_signature_calls_on_empty_source() -> None:
 
 
 def test_indirect_rules_are_well_formed() -> None:
-    assert indirect_patterns() == ("isValidSignature", "permit")
+    assert indirect_patterns() == ("isValidSignature", "permit", "ERC721.permit", "Permit2.")
     for rule in INDIRECT_RULES:
         assert rule.pattern and rule.function
-        assert rule.argument_count is None or rule.argument_count > 0
+        assert rule.argument_counts is None or min(rule.argument_counts) > 0
 
 
 @pytest.mark.parametrize(

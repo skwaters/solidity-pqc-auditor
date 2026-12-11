@@ -1056,6 +1056,141 @@
           "text": "staticcall(gas(), signer, ptr,"
         }
       ]
+    },
+    {
+      "source_id": "uniswap-v4-permit2-forwarder",
+      "repository": "github.com/Uniswap/v4-periphery",
+      "ref": "main",
+      "commit": "b7cab4b22d5df30ba2ab947aa1fcc9e878ad0fef",
+      "upstream_path": "src/base/Permit2Forwarder.sol",
+      "local_path": "sources/v4-periphery/b7cab4b22d5df30ba2ab947aa1fcc9e878ad0fef/Permit2Forwarder.sol",
+      "license": "MIT",
+      "sha256": "be0db7277904908724b64b31e9a1ed266f96d8e98914b1c5ae43930121708935",
+      "role": "consumer",
+      "sinks": [
+        {
+          "line": 23,
+          "kind": "PERMIT2",
+          "text": "permit2.permit("
+        },
+        {
+          "line": 36,
+          "kind": "PERMIT2",
+          "text": "permit2.permit("
+        }
+      ]
+    },
+    {
+      "source_id": "solbase-self-permit",
+      "repository": "github.com/Sol-DAO/solbase",
+      "ref": "main",
+      "commit": "e12d00b9ff196667e3199d61971907510948583b",
+      "upstream_path": "src/utils/SelfPermit.sol",
+      "local_path": "sources/solbase/e12d00b9ff196667e3199d61971907510948583b/SelfPermit.sol",
+      "license": "MIT",
+      "sha256": "fa0e32aed96093c50133f4a05c1c409c0018d962ad00fc9b0cdcfdf17bfcc5a3",
+      "role": "consumer",
+      "sinks": [
+        {
+          "line": 31,
+          "kind": "ERC2612_PERMIT",
+          "text": "token.permit(owner, address(this), value, deadline, v, r, s)"
+        },
+        {
+          "line": 51,
+          "kind": "ERC2612_PERMIT",
+          "text": "token.permit(owner, address(this), nonce, deadline, true, v, r, s)"
+        },
+        {
+          "line": 71,
+          "kind": "ERC721_PERMIT",
+          "text": "token.permit(address(this), tokenId, deadline, v, r, s)"
+        },
+        {
+          "line": 80,
+          "kind": "ERC721_PERMIT",
+          "text": "token.permit(address(this), tokenId, deadline, sig)"
+        }
+      ]
+    },
+    {
+      "source_id": "kyber-permit-helper",
+      "repository": "github.com/KyberNetwork/ks-common-sc",
+      "ref": "main",
+      "commit": "5ed40b137934a86ef2d2879bfe4869e4378026ce",
+      "upstream_path": "src/libraries/token/PermitHelper.sol",
+      "local_path": "sources/ks-common-sc/5ed40b137934a86ef2d2879bfe4869e4378026ce/PermitHelper.sol",
+      "license": "MIT",
+      "sha256": "0be05f2e05e71a3af2eeb986bb3576708332417dafcdfb3e001b684e6f55d952",
+      "role": "consumer",
+      "sinks": [
+        {
+          "line": 29,
+          "kind": "ERC2612_PERMIT",
+          "text": "IERC20Permit(token).permit("
+        },
+        {
+          "line": 40,
+          "kind": "ERC2612_PERMIT",
+          "text": "IDaiLikePermit(token).permit("
+        },
+        {
+          "line": 56,
+          "kind": "ERC721_PERMIT",
+          "text": "IERC721Permit_v3(token).permit("
+        },
+        {
+          "line": 64,
+          "kind": "ERC721_PERMIT",
+          "text": "IERC721Permit_v4(token).permit("
+        },
+        {
+          "line": 80,
+          "kind": "PERMIT2",
+          "text": "permit2.permit("
+        }
+      ]
+    },
+    {
+      "source_id": "zeroex-settler-permit2-payment",
+      "repository": "github.com/0xProject/0x-settler",
+      "ref": "master",
+      "commit": "18f11b3bc516ed932a67c4bc617ae19f69e3a419",
+      "upstream_path": "src/core/Permit2Payment.sol",
+      "local_path": "sources/0x-settler/18f11b3bc516ed932a67c4bc617ae19f69e3a419/Permit2Payment.sol",
+      "license": "MIT",
+      "sha256": "a3d9b176be282fc8a1f992e74035124d08b89d4fd7b3f19fe9e77a8b0f6f4c34",
+      "role": "consumer",
+      "sinks": [
+        {
+          "line": 374,
+          "kind": "PERMIT2",
+          "text": "call("
+        },
+        {
+          "line": 537,
+          "kind": "PERMIT2",
+          "text": "call(gas(), _PERMIT2,"
+        }
+      ]
+    },
+    {
+      "source_id": "uniswap-v3-lp-locker",
+      "repository": "github.com/JhChoy/uniswap-v3-lp-locker",
+      "ref": "master",
+      "commit": "6b155c15b76b0f32f7eb0ae2c92f1214579039ac",
+      "upstream_path": "src/UniV3PermanentLockerFactory.sol",
+      "local_path": "sources/uniswap-v3-lp-locker/6b155c15b76b0f32f7eb0ae2c92f1214579039ac/UniV3PermanentLockerFactory.sol",
+      "license": "MIT",
+      "sha256": "f1f3ae20e6bb6151b0fb31a473c65b18b2c196bcd4c437ae7a88ce26a26a7eb8",
+      "role": "consumer",
+      "sinks": [
+        {
+          "line": 46,
+          "kind": "ERC721_PERMIT",
+          "text": "POSITION_MANAGER.permit(address(this), tokenId, deadline, v, r, s)"
+        }
+      ]
     }
   ]
 }

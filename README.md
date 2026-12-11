@@ -120,14 +120,14 @@ The golden recall figure is scored per file: a fixture counts as detected when t
 
 ### Held-out benchmark
 
-`evals/heldout_dataset/` measures the scanner on upstream sources its rules were not written against. They come from 31 repositories, including Solady, Permit2, Seaport, Uniswap v4, 1inch, Compound, Wormhole, Chainlink, Semaphore, SP1, and OpenZeppelin consumers. Every sink is labelled by hand and scored per sink: a finding counts only when its line and kind match a label. The labelling rules and limits are in `evals/heldout_dataset/README.md`.
+`evals/heldout_dataset/` measures the scanner on upstream sources its rules were not written against. They come from 35 repositories, including Solady, Permit2, Seaport, Uniswap v4, 1inch, 0x Settler, Compound, Wormhole, Chainlink, Semaphore, SP1, and OpenZeppelin consumers. Every sink is labelled by hand and scored per sink: a finding counts only when its line and kind match a label. The labelling rules and limits are in `evals/heldout_dataset/README.md`.
 
 <!-- heldout-benchmark:start -->
 | Held-out metric | Result | Count |
 | :--- | :--- | :--- |
-| Sink recall | 85% | 90 of 106 labelled sinks reported |
-| Sink precision | 100% | 90 of 90 findings match a label |
-| Sources | 41 | 6 are controls with no sinks |
+| Sink recall | 85% | 102 of 120 labelled sinks reported |
+| Sink precision | 99% | 102 of 103 findings match a label |
+| Sources | 46 | 6 are controls with no sinks |
 
 | Sink kind | Labelled | Reported |
 | :--- | :--- | :--- |
@@ -136,9 +136,11 @@ The golden recall figure is scored per file: a fixture counts as detected when t
 | `ECDSA` | 8 | 8 |
 | `ECRECOVER` | 25 | 24 |
 | `ERC1271` | 21 | 16 |
-| `ERC2612_PERMIT` | 1 | 1 |
+| `ERC2612_PERMIT` | 5 | 5 |
+| `ERC721_PERMIT` | 5 | 3 |
 | `MODEXP_PRECOMPILE` | 6 | 3 |
 | `P256` | 5 | 3 |
+| `PERMIT2` | 5 | 5 |
 | `RSA` | 1 | 1 |
 | `SIGNATURE_CHECKER` | 10 | 8 |
 <!-- heldout-benchmark:end -->

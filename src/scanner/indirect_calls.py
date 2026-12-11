@@ -1,15 +1,25 @@
 """Locate signature checks that another contract performs on the caller's behalf.
 
-Two indirect dependencies are tracked:
+Four indirect dependencies are tracked:
 
 * ``isValidSignature`` (ERC-1271): validation is delegated to the signer contract,
   so the scheme is whatever that contract implements.
-* ``permit`` (ERC-2612): the token verifies a secp256k1 signature from the owner.
+* ERC-20 ``permit`` with ``v, r, s``: the token verifies a secp256k1 signature from
+  the owner. Seven arguments is ERC-2612 and eight is the DAI-style permit.
+* ERC-721 ``permit`` with ``v, r, s`` and six arguments, as Uniswap v3 positions have.
+* Permit2: ``permitTransferFrom`` and ``permitWitnessTransferFrom`` on any receiver,
+  and a three-argument ``permit`` on a receiver whose name says it is Permit2.
 
 Only external calls are sinks: a member call such as ``token.permit(...)`` or the
-same function encoded for a low-level call with ``abi.encodeCall`` or
-``abi.encodeWithSelector``. Declarations, implementations and ``.selector``
-comparisons are not.
+same function encoded for a low-level call with ``abi.encodeCall``,
+``abi.encodeWithSelector`` or ``abi.encodeWithSignature``. Declarations,
+implementations and ``.selector`` comparisons are not.
+
+A permit is told apart by its argument count, because the scanner does not know
+argument types. A seven-argument permit on another token standard is therefore
+reported as an ERC-20 permit. Permits that pass the signature as ``bytes`` to a
+token (ERC-4494, Uniswap v4 positions) are not reported: their argument counts
+are shared with unrelated functions named ``permit``.
 
 Functions here expect prepared source (comments stripped, strings masked), so
 offsets and line numbers match the original file. Standard library only.
@@ -22,10 +32,36 @@ from collections.abc import Iterator
 from dataclasses import dataclass
 
 from scanner.brackets import receiver_before, split_arguments
+from scanner.signature_functions import (
+    ERC20_PERMIT_PATTERN,
+    ERC721_PERMIT_PATTERN,
+    ERC1271_PATTERN,
+    PATTERN_BY_SELECTOR,
+    PERMIT2_PATTERN,
+    pattern_for_signature,
+)
 from scanner.source_lines import line_index, line_starts
 
 # permit(owner, spender, value, deadline, v, r, s)
 _ERC2612_PERMIT_ARGUMENTS = 7
+# permit(holder, spender, nonce, expiry, allowed, v, r, s)
+_DAI_PERMIT_ARGUMENTS = 8
+# permit(spender, tokenId, deadline, v, r, s)
+_ERC721_PERMIT_ARGUMENTS = 6
+# permit(owner, permitSingle or permitBatch, signature)
+_PERMIT2_PERMIT_ARGUMENTS = 3
+# permitTransferFrom(permit, transferDetails, owner, signature)
+_PERMIT2_TRANSFER_ARGUMENTS = 4
+# permitWitnessTransferFrom(permit, transferDetails, owner, witness, witnessTypeString, signature)
+_PERMIT2_WITNESS_TRANSFER_ARGUMENTS = 6
+
+# A three-argument ``permit`` is too common a shape to report on its own, so the
+# receiver or interface must name Permit2 or one of its two interfaces.
+_PERMIT2_NAME = re.compile(r"permit2|allowancetransfer|signaturetransfer", re.IGNORECASE)
+
+_NAME_CHARACTER = re.compile(r"[\w$]")
+_HEX_LITERAL = re.compile(r"0[xX][0-9a-fA-F]+")
+_BYTES4_CAST = re.compile(r"bytes4\s*\(\s*(0[xX][0-9a-fA-F]+)\s*\)")
 
 
 @dataclass(frozen=True)
@@ -35,41 +71,79 @@ class IndirectRule:
     Attributes:
         pattern: The ``matched_pattern`` label reported for a call.
         function: The function name as it appears in source.
-        argument_count: Required number of arguments, or ``None`` for any.
+        argument_counts: Allowed numbers of arguments, or ``None`` for any.
+        receiver: When set, the receiver of a member call, or the interface in an
+            encoded call, must match it.
     """
 
     pattern: str
     function: str
-    argument_count: int | None = None
+    argument_counts: frozenset[int] | None = None
+    receiver: re.Pattern[str] | None = None
 
 
 INDIRECT_RULES: tuple[IndirectRule, ...] = (
-    IndirectRule(pattern="isValidSignature", function="isValidSignature"),
+    IndirectRule(pattern=ERC1271_PATTERN, function="isValidSignature"),
     IndirectRule(
-        pattern="permit",
+        pattern=ERC20_PERMIT_PATTERN,
         function="permit",
-        argument_count=_ERC2612_PERMIT_ARGUMENTS,
+        argument_counts=frozenset({_ERC2612_PERMIT_ARGUMENTS, _DAI_PERMIT_ARGUMENTS}),
+    ),
+    IndirectRule(
+        pattern=ERC721_PERMIT_PATTERN,
+        function="permit",
+        argument_counts=frozenset({_ERC721_PERMIT_ARGUMENTS}),
+    ),
+    IndirectRule(
+        pattern=PERMIT2_PATTERN,
+        function="permit",
+        argument_counts=frozenset({_PERMIT2_PERMIT_ARGUMENTS}),
+        receiver=_PERMIT2_NAME,
+    ),
+    IndirectRule(
+        pattern=PERMIT2_PATTERN,
+        function="permitTransferFrom",
+        argument_counts=frozenset({_PERMIT2_TRANSFER_ARGUMENTS}),
+    ),
+    IndirectRule(
+        pattern=PERMIT2_PATTERN,
+        function="permitWitnessTransferFrom",
+        argument_counts=frozenset({_PERMIT2_WITNESS_TRANSFER_ARGUMENTS}),
     ),
 )
 
 
 def indirect_patterns() -> tuple[str, ...]:
-    """Every ``matched_pattern`` label this module can report."""
-    return tuple(rule.pattern for rule in INDIRECT_RULES)
+    """Every ``matched_pattern`` label this module can report, each listed once."""
+    return tuple(dict.fromkeys(rule.pattern for rule in INDIRECT_RULES))
 
 
-def find_indirect_signature_calls(prepared_source: str) -> list[tuple[int, str]]:
+def find_indirect_signature_calls(
+    prepared_source: str,
+    readable_source: str | None = None,
+) -> list[tuple[int, str]]:
     """Return ``(0-based line index, pattern)`` for each indirect signature call.
 
     The line is the one holding the function name. Results are ordered by line,
     then by rule order. A pattern is reported once per line.
+
+    ``readable_source`` is the same file with comments stripped and strings kept.
+    It is needed to read the signature in ``abi.encodeWithSignature("...")``; without
+    it that form is not reported.
     """
     starts = line_starts(prepared_source)
+    order = {pattern: index for index, pattern in enumerate(indirect_patterns())}
     hits: set[tuple[int, int]] = set()
-    for rule_index, rule in enumerate(INDIRECT_RULES):
+    for rule in INDIRECT_RULES:
         for offset in _call_offsets(prepared_source, rule):
-            hits.add((line_index(starts, offset), rule_index))
-    return [(line, INDIRECT_RULES[rule_index].pattern) for line, rule_index in sorted(hits)]
+            hits.add((line_index(starts, offset), order[rule.pattern]))
+    for offset, pattern in _literal_selector_offsets(prepared_source):
+        hits.add((line_index(starts, offset), order[pattern]))
+    if readable_source is not None:
+        for offset, pattern in _encode_with_signature_offsets(prepared_source, readable_source):
+            hits.add((line_index(starts, offset), order[pattern]))
+    patterns = indirect_patterns()
+    return [(line, patterns[index]) for line, index in sorted(hits)]
 
 
 def _call_offsets(source: str, rule: IndirectRule) -> Iterator[int]:
@@ -79,49 +153,115 @@ def _call_offsets(source: str, rule: IndirectRule) -> Iterator[int]:
     yield from _encode_with_selector_offsets(source, rule)
 
 
-def _has_expected_arguments(arguments: list[str] | None, expected: int | None) -> bool:
+def _has_expected_arguments(arguments: list[str] | None, expected: frozenset[int] | None) -> bool:
     if arguments is None:
         return False
-    return expected is None or len(arguments) == expected
+    return expected is None or len(arguments) in expected
+
+
+def _names_receiver(text: str, rule: IndirectRule) -> bool:
+    """True when ``rule`` has no receiver requirement or ``text`` meets it."""
+    return rule.receiver is None or rule.receiver.search(text) is not None
 
 
 def _member_call_offsets(source: str, rule: IndirectRule) -> Iterator[int]:
     """``receiver.function(...)``, except ``super.function(...)`` which stays internal."""
     pattern = re.compile(rf"\.\s*(?P<name>{re.escape(rule.function)})\s*(?P<open>\()")
     for match in pattern.finditer(source):
-        if receiver_before(source, match.start()) == "super":
+        receiver = receiver_before(source, match.start())
+        if receiver == "super":
+            continue
+        if not _names_receiver(receiver or _trailing_name(source, match.start()), rule):
             continue
         arguments = split_arguments(source, match.start("open"))
-        if _has_expected_arguments(arguments, rule.argument_count):
+        if _has_expected_arguments(arguments, rule.argument_counts):
             yield match.start("name")
+
+
+def _trailing_name(source: str, dot_index: int) -> str:
+    """The identifier just before a dot, such as ``permit2`` in ``config.permit2.permit``.
+
+    ``receiver_before`` gives no receiver for a member access, because it cannot say
+    what the member holds. The member's own name is still enough for a name check.
+    """
+    end = dot_index
+    while end > 0 and source[end - 1].isspace():
+        end -= 1
+    start = end
+    while start > 0 and _NAME_CHARACTER.fullmatch(source[start - 1]) is not None:
+        start -= 1
+    return source[start:end]
 
 
 def _encode_call_offsets(source: str, rule: IndirectRule) -> Iterator[int]:
     """``abi.encodeCall(Interface.function, (arguments))``."""
     pattern = re.compile(
-        rf"\babi\s*\.\s*encodeCall\s*(?P<open>\()\s*(?:[\w$]+\s*\.\s*)+"
+        rf"\babi\s*\.\s*encodeCall\s*(?P<open>\()\s*(?P<path>(?:[\w$]+\s*\.\s*)+)"
         rf"(?P<name>{re.escape(rule.function)})\s*,"
     )
     for match in pattern.finditer(source):
+        if not _names_receiver(match.group("path"), rule):
+            continue
         outer = split_arguments(source, match.start("open"))
         if outer is None or len(outer) != 2:
             continue
-        if _has_expected_arguments(_tuple_items(outer[1]), rule.argument_count):
+        if _has_expected_arguments(_tuple_items(outer[1]), rule.argument_counts):
             yield match.start("name")
 
 
 def _encode_with_selector_offsets(source: str, rule: IndirectRule) -> Iterator[int]:
     """``abi.encodeWithSelector(Interface.function.selector, arguments...)``."""
     pattern = re.compile(
-        rf"\babi\s*\.\s*encodeWithSelector\s*(?P<open>\()\s*(?:[\w$]+\s*\.\s*)+"
+        rf"\babi\s*\.\s*encodeWithSelector\s*(?P<open>\()\s*(?P<path>(?:[\w$]+\s*\.\s*)+)"
         rf"(?P<name>{re.escape(rule.function)})\s*\.\s*selector\s*[,)]"
     )
     for match in pattern.finditer(source):
+        if not _names_receiver(match.group("path"), rule):
+            continue
         outer = split_arguments(source, match.start("open"))
         if outer is None:
             continue
-        if _has_expected_arguments(outer[1:], rule.argument_count):
+        if _has_expected_arguments(outer[1:], rule.argument_counts):
             yield match.start("name")
+
+
+_ENCODE_WITH_SELECTOR = re.compile(r"\babi\s*\.\s*(?P<name>encodeWithSelector)\s*(?P<open>\()")
+_ENCODE_WITH_SIGNATURE = re.compile(r"\babi\s*\.\s*encodeWithSignature\s*\(\s*(?P<quote>[\"'])")
+
+
+def _literal_selector_offsets(source: str) -> Iterator[tuple[int, str]]:
+    """``abi.encodeWithSelector(0x1626ba7e, ...)``, bare or wrapped in ``bytes4(...)``."""
+    for match in _ENCODE_WITH_SELECTOR.finditer(source):
+        arguments = split_arguments(source, match.start("open"))
+        if not arguments:
+            continue
+        first = "".join(arguments[0].split())
+        cast = _BYTES4_CAST.fullmatch(first)
+        literal = cast.group(1) if cast is not None else first
+        if _HEX_LITERAL.fullmatch(literal) is None:
+            continue
+        pattern = PATTERN_BY_SELECTOR.get(int(literal, 16))
+        if pattern is not None:
+            yield match.start("name"), pattern
+
+
+def _encode_with_signature_offsets(prepared: str, readable: str) -> Iterator[tuple[int, str]]:
+    """``abi.encodeWithSignature("isValidSignature(bytes32,bytes)", ...)``.
+
+    The call is found in the prepared source, so that one inside a comment or a
+    string is ignored. The signature is then read from ``readable`` at the same
+    offsets. The reported offset is where the signature text starts.
+    """
+    if len(readable) != len(prepared):
+        return
+    for match in _ENCODE_WITH_SIGNATURE.finditer(prepared):
+        start = match.end("quote")
+        end = prepared.find(match.group("quote"), start)
+        if end == -1:
+            continue
+        pattern = pattern_for_signature(readable[start:end])
+        if pattern is not None:
+            yield start, pattern
 
 
 def _tuple_items(expression: str) -> list[str] | None:
