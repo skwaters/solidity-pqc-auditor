@@ -2,9 +2,10 @@
 """Write the benchmark figures the website homepage shows.
 
 The homepage reads ``website/data/benchmarks.json`` instead of holding numbers in
-its HTML. This module builds that file from the golden eval (scored per file) and
-the held-out benchmark (scored per sink). Everything here is deterministic; there
-are no network or LLM calls.
+its HTML. This module builds that file from the golden eval (scored per file), the
+held-out benchmark (scored per sink) and the untouched split (scored per sink, on
+files labelled before the scanner was first run on them). Everything here is
+deterministic; there are no network or LLM calls.
 """
 
 from __future__ import annotations
@@ -23,6 +24,7 @@ from pydantic import Field, ValidationError, model_validator  # noqa: E402
 
 from evals.heldout import (  # noqa: E402
     LABEL_KINDS,
+    UNTOUCHED_MANIFEST,
     HeldoutMetrics,
     SourceRole,
     format_rate,
@@ -78,7 +80,7 @@ class GoldenBenchmark(StrictAuditModel):
 
 
 class HeldoutBenchmark(StrictAuditModel):
-    """Held-out figures. Each one counts individual hand-labelled sinks."""
+    """Figures for one per-sink split. Each one counts individual hand-labelled sinks."""
 
     source_count: int = Field(..., ge=1)
     control_count: int = Field(..., ge=0)
@@ -106,6 +108,7 @@ class WebsiteBenchmarks(StrictAuditModel):
 
     golden: GoldenBenchmark
     heldout: HeldoutBenchmark
+    untouched: HeldoutBenchmark
 
 
 def display_rate(numerator: int, denominator: int) -> str:
@@ -143,7 +146,7 @@ def golden_benchmark(metrics: EvalMetrics) -> GoldenBenchmark:
 
 
 def heldout_benchmark(metrics: HeldoutMetrics) -> HeldoutBenchmark:
-    """Reduce held-out results to per-sink counts."""
+    """Reduce the results of one per-sink split to counts."""
     return HeldoutBenchmark(
         source_count=len(metrics.sources),
         control_count=sum(
@@ -162,11 +165,15 @@ def heldout_benchmark(metrics: HeldoutMetrics) -> HeldoutBenchmark:
 def build_website_benchmarks(
     golden: EvalMetrics | None = None,
     heldout: HeldoutMetrics | None = None,
+    untouched: HeldoutMetrics | None = None,
 ) -> WebsiteBenchmarks:
-    """Build the published figures, running either eval that was not passed in."""
+    """Build the published figures, running each eval that was not passed in."""
     return WebsiteBenchmarks(
         golden=golden_benchmark(golden if golden is not None else run_golden_eval()),
         heldout=heldout_benchmark(heldout if heldout is not None else run_heldout_eval()),
+        untouched=heldout_benchmark(
+            untouched if untouched is not None else run_heldout_eval(UNTOUCHED_MANIFEST)
+        ),
     )
 
 
@@ -203,7 +210,7 @@ def main(argv: list[str] | None = None) -> int:
 
     benchmarks = build_website_benchmarks()
     write_website_benchmarks(benchmarks, args.output)
-    golden, heldout = benchmarks.golden, benchmarks.heldout
+    golden, heldout, untouched = benchmarks.golden, benchmarks.heldout, benchmarks.untouched
     print(f"Wrote {args.output}")
     print(
         f"  golden file recall: {golden.file_recall.rate} "
@@ -216,6 +223,15 @@ def main(argv: list[str] | None = None) -> int:
     print(
         f"  held-out sink precision: {heldout.sink_precision.rate} "
         f"({heldout.sink_precision.numerator} of {heldout.sink_precision.denominator} findings)"
+    )
+    print(
+        f"  untouched sink recall: {untouched.sink_recall.rate} "
+        f"({untouched.sink_recall.numerator} of {untouched.sink_recall.denominator} labelled sinks)"
+    )
+    print(
+        f"  untouched sink precision: {untouched.sink_precision.rate} "
+        f"({untouched.sink_precision.numerator} of "
+        f"{untouched.sink_precision.denominator} findings)"
     )
     return 0
 

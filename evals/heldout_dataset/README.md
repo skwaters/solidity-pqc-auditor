@@ -107,6 +107,7 @@ No rule has been added for a specific line or file here, because a rule shaped t
 - The 5 files with DAI-style, ERC-721 and Permit2 permits were chosen and labelled before the rules for those shapes were written. The rules follow the published function signatures, but the author had read the files first, so this is a weaker check than files the author had never seen.
 - The imported-constant rule was written with Randamu `BLS2` and Seaport `SignatureVerification` already in the set as known misses, so their 8 sinks are not an independent test of that rule. get-smooth `SCL_modular` and `ECDSA256r1` were chosen and labelled before the rule was written, as an independent check. The rule reports all 3 of their sinks. Both files come from one organisation and the author had read them before writing the rule, so this is a small check and a weaker one than files the author had never seen.
 - The labels and the scanner rules have the same author. The labels follow the written rules above, but they have not been reviewed independently.
+- A stricter check is kept apart from this set. `evals/untouched_dataset/` holds files that were chosen and labelled before the scanner was first run on them, and its figures are reported separately.
 - Scanner rules must not be written for a specific file in this directory. Changes should target a general pattern, with their own unit tests.
 
 ## Adding a source

@@ -1,0 +1,273 @@
+{
+  "sources": [
+    {
+      "source_id": "circle-signature-checker",
+      "repository": "github.com/circlefin/stablecoin-evm",
+      "ref": "master",
+      "commit": "fc85788bc7c23cefe3df1a757133048bfddadeaa",
+      "upstream_path": "contracts/util/SignatureChecker.sol",
+      "local_path": "sources/stablecoin-evm/fc85788bc7c23cefe3df1a757133048bfddadeaa/SignatureChecker.sol",
+      "license": "Apache-2.0",
+      "sha256": "908c403abbf2ddeaad3005e8a80f75d96abfa546a59f53ee97c18b80fe336afe",
+      "role": "library",
+      "sinks": [
+        {
+          "line": 44,
+          "kind": "ECDSA",
+          "text": "ECRecover.recover(digest, signature)"
+        },
+        {
+          "line": 64,
+          "kind": "ERC1271",
+          "text": "signer.staticcall("
+        }
+      ]
+    },
+    {
+      "source_id": "sequence-signature-validator",
+      "repository": "github.com/0xsequence/wallet-contracts",
+      "ref": "master",
+      "commit": "bd0db973a66023ad734e5ea7ac2837a27ba42834",
+      "upstream_path": "contracts/utils/SignatureValidator.sol",
+      "local_path": "sources/wallet-contracts/bd0db973a66023ad734e5ea7ac2837a27ba42834/SignatureValidator.sol",
+      "license": "Apache-2.0",
+      "sha256": "4c82f1d15b4abe00ba45374e8f562c6cb9506cf89441730da1881d18f7c6b824",
+      "role": "library",
+      "sinks": [
+        {
+          "line": 84,
+          "kind": "ECRECOVER",
+          "text": "ecrecover(_hash, v, r, s)"
+        },
+        {
+          "line": 88,
+          "kind": "ECRECOVER",
+          "text": "signer = ecrecover("
+        },
+        {
+          "line": 129,
+          "kind": "ERC1271",
+          "text": "IERC1271Wallet(_signer).isValidSignature("
+        }
+      ]
+    },
+    {
+      "source_id": "celestia-blobstream",
+      "repository": "github.com/celestiaorg/blobstream-contracts",
+      "ref": "master",
+      "commit": "60e0c0a949b52aacd7b84b82cedb6d706f1e2584",
+      "upstream_path": "src/Blobstream.sol",
+      "local_path": "sources/blobstream-contracts/60e0c0a949b52aacd7b84b82cedb6d706f1e2584/Blobstream.sol",
+      "license": "Apache-2.0",
+      "sha256": "c8db4c178f73a944aa70d69e3b22d65a188cf4b505e4a99ebb09e36aa0ed30e2",
+      "role": "consumer",
+      "sinks": [
+        {
+          "line": 138,
+          "kind": "ECDSA",
+          "text": "ECDSA.recover(digest_eip191"
+        }
+      ]
+    },
+    {
+      "source_id": "nouns-erc721-checkpointable",
+      "repository": "github.com/nounsDAO/nouns-monorepo",
+      "ref": "master",
+      "commit": "2213eea1c15f331f786784c2621d53bdecf907e2",
+      "upstream_path": "packages/nouns-contracts/contracts/base/ERC721Checkpointable.sol",
+      "local_path": "sources/nouns-monorepo/2213eea1c15f331f786784c2621d53bdecf907e2/ERC721Checkpointable.sol",
+      "license": "BSD-3-Clause",
+      "sha256": "90e59abcd2a8dd55203a58dcb67a4d4ac801a3718a0ae2b6a8340e2716e41d1b",
+      "role": "consumer",
+      "sinks": [
+        {
+          "line": 139,
+          "kind": "ECRECOVER",
+          "text": "ecrecover(digest, v, r, s)"
+        }
+      ]
+    },
+    {
+      "source_id": "boring-batchable",
+      "repository": "github.com/bartjellema/BoringSolidity",
+      "ref": "master",
+      "commit": "78f4817d9c0d95fe9c45cd42e307ccd22cf5f4fc",
+      "upstream_path": "contracts/BoringBatchable.sol",
+      "local_path": "sources/boring-solidity/78f4817d9c0d95fe9c45cd42e307ccd22cf5f4fc/BoringBatchable.sol",
+      "license": "MIT",
+      "sha256": "8a7c518b8849fa61512945a0e61e46b78651704b9342b949843e79d3cc60ec62",
+      "role": "consumer",
+      "sinks": [
+        {
+          "line": 63,
+          "kind": "ERC2612_PERMIT",
+          "text": "token.permit(from, to, amount, deadline, v, r, s)"
+        }
+      ]
+    },
+    {
+      "source_id": "metamask-delegation-manager",
+      "repository": "github.com/MetaMask/delegation-framework",
+      "ref": "main",
+      "commit": "b4b8c41fc912455a1af2300bfcd1276676b92a2e",
+      "upstream_path": "src/DelegationManager.sol",
+      "local_path": "sources/delegation-framework/b4b8c41fc912455a1af2300bfcd1276676b92a2e/DelegationManager.sol",
+      "license": "MIT AND Apache-2.0",
+      "sha256": "69c01bf2b2dc0e0291d13fa81c731152b2ee241f6a329a1854f903f9112bb387",
+      "role": "consumer",
+      "sinks": [
+        {
+          "line": 166,
+          "kind": "ECDSA",
+          "text": "ECDSA.recover("
+        },
+        {
+          "line": 176,
+          "kind": "ERC1271",
+          "text": "IERC1271(delegation_.delegator).isValidSignature("
+        }
+      ]
+    },
+    {
+      "source_id": "farcaster-signatures",
+      "repository": "github.com/farcasterxyz/contracts",
+      "ref": "main",
+      "commit": "98945092577e4bce9dcdfd0b961b12c41db326ce",
+      "upstream_path": "src/abstract/Signatures.sol",
+      "local_path": "sources/farcaster-contracts/98945092577e4bce9dcdfd0b961b12c41db326ce/Signatures.sol",
+      "license": "MIT",
+      "sha256": "e0a9a39fd74bf3776067eaac49de74739532c675622f7966c591bd7dddd1d462",
+      "role": "consumer",
+      "sinks": [
+        {
+          "line": 14,
+          "kind": "SIGNATURE_CHECKER",
+          "text": "SignatureChecker.isValidSignatureNow("
+        }
+      ]
+    },
+    {
+      "source_id": "fcl-elliptic",
+      "repository": "github.com/rdubois-crypto/FreshCryptoLib",
+      "ref": "master",
+      "commit": "b1bf47c4c9d120e7cf8502af40f9eed36dd7a6be",
+      "upstream_path": "solidity/src/FCL_elliptic.sol",
+      "local_path": "sources/fresh-crypto-lib/b1bf47c4c9d120e7cf8502af40f9eed36dd7a6be/FCL_elliptic.sol",
+      "license": "MIT",
+      "sha256": "163f224917c59937ae6e11d41b07242a2c64c7a86c3b00e5eda325429a88fa57",
+      "role": "library",
+      "sinks": [
+        {
+          "line": 81,
+          "kind": "MODEXP_PRECOMPILE",
+          "text": "staticcall(not(0), 0x05, pointer,"
+        },
+        {
+          "line": 102,
+          "kind": "MODEXP_PRECOMPILE",
+          "text": "staticcall(not(0), 0x05, pointer,"
+        },
+        {
+          "line": 172,
+          "kind": "MODEXP_PRECOMPILE",
+          "text": "staticcall("
+        },
+        {
+          "line": 513,
+          "kind": "MODEXP_PRECOMPILE",
+          "text": "staticcall(gas(), 0x05, M0,"
+        },
+        {
+          "line": 684,
+          "kind": "MODEXP_PRECOMPILE",
+          "text": "staticcall(gas(), 0x05, T,"
+        },
+        {
+          "line": 710,
+          "kind": "MODEXP_PRECOMPILE",
+          "text": "staticcall(gas(), 0x05, T,"
+        },
+        {
+          "line": 827,
+          "kind": "MODEXP_PRECOMPILE",
+          "text": "staticcall(gas(), 0x05, T,"
+        },
+        {
+          "line": 918,
+          "kind": "MODEXP_PRECOMPILE",
+          "text": "staticcall(gas(), 0x05, T,"
+        }
+      ]
+    },
+    {
+      "source_id": "maci-pairing",
+      "repository": "github.com/privacy-ethereum/maci",
+      "ref": "main",
+      "commit": "919c433d09aa776a05ca2d89a0074324d6199e91",
+      "upstream_path": "packages/contracts/contracts/crypto/Pairing.sol",
+      "local_path": "sources/maci/919c433d09aa776a05ca2d89a0074324d6199e91/Pairing.sol",
+      "license": "MIT",
+      "sha256": "70c7fff67e64ed9c9b73afe636ab15430e7790655c89ef6ee266571c4cae7677",
+      "role": "library",
+      "sinks": [
+        {
+          "line": 65,
+          "kind": "BN254_PRECOMPILE",
+          "text": "staticcall(sub(gas(), 2000), 6,"
+        },
+        {
+          "line": 89,
+          "kind": "BN254_PRECOMPILE",
+          "text": "staticcall(sub(gas(), 2000), 7,"
+        },
+        {
+          "line": 150,
+          "kind": "BN254_PRECOMPILE",
+          "text": "staticcall(sub(gas(), 2000), 8,"
+        }
+      ]
+    },
+    {
+      "source_id": "sound-super-minter",
+      "repository": "github.com/soundxyz/sound-protocol",
+      "ref": "main",
+      "commit": "cd04022e178d071c3e86d201106335bc960161c4",
+      "upstream_path": "contracts/modules/SuperMinter.sol",
+      "local_path": "sources/sound-protocol/cd04022e178d071c3e86d201106335bc960161c4/SuperMinter.sol",
+      "license": "MIT",
+      "sha256": "3611e8447fe1f9c6a82d95a3fc4630768960fee47f826eaae57fd7b3e453d6de",
+      "role": "consumer",
+      "sinks": [
+        {
+          "line": 1008,
+          "kind": "SIGNATURE_CHECKER",
+          "text": "SignatureCheckerLib.isValidSignatureNowCalldata("
+        }
+      ]
+    },
+    {
+      "source_id": "nomad-excessively-safe-call-control",
+      "repository": "github.com/nomad-xyz/ExcessivelySafeCall",
+      "ref": "main",
+      "commit": "81cd99ce3e69117d665d7601c330ea03b97acce0",
+      "upstream_path": "src/ExcessivelySafeCall.sol",
+      "local_path": "sources/excessively-safe-call/81cd99ce3e69117d665d7601c330ea03b97acce0/ExcessivelySafeCall.sol",
+      "license": "MIT OR Apache-2.0",
+      "sha256": "d7218fdbfd4e2e30c35d475179cf8f54e8cb72df9693a7cd306926917364bf0b",
+      "role": "control",
+      "sinks": []
+    },
+    {
+      "source_id": "prb-proxy-control",
+      "repository": "github.com/PaulRBerg/prb-proxy",
+      "ref": "main",
+      "commit": "e16fe853b94b5f60c2498e719cc4f28bf0fb394d",
+      "upstream_path": "src/PRBProxy.sol",
+      "local_path": "sources/prb-proxy/e16fe853b94b5f60c2498e719cc4f28bf0fb394d/PRBProxy.sol",
+      "license": "MIT",
+      "sha256": "65a65dc498a80a6120afa26126a962f58ed236112e02ff0d294cb5c35eab1c4f",
+      "role": "control",
+      "sinks": []
+    }
+  ]
+}

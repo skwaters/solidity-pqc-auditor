@@ -12,10 +12,13 @@ from pydantic import ValidationError
 
 from pipeline import third_party_notices
 from pipeline.third_party_notices import (
+    BENCHMARK_DIRS,
     COPYLEFT_IDS,
     DEFAULT_OUTPUT,
+    HELDOUT_DIR,
     LICENCE_DIR,
     ROOT,
+    UNTOUCHED_DIR,
     VENDORED_DIRS,
     Inventory,
     LicenceFile,
@@ -24,6 +27,7 @@ from pipeline.third_party_notices import (
     ThirdPartyError,
     UpstreamLicences,
     VendoredFile,
+    benchmark_files,
     build_inventory,
     build_notices,
     check_licence_texts,
@@ -39,6 +43,7 @@ from pipeline.third_party_notices import (
 
 COMMIT = "a" * 40
 OTHER_COMMIT = "b" * 40
+THIRD_COMMIT = "d" * 40
 SHA256 = "c" * 64
 
 
@@ -264,6 +269,8 @@ def test_manifest_round_trips_through_json() -> None:
         ("BSD-3-Clause", ("BSD-3-Clause",)),
         ("LGPL-3.0-only", ("LGPL-3.0-only",)),
         ("MIT OR Apache-2.0", ("MIT", "Apache-2.0")),
+        ("MIT AND Apache-2.0", ("MIT", "Apache-2.0")),
+        ("MIT  AND  Apache-2.0", ("MIT", "Apache-2.0")),
     ],
 )
 def test_normalise_licence(name: str, expected: tuple[str, ...]) -> None:
@@ -304,6 +311,8 @@ MIT_SOURCE = "// SPDX-License-Identifier: MIT\ncontract Corpus {}\n"
 LGPL_SOURCE = "// SPDX-License-Identifier: LGPL-3.0-only\ncontract Held {}\n"
 IMPORT_SOURCE = "// SPDX-License-Identifier: MIT\nuint256 constant X = 5;\n"
 OWN_SOURCE = "// SPDX-License-Identifier: MIT\ncontract Fixture {}\n"
+FRESH_SOURCE = "// SPDX-License-Identifier: MIT\ncontract Fresh {}\n"
+FRESH_PATH = f"sources/fresh/{THIRD_COMMIT}/Fresh.sol"
 
 
 def _write(root: Path, relative: str, text: str) -> None:
@@ -313,7 +322,7 @@ def _write(root: Path, relative: str, text: str) -> None:
 
 
 def _make_repo(root: Path) -> None:
-    """One corpus file, one held-out file with an import, one copy and one own fixture."""
+    """One corpus file, one held-out file with an import, one untouched file, one copy, one own."""
     _write(root, f"corpus/sources/repo/{COMMIT}/Corpus.sol", MIT_SOURCE)
     _write(
         root,
@@ -366,6 +375,24 @@ def _make_repo(root: Path) -> None:
             }
         ),
     )
+    _write(root, f"evals/untouched_dataset/{FRESH_PATH}", FRESH_SOURCE)
+    _write(
+        root,
+        "evals/untouched_dataset/manifest.json",
+        json.dumps(
+            {
+                "sources": [
+                    {
+                        "source_id": "fresh",
+                        "repository": "github.com/third/fresh",
+                        "commit": THIRD_COMMIT,
+                        "local_path": FRESH_PATH,
+                        "license": "MIT",
+                    }
+                ]
+            }
+        ),
+    )
     _write(root, "evals/golden_dataset/Corpus.sol", MIT_SOURCE)
     _write(root, "evals/golden_dataset/Fixture.sol", OWN_SOURCE)
     _write(root, "website/samples/Fixture.sol", OWN_SOURCE)
@@ -404,6 +431,7 @@ def _make_repo(root: Path) -> None:
                 "files": [],
                 "note": "The repository licence differs.",
             },
+            {"repository": "github.com/third/fresh", "commit": THIRD_COMMIT, "files": []},
         ],
     }
     _write(root, "third_party/licenses.json", json.dumps(manifest))
@@ -430,7 +458,14 @@ def test_inventory_attributes_every_file(repo: Path) -> None:
         "evals/golden_dataset/Corpus.sol",
         f"evals/heldout_dataset/sources/held/{OTHER_COMMIT}/tree/src/Const.sol",
         f"evals/heldout_dataset/sources/held/{OTHER_COMMIT}/tree/src/Held.sol",
+        f"evals/untouched_dataset/{FRESH_PATH}",
     ]
+    fresh = by_path[f"evals/untouched_dataset/{FRESH_PATH}"]
+    assert (fresh.repository, fresh.commit, fresh.licence) == (
+        "github.com/third/fresh",
+        THIRD_COMMIT,
+        "MIT",
+    )
     copy = by_path["evals/golden_dataset/Corpus.sol"]
     assert (copy.repository, copy.commit, copy.licence) == ("github.com/Owner/Repo", COMMIT, "MIT")
     held = by_path[f"evals/heldout_dataset/sources/held/{OTHER_COMMIT}/tree/src/Held.sol"]
@@ -449,9 +484,63 @@ def test_corpus_files_skip_unpinned_entries_and_read_the_header(repo: Path) -> N
 
 
 def test_heldout_files_include_imports(repo: Path) -> None:
-    files = heldout_files(repo)
+    files = benchmark_files(HELDOUT_DIR, repo)
     assert [item.licence for item in files] == ["LGPL-3.0-only", "MIT"]
     assert {item.repository for item in files} == {"github.com/other/held"}
+
+
+def test_untouched_files_are_read_from_their_own_manifest(repo: Path) -> None:
+    (item,) = benchmark_files(UNTOUCHED_DIR, repo)
+    assert item == VendoredFile(
+        f"evals/untouched_dataset/{FRESH_PATH}", "github.com/third/fresh", THIRD_COMMIT, "MIT"
+    )
+
+
+def test_heldout_files_cover_every_benchmark_directory(repo: Path) -> None:
+    assert BENCHMARK_DIRS == (HELDOUT_DIR, UNTOUCHED_DIR)
+    assert heldout_files(repo) == benchmark_files(HELDOUT_DIR, repo) + benchmark_files(
+        UNTOUCHED_DIR, repo
+    )
+
+
+def test_inventory_rejects_an_unlisted_untouched_file(repo: Path) -> None:
+    _write(repo, "evals/untouched_dataset/sources/fresh/Stray.sol", "contract Stray {}\n")
+    with pytest.raises(ThirdPartyError, match="untouched_dataset/sources/fresh/Stray.sol is not"):
+        build_inventory(repo)
+
+
+def test_inventory_rejects_a_missing_untouched_file(repo: Path) -> None:
+    (repo / f"evals/untouched_dataset/{FRESH_PATH}").unlink()
+    with pytest.raises(ThirdPartyError, match="listed file is missing"):
+        build_inventory(repo)
+
+
+def test_missing_untouched_manifest_is_rejected(repo: Path) -> None:
+    (repo / "evals/untouched_dataset/manifest.json").unlink()
+    with pytest.raises(ThirdPartyError, match="cannot read .*untouched_dataset/manifest.json"):
+        build_inventory(repo)
+
+
+@pytest.mark.parametrize("key", ["repository", "commit", "local_path", "license"])
+def test_untouched_source_needs_every_field(repo: Path, key: str) -> None:
+    _edit_json(
+        repo,
+        "evals/untouched_dataset/manifest.json",
+        lambda payload: payload["sources"][0].pop(key),
+    )
+    with pytest.raises(ThirdPartyError, match="untouched_dataset source 'fresh'"):
+        build_inventory(repo)
+
+
+def test_untouched_upstream_without_a_licence_record_is_rejected(repo: Path) -> None:
+    def change(payload: dict[str, Any]) -> None:
+        payload["upstreams"] = [
+            item for item in payload["upstreams"] if item["repository"] != "github.com/third/fresh"
+        ]
+
+    _edit_json(repo, "third_party/licenses.json", change)
+    with pytest.raises(ThirdPartyError):
+        check_licence_texts(build_inventory(repo), load_licence_manifest(repo), repo)
 
 
 def test_inventory_rejects_a_file_no_manifest_lists(repo: Path) -> None:
@@ -601,13 +690,14 @@ def test_notices_state_what_the_project_licence_covers(repo: Path) -> None:
     text = build_notices(repo)
     assert text.startswith("# Third-party notices\n")
     assert "covers the code, tests and documents written for this project" in text
-    assert "The repository also holds 4 copies of Solidity files from 2 upstream revisions" in text
+    assert "The repository also holds 5 copies of Solidity files from 3 upstream revisions" in text
+    assert "the held-out benchmark, the untouched benchmark split, and the golden" in text
     assert "The project's MIT licence does not apply to them." in text
 
 
 def test_notices_count_files_per_licence(repo: Path) -> None:
     text = build_notices(repo)
-    assert "| MIT | 3 | [`third_party/licenses/spdx/MIT.txt`]" in text
+    assert "| MIT | 4 | [`third_party/licenses/spdx/MIT.txt`]" in text
     assert "| LGPL-3.0-only | 1 | [`third_party/licenses/spdx/LGPL-3.0-only.txt`]" in text
     assert "| GPL-3.0-only | 0 | [`third_party/licenses/spdx/GPL-3.0-only.txt`]" in text
     assert "SPDX licence list, version v1." in text
@@ -627,7 +717,11 @@ def test_notices_list_each_upstream_with_its_licence_files(repo: Path) -> None:
     text = build_notices(repo)
     section = text[text.index("## Upstream sources") : text.index("## Where")]
     rows = [line for line in section.splitlines() if line.startswith("| [")]
-    assert len(rows) == 2
+    assert len(rows) == 3
+    assert rows[2] == (
+        f"| [third/fresh](https://github.com/third/fresh) | `{THIRD_COMMIT}` "
+        "| MIT | 1 | None at this commit |"
+    )
     assert rows[0].startswith(f"| [other/held](https://github.com/other/held) | `{OTHER_COMMIT}`")
     assert rows[0].endswith("| LGPL-3.0-only, MIT | 2 | None at this commit |")
     assert f"| MIT | 2 | [`third_party/licenses/owner__repo/{COMMIT}/LICENSE`]" in rows[1]
@@ -644,7 +738,8 @@ def test_notices_explain_a_licence_difference(repo: Path) -> None:
 def test_notices_list_every_copied_file_and_every_own_fixture(repo: Path) -> None:
     text = build_notices(repo)
     copied = text[text.index("## Copied files") : text.index("## Fixtures written")]
-    assert len([line for line in copied.splitlines() if line.startswith("| `")]) == 4
+    assert len([line for line in copied.splitlines() if line.startswith("| `")]) == 5
+    assert f"| `evals/untouched_dataset/{FRESH_PATH}` | MIT | third/fresh |" in copied
     assert "| `evals/golden_dataset/Corpus.sol` | MIT | Owner/Repo |" in copied
     own = text[text.index("## Fixtures written for this project") :]
     assert "- `evals/golden_dataset/Fixture.sol`" in own
@@ -683,6 +778,35 @@ def test_dual_licensed_file_counts_under_both(repo: Path) -> None:
     assert "| MIT | 1 |" in text
     assert "| Apache-2.0 | 1 |" in text
     assert "| `corpus/sources/a/A.sol` | MIT or Apache-2.0 | a/a |" in text
+    assert "names two licences, as a choice or together, is counted under both" in text
+
+
+@pytest.mark.parametrize(
+    ("licence", "label"),
+    [
+        ("MIT AND Apache-2.0", "MIT and Apache-2.0"),
+        ("MIT  AND  Apache-2.0", "MIT and Apache-2.0"),
+        ("MIT\tAND\tApache-2.0", "MIT and Apache-2.0"),
+        ("MIT OR Apache-2.0", "MIT or Apache-2.0"),
+        ("MIT", "MIT"),
+    ],
+)
+def test_licence_label_says_whether_both_licences_apply(licence: str, label: str) -> None:
+    """Regression: a header with AND was shown as a choice between the two licences."""
+    inventory = Inventory(
+        vendored=(VendoredFile("corpus/sources/a/A.sol", "github.com/a/a", COMMIT, licence),),
+        project_written=(),
+    )
+    payload = _manifest_payload(
+        standard=[
+            _standard_payload(),
+            _standard_payload(spdx_id="Apache-2.0", path="spdx/Apache-2.0.txt"),
+        ],
+        upstreams=[{"repository": "github.com/a/a", "commit": COMMIT}],
+    )
+    text = render_notices(inventory, LicenceManifest.model_validate(payload))
+    assert f"| `corpus/sources/a/A.sol` | {label} | a/a |" in text
+    assert "| MIT | 1 |" in text
 
 
 def test_notices_are_deterministic(repo: Path) -> None:
@@ -774,8 +898,10 @@ def test_upstreams_with_a_different_repository_licence_carry_a_note() -> None:
     assert noted == {
         "github.com/Layr-Labs/eigenlayer-middleware",
         "github.com/eth-infinitism/account-abstraction",
+        "github.com/nounsDAO/nouns-monorepo",
     }
     notices = DEFAULT_OUTPUT.read_text(encoding="utf-8")
+    assert "GPL-3.0. The header of the copied file names BSD-3-Clause" in notices
     assert "Business Source License 1.1" in notices
     assert "GPL-3.0. The header of the copied file names MIT." in notices
 
