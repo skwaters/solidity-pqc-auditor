@@ -15,6 +15,7 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 RELEASES = REPO_ROOT / "docs" / "releases"
 NOTES_V010 = RELEASES / "v0.1.0.md"
 NOTES_V020 = RELEASES / "v0.2.0.md"
+NOTES_V030 = RELEASES / "v0.3.0.md"
 
 SEMVER = re.compile(r"\d+\.\d+\.\d+")
 
@@ -88,7 +89,7 @@ def test_every_release_notes_file_is_in_the_changelog() -> None:
     assert on_disk == set(_changelog_versions())
 
 
-@pytest.mark.parametrize("version", ["0.1.0", "0.2.0"])
+@pytest.mark.parametrize("version", ["0.1.0", "0.2.0", "0.3.0"])
 def test_release_notes_repeat_the_changelog_entry(version: str) -> None:
     notes = (RELEASES / f"v{version}.md").read_text(encoding="utf-8")
     bullets = _changelog_bullets(version)
@@ -151,6 +152,73 @@ def test_v020_release_notes_say_how_the_release_is_distributed() -> None:
     assert "annotated tag `v0.2.0`" in text
 
 
+# --- v0.3.0 ------------------------------------------------------------------------
+
+
+def test_v030_is_the_current_version_and_has_a_changelog_entry() -> None:
+    assert _project_version() == "0.3.0"
+    assert _changelog_versions()[:2] == ["0.3.0", "0.2.0"]
+    assert len(_changelog_bullets("0.3.0")) == 9
+
+
+def test_v030_release_notes_record_the_golden_results_with_counts() -> None:
+    text = NOTES_V030.read_text(encoding="utf-8")
+    assert "| Deterministic sink recall | 100% | 10 of 10 fixtures |" in text
+    assert "| Control contract false positives | 0% | 0 of 1 control fixture |" in text
+    assert "| Citation line-number accuracy | 100% | 20 of 20 citations |" in text
+
+
+def test_v030_release_notes_keep_the_two_benchmarks_apart() -> None:
+    text = NOTES_V030.read_text(encoding="utf-8")
+    heldout = text[text.index("## Held-out benchmark results") : text.index("## Untouched split")]
+    untouched = text[text.index("## Untouched split results") : text.index("## Behaviour changes")]
+    assert "| Sink recall | 92% | 113 of 123 labelled sinks reported |" in heldout
+    assert "| Sink precision | 99% | 113 of 114 findings match a label |" in heldout
+    assert "48 files come from 37 repositories" in heldout
+    assert "the same as in `v0.2.0`" in heldout
+    assert "21 of" not in heldout
+    assert "| Sink recall | 91% | 21 of 23 labelled sinks reported |" in untouched
+    assert "| Sink precision | 95% | 21 of 22 findings match a label |" in untouched
+    assert "12 files from 12 repositories" in untouched
+    assert "113 of" not in untouched
+
+
+def test_v030_release_notes_state_how_the_untouched_files_were_handled() -> None:
+    text = NOTES_V030.read_text(encoding="utf-8")
+    assert "labelled before the scanner was first run on it" in text
+    assert "committed in `a3889c4`, before the commit that records the results" in text
+    assert "No file was dropped, no label was changed and no scanner rule was changed" in text
+
+
+def test_v030_release_notes_state_the_misses_and_limits() -> None:
+    text = NOTES_V030.read_text(encoding="utf-8")
+    sentence = text[text.index("misses 2 labelled sinks") :].split(". That second", 1)[0]
+    counts = [int(number) for number in re.findall(r"(?:: | and )(\d+) ", sentence)]
+    assert counts == [1, 1]
+    assert "also the one false positive" in text
+    assert "Neither control has a finding." in text
+    assert "evals/untouched_dataset/README.md" in text
+    assert "evals/heldout_dataset/README.md" in text
+    assert "one file holds 8 of the 23 labels" in text
+    assert "not as an estimate for all Solidity code" in text
+
+
+def test_v030_release_notes_list_the_api_behaviour_changes() -> None:
+    text = NOTES_V030.read_text(encoding="utf-8")
+    section = text[
+        text.index("## Behaviour changes in the local HTTP API") : text.index("## Install")
+    ]
+    for expected in ("`127.0.0.1`", "allowed_hosts", "403", "415", "413", "8 MiB", "`file_path`"):
+        assert expected in section, expected
+
+
+def test_v030_release_notes_say_how_the_release_is_distributed() -> None:
+    text = NOTES_V030.read_text(encoding="utf-8")
+    assert "git checkout v0.3.0" in text
+    assert "No package is published to a package index." in text
+    assert "annotated tag `v0.3.0`" in text
+
+
 # --- README ------------------------------------------------------------------------
 
 
@@ -165,3 +233,5 @@ def test_readme_documents_release_publication_command() -> None:
     assert "0% control false positives" in readme
     assert "100% citation line-number accuracy" in readme
     assert "92% sink recall and 99% sink precision" in readme
+    assert "91% sink recall and 95% sink precision" in readme
+    assert "docs/releases/v0.2.0.md" in readme

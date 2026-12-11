@@ -21,7 +21,7 @@ from pipeline.audit import PipelineError, run_path_audit, run_source_audit
 from scanner.citation_guardrails import CitationGuardrailError
 from schemas.audit_schema import AuditReport
 
-API_VERSION = "0.2.0"
+API_VERSION = "0.3.0"
 
 # A request with more validation errors than this is told about the first ones only.
 MAX_REPORTED_VALIDATION_ERRORS = 20
