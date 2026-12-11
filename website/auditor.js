@@ -233,9 +233,10 @@ async function setupAuditor() {
   // Each scan and each sample load takes a number; only the newest may show its result.
   let latest = 0;
 
-  const showStored = async (name, note) => {
+  // Show a sample's stored result, unless something newer has taken over meanwhile.
+  const showStored = async (name, note, turn) => {
     const findings = await storedSampleFindings(name);
-    renderFindings(name, findings, note);
+    if (turn === latest) renderFindings(name, findings, note);
   };
 
   const run = async () => {
@@ -268,7 +269,11 @@ async function setupAuditor() {
       const canFallBack = message === MESSAGES.unavailable || message === MESSAGES.loadSlow;
       if (canFallBack && name !== PASTED_NAME) {
         try {
-          await showStored(name, "Stored result: the scanner could not start in this browser.");
+          await showStored(
+            name,
+            "Stored result: the scanner could not start in this browser.",
+            turn,
+          );
           return;
         } catch (_fallbackError) {
           // Fall through to the scanner's own message.
@@ -284,25 +289,34 @@ async function setupAuditor() {
     latest += 1;
     const turn = latest;
     const name = sample.value;
-    scan.disabled = false;
+    // No scan may start until this sample is in the text box: a scan started
+    // sooner would run on the previous text and then be shown under this name.
+    scan.disabled = true;
+    let text;
     try {
-      const text = await loadSample(name);
-      if (turn !== latest) return;
-      source.value = text;
-      fileName = name;
+      text = await loadSample(name);
     } catch (_error) {
-      if (turn !== latest) return;
-      status.textContent = "The sample could not be loaded. Paste a contract and scan it here.";
+      if (turn === latest) {
+        scan.disabled = false;
+        status.textContent = "The sample could not be loaded. Paste a contract and scan it here.";
+      }
       return;
     }
+    // A newer choice of sample has taken over, and it will enable the button.
+    if (turn !== latest) return;
+    source.value = text;
+    fileName = name;
     if (scanner.isLoaded()) {
+      scan.disabled = false;
       await run();
       return;
     }
     try {
-      await showStored(name, "Stored result. Press Scan source to run the scanner here.");
+      await showStored(name, "Stored result. Press Scan source to run the scanner here.", turn);
     } catch (_error) {
       if (turn === latest) status.textContent = "Press Scan source to scan this sample.";
+    } finally {
+      if (turn === latest) scan.disabled = false;
     }
   };
 
