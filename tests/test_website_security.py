@@ -1,0 +1,288 @@
+"""What the published pages may load and run."""
+
+from __future__ import annotations
+
+import json
+import re
+from html.parser import HTMLParser
+from pathlib import Path
+
+import pytest
+
+from pipeline.web_runtime import PYODIDE_VERSION, RUNTIME_FILES
+from pipeline.web_scanner import ENTRY_FUNCTION, ENTRY_MODULE, load_bundle
+from scanner.limits import MAX_UNTRUSTED_FINDINGS
+from scanner.web import DEFAULT_FILE_NAME, WEB_MAX_SOURCE_CHARS
+
+REPO_ROOT = Path(__file__).resolve().parents[1]
+WEBSITE = REPO_ROOT / "website"
+PAGES = sorted(WEBSITE.glob("*.html"))
+PAGE_NAMES = [page.name for page in PAGES]
+
+EXPECTED_POLICY = {
+    "default-src": ["'none'"],
+    "script-src": ["'self'"],
+    "worker-src": ["'self'"],
+    "connect-src": ["'self'"],
+    "style-src": ["'self'", "https://fonts.googleapis.com"],
+    "font-src": ["https://fonts.gstatic.com"],
+    "img-src": ["'self'", "data:"],
+    "base-uri": ["'none'"],
+    "form-action": ["'none'"],
+}
+
+
+class _Page(HTMLParser):
+    """Collect the parts of a page that decide what it may load and run."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.policies: list[str] = []
+        self.scripts: list[dict[str, str | None]] = []
+        self.inline_script_text = ""
+        self.attributes: list[tuple[str, str, str | None]] = []
+        self.tags: list[str] = []
+        self._in_script = False
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        self.tags.append(tag)
+        named = dict(attrs)
+        for name, value in attrs:
+            self.attributes.append((tag, name, value))
+        if tag == "meta" and (named.get("http-equiv") or "").lower() == "content-security-policy":
+            self.policies.append(named.get("content") or "")
+        if tag == "script":
+            self.scripts.append(named)
+            self._in_script = True
+
+    def handle_endtag(self, tag: str) -> None:
+        if tag == "script":
+            self._in_script = False
+
+    def handle_data(self, data: str) -> None:
+        if self._in_script:
+            self.inline_script_text += data
+
+
+def _parse(name: str) -> _Page:
+    page = _Page()
+    page.feed((WEBSITE / name).read_text(encoding="utf-8"))
+    return page
+
+
+def _directives(policy: str) -> dict[str, list[str]]:
+    directives: dict[str, list[str]] = {}
+    for part in policy.split(";"):
+        words = part.split()
+        if words:
+            assert words[0] not in directives, f"{words[0]} is given twice"
+            directives[words[0]] = words[1:]
+    return directives
+
+
+def test_there_are_pages_to_check() -> None:
+    assert set(PAGE_NAMES) >= {"index.html", "findings.html", "auditor.html", "method.html"}
+
+
+# --- Content-Security-Policy --------------------------------------------------------------
+
+
+@pytest.mark.parametrize("name", PAGE_NAMES)
+def test_page_has_the_site_policy(name: str) -> None:
+    (policy,) = _parse(name).policies
+    assert _directives(policy) == EXPECTED_POLICY
+
+
+@pytest.mark.parametrize("name", PAGE_NAMES)
+def test_policy_comes_before_anything_the_page_loads(name: str) -> None:
+    """A policy in a meta tag only governs what follows it."""
+    text = (WEBSITE / name).read_text(encoding="utf-8")
+    policy_at = text.index("Content-Security-Policy")
+    for marker in ("<link", "<script", "<style", "<img"):
+        if marker in text:
+            assert policy_at < text.index(marker), marker
+
+
+def test_policy_allows_no_inline_or_evaluated_code() -> None:
+    for sources in EXPECTED_POLICY.values():
+        assert "'unsafe-inline'" not in sources
+        assert "'unsafe-eval'" not in sources
+        assert "*" not in sources
+    assert EXPECTED_POLICY["script-src"] == ["'self'"]
+    assert EXPECTED_POLICY["connect-src"] == ["'self'"]
+
+
+@pytest.mark.parametrize(
+    ("policy", "expected"),
+    [
+        ("default-src 'none'", {"default-src": ["'none'"]}),
+        ("a 1 2;  b  3 ; ;", {"a": ["1", "2"], "b": ["3"]}),
+        ("", {}),
+    ],
+)
+def test_directives(policy: str, expected: dict[str, list[str]]) -> None:
+    assert _directives(policy) == expected
+
+
+def test_directive_given_twice_is_an_error() -> None:
+    with pytest.raises(AssertionError, match="given twice"):
+        _directives("script-src 'self'; script-src *")
+
+
+# --- Nothing on a page that the policy would have to block -------------------------------------
+
+
+@pytest.mark.parametrize("name", PAGE_NAMES)
+def test_page_has_no_inline_script(name: str) -> None:
+    page = _parse(name)
+    assert page.inline_script_text.strip() == ""
+    assert page.scripts, "every page loads the navigation script"
+    for script in page.scripts:
+        source = script.get("src") or ""
+        assert re.fullmatch(r"[a-z-]+\.js", source), source
+        assert (WEBSITE / source).is_file()
+        assert "integrity" not in script or script["integrity"]
+
+
+@pytest.mark.parametrize("name", PAGE_NAMES)
+def test_page_has_no_inline_style_or_event_handler(name: str) -> None:
+    page = _parse(name)
+    assert "style" not in page.tags
+    for tag, attribute, _value in page.attributes:
+        assert attribute != "style", f"<{tag} style=...>"
+        assert not attribute.startswith("on"), f"<{tag} {attribute}=...>"
+
+
+@pytest.mark.parametrize("name", PAGE_NAMES)
+def test_page_embeds_nothing_from_elsewhere(name: str) -> None:
+    page = _parse(name)
+    assert not set(page.tags) & {"iframe", "object", "embed", "base", "form", "frame"}
+    for tag, attribute, value in page.attributes:
+        if attribute == "src":
+            assert value is not None and "//" not in value and not value.startswith("/"), value
+        if tag == "link" and attribute == "href":
+            assert value is not None
+            assert value.startswith(
+                ("https://fonts.googleapis.com", "https://fonts.gstatic.com")
+            ) or ("//" not in value), value
+        if attribute in {"href", "src"} and value is not None:
+            assert not value.strip().lower().startswith(("javascript:", "data:", "vbscript:"))
+
+
+# --- The Auditor page's own scripts ------------------------------------------------------------
+
+AUDITOR_SCRIPTS = ["auditor.js", "site.js", "scan-worker.mjs"]
+_HTML_SINKS = [
+    "innerHTML",
+    "outerHTML",
+    "insertAdjacentHTML",
+    "document.write",
+    "eval(",
+    "new Function",
+    'setTimeout("',
+    "setTimeout('",
+    "srcdoc",
+    "importScripts",
+]
+
+
+@pytest.mark.parametrize("name", AUDITOR_SCRIPTS)
+@pytest.mark.parametrize("sink", _HTML_SINKS)
+def test_auditor_scripts_never_write_html_or_evaluate_text(name: str, sink: str) -> None:
+    assert sink not in (WEBSITE / name).read_text(encoding="utf-8")
+
+
+@pytest.mark.parametrize("name", AUDITOR_SCRIPTS)
+def test_auditor_scripts_contact_no_other_host(name: str) -> None:
+    text = (WEBSITE / name).read_text(encoding="utf-8")
+    assert "http://" not in text
+    assert "https://" not in text
+    assert "127.0.0.1" not in text
+    assert "localhost" not in text
+    assert "cdn." not in text
+
+
+def test_auditor_page_loads_its_scripts_from_the_site() -> None:
+    sources = [script.get("src") for script in _parse("auditor.html").scripts]
+    assert sources == ["site.js", "auditor.js"]
+
+
+def test_page_script_states_the_limits_the_scanner_applies() -> None:
+    text = (WEBSITE / "auditor.js").read_text(encoding="utf-8")
+    assert f"const MAX_SOURCE_CHARS = {WEB_MAX_SOURCE_CHARS};" in text
+    assert f"const MAX_FINDINGS = {MAX_UNTRUSTED_FINDINGS};" in text
+    assert f'const PASTED_NAME = "{DEFAULT_FILE_NAME}";' in text
+    assert f"{WEB_MAX_SOURCE_CHARS:,} characters" in text
+    html = (WEBSITE / "auditor.html").read_text(encoding="utf-8")
+    assert f"{WEB_MAX_SOURCE_CHARS:,} characters" in html
+
+
+def test_page_script_stops_a_slow_scan_and_checks_size_first() -> None:
+    text = (WEBSITE / "auditor.js").read_text(encoding="utf-8")
+    assert "const SCAN_TIMEOUT_MS = 10000;" in text
+    assert "worker.terminate()" in text
+    assert text.index("text.length > MAX_SOURCE_CHARS") < text.index("scanner.scan(text, name)")
+    assert 'new Worker(SCAN_WORKER_URL, { type: "module" })' in text
+    assert "textContent" in text
+
+
+def test_worker_loads_the_runtime_from_the_site_only() -> None:
+    text = (WEBSITE / "scan-worker.mjs").read_text(encoding="utf-8")
+    imports = re.findall(r'^import .* from "([^"]+)";$', text, flags=re.MULTILINE)
+    assert imports == ["./vendor/pyodide/pyodide.mjs"]
+    assert 'new URL("./vendor/pyodide/", import.meta.url)' in text
+    # No dynamic import: the one static import above is everything the worker loads.
+    assert re.search(r"(?<![\w.])import\(", text) is None
+    assert "pyodide.mjs" in RUNTIME_FILES
+
+
+def test_worker_runs_the_bundle_entry_point() -> None:
+    text = (WEBSITE / "scan-worker.mjs").read_text(encoding="utf-8")
+    assert f'const ENTRY_MODULE = "{ENTRY_MODULE}";' in text
+    assert f'const ENTRY_FUNCTION = "{ENTRY_FUNCTION}";' in text
+    assert "loadPackage" not in text
+    assert "micropip" not in text
+
+
+def test_worker_writes_only_the_paths_the_bundle_holds() -> None:
+    text = (WEBSITE / "scan-worker.mjs").read_text(encoding="utf-8")
+    (pattern,) = re.findall(r"const BUNDLE_PATH = /(.+)/;", text)
+    allowed = re.compile(pattern.replace("\\/", "/"))
+    bundle = load_bundle()
+    assert all(allowed.fullmatch(path) for path in bundle.files)
+    for path in ["scanner/../x.py", "/scanner/x.py", "scanner/x.js", "scanner/a/b.py", "x.py", ""]:
+        assert allowed.fullmatch(path) is None, path
+
+
+def test_auditor_page_names_the_pinned_runtime_version() -> None:
+    html = (WEBSITE / "auditor.html").read_text(encoding="utf-8")
+    assert f'<span id="runtime-version">{PYODIDE_VERSION}</span>' in html
+    assert "MPL-2.0" in html
+    assert "Nothing you paste is uploaded" in html
+
+
+def test_bundle_is_valid_json_the_worker_can_read() -> None:
+    bundle = json.loads((WEBSITE / "data" / "scanner_bundle.json").read_text(encoding="utf-8"))
+    assert isinstance(bundle["files"], dict)
+    assert isinstance(bundle["kinds"], dict)
+    assert all(isinstance(text, str) for text in bundle["files"].values())
+
+
+# --- Deploy ---------------------------------------------------------------------------------
+
+
+def test_deploy_fetches_the_pinned_runtime_before_uploading() -> None:
+    workflow = (REPO_ROOT / ".github" / "workflows" / "pages.yml").read_text(encoding="utf-8")
+    fetch = "run: python3 src/pipeline/web_runtime.py"
+    assert fetch in workflow
+    assert workflow.index(fetch) < workflow.index("actions/upload-pages-artifact")
+    assert '"src/pipeline/web_runtime.py"' in workflow
+    assert "pip install" not in workflow
+    assert "curl" not in workflow
+
+
+def test_readme_says_how_to_preview_the_auditor_page() -> None:
+    readme = (REPO_ROOT / "README.md").read_text(encoding="utf-8")
+    assert "python -m pipeline.web_scanner" in readme
+    assert "python src/pipeline/web_runtime.py" in readme
+    assert "never uploaded" in readme

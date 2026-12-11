@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+from collections.abc import Callable
 from pathlib import Path
 
 from scanner.assembly_selector_calls import find_assembly_selector_calls
@@ -21,6 +22,7 @@ __all__ = [
     "mask_string_literals",
     "prepare_source_for_scan",
     "scan_solidity_file",
+    "scan_solidity_source",
     "scanner_patterns",
     "strip_solidity_comments",
 ]
@@ -151,6 +153,69 @@ def scan_solidity_file(
     """
     path = Path(file_path)
     source = path.read_text(encoding="utf-8")
+
+    def imported(stripped_source: str, readable_source: str) -> str:
+        if not follow_imports:
+            return ""
+        return imported_constant_source(path, stripped_source, readable_source)
+
+    return _scan(source, str(path), window_size, imported, max_findings, max_context_chars)
+
+
+def scan_solidity_source(
+    source: str,
+    *,
+    file_path: str = "source.sol",
+    window_size: int = 15,
+    imported_declarations: str = "",
+    max_findings: int | None = None,
+    max_context_chars: int | None = None,
+) -> list[dict[str, str | int]]:
+    """Scan Solidity text for quantum-vulnerable cryptographic sinks.
+
+    This is ``scan_solidity_file`` without the file: nothing is read from or
+    written to disk, and imports are not followed. It gives the findings that
+    ``scan_solidity_file(path, follow_imports=False)`` gives for a file holding
+    ``source``.
+
+    Args:
+        source: The Solidity text. ``\\r\\n`` and ``\\r`` line ends are read as
+            ``\\n``, as they are when a file is read.
+        file_path: The name each finding reports as its ``file_path``.
+        window_size: Number of lines of context before and after each match.
+        imported_declarations: Prepared constant declarations to treat as
+            imported (see ``scanner.imports``). Empty for source without a project.
+        max_findings: Most findings to report, or ``None`` for no limit.
+        max_context_chars: Most characters of sink lines and context windows to
+            report in total, or ``None`` for no limit.
+
+    Raises:
+        ScanLimitError: As for ``scan_solidity_file``.
+    """
+    normalised = source.replace("\r\n", "\n").replace("\r", "\n")
+    return _scan(
+        normalised,
+        file_path,
+        window_size,
+        lambda _stripped, _readable: imported_declarations,
+        max_findings,
+        max_context_chars,
+    )
+
+
+def _scan(
+    source: str,
+    file_path: str,
+    window_size: int,
+    imported_for: Callable[[str, str], str],
+    max_findings: int | None,
+    max_context_chars: int | None,
+) -> list[dict[str, str | int]]:
+    """Scan ``source``, whose line ends are all ``\\n``.
+
+    ``imported_for`` is given the prepared and the readable source and returns
+    the constant declarations that the file's imports make visible.
+    """
     original_lines = source.splitlines(keepends=True)
     stripped_source = prepare_source_for_scan(source)
     stripped_lines = stripped_source.splitlines(keepends=True)
@@ -163,9 +228,7 @@ def scan_solidity_file(
     p256_implementation = _is_p256_implementation(stripped_source)
     readable_source = strip_solidity_comments(source)
     # Constants the file's relative imports make visible, read from those files.
-    imported = (
-        imported_constant_source(path, stripped_source, readable_source) if follow_imports else ""
-    )
+    imported = imported_for(stripped_source, readable_source)
     library_matches = _group_by_line(find_library_calls(stripped_source))
     indirect_matches = _group_by_line(
         find_indirect_signature_calls(stripped_source, readable_source)
@@ -196,7 +259,7 @@ def scan_solidity_file(
                 )
             findings.append(
                 {
-                    "file_path": str(path),
+                    "file_path": file_path,
                     "line_number": index + 1,
                     "matched_pattern": matched_pattern,
                     "sink_line": sink_line,

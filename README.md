@@ -118,9 +118,24 @@ pqc-audit-mcp
 
 The pinned seed corpus in `corpus/seed_manifest.json` remains the original four fixtures. The tracked corpus in `corpus/tracked_manifest.json` adds sources whose recorded npm weekly downloads meet the published minimum of 10000. Each tracked entry is one file from a package such as OpenZeppelin Contracts, Solady, Chainlink, Hyperlane, Axelar, EAS, thirdweb or Optimism. A file must carry a permissive licence, and it is chosen before the scanner is run on it. Tracked entries with a public upstream file scan the vendored source at the recorded commit. `corpus/usage_measurements.json` lists every package that was measured, including the ones that were not admitted. The website Findings page reads `website/data/findings_index.json`. After a change to the tracked manifest or the scanner rules, regenerate it with `python -m corpus.publish`.
 
-The Auditor page sends source to the local HTTP API. Start the API, then serve `website/` over HTTP.
+The public site is published at `https://skwaters.github.io/solidity-pqc-auditor/`.
 
-The public site is published at `https://skwaters.github.io/solidity-pqc-auditor/`. Sample files on that site show stored scan-only results when the local audit API is unavailable.
+The Auditor page scans whatever is pasted into it, in the visitor's browser. It runs the Python files under `src/scanner/` themselves, on [Pyodide](https://pyodide.org/) (CPython compiled to WebAssembly), so the page and the command line cannot disagree. The pasted source is never uploaded. Because that source comes from strangers:
+
+- The scan runs in a Web Worker. The page refuses source over 300,000 characters and stops a scan that runs past 10 seconds.
+- The scanner applies its limits for untrusted source (see [Hostile input](#hostile-input)) and reports at most 500 findings.
+- Results are written to the page as text, never as HTML, and every page carries a Content-Security-Policy that allows scripts and connections from the site only.
+- The Pyodide runtime (MPL-2.0) is served from the site at a pinned version. The deploy workflow downloads the release archive and refuses it unless the archive and each file in it match the SHA-256 values in `src/pipeline/web_runtime.py`.
+
+After a change under `src/scanner/`, regenerate the copy of the scanner that the page loads. To preview the Auditor page locally, fetch the runtime once (about 13 MB, not committed), then serve `website/` over HTTP:
+
+```bash
+python -m pipeline.web_scanner
+python src/pipeline/web_runtime.py
+python -m http.server 8765 --bind 127.0.0.1 --directory website
+```
+
+Sample files show a stored scan-only result until the first scan, and when the runtime cannot load.
 
 ### HTTP API examples
 

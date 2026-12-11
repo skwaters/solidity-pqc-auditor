@@ -73,3 +73,6 @@ website/.hallmark/
 # Vendored benchmark sources keep their upstream paths, which may use names that
 # are ignored above, such as lib/.
 !evals/heldout_dataset/sources/**
+
+# Pyodide runtime for the Auditor page; fetched by src/pipeline/web_runtime.py
+website/vendor/

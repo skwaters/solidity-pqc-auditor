@@ -54,15 +54,17 @@ def test_homepage_animation_and_share_bar_exist() -> None:
     assert "not a full security proof" in html
 
 
-def test_auditor_page_uses_audit_api() -> None:
-    script = (WEBSITE / "site.js").read_text(encoding="utf-8")
+def test_auditor_page_scans_in_the_browser() -> None:
+    script = (WEBSITE / "auditor.js").read_text(encoding="utf-8")
     html = (WEBSITE / "auditor.html").read_text(encoding="utf-8")
-    assert "http://127.0.0.1:8000/audit" in script
-    assert "scanViaApi" in script
+    assert "scan-worker.mjs" in script
+    assert '<script src="auditor.js"></script>' in html
+    # The page runs the project's scanner, not a second one written in JavaScript.
     assert "const PATTERNS" not in script
-    assert "scanSource" not in script
-    assert "audit API" in html
-    assert "samples/${name}" in script
+    assert "ecrecover" not in script
+    assert "127.0.0.1" not in script
+    assert "The scan runs in your browser" in html
+    assert "samples/${" in script
 
 
 SCORED_SAMPLES = (
@@ -127,13 +129,13 @@ def test_stored_sample_scans_cover_empty_and_cited_results() -> None:
     assert all(item["migration_difficulty"] == "UNKNOWN" for item in ecdsa)
 
 
-def test_auditor_uses_stored_sample_scans_when_api_is_unreachable() -> None:
-    script = (WEBSITE / "site.js").read_text(encoding="utf-8")
+def test_auditor_uses_stored_sample_scans_when_the_scanner_cannot_start() -> None:
+    script = (WEBSITE / "auditor.js").read_text(encoding="utf-8")
     html = (WEBSITE / "auditor.html").read_text(encoding="utf-8")
     assert "data/sample_scans.json" in script
-    assert "scanStoredSample" in script
-    assert 'fileName !== "pasted.sol"' in script
-    assert "stored scan-only results" in html
+    assert "storedSampleFindings" in script
+    assert "name !== PASTED_NAME" in script
+    assert "Samples show a stored result" in html
 
 
 def test_pages_workflow_publishes_website_directory() -> None:
