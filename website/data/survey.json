@@ -1,0 +1,914 @@
+{
+  "selection": {
+    "chain_id": 1,
+    "first_block": 26566100,
+    "last_block": 26616000,
+    "step": 100,
+    "blocks_sampled": 500,
+    "transactions_counted": 140530,
+    "addresses": 50,
+    "skipped_without_code": 12,
+    "skipped_delegations": 2
+  },
+  "scanned": 43,
+  "not_verified": 6,
+  "not_usable": 1,
+  "sinks": 170,
+  "signer_lines": 166,
+  "unreached_lines": 84,
+  "verdicts": [
+    {
+      "verdict": "KEY_ONLY_PATH",
+      "addresses": 4
+    },
+    {
+      "verdict": "CONTRACT_SIGNERS_ACCEPTED",
+      "addresses": 13
+    },
+    {
+      "verdict": "NO_SIGNATURE_CHECK",
+      "addresses": 20
+    },
+    {
+      "verdict": "UNDETERMINED",
+      "addresses": 6
+    },
+    {
+      "verdict": "NOT_SCANNED",
+      "addresses": 7
+    }
+  ],
+  "check": {
+    "seed": 154,
+    "drawn_from": 141,
+    "left_out": 25,
+    "labelled": 25,
+    "agreed": 24,
+    "interval_low_percent": 80,
+    "differences": [
+      {
+        "contract": "PrioUpdateRegistry",
+        "line_ref": "PrioUpdateRegistry.sol:256",
+        "expected": "KEY_ONLY",
+        "found": "KEY_OR_CONTRACT"
+      }
+    ],
+    "second_reader_agreed": 25
+  },
+  "first_run": {
+    "labelled": 25,
+    "agreed": 16,
+    "agreed_after_fix": 23,
+    "verdicts": [
+      {
+        "verdict": "KEY_ONLY_PATH",
+        "addresses": 4
+      },
+      {
+        "verdict": "CONTRACT_SIGNERS_ACCEPTED",
+        "addresses": 11
+      },
+      {
+        "verdict": "NO_SIGNATURE_CHECK",
+        "addresses": 18
+      },
+      {
+        "verdict": "UNDETERMINED",
+        "addresses": 10
+      },
+      {
+        "verdict": "NOT_SCANNED",
+        "addresses": 7
+      }
+    ],
+    "verdicts_changed": 4
+  },
+  "rows": [
+    {
+      "rank": 1,
+      "address": "0xdac17f958d2ee523a2206206994597c13d831ec7",
+      "transactions": 23552,
+      "name": "TetherToken",
+      "behind_proxy": false,
+      "unscanned_implementations": 0,
+      "status": "SCANNED",
+      "verdict": "NO_SIGNATURE_CHECK",
+      "answers": [],
+      "checked": 0,
+      "differing": 0
+    },
+    {
+      "rank": 2,
+      "address": "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48",
+      "transactions": 12288,
+      "name": "FiatTokenV2_2",
+      "behind_proxy": true,
+      "unscanned_implementations": 0,
+      "status": "SCANNED",
+      "verdict": "CONTRACT_SIGNERS_ACCEPTED",
+      "answers": [
+        {
+          "answer": "KEY_OR_CONTRACT",
+          "lines": 4
+        }
+      ],
+      "checked": 1,
+      "differing": 0
+    },
+    {
+      "rank": 3,
+      "address": "0x66a9893cc07d91d95644aedd05d03f95e1dba8af",
+      "transactions": 1912,
+      "name": "UniversalRouter",
+      "behind_proxy": false,
+      "unscanned_implementations": 0,
+      "status": "SCANNED",
+      "verdict": "CONTRACT_SIGNERS_ACCEPTED",
+      "answers": [
+        {
+          "answer": "KEY_OR_CONTRACT",
+          "lines": 2
+        },
+        {
+          "answer": "NOT_REACHED",
+          "lines": 1
+        }
+      ],
+      "checked": 0,
+      "differing": 0
+    },
+    {
+      "rank": 4,
+      "address": "0x0000000071727de22e5e9d8baf0edac6f37da032",
+      "transactions": 1284,
+      "name": "EntryPoint",
+      "behind_proxy": false,
+      "unscanned_implementations": 0,
+      "status": "SCANNED",
+      "verdict": "NO_SIGNATURE_CHECK",
+      "answers": [],
+      "checked": 0,
+      "differing": 0
+    },
+    {
+      "rank": 5,
+      "address": "0x278d858f05b94576c1e6f73285886876ff6ef8d2",
+      "transactions": 1141,
+      "name": "OwnedProxy",
+      "behind_proxy": false,
+      "unscanned_implementations": 0,
+      "status": "SCANNED",
+      "verdict": "NO_SIGNATURE_CHECK",
+      "answers": [],
+      "checked": 0,
+      "differing": 0
+    },
+    {
+      "rank": 6,
+      "address": "0x51c72848c68a965f66fa7a88855f9f7784502a7f",
+      "transactions": 845,
+      "name": "Bot",
+      "behind_proxy": false,
+      "unscanned_implementations": 0,
+      "status": "SCANNED",
+      "verdict": "KEY_ONLY_PATH",
+      "answers": [
+        {
+          "answer": "KEY_ONLY",
+          "lines": 2
+        },
+        {
+          "answer": "NOT_REACHED",
+          "lines": 1
+        }
+      ],
+      "checked": 1,
+      "differing": 0
+    },
+    {
+      "rank": 7,
+      "address": "0x23617e59a5925b2a4bf75d73ff6711cd0b29de85",
+      "transactions": 709,
+      "name": "UniversalRouter",
+      "behind_proxy": false,
+      "unscanned_implementations": 0,
+      "status": "SCANNED",
+      "verdict": "KEY_ONLY_PATH",
+      "answers": [
+        {
+          "answer": "KEY_ONLY",
+          "lines": 2
+        },
+        {
+          "answer": "KEY_OR_CONTRACT",
+          "lines": 2
+        },
+        {
+          "answer": "NOT_REACHED",
+          "lines": 1
+        }
+      ],
+      "checked": 1,
+      "differing": 0
+    },
+    {
+      "rank": 8,
+      "address": "0x4cd00e387622c35bddb9b4c962c136462338bc31",
+      "transactions": 662,
+      "name": "RelayDepository",
+      "behind_proxy": false,
+      "unscanned_implementations": 0,
+      "status": "SCANNED",
+      "verdict": "CONTRACT_SIGNERS_ACCEPTED",
+      "answers": [
+        {
+          "answer": "KEY_OR_CONTRACT",
+          "lines": 3
+        },
+        {
+          "answer": "NOT_REACHED",
+          "lines": 18
+        }
+      ],
+      "checked": 5,
+      "differing": 0
+    },
+    {
+      "rank": 9,
+      "address": "0xfeeeeee44046c3f61a8cc081e0918ef0de0a7ffc",
+      "transactions": 653,
+      "name": "",
+      "behind_proxy": false,
+      "unscanned_implementations": 0,
+      "status": "NOT_VERIFIED",
+      "verdict": "NOT_SCANNED",
+      "answers": [],
+      "checked": 0,
+      "differing": 0
+    },
+    {
+      "rank": 10,
+      "address": "0x68b3465833fb72a70ecdf485e0e4c7bd8665fc45",
+      "transactions": 611,
+      "name": "SwapRouter02",
+      "behind_proxy": false,
+      "unscanned_implementations": 0,
+      "status": "SCANNED",
+      "verdict": "UNDETERMINED",
+      "answers": [
+        {
+          "answer": "CALLEE_DECIDES",
+          "lines": 2
+        }
+      ],
+      "checked": 0,
+      "differing": 0
+    },
+    {
+      "rank": 11,
+      "address": "0xeff6cb8b614999d130e537751ee99724d01aa167",
+      "transactions": 575,
+      "name": "Router",
+      "behind_proxy": false,
+      "unscanned_implementations": 0,
+      "status": "SCANNED",
+      "verdict": "NO_SIGNATURE_CHECK",
+      "answers": [],
+      "checked": 0,
+      "differing": 0
+    },
+    {
+      "rank": 12,
+      "address": "0x7a250d5630b4cf539739df2c5dacb4c659f2488d",
+      "transactions": 525,
+      "name": "UniswapV2Router02",
+      "behind_proxy": false,
+      "unscanned_implementations": 0,
+      "status": "SCANNED",
+      "verdict": "UNDETERMINED",
+      "answers": [
+        {
+          "answer": "CALLEE_DECIDES",
+          "lines": 3
+        }
+      ],
+      "checked": 1,
+      "differing": 0
+    },
+    {
+      "rank": 13,
+      "address": "0x3fe0acebc6df928bc480f1a24811c4c216b95a59",
+      "transactions": 489,
+      "name": "QVault721",
+      "behind_proxy": false,
+      "unscanned_implementations": 0,
+      "status": "SCANNED",
+      "verdict": "NO_SIGNATURE_CHECK",
+      "answers": [],
+      "checked": 0,
+      "differing": 0
+    },
+    {
+      "rank": 14,
+      "address": "0x9008d19f58aabd9ed0d60971565aa8510560ab41",
+      "transactions": 403,
+      "name": "GPv2Settlement",
+      "behind_proxy": false,
+      "unscanned_implementations": 0,
+      "status": "SCANNED",
+      "verdict": "CONTRACT_SIGNERS_ACCEPTED",
+      "answers": [
+        {
+          "answer": "KEY_OR_CONTRACT",
+          "lines": 2
+        }
+      ],
+      "checked": 0,
+      "differing": 0
+    },
+    {
+      "rank": 15,
+      "address": "0x3bfd45d8b30948beea1610f8338a4076c88cba62",
+      "transactions": 357,
+      "name": "",
+      "behind_proxy": false,
+      "unscanned_implementations": 0,
+      "status": "NOT_VERIFIED",
+      "verdict": "NOT_SCANNED",
+      "answers": [],
+      "checked": 0,
+      "differing": 0
+    },
+    {
+      "rank": 16,
+      "address": "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2",
+      "transactions": 344,
+      "name": "WETH9",
+      "behind_proxy": false,
+      "unscanned_implementations": 0,
+      "status": "SCANNED",
+      "verdict": "NO_SIGNATURE_CHECK",
+      "answers": [],
+      "checked": 0,
+      "differing": 0
+    },
+    {
+      "rank": 17,
+      "address": "0x4337084d9e255ff0702461cf8895ce9e3b5ff108",
+      "transactions": 338,
+      "name": "EntryPoint",
+      "behind_proxy": false,
+      "unscanned_implementations": 0,
+      "status": "SCANNED",
+      "verdict": "NO_SIGNATURE_CHECK",
+      "answers": [
+        {
+          "answer": "NOT_APPLICABLE",
+          "lines": 2
+        }
+      ],
+      "checked": 0,
+      "differing": 0
+    },
+    {
+      "rank": 18,
+      "address": "0xda7afeed021eafc1c1af9c362de477dad0396b81",
+      "transactions": 329,
+      "name": "PrioUpdateRegistry",
+      "behind_proxy": false,
+      "unscanned_implementations": 0,
+      "status": "SCANNED",
+      "verdict": "CONTRACT_SIGNERS_ACCEPTED",
+      "answers": [
+        {
+          "answer": "KEY_OR_CONTRACT",
+          "lines": 4
+        },
+        {
+          "answer": "NOT_REACHED",
+          "lines": 22
+        }
+      ],
+      "checked": 9,
+      "differing": 2
+    },
+    {
+      "rank": 19,
+      "address": "0x4313c378cc91ea583c91387b9216e2c03096b27f",
+      "transactions": 322,
+      "name": "TransparentUpgradeableProxy",
+      "behind_proxy": false,
+      "unscanned_implementations": 1,
+      "status": "SCANNED",
+      "verdict": "UNDETERMINED",
+      "answers": [],
+      "checked": 0,
+      "differing": 0
+    },
+    {
+      "rank": 20,
+      "address": "0x6c3ea9036406852006290770bedfcaba0e23a0e8",
+      "transactions": 321,
+      "name": "PYUSD",
+      "behind_proxy": true,
+      "unscanned_implementations": 0,
+      "status": "SCANNED",
+      "verdict": "CONTRACT_SIGNERS_ACCEPTED",
+      "answers": [
+        {
+          "answer": "KEY_OR_CONTRACT",
+          "lines": 6
+        }
+      ],
+      "checked": 0,
+      "differing": 0
+    },
+    {
+      "rank": 21,
+      "address": "0xe844701934d9c6085b292e428f41b911cc0b3872",
+      "transactions": 309,
+      "name": "CompressedOracleV1",
+      "behind_proxy": false,
+      "unscanned_implementations": 0,
+      "status": "SCANNED",
+      "verdict": "KEY_ONLY_PATH",
+      "answers": [
+        {
+          "answer": "KEY_ONLY",
+          "lines": 3
+        },
+        {
+          "answer": "NOT_APPLICABLE",
+          "lines": 2
+        }
+      ],
+      "checked": 1,
+      "differing": 0
+    },
+    {
+      "rank": 22,
+      "address": "0x93c30e6e09f698cfea99b09b5166ed90cfaedd17",
+      "transactions": 302,
+      "name": "",
+      "behind_proxy": false,
+      "unscanned_implementations": 0,
+      "status": "NOT_VERIFIED",
+      "verdict": "NOT_SCANNED",
+      "answers": [],
+      "checked": 0,
+      "differing": 0
+    },
+    {
+      "rank": 23,
+      "address": "0xc1d13492285eb664951e201bf7c80c7c6318a1b5",
+      "transactions": 295,
+      "name": "SwftSwap",
+      "behind_proxy": false,
+      "unscanned_implementations": 0,
+      "status": "SCANNED",
+      "verdict": "NO_SIGNATURE_CHECK",
+      "answers": [],
+      "checked": 0,
+      "differing": 0
+    },
+    {
+      "rank": 24,
+      "address": "0xa9d1e08c7793af67e9d92fe308d5697fb81d3e43",
+      "transactions": 285,
+      "name": "HotWallet",
+      "behind_proxy": false,
+      "unscanned_implementations": 0,
+      "status": "SCANNED",
+      "verdict": "NO_SIGNATURE_CHECK",
+      "answers": [],
+      "checked": 0,
+      "differing": 0
+    },
+    {
+      "rank": 25,
+      "address": "0xce43851485f437005ef3c1821e250c4d3c53b946",
+      "transactions": 285,
+      "name": "SingleOwnerMSCA",
+      "behind_proxy": true,
+      "unscanned_implementations": 0,
+      "status": "SCANNED",
+      "verdict": "CONTRACT_SIGNERS_ACCEPTED",
+      "answers": [
+        {
+          "answer": "KEY_OR_CONTRACT",
+          "lines": 6
+        }
+      ],
+      "checked": 2,
+      "differing": 0
+    },
+    {
+      "rank": 26,
+      "address": "0x5ff137d4b0fdcd49dca30c7cf57e578a026d2789",
+      "transactions": 280,
+      "name": "EntryPoint",
+      "behind_proxy": false,
+      "unscanned_implementations": 0,
+      "status": "SCANNED",
+      "verdict": "NO_SIGNATURE_CHECK",
+      "answers": [],
+      "checked": 0,
+      "differing": 0
+    },
+    {
+      "rank": 27,
+      "address": "0xee39678386f5bfc68df2c65656ec8e23f60063b5",
+      "transactions": 280,
+      "name": "ERC1967Proxy",
+      "behind_proxy": false,
+      "unscanned_implementations": 1,
+      "status": "SCANNED",
+      "verdict": "UNDETERMINED",
+      "answers": [],
+      "checked": 0,
+      "differing": 0
+    },
+    {
+      "rank": 28,
+      "address": "0x881d40237659c251811cec9c364ef91dc08d300c",
+      "transactions": 273,
+      "name": "MetaSwap",
+      "behind_proxy": false,
+      "unscanned_implementations": 0,
+      "status": "SCANNED",
+      "verdict": "NO_SIGNATURE_CHECK",
+      "answers": [],
+      "checked": 0,
+      "differing": 0
+    },
+    {
+      "rank": 29,
+      "address": "0x8feab81d36e7576107d5de0758c1b839be31b4f6",
+      "transactions": 268,
+      "name": "DexRouter",
+      "behind_proxy": false,
+      "unscanned_implementations": 0,
+      "status": "SCANNED",
+      "verdict": "CONTRACT_SIGNERS_ACCEPTED",
+      "answers": [
+        {
+          "answer": "KEY_OR_CONTRACT",
+          "lines": 1
+        }
+      ],
+      "checked": 0,
+      "differing": 0
+    },
+    {
+      "rank": 30,
+      "address": "0x2744dfd9898f0babbc570cc594bbbc84b487a22b",
+      "transactions": 264,
+      "name": "SingleOwnerMSCA",
+      "behind_proxy": true,
+      "unscanned_implementations": 0,
+      "status": "SCANNED",
+      "verdict": "CONTRACT_SIGNERS_ACCEPTED",
+      "answers": [
+        {
+          "answer": "KEY_OR_CONTRACT",
+          "lines": 6
+        }
+      ],
+      "checked": 5,
+      "differing": 1
+    },
+    {
+      "rank": 31,
+      "address": "0x514910771af9ca656af840dff83e8264ecf986ca",
+      "transactions": 260,
+      "name": "LinkToken",
+      "behind_proxy": false,
+      "unscanned_implementations": 0,
+      "status": "SCANNED",
+      "verdict": "NO_SIGNATURE_CHECK",
+      "answers": [],
+      "checked": 0,
+      "differing": 0
+    },
+    {
+      "rank": 32,
+      "address": "0x5567954cd026cebfe486062cb75848e0f1c12e58",
+      "transactions": 260,
+      "name": "RelayApprovalProxy",
+      "behind_proxy": false,
+      "unscanned_implementations": 0,
+      "status": "SCANNED",
+      "verdict": "UNDETERMINED",
+      "answers": [
+        {
+          "answer": "KEY_OR_CONTRACT",
+          "lines": 5
+        },
+        {
+          "answer": "NOT_REACHED",
+          "lines": 13
+        },
+        {
+          "answer": "CALLEE_DECIDES",
+          "lines": 1
+        }
+      ],
+      "checked": 4,
+      "differing": 0
+    },
+    {
+      "rank": 33,
+      "address": "0xca11bde05977b3631167028862be2a173976ca11",
+      "transactions": 260,
+      "name": "Multicall3",
+      "behind_proxy": false,
+      "unscanned_implementations": 0,
+      "status": "SCANNED",
+      "verdict": "NO_SIGNATURE_CHECK",
+      "answers": [],
+      "checked": 0,
+      "differing": 0
+    },
+    {
+      "rank": 34,
+      "address": "0x111111125421ca6dc452d289314280a0f8842a65",
+      "transactions": 257,
+      "name": "AggregationRouterV6",
+      "behind_proxy": false,
+      "unscanned_implementations": 0,
+      "status": "SCANNED",
+      "verdict": "KEY_ONLY_PATH",
+      "answers": [
+        {
+          "answer": "KEY_ONLY",
+          "lines": 2
+        },
+        {
+          "answer": "CONTRACT_ONLY",
+          "lines": 2
+        },
+        {
+          "answer": "NOT_REACHED",
+          "lines": 5
+        }
+      ],
+      "checked": 7,
+      "differing": 0
+    },
+    {
+      "rank": 35,
+      "address": "0x0000000000000068f116a894984e2db1123eb395",
+      "transactions": 255,
+      "name": "Seaport",
+      "behind_proxy": false,
+      "unscanned_implementations": 0,
+      "status": "SCANNED",
+      "verdict": "CONTRACT_SIGNERS_ACCEPTED",
+      "answers": [
+        {
+          "answer": "KEY_OR_CONTRACT",
+          "lines": 2
+        }
+      ],
+      "checked": 1,
+      "differing": 0
+    },
+    {
+      "rank": 36,
+      "address": "0x77eb52e44db06777bce478159f25c0d55a295314",
+      "transactions": 237,
+      "name": "",
+      "behind_proxy": false,
+      "unscanned_implementations": 0,
+      "status": "NOT_VERIFIED",
+      "verdict": "NOT_SCANNED",
+      "answers": [],
+      "checked": 0,
+      "differing": 0
+    },
+    {
+      "rank": 37,
+      "address": "0xe41698520e4817b55c1841859a36847d50f0c82f",
+      "transactions": 237,
+      "name": "Bot",
+      "behind_proxy": false,
+      "unscanned_implementations": 0,
+      "status": "SCANNED",
+      "verdict": "NO_SIGNATURE_CHECK",
+      "answers": [],
+      "checked": 0,
+      "differing": 0
+    },
+    {
+      "rank": 38,
+      "address": "0x00fe78205f5f0e63b8ad2b2ae5337f538a610e04",
+      "transactions": 223,
+      "name": "Poisoner",
+      "behind_proxy": false,
+      "unscanned_implementations": 0,
+      "status": "SCANNED",
+      "verdict": "NO_SIGNATURE_CHECK",
+      "answers": [],
+      "checked": 0,
+      "differing": 0
+    },
+    {
+      "rank": 39,
+      "address": "0xa399f856128f18bde50f9ae41f06fb5e21837086",
+      "transactions": 222,
+      "name": "",
+      "behind_proxy": false,
+      "unscanned_implementations": 0,
+      "status": "NOT_VERIFIED",
+      "verdict": "NOT_SCANNED",
+      "answers": [],
+      "checked": 0,
+      "differing": 0
+    },
+    {
+      "rank": 40,
+      "address": "0x5c7bcd6e7de5423a257d81b442095a1a6ced35c5",
+      "transactions": 219,
+      "name": "Ethereum_SpokePool",
+      "behind_proxy": true,
+      "unscanned_implementations": 0,
+      "status": "SCANNED",
+      "verdict": "CONTRACT_SIGNERS_ACCEPTED",
+      "answers": [
+        {
+          "answer": "KEY_OR_CONTRACT",
+          "lines": 4
+        },
+        {
+          "answer": "NOT_REACHED",
+          "lines": 3
+        }
+      ],
+      "checked": 1,
+      "differing": 0
+    },
+    {
+      "rank": 41,
+      "address": "0xbd216513d74c8cf14cf4747e6aaa6420ff64ee9e",
+      "transactions": 215,
+      "name": "PositionManager",
+      "behind_proxy": false,
+      "unscanned_implementations": 0,
+      "status": "SCANNED",
+      "verdict": "CONTRACT_SIGNERS_ACCEPTED",
+      "answers": [
+        {
+          "answer": "KEY_OR_CONTRACT",
+          "lines": 4
+        }
+      ],
+      "checked": 1,
+      "differing": 0
+    },
+    {
+      "rank": 42,
+      "address": "0xe73d53e3a982ab2750a0b76f9012e18b256cc243",
+      "transactions": 207,
+      "name": "N",
+      "behind_proxy": false,
+      "unscanned_implementations": 0,
+      "status": "SCANNED",
+      "verdict": "NO_SIGNATURE_CHECK",
+      "answers": [],
+      "checked": 0,
+      "differing": 0
+    },
+    {
+      "rank": 43,
+      "address": "0x0439e60f02a8900a951603950d8d4527f400c3f1",
+      "transactions": 205,
+      "name": "MetaBridge",
+      "behind_proxy": false,
+      "unscanned_implementations": 0,
+      "status": "SCANNED",
+      "verdict": "NO_SIGNATURE_CHECK",
+      "answers": [
+        {
+          "answer": "NOT_REACHED",
+          "lines": 1
+        }
+      ],
+      "checked": 0,
+      "differing": 0
+    },
+    {
+      "rank": 44,
+      "address": "0xa5e5d8239144c7dff50a5e75c414b9ac79c44b8f",
+      "transactions": 205,
+      "name": "",
+      "behind_proxy": false,
+      "unscanned_implementations": 0,
+      "status": "NOT_VERIFIED",
+      "verdict": "NOT_SCANNED",
+      "answers": [],
+      "checked": 0,
+      "differing": 0
+    },
+    {
+      "rank": 45,
+      "address": "0xb693196446db5f5a95b9a1887e8a4c51a17ea86d",
+      "transactions": 203,
+      "name": "TA",
+      "behind_proxy": false,
+      "unscanned_implementations": 0,
+      "status": "SCANNED",
+      "verdict": "NO_SIGNATURE_CHECK",
+      "answers": [],
+      "checked": 0,
+      "differing": 0
+    },
+    {
+      "rank": 46,
+      "address": "0x69460570c93f9de5e2edbc3052bf10125f0ca22d",
+      "transactions": 200,
+      "name": "",
+      "behind_proxy": false,
+      "unscanned_implementations": 0,
+      "status": "NOT_USABLE",
+      "verdict": "NOT_SCANNED",
+      "answers": [],
+      "checked": 0,
+      "differing": 0
+    },
+    {
+      "rank": 47,
+      "address": "0x0000000aa232009084bd71a5797d089aa4edfad4",
+      "transactions": 199,
+      "name": "Angstrom",
+      "behind_proxy": false,
+      "unscanned_implementations": 0,
+      "status": "SCANNED",
+      "verdict": "UNDETERMINED",
+      "answers": [
+        {
+          "answer": "KEY_OR_CONTRACT",
+          "lines": 6
+        },
+        {
+          "answer": "NOT_REACHED",
+          "lines": 16
+        },
+        {
+          "answer": "CALLEE_DECIDES",
+          "lines": 3
+        }
+      ],
+      "checked": 8,
+      "differing": 0
+    },
+    {
+      "rank": 48,
+      "address": "0x0729e2a4716d9f7dd17858d5d504426d228697f7",
+      "transactions": 199,
+      "name": "RelayRouter",
+      "behind_proxy": false,
+      "unscanned_implementations": 0,
+      "status": "SCANNED",
+      "verdict": "NO_SIGNATURE_CHECK",
+      "answers": [
+        {
+          "answer": "NOT_REACHED",
+          "lines": 3
+        }
+      ],
+      "checked": 0,
+      "differing": 0
+    },
+    {
+      "rank": 49,
+      "address": "0xe957ea0b072910f508dd2009f4acb7238c308e29",
+      "transactions": 198,
+      "name": "Ethcoin",
+      "behind_proxy": true,
+      "unscanned_implementations": 0,
+      "status": "SCANNED",
+      "verdict": "NO_SIGNATURE_CHECK",
+      "answers": [],
+      "checked": 0,
+      "differing": 0
+    },
+    {
+      "rank": 50,
+      "address": "0xcab2fa2eeab7065b45cbcf6e3936dde2506b4f6c",
+      "transactions": 194,
+      "name": "DSLOProtocol",
+      "behind_proxy": false,
+      "unscanned_implementations": 0,
+      "status": "SCANNED",
+      "verdict": "CONTRACT_SIGNERS_ACCEPTED",
+      "answers": [
+        {
+          "answer": "KEY_OR_CONTRACT",
+          "lines": 5
+        }
+      ],
+      "checked": 2,
+      "differing": 0
+    }
+  ]
+}

@@ -363,6 +363,12 @@ python evals/survey_check.py
 
 The last command prints the agreement of the current run, of the first run, and of the first run's labels against the current results.
 
+The site's [Survey page](https://skwaters.github.io/solidity-pqc-auditor/survey.html) shows these figures and one row for each address. It reads `website/data/survey.json`, which holds only what the page shows and is built from the committed results and labels. A test fails when the two are out of step. To rebuild it:
+
+```bash
+python evals/website_survey.py
+```
+
 ### Stored classifications
 
 The stored findings index is built by the scanner alone and is reproducible. What a model says about a finding is not, so it is kept in its own file, `website/data/classified_findings.json`, and the Findings page shows it beside each finding. Each classification names its finding by id and holds a SHA-256 of the source text the finding quotes. When the scanner or a source changes that text, the classification is out of date:
