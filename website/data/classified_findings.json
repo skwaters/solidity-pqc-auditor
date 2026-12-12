@@ -118,15 +118,6 @@
       "model": "gpt-4o-mini"
     },
     {
-      "finding_id": "openzeppelin-signature-checker:69c8def5f222ff96f2b5beff05dfba996368aa79:SignatureChecker.sol:44:isValidSignature",
-      "context_sha256": "49f7d91c1cb173b1da0c82571d64a4e815af19417d4423afe2388f96362f6691",
-      "usage_category": "AUTH_SIGNER_CHECK",
-      "migration_difficulty": "HIGH",
-      "rationale": "This code uses the isValidERC1271SignatureNow function to check if a signature is valid for a given signer and data hash.",
-      "migration_guidance": "To migrate to a post-quantum scheme, the signature verification logic would need to be replaced with a post-quantum signature algorithm that is compatible with smart contracts.",
-      "model": "gpt-4o"
-    },
-    {
       "finding_id": "groth16-pairing-verifier:eval-fixture-v1:Groth16Verifier.sol:6:0x06",
       "context_sha256": "9ef104cc640e43023baf624de50fdf6d86b7613c4ac8c88d1c600767e2a35a05",
       "usage_category": "ZK_PROOF_VERIFICATION",

@@ -11,8 +11,10 @@ from llm.reference_notes import load_reference_notes, retrieve_reference_notes
 from pipeline.audit import build_scan_only_report
 from scanner.indirect_calls import (
     INDIRECT_RULES,
+    EncodedCall,
     find_indirect_signature_calls,
     indirect_patterns,
+    low_level_call_arguments,
 )
 from scanner.sink_scanner import prepare_source_for_scan, scan_solidity_file
 from schemas.audit_schema import (
@@ -70,13 +72,249 @@ def test_erc1271_call_is_reported(tmp_path: Path, call: str) -> None:
     assert _scan(tmp_path, _contract(call)) == [(3, "isValidSignature")]
 
 
-def test_encoded_erc1271_call_spanning_lines_cites_the_function_name_line(tmp_path: Path) -> None:
+def test_encoded_erc1271_call_spanning_lines_cites_the_low_level_call_line(tmp_path: Path) -> None:
+    """Until issue #121 this was reported on line 4, where the function name is."""
     source = _contract(
         "(bool success, bytes memory result) = signer.staticcall(\n"
         "            abi.encodeCall(IERC1271.isValidSignature, (hash, sig))\n"
         "        );"
     )
+    assert _scan(tmp_path, source) == [(3, "isValidSignature")]
+
+
+def test_encoded_call_with_one_argument_per_line_cites_the_low_level_call_line(
+    tmp_path: Path,
+) -> None:
+    """Regression for issue #121: the finding was two lines below the ``staticcall(`` line."""
+    source = _contract(
+        "(bool success, bytes memory result) = signer.staticcall(\n"
+        "            abi.encodeWithSelector(\n"
+        "                IERC1271.isValidSignature.selector,\n"
+        "                hash,\n"
+        "                sig\n"
+        "            )\n"
+        "        );\n"
+        "        return (success &&\n"
+        "            abi.decode(result, (bytes32)) ==\n"
+        "            bytes32(IERC1271.isValidSignature.selector));"
+    )
+    assert _scan(tmp_path, source) == [(3, "isValidSignature")]
+
+
+ENCODED_ERC1271 = [
+    "abi.encodeCall(IERC1271.isValidSignature, (hash, sig))",
+    "abi.encodeWithSelector(IERC1271.isValidSignature.selector, hash, sig)",
+    "abi.encodeWithSelector(0x1626ba7e, hash, sig)",
+    "abi.encodeWithSelector(bytes4(0x1626ba7e), hash, sig)",
+    'abi.encodeWithSignature("isValidSignature(bytes32,bytes)", hash, sig)',
+    "abi\n            .encodeCall(IERC1271.isValidSignature, (hash, sig))",
+]
+
+
+@pytest.mark.parametrize("encoded", ENCODED_ERC1271)
+@pytest.mark.parametrize("keyword", ["staticcall", "call", "delegatecall"])
+def test_encoded_call_sent_by_a_low_level_call_cites_the_keyword_line(
+    tmp_path: Path, keyword: str, encoded: str
+) -> None:
+    source = _contract(f"(bool ok, ) = signer.{keyword}(\n            {encoded}\n        );")
+    assert _scan(tmp_path, source) == [(3, "isValidSignature")]
+
+
+@pytest.mark.parametrize("encoded", ENCODED_ERC1271)
+def test_encoded_call_kept_in_a_variable_cites_the_function_name_line(
+    tmp_path: Path, encoded: str
+) -> None:
+    last_line = 3 + encoded.count("\n") + 1
+    source = _contract(
+        f"bytes memory data =\n            {encoded};\n"
+        "        (bool ok, ) = signer.staticcall(data);"
+    )
+    assert _scan(tmp_path, source) == [(last_line, "isValidSignature")]
+
+
+@pytest.mark.parametrize(
+    "opening",
+    [
+        "signer.call{gas: 5000}(",
+        "signer.call{value: 0, gas: gasleft()}(",
+        "signer.call { gas: 5000 } (",
+        "signer . staticcall (",
+        "payable(signer).call{value: msg.value}(",
+        "signer.call{value: f({a: 1})}(",
+    ],
+)
+def test_call_options_and_spacing_do_not_change_the_cited_line(
+    tmp_path: Path, opening: str
+) -> None:
+    source = _contract(
+        f"(bool ok, ) = {opening}\n"
+        "            abi.encodeCall(IERC1271.isValidSignature, (hash, sig))\n"
+        "        );"
+    )
+    assert _scan(tmp_path, source) == [(3, "isValidSignature")]
+
+
+def test_the_cited_line_is_the_one_with_the_call_keyword(tmp_path: Path) -> None:
+    source = _contract(
+        "(bool ok, ) = signer\n"
+        "            .staticcall\n"
+        "            {gas: 5000}\n"
+        "            (\n"
+        "                abi.encodeCall(IERC1271.isValidSignature, (hash, sig))\n"
+        "            );"
+    )
     assert _scan(tmp_path, source) == [(4, "isValidSignature")]
+
+
+@pytest.mark.parametrize(
+    "opening",
+    [
+        # The encoder is inside another expression, not the call's own argument.
+        "signer.staticcall(bytes.concat(",
+        "signer.staticcall((",
+        # Not a low-level call.
+        "Address.functionStaticCall(signer,",
+        "signer.functionStaticCall(",
+        "signer.callback(",
+        "signer.safecall(",
+        "signer.staticcalls(",
+        "staticcall(",
+        "call(",
+        "signer.transfer(",
+        # Options that are not followed by an argument list.
+        "signer.call{gas: 5000}[",
+    ],
+)
+def test_encoded_call_that_no_low_level_call_sends_cites_the_function_name_line(
+    tmp_path: Path, opening: str
+) -> None:
+    closing = ")" * opening.count("(") + "]" * opening.count("[")
+    source = _contract(
+        f"x = {opening}\n"
+        "            abi.encodeCall(IERC1271.isValidSignature, (hash, sig))\n"
+        f"        {closing};"
+    )
+    assert _scan(tmp_path, source) == [(4, "isValidSignature")]
+
+
+@pytest.mark.parametrize(
+    ("encoded", "pattern"),
+    [
+        (f"abi.encodeWithSelector(IERC20Permit.permit.selector, {PERMIT_ARGS})", "permit"),
+        (f"abi.encodeCall(IERC20Permit.permit, ({PERMIT_ARGS}))", "permit"),
+        ("abi.encodeCall(INft.permit, (spender, tokenId, deadline, v, r, s))", "ERC721.permit"),
+        ("abi.encodeCall(IPermit2.permit, (owner, permitSingle, sig))", "Permit2."),
+    ],
+)
+def test_encoded_permit_sent_by_a_low_level_call_cites_the_keyword_line(
+    tmp_path: Path, encoded: str, pattern: str
+) -> None:
+    source = _contract(f"(bool ok, ) = address(token).call(\n            {encoded}\n        );")
+    assert _scan(tmp_path, source) == [(3, pattern)]
+
+
+def test_encoded_call_sent_on_one_line_is_reported_once(tmp_path: Path) -> None:
+    call = "signer.staticcall(abi.encodeCall(IERC1271.isValidSignature, (hash, sig)));"
+    assert _scan(tmp_path, _contract(call)) == [(3, "isValidSignature")]
+
+
+def test_sent_and_stored_encoded_calls_are_each_cited_on_their_own_line(tmp_path: Path) -> None:
+    source = _contract(
+        "signer.staticcall(\n"
+        "            abi.encodeCall(IERC1271.isValidSignature, (hash, sig))\n"
+        "        );\n"
+        "        bytes memory data =\n"
+        "            abi.encodeCall(IERC1271.isValidSignature, (hash, sig));\n"
+        "        other.call(\n"
+        "            abi.encodeWithSelector(0x1626ba7e, hash, sig)\n"
+        "        );"
+    )
+    assert _scan(tmp_path, source) == [
+        (3, "isValidSignature"),
+        (7, "isValidSignature"),
+        (8, "isValidSignature"),
+    ]
+
+
+def test_low_level_call_in_a_comment_does_not_move_the_cited_line(tmp_path: Path) -> None:
+    source = _contract(
+        "bytes memory data = /* signer.staticcall( */\n"
+        "            abi.encodeCall(IERC1271.isValidSignature, (hash, sig));"
+    )
+    assert _scan(tmp_path, source) == [(4, "isValidSignature")]
+
+
+def test_encoded_signature_call_needs_the_readable_source_wherever_it_is_cited() -> None:
+    readable = 'x.staticcall(\n abi.encodeWithSignature("isValidSignature(bytes32,bytes)", h, s));'
+    prepared = prepare_source_for_scan(readable)
+    assert find_indirect_signature_calls(prepared) == []
+    assert find_indirect_signature_calls(prepared, readable) == [(0, "isValidSignature")]
+
+
+@pytest.mark.parametrize(
+    ("source", "expected"),
+    [
+        ("", {}),
+        ("a.staticcall(data)", {13: 2}),
+        ("a.call(data)", {7: 2}),
+        ("a.delegatecall(data)", {15: 2}),
+        ("a . call ( data )", {11: 4}),
+        ("a.call(\n\t data)", {10: 2}),
+        ("a.call{gas: 1}(data)", {15: 2}),
+        ("a.call{gas: 1} (  data)", {18: 2}),
+        ("a.call{value: f({b: 1})}(data)", {25: 2}),
+        ("a.call(x); b.staticcall(y)", {7: 2, 24: 13}),
+        # The argument starts where the text ends.
+        ("a.call(", {7: 2}),
+        ("a.call(   ", {10: 2}),
+        # Options that never close, or that no argument list follows.
+        ("a.call{gas: 1", {}),
+        ("a.call{gas: 1}", {}),
+        ("a.call{gas: 1} ", {}),
+        ("a.call{gas: 1};", {}),
+        ("a.call{gas: 1}[0]", {}),
+        # Not low-level calls.
+        ("call(data)", {}),
+        ("a.callback(data)", {}),
+        ("a.mycall(data)", {}),
+        ("a.staticcall", {}),
+        ("a.staticcall;", {}),
+    ],
+)
+def test_low_level_call_arguments(source: str, expected: dict[int, int]) -> None:
+    assert low_level_call_arguments(source) == expected
+
+
+def test_low_level_call_arguments_in_a_long_text_use_the_same_offsets() -> None:
+    """A text past the direct-scan length is read through the bracket map."""
+    padding = "uint256 x;\n" * 100
+    source = padding + "a.call{value: f({b: 1})}(data); a.call{gas: 1"
+    start = len(padding)
+    assert low_level_call_arguments(source) == {start + 25: start + 2}
+
+
+def test_encoded_call_is_immutable() -> None:
+    call = EncodedCall(encoder=3, name=9)
+    assert (call.encoder, call.name) == (3, 9)
+    with pytest.raises(AttributeError):
+        call.name = 1  # type: ignore[misc]
+
+
+def test_tracked_openzeppelin_signature_checker_is_cited_on_its_staticcall_line() -> None:
+    path = (
+        GOLDEN.parents[1]
+        / "corpus"
+        / "sources"
+        / "openzeppelin-contracts"
+        / "69c8def5f222ff96f2b5beff05dfba996368aa79"
+        / "SignatureChecker.sol"
+    )
+    found = {
+        int(sink["line_number"]): str(sink["sink_line"]).strip()
+        for sink in scan_solidity_file(str(path))
+        if sink["matched_pattern"] == "isValidSignature"
+    }
+    assert found == {43: "(bool success, bytes memory result) = signer.staticcall("}
 
 
 def test_erc1271_call_spanning_lines_cites_the_function_name_line(tmp_path: Path) -> None:

@@ -56,18 +56,17 @@
     "source_count": 12,
     "control_count": 2,
     "sink_recall": {
-      "rate": "91%",
-      "numerator": 21,
+      "rate": "96%",
+      "numerator": 22,
       "denominator": 23
     },
     "sink_precision": {
-      "rate": "95%",
-      "numerator": 21,
+      "rate": "100%",
+      "numerator": 22,
       "denominator": 22
     },
     "missed_by_kind": {
-      "ECDSA": 1,
-      "ERC1271": 1
+      "ECDSA": 1
     }
   }
 }
