@@ -1,6 +1,10 @@
 # solidity-pqc-auditor
 
-**A hybrid static-analysis and LLM auditing tool that detects quantum-vulnerable cryptographic dependencies in Solidity smart contracts and maps migration paths for Ethereum's Post-Quantum transition.**
+**PQC Auditor scans Solidity for the signature checks and precompile calls that rest on elliptic curves, pairings or RSA, and cites each one by file and line.** A language model, held to a strict schema, then classifies each finding by how the contract uses it and how hard it is to migrate.
+
+**Live site: [skwaters.github.io/solidity-pqc-auditor](https://skwaters.github.io/solidity-pqc-auditor/)**. Paste a contract into the Auditor page and it is scanned in your browser. Nothing is uploaded.
+
+<a href="https://skwaters.github.io/solidity-pqc-auditor/"><img src="docs/images/homepage.png" alt="The PQC Auditor homepage. The headline reads: Find signatures quantum computers can break. Beside it, a sample finding marks ecrecover on line 148 of ECDSA.sol." width="100%"></a>
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-blue.svg)](https://www.python.org/downloads/)
