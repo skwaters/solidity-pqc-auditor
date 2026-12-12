@@ -16,6 +16,7 @@ RELEASES = REPO_ROOT / "docs" / "releases"
 NOTES_V010 = RELEASES / "v0.1.0.md"
 NOTES_V020 = RELEASES / "v0.2.0.md"
 NOTES_V030 = RELEASES / "v0.3.0.md"
+NOTES_V040 = RELEASES / "v0.4.0.md"
 
 SEMVER = re.compile(r"\d+\.\d+\.\d+")
 
@@ -89,7 +90,7 @@ def test_every_release_notes_file_is_in_the_changelog() -> None:
     assert on_disk == set(_changelog_versions())
 
 
-@pytest.mark.parametrize("version", ["0.1.0", "0.2.0", "0.3.0"])
+@pytest.mark.parametrize("version", ["0.1.0", "0.2.0", "0.3.0", "0.4.0"])
 def test_release_notes_repeat_the_changelog_entry(version: str) -> None:
     notes = (RELEASES / f"v{version}.md").read_text(encoding="utf-8")
     bullets = _changelog_bullets(version)
@@ -155,9 +156,8 @@ def test_v020_release_notes_say_how_the_release_is_distributed() -> None:
 # --- v0.3.0 ------------------------------------------------------------------------
 
 
-def test_v030_is_the_current_version_and_has_a_changelog_entry() -> None:
-    assert _project_version() == "0.3.0"
-    assert _changelog_versions()[:2] == ["0.3.0", "0.2.0"]
+def test_v030_keeps_its_changelog_entry() -> None:
+    assert _changelog_versions()[1:3] == ["0.3.0", "0.2.0"]
     assert len(_changelog_bullets("0.3.0")) == 9
 
 
@@ -219,6 +219,141 @@ def test_v030_release_notes_say_how_the_release_is_distributed() -> None:
     assert "annotated tag `v0.3.0`" in text
 
 
+# --- v0.4.0 ------------------------------------------------------------------------
+
+
+def test_v040_is_the_current_version_and_has_a_changelog_entry() -> None:
+    assert _project_version() == "0.4.0"
+    assert _changelog_versions()[:2] == ["0.4.0", "0.3.0"]
+    assert len(_changelog_bullets("0.4.0")) == 8
+
+
+def test_v040_release_notes_open_with_the_changelog_summary() -> None:
+    changelog = (REPO_ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
+    summary = changelog.split("## 0.4.0\n\n", 1)[1].split("\n", 1)[0]
+    assert summary.startswith("Redesigns the website")
+    assert NOTES_V040.read_text(encoding="utf-8").startswith(
+        f"# v0.4.0\n\n{summary}\n\n## Changelog\n"
+    )
+
+
+def test_v040_release_notes_record_the_golden_results_with_counts() -> None:
+    text = NOTES_V040.read_text(encoding="utf-8")
+    assert "| Deterministic sink recall | 100% | 10 of 10 fixtures |" in text
+    assert "| Control contract false positives | 0% | 0 of 1 control fixture |" in text
+    assert "| Citation line-number accuracy | 100% | 20 of 20 citations |" in text
+
+
+def test_v040_release_notes_keep_the_two_benchmarks_apart() -> None:
+    text = NOTES_V040.read_text(encoding="utf-8")
+    heldout = text[text.index("## Held-out benchmark results") : text.index("## Untouched split")]
+    untouched = text[text.index("## Untouched split results") : text.index("## Behaviour changes")]
+    assert "| Sink recall | 92% | 113 of 123 labelled sinks reported |" in heldout
+    assert "| Sink precision | 99% | 113 of 114 findings match a label |" in heldout
+    assert "48 files come from 37 repositories" in heldout
+    assert "the same as in `v0.2.0` and `v0.3.0`" in heldout
+    assert "22 of" not in heldout
+    assert "21 of" not in heldout
+    assert "12 files from 12 repositories" in untouched
+    assert "113 of" not in untouched
+
+
+def test_v040_release_notes_give_the_first_run_before_the_result_now() -> None:
+    text = NOTES_V040.read_text(encoding="utf-8")
+    untouched = text[text.index("## Untouched split results") : text.index("## Behaviour changes")]
+    first = (
+        "| First run, as released in `v0.3.0` | 91%, 21 of 23 labelled sinks reported "
+        "| 95%, 21 of 22 findings match a label |"
+    )
+    now = (
+        "| This release | 96%, 22 of 23 labelled sinks reported "
+        "| 100%, 22 of 22 findings match a label |"
+    )
+    assert first in untouched
+    assert now in untouched
+    assert untouched.index(first) < untouched.index(now)
+    assert "The figures for this release are not a first-run measurement." in untouched
+    assert "made because of the first-run result" in untouched
+    assert "not an independent test of it" in untouched
+    assert "No file, pin or label has been changed since." in untouched
+
+
+def test_v040_first_run_figures_are_the_ones_v030_released() -> None:
+    earlier = NOTES_V030.read_text(encoding="utf-8")
+    assert "| Sink recall | 91% | 21 of 23 labelled sinks reported |" in earlier
+    assert "| Sink precision | 95% | 21 of 22 findings match a label |" in earlier
+
+
+@pytest.mark.parametrize(
+    ("found", "total", "percent"),
+    [(21, 23, 91), (21, 22, 95), (22, 23, 96), (22, 22, 100), (113, 123, 92), (113, 114, 99)],
+)
+def test_v040_percentages_follow_from_the_counts(found: int, total: int, percent: int) -> None:
+    assert round(100 * found / total) == percent
+    text = NOTES_V040.read_text(encoding="utf-8")
+    assert re.search(rf"{percent}%(,| \|) {found} of {total} ", text)
+
+
+def test_v040_release_notes_state_the_remaining_miss_and_the_limits() -> None:
+    text = NOTES_V040.read_text(encoding="utf-8")
+    assert "still misses 1 labelled sink" in text
+    assert "`ECRecover.recover`" in text
+    assert "so none was added" in text
+    assert "Neither control has a finding." in text
+    assert "evals/untouched_dataset/README.md" in text
+    assert "evals/heldout_dataset/README.md" in text
+    assert "one file holds 8 of the 23 labels" in text
+    assert "not as an estimate for all Solidity code" in text
+
+
+def test_v040_release_notes_agree_with_the_untouched_dataset_notes() -> None:
+    dataset = (REPO_ROOT / "evals" / "untouched_dataset" / "README.md").read_text(encoding="utf-8")
+    assert (
+        "reported 21 of the 23 labelled sinks, and 21 of its 22 findings match a label" in dataset
+    )
+    assert "now reports 22 of the 23 labelled sinks, and 22 of its 22 findings match" in dataset
+    assert "These figures are not a first-run measurement" in dataset
+    assert "(line 44 to line 43)" in dataset
+    assert "from line 44 to line 43" in NOTES_V040.read_text(encoding="utf-8")
+
+
+def test_v040_release_notes_list_the_behaviour_changes() -> None:
+    text = NOTES_V040.read_text(encoding="utf-8")
+    section = text[text.index("## Behaviour changes") : text.index("## What was checked")]
+    for expected in (
+        "`.call`",
+        "`.staticcall`",
+        "`.delegatecall`",
+        "`v0.3.0`",
+        "`font-src 'self'`",
+    ):
+        assert expected in section, expected
+    assert len([line for line in section.splitlines() if line.startswith("- ")]) == 2
+
+
+def test_v040_release_notes_say_what_the_website_checks_covered() -> None:
+    text = NOTES_V040.read_text(encoding="utf-8")
+    section = text[text.index("## What was checked on the website") : text.index("## Install")]
+    assert "1440, 1024, 768 and 390 pixels" in section
+    assert "every request stays on the site's own host" in section
+    assert "These checks ran in Chrome only." in section
+
+
+def test_v040_content_policy_claim_matches_the_pages() -> None:
+    for page in sorted((REPO_ROOT / "website").glob("*.html")):
+        text = page.read_text(encoding="utf-8")
+        assert "style-src 'self'; font-src 'self';" in text, page.name
+        assert "https://fonts." not in text, page.name
+
+
+def test_v040_release_notes_say_how_the_release_is_distributed() -> None:
+    text = NOTES_V040.read_text(encoding="utf-8")
+    assert "git checkout v0.4.0" in text
+    assert "No package is published to a package index." in text
+    assert "annotated tag `v0.4.0`" in text
+    assert text.endswith("added this file.\n")
+
+
 # --- README ------------------------------------------------------------------------
 
 
@@ -233,5 +368,15 @@ def test_readme_documents_release_publication_command() -> None:
     assert "0% control false positives" in readme
     assert "100% citation line-number accuracy" in readme
     assert "92% sink recall and 99% sink precision" in readme
-    assert "91% sink recall and 95% sink precision" in readme
     assert "docs/releases/v0.2.0.md" in readme
+    assert "docs/releases/v0.3.0.md" in readme
+
+
+def test_readme_gives_both_untouched_results_and_says_which_is_the_first_run() -> None:
+    readme = (REPO_ROOT / "README.md").read_text(encoding="utf-8")
+    section = readme[readme.index("## Releases") : readme.index("## Contributing")]
+    assert f"The `v{_project_version()}` notes record three sets of results." in section
+    assert "had 91% sink recall and 95% sink precision in its first run" in section
+    assert "has 96% sink recall and 100% sink precision now" in section
+    assert "the figures now are not a first-run measurement" in section
+    assert section.index("in its first run") < section.index("precision now")

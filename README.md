@@ -309,17 +309,17 @@ The classification is a model's judgement and can be wrong. The line number and 
 Intentional releases use git tags. Install a tagged revision with:
 
 ```bash
-git checkout v0.3.0
+git checkout v0.4.0
 pip install -e ".[dev]"
 ```
 
 Publish the GitHub Release for an existing tag without moving it:
 
 ```bash
-gh release create v0.3.0 --title "v0.3.0" --notes-file docs/releases/v0.3.0.md --verify-tag
+gh release create v0.4.0 --title "v0.4.0" --notes-file docs/releases/v0.4.0.md --verify-tag
 ```
 
-See `CHANGELOG.md` and `docs/releases/` for release notes. The `v0.3.0` notes record three sets of results. The golden results are 100% sink recall, 0% control false positives, and 100% citation line-number accuracy. The held-out benchmark has 92% sink recall and 99% sink precision. The untouched split has 91% sink recall and 95% sink precision. Earlier notes are in `docs/releases/v0.2.0.md` and `docs/releases/v0.1.0.md`.
+See `CHANGELOG.md` and `docs/releases/` for release notes. The `v0.4.0` notes record three sets of results. The golden results are 100% sink recall, 0% control false positives, and 100% citation line-number accuracy. The held-out benchmark has 92% sink recall and 99% sink precision. The untouched split had 91% sink recall and 95% sink precision in its first run, and has 96% sink recall and 100% sink precision now. One scanner rule was changed with the first-run result known, so the figures now are not a first-run measurement. Earlier notes are in `docs/releases/v0.3.0.md`, `docs/releases/v0.2.0.md` and `docs/releases/v0.1.0.md`.
 
 ## Contributing
 
