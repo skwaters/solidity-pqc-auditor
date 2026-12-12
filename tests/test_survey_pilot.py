@@ -7,6 +7,7 @@ committed.
 from __future__ import annotations
 
 import json
+import math
 import re
 from pathlib import Path
 from typing import Any
@@ -456,11 +457,19 @@ def test_later_field_of_the_labels_file_that_breaks_a_rule_is_refused(
 
 # --- The committed pilot -------------------------------------------------------------------------
 
+Pilot = tuple[Selection, HandLabels, Survey]
+
 
 @pytest.fixture(scope="module")
-def pilot() -> tuple[Selection, HandLabels, Survey]:
+def pilot() -> Pilot:
+    """The current run: the selection, the labels of the fresh sample and the results."""
     selection = Selection.model_validate_json(SELECTION_PATH.read_text(encoding="utf-8"))
     return selection, load_labels(), load_survey()
+
+
+@pytest.fixture(scope="module")
+def first_run() -> tuple[HandLabels, Survey]:
+    return load_labels(FIRST_LABELS_PATH), load_survey(FIRST_RESULTS_PATH)
 
 
 def _readme_section() -> str:
@@ -469,9 +478,45 @@ def _readme_section() -> str:
     return readme[start : readme.index("\n### ", start + 1)]
 
 
-def test_selection_is_the_one_fixed_before_scanning(
-    pilot: tuple[Selection, HandLabels, Survey],
-) -> None:
+def _current_part() -> str:
+    """What the README says of the current run: all before the first run's history."""
+    section = _readme_section()
+    return section[: section.index("**First run.**")]
+
+
+def _first_run_part() -> str:
+    section = _readme_section()
+    return section[section.index("**First run.**") : section.index("**Related work.**")]
+
+
+def _named_lines(text: str) -> list[str]:
+    return sorted(re.findall(r"`([A-Za-z0-9_.]+\.sol:\d+)`", text))
+
+
+def _difference_names(agreement: Agreement) -> list[str]:
+    return sorted(
+        f"{difference.label.source.rsplit('/', 1)[-1]}:{difference.label.line}"
+        for difference in agreement.differences
+    )
+
+
+def _lower_bound(agreed: int, total: int) -> float:
+    """The lower end of an exact 95% interval for ``agreed`` of ``total``."""
+
+    def at_least(rate: float) -> float:
+        return sum(
+            math.comb(total, count) * rate**count * (1 - rate) ** (total - count)
+            for count in range(agreed, total + 1)
+        )
+
+    low, high = 0.0, 1.0
+    for _ in range(60):
+        middle = (low + high) / 2
+        low, high = (middle, high) if at_least(middle) < 0.025 else (low, middle)
+    return low
+
+
+def test_selection_is_the_one_fixed_before_scanning(pilot: Pilot) -> None:
     selection, _labels_file, _survey_file = pilot
     assert selection.chain_id == 1
     assert (selection.last_block, selection.step, selection.blocks_sampled) == (
@@ -484,98 +529,188 @@ def test_selection_is_the_one_fixed_before_scanning(
     assert selection.code_block >= selection.last_block
 
 
-def test_results_were_run_on_the_committed_selection(
-    pilot: tuple[Selection, HandLabels, Survey],
+def test_both_runs_were_made_on_the_committed_selection(
+    pilot: Pilot, first_run: tuple[HandLabels, Survey]
 ) -> None:
     selection, _labels_file, survey = pilot
-    assert survey.selection == selection
-    assert [record.address for record in survey.records] == [
-        entry.address for entry in selection.entries
-    ]
-    assert survey.summary == summarise(survey.records)
+    for results in (survey, first_run[1]):
+        assert results.selection == selection
+        assert [record.address for record in results.records] == [
+            entry.address for entry in selection.entries
+        ]
+        assert results.summary == summarise(results.records)
 
 
-def test_labelled_sinks_are_the_seeded_sample_and_not_a_choice(
-    pilot: tuple[Selection, HandLabels, Survey],
+def test_both_runs_found_the_same_sinks_and_differ_only_in_their_answers(
+    pilot: Pilot, first_run: tuple[HandLabels, Survey]
 ) -> None:
-    _selection, labels, survey = pilot
-    assert labels.seed == 147
+    """The fix changed how a line is answered, not which lines are found."""
+    _selection, _labels_file, survey = pilot
+    first = first_run[1]
+    assert [position.key for position in eligible_positions(survey)] == [
+        position.key for position in eligible_positions(first)
+    ]
+    assert survey.summary.sinks == first.summary.sinks
+    assert survey.summary.statuses == first.summary.statuses
+    assert survey.summary.signer_answers != first.summary.signer_answers
+
+
+def test_first_run_labels_are_the_seeded_sample_and_not_a_choice(
+    first_run: tuple[HandLabels, Survey],
+) -> None:
+    labels, survey = first_run
+    assert (labels.seed, labels.left_out, labels.second_reader) == (147, 0, None)
     assert labels.eligible == len(eligible_positions(survey))
     sample = draw_sample(survey, labels.seed)
     assert [label.key for label in labels.labels] == [position.key for position in sample]
+
+
+def test_labelled_sinks_are_the_seeded_sample_with_the_first_run_lines_left_out(
+    pilot: Pilot, first_run: tuple[HandLabels, Survey]
+) -> None:
+    _selection, labels, survey = pilot
+    earlier = {label.key for label in first_run[0].labels}
+    assert labels.seed == 154
+    assert labels.left_out == len(earlier) == SAMPLE_SIZE
+    assert labels.eligible == len(eligible_positions(survey)) - labels.left_out
+    sample = draw_sample(survey, labels.seed, left_out=earlier)
+    assert [label.key for label in labels.labels] == [position.key for position in sample]
     for label, position in zip(labels.labels, sample, strict=True):
         assert (label.role, label.contract) == (position.role, position.contract)
+    assert not earlier & {label.key for label in labels.labels}
+    assert len(labels.labels) == SAMPLE_SIZE
 
 
-def test_stored_results_hold_no_local_path(pilot: tuple[Selection, HandLabels, Survey]) -> None:
-    _selection, _labels_file, survey = pilot
-    names = {
-        sink.source
-        for record in survey.records
-        for contract in record.contracts
-        for sink in contract.sinks
-    }
-    assert names
-    for name in names:
-        assert not name.startswith(("/", "\\", "~", "file:"))
-        assert re.match(r"[A-Za-z]:[\\/]", name) is None
-        assert re.search(r"(^|[\\/])(users|home)[\\/]", name, re.IGNORECASE) is None
-    stored = RESULTS_PATH.read_text(encoding="utf-8")
-    assert "/Users/" not in stored
-    assert "/home/" not in stored
-
-
-def test_readme_states_the_counts_of_the_committed_results(
-    pilot: tuple[Selection, HandLabels, Survey],
+def test_stored_results_hold_no_local_path(
+    pilot: Pilot, first_run: tuple[HandLabels, Survey]
 ) -> None:
+    for survey in (pilot[2], first_run[1]):
+        names = {
+            sink.source
+            for record in survey.records
+            for contract in record.contracts
+            for sink in contract.sinks
+        }
+        assert names
+        for name in names:
+            assert not name.startswith(("/", "\\", "~", "file:"))
+            assert re.match(r"[A-Za-z]:[\\/]", name) is None
+            assert re.search(r"(^|[\\/])(users|home)[\\/]", name, re.IGNORECASE) is None
+    for path in (RESULTS_PATH, FIRST_RESULTS_PATH, LABELS_PATH, FIRST_LABELS_PATH):
+        stored = path.read_text(encoding="utf-8")
+        assert "/Users/" not in stored
+        assert "/home/" not in stored
+
+
+def test_readme_states_the_counts_of_the_current_results(pilot: Pilot) -> None:
     _selection, _labels_file, survey = pilot
-    section = _readme_section()
+    part = _current_part()
     stated = {
         name: int(count)
-        for name, count in re.findall(r"^\| `([A-Z_]+)` \| (\d+) \|", section, re.MULTILINE)
+        for name, count in re.findall(r"^\| `([A-Z_]+)` \| (\d+) \|", part, re.MULTILINE)
     }
     assert stated == {verdict.value: count for verdict, count in survey.summary.verdicts.items()}
     assert set(stated) == {verdict.value for verdict in Verdict}
     statuses = survey.summary.statuses
-    assert f"{statuses[Status.SCANNED]} were scanned" in section
-    assert f"{statuses[Status.NOT_VERIFIED]} are not verified on Sourcify" in section
-    assert f"{statuses[Status.NOT_USABLE]} has verified source the scanner cannot use" in section
+    assert f"{statuses[Status.SCANNED]} were scanned" in part
+    assert f"{statuses[Status.NOT_VERIFIED]} are not verified on Sourcify" in part
+    assert f"{statuses[Status.NOT_USABLE]} has verified source the scanner cannot use" in part
     eligible = len(eligible_positions(survey))
-    assert f"found {survey.summary.sinks} sinks, {eligible} of them" in section
+    assert f"found {survey.summary.sinks} sinks, {eligible} of them" in part
+    unreached = survey.summary.signer_answers[SignerSupport.NOT_REACHED]
+    assert f"{unreached} of the {eligible} are in code the deployed contract never reaches" in part
 
 
-def test_readme_states_the_agreement_and_names_every_difference(
-    pilot: tuple[Selection, HandLabels, Survey],
+def test_readme_states_the_agreement_of_the_current_run_and_names_every_difference(
+    pilot: Pilot,
 ) -> None:
     _selection, labels, survey = pilot
     agreement = compare(labels, survey)
-    section = _readme_section()
-    assert f"{agreement.total} of the {labels.eligible} lines were drawn" in section
-    assert f"a fixed seed ({labels.seed})" in section
-    assert f"The scanner agrees with {agreement.agreed} of the {agreement.total}." in section
-    named = re.findall(r"`([A-Za-z0-9_.]+\.sol:\d+)`", section)
-    wanted = sorted(
-        f"{difference.label.source.rsplit('/', 1)[-1]}:{difference.label.line}"
-        for difference in agreement.differences
-    )
-    assert sorted(named) == wanted
-    stated_counts = [int(count) for count in re.findall(r"\((\d+)\) \|", section)]
+    part = _current_part()
+    drawn = f"{agreement.total} of the {labels.eligible} lines the first run had not labelled"
+    assert f"{drawn} were drawn" in part
+    assert f"a fixed seed ({labels.seed})" in part
+    assert f"The scanner agrees with {agreement.agreed} of the {agreement.total}." in part
+    assert _named_lines(part) == _difference_names(agreement)
+    stated_counts = [int(count) for count in re.findall(r"\((\d+)\) \|", part)]
     assert sum(stated_counts) == len(agreement.differences)
     for difference in agreement.differences:
-        assert difference.label.contract in section
+        assert difference.label.contract in part
+    lower = round(_lower_bound(agreement.agreed, agreement.total) * 100)
+    interval = f"for {agreement.agreed} of {agreement.total} runs from {lower}% to nearly 100%"
+    assert interval in part
 
 
-def test_command_prints_the_agreement_for_the_committed_files(
-    pilot: tuple[Selection, HandLabels, Survey], capsys: pytest.CaptureFixture[str]
+def test_readme_states_how_the_second_reader_compared(pilot: Pilot) -> None:
+    _selection, labels, _survey_file = pilot
+    reader = labels.second_reader
+    assert reader is not None
+    assert reader.total == len(labels.labels)
+    stated = f"gave the same answer for {reader.agreed} of the {reader.total} lines"
+    assert stated in _current_part()
+    assert "Nobody independent has checked them." in _current_part()
+
+
+def test_readme_keeps_the_first_run_and_names_each_of_its_differences(
+    pilot: Pilot, first_run: tuple[HandLabels, Survey]
+) -> None:
+    labels, survey = first_run
+    agreement = compare(labels, survey)
+    part = _first_run_part()
+    verdicts = [f"`{verdict.value}` {count}" for verdict, count in survey.summary.verdicts.items()]
+    assert f"counted {', '.join(verdicts[:-1])} and {verdicts[-1]}." in part
+    assert f"drawn from all {labels.eligible} with a fixed seed ({labels.seed})" in part
+    assert f"the scanner agreed with {agreement.agreed} of the {agreement.total}." in part
+    assert _named_lines(part) == _difference_names(agreement)
+    stated_counts = [int(count) for count in re.findall(r"\((\d+)\) \|", part)]
+    assert sum(stated_counts) == len(agreement.differences)
+    for difference in agreement.differences:
+        assert difference.label.contract in part
+    again = compare(labels, pilot[2])
+    assert f"the scanner agrees with {again.agreed} of the same {again.total}." in part
+    assert set(_difference_names(again)) <= set(_difference_names(agreement))
+
+
+def test_readme_names_the_verdicts_that_changed_between_the_runs(
+    pilot: Pilot, first_run: tuple[HandLabels, Survey]
+) -> None:
+    changed = [
+        (before, after)
+        for before, after in zip(first_run[1].records, pilot[2].records, strict=True)
+        if before.verdict != after.verdict
+    ]
+    part = _first_run_part()
+    assert "The fix moved four verdicts, all out of `UNDETERMINED`" in part
+    assert len(changed) == 4
+    assert {before.verdict for before, _after in changed} == {Verdict.UNDETERMINED}
+    moved_to = sorted(after.verdict.value for _before, after in changed)
+    assert moved_to == ["CONTRACT_SIGNERS_ACCEPTED"] * 2 + ["NO_SIGNATURE_CHECK"] * 2
+    names = {after.contracts[-1].name for _before, after in changed}
+    assert names == {"RelayDepository", "Ethereum_SpokePool", "MetaBridge", "RelayRouter"}
+    for name in ("RelayDepository", "SpokePool", "MetaBridge", "RelayRouter"):
+        assert name in part
+
+
+def test_command_prints_the_agreement_of_both_runs(
+    pilot: Pilot, first_run: tuple[HandLabels, Survey], capsys: pytest.CaptureFixture[str]
 ) -> None:
     _selection, labels, survey = pilot
+    first_labels, first_survey = first_run
     assert main([]) == 0
-    assert capsys.readouterr().out == format_agreement(compare(labels, survey)) + "\n"
+    assert capsys.readouterr().out == (
+        "Current run, fresh sample\n"
+        f"{format_agreement(compare(labels, survey))}\n"
+        "First run\n"
+        f"{format_agreement(compare(first_labels, first_survey))}\n"
+        "First run's labels against the current results\n"
+        f"{format_agreement(compare(first_labels, survey))}\n"
+    )
 
 
 def test_committed_files_are_plain_json_with_a_final_newline() -> None:
-    for path in (SELECTION_PATH, LABELS_PATH, RESULTS_PATH):
+    for path in (SELECTION_PATH, LABELS_PATH, RESULTS_PATH, FIRST_LABELS_PATH, FIRST_RESULTS_PATH):
         text = path.read_text(encoding="utf-8")
         assert text.endswith("}\n")
         assert isinstance(json.loads(text), dict)
     assert survey_check.SURVEY_DIR == REPO_ROOT / "evals" / "survey"
+    assert survey_check.FIRST_RUN_DIR == survey_check.SURVEY_DIR / "first_run"
