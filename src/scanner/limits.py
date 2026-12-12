@@ -46,6 +46,29 @@ sinks, or a few sinks between very long lines, could ask for a report hundreds
 of times its own size.
 """
 
+MAX_SOURCE_SET_FILES = 2_000
+"""Most sources in a set from an untrusted caller, such as a deployed contract's source.
+
+The verified source of a large protocol contract holds a few hundred files.
+"""
+
+MAX_SOURCE_SET_CHARS = 16_000_000
+"""Most characters in all the sources of an untrusted set together."""
+
+MAX_SOURCE_NAME_CHARS = 1_024
+"""Longest name of one source in an untrusted set."""
+
+MAX_SET_IMPORTED_CHARS = 16_000_000
+"""Most characters of imported constant declarations read while scanning one set.
+
+Each scanned source is given the constants its imports make visible, so a set in
+which many sources import one large file of constants reads that file's constants
+once for each of them.
+"""
+
+MAX_REMAPPINGS = 256
+"""Most compiler remappings of an untrusted set that are used. The rest are ignored."""
+
 
 class ScanLimitError(ValueError):
     """Raised when a scan would report more than the caller allowed."""

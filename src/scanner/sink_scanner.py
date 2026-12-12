@@ -168,6 +168,7 @@ def scan_solidity_source(
     file_path: str = "source.sol",
     window_size: int = 15,
     imported_declarations: str = "",
+    imported_for: Callable[[str, str], str] | None = None,
     max_findings: int | None = None,
     max_context_chars: int | None = None,
 ) -> list[dict[str, str | int]]:
@@ -185,6 +186,10 @@ def scan_solidity_source(
         window_size: Number of lines of context before and after each match.
         imported_declarations: Prepared constant declarations to treat as
             imported (see ``scanner.imports``). Empty for source without a project.
+        imported_for: A function that is given the prepared and the readable source
+            and returns such declarations. When passed, it is used in place of
+            ``imported_declarations``. ``scanner.source_set`` passes one that
+            follows imports inside a set of sources.
         max_findings: Most findings to report, or ``None`` for no limit.
         max_context_chars: Most characters of sink lines and context windows to
             report in total, or ``None`` for no limit.
@@ -197,7 +202,7 @@ def scan_solidity_source(
         normalised,
         file_path,
         window_size,
-        lambda _stripped, _readable: imported_declarations,
+        imported_for or (lambda _stripped, _readable: imported_declarations),
         max_findings,
         max_context_chars,
     )
