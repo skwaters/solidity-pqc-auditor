@@ -11,7 +11,7 @@ from corpus.index import CorpusError, get_finding, load_findings_index, search_f
 from pipeline.audit import AuditMode, PipelineError, run_path_audit
 
 SERVER_NAME = "solidity-pqc-auditor"
-SERVER_VERSION = "0.3.0"
+SERVER_VERSION = "0.4.0"
 
 
 class McpToolError(Exception):
