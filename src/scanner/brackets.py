@@ -9,6 +9,10 @@ file costs one pass over the file and not one pass per question. Without that, a
 file of unclosed or deeply nested brackets takes time that grows with the square
 of its size.
 
+A kept map is found by the identity of its text, so a lookup does not read the
+text. An equal text held in another string object is compared with the kept
+texts once, and is found by identity from then on.
+
 Round, square and curly brackets are treated alike: any closer closes the
 innermost open bracket. Standard library only.
 """
@@ -86,10 +90,35 @@ class BracketMap:
         return spans
 
 
-@lru_cache(maxsize=4)
-def bracket_map(text: str) -> BracketMap:
-    """The ``BracketMap`` of ``text``, built once and reused while it stays cached."""
+# How many texts have their map kept.
+KEPT_MAPS = 4
+
+# The texts last asked about, newest first, each with its map. A tuple, replaced
+# whole, so that a reader in another thread never sees it half changed.
+_recent: tuple[tuple[str, BracketMap], ...] = ()
+
+
+@lru_cache(maxsize=KEPT_MAPS)
+def _map_of_equal_text(text: str) -> BracketMap:
+    """The map of ``text`` or of an equal text. The lookup compares whole texts."""
     return BracketMap(text)
+
+
+def bracket_map(text: str) -> BracketMap:
+    """The ``BracketMap`` of ``text``, built once and reused while it stays kept.
+
+    The same string object is found again without reading it. Comparing a long
+    text on every lookup made a second scan of an equal text several times
+    slower than the first.
+    """
+    global _recent
+    recent = _recent
+    for kept_text, kept_map in recent:
+        if kept_text is text:
+            return kept_map
+    found = _map_of_equal_text(text)
+    _recent = ((text, found), *recent[: KEPT_MAPS - 1])
+    return found
 
 
 def matching_close(text: str, open_index: int) -> int | None:
