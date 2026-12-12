@@ -451,8 +451,8 @@
               "source": "lib/oz-v4.7.3/contracts/token/ERC20/utils/SafeERC20.sol",
               "line": 94,
               "pattern": "permit",
-              "signer_support": "CALLEE_DECIDES",
-              "note": "Passes v, r and s to another contract, which decides how to check them. The three values hold one 65-byte signature."
+              "signer_support": "NOT_REACHED",
+              "note": "Passes v, r and s to another contract in library function safePermit. No external or public function of Bot, or of a contract it inherits, reaches it."
             },
             {
               "source": "lib/oz-v4.7.3/contracts/utils/cryptography/ECDSA.sol",
@@ -535,7 +535,7 @@
       "address": "0x4cd00e387622c35bddb9b4c962c136462338bc31",
       "transactions": 662,
       "status": "SCANNED",
-      "verdict": "UNDETERMINED",
+      "verdict": "CONTRACT_SIGNERS_ACCEPTED",
       "contracts": [
         {
           "address": "0x4cd00e387622c35bddb9b4c962c136462338bc31",
@@ -558,22 +558,22 @@
               "source": "lib/solady/src/utils/SafeTransferLib.sol",
               "line": 508,
               "pattern": "permit",
-              "signer_support": "CALLEE_DECIDES",
-              "note": "Passes v, r and s to another contract, which decides how to check them. The three values hold one 65-byte signature."
+              "signer_support": "NOT_REACHED",
+              "note": "Passes v, r and s to another contract in library function permit2. No external or public function of RelayDepository, or of a contract it inherits, reaches it."
             },
             {
               "source": "lib/solady/src/utils/SafeTransferLib.sol",
               "line": 516,
               "pattern": "permit",
-              "signer_support": "CALLEE_DECIDES",
-              "note": "Passes v, r and s to another contract, which decides how to check them. The three values hold one 65-byte signature."
+              "signer_support": "NOT_REACHED",
+              "note": "Passes v, r and s to another contract in library function permit2. No external or public function of RelayDepository, or of a contract it inherits, reaches it."
             },
             {
               "source": "lib/solady/src/utils/SafeTransferLib.sol",
               "line": 569,
               "pattern": "Permit2.",
-              "signer_support": "KEY_OR_CONTRACT",
-              "note": "The called code accepts a secp256k1 signature from a key holder, or asks a contract signer through ERC-1271."
+              "signer_support": "NOT_REACHED",
+              "note": "Calls a checker that accepts a key holder or a contract signer in library function simplePermit2. No external or public function of RelayDepository, or of a contract it inherits, reaches it."
             },
             {
               "source": "lib/solady/src/utils/SignatureCheckerLib.sol",
@@ -593,43 +593,43 @@
               "source": "lib/solady/src/utils/SignatureCheckerLib.sol",
               "line": 104,
               "pattern": "0x01",
-              "signer_support": "KEY_OR_CONTRACT",
-              "note": "Recovers the signer of a secp256k1 signature. Library function isValidSignatureNowCalldata also holds an ERC-1271 check (line 118)."
+              "signer_support": "NOT_REACHED",
+              "note": "Recovers the signer of a secp256k1 signature in library function isValidSignatureNowCalldata. No external or public function of RelayDepository, or of a contract it inherits, reaches it."
             },
             {
               "source": "lib/solady/src/utils/SignatureCheckerLib.sol",
               "line": 118,
               "pattern": "isValidSignature",
-              "signer_support": "KEY_OR_CONTRACT",
-              "note": "Asks the signer contract through ERC-1271. Library function isValidSignatureNowCalldata also holds a key recovery (line 104)."
+              "signer_support": "NOT_REACHED",
+              "note": "Asks the signer contract through ERC-1271 in library function isValidSignatureNowCalldata. No external or public function of RelayDepository, or of a contract it inherits, reaches it."
             },
             {
               "source": "lib/solady/src/utils/SignatureCheckerLib.sol",
               "line": 143,
               "pattern": "0x01",
-              "signer_support": "KEY_OR_CONTRACT",
-              "note": "Recovers the signer of a secp256k1 signature. Library function isValidSignatureNow also holds an ERC-1271 check (line 158)."
+              "signer_support": "NOT_REACHED",
+              "note": "Recovers the signer of a secp256k1 signature in library function isValidSignatureNow. No external or public function of RelayDepository, or of a contract it inherits, reaches it."
             },
             {
               "source": "lib/solady/src/utils/SignatureCheckerLib.sol",
               "line": 158,
               "pattern": "isValidSignature",
-              "signer_support": "KEY_OR_CONTRACT",
-              "note": "Asks the signer contract through ERC-1271. Library function isValidSignatureNow also holds a key recovery (line 143)."
+              "signer_support": "NOT_REACHED",
+              "note": "Asks the signer contract through ERC-1271 in library function isValidSignatureNow. No external or public function of RelayDepository, or of a contract it inherits, reaches it."
             },
             {
               "source": "lib/solady/src/utils/SignatureCheckerLib.sol",
               "line": 183,
               "pattern": "0x01",
-              "signer_support": "KEY_OR_CONTRACT",
-              "note": "Recovers the signer of a secp256k1 signature. Library function isValidSignatureNow also holds an ERC-1271 check (line 198)."
+              "signer_support": "NOT_REACHED",
+              "note": "Recovers the signer of a secp256k1 signature in library function isValidSignatureNow. No external or public function of RelayDepository, or of a contract it inherits, reaches it."
             },
             {
               "source": "lib/solady/src/utils/SignatureCheckerLib.sol",
               "line": 198,
               "pattern": "isValidSignature",
-              "signer_support": "KEY_OR_CONTRACT",
-              "note": "Asks the signer contract through ERC-1271. Library function isValidSignatureNow also holds a key recovery (line 183)."
+              "signer_support": "NOT_REACHED",
+              "note": "Asks the signer contract through ERC-1271 in library function isValidSignatureNow. No external or public function of RelayDepository, or of a contract it inherits, reaches it."
             },
             {
               "source": "lib/solady/src/utils/SignatureCheckerLib.sol",
@@ -663,29 +663,29 @@
               "source": "lib/solady/src/utils/SignatureCheckerLib.sol",
               "line": 335,
               "pattern": "isValidSignature",
-              "signer_support": "KEY_OR_CONTRACT",
-              "note": "Asks the signer contract through ERC-1271. Library function isValidERC6492SignatureNowAllowSideEffects also holds a key recovery (line 383)."
+              "signer_support": "NOT_REACHED",
+              "note": "Asks the signer contract through ERC-1271 in library function isValidERC6492SignatureNowAllowSideEffects. No external or public function of RelayDepository, or of a contract it inherits, reaches it."
             },
             {
               "source": "lib/solady/src/utils/SignatureCheckerLib.sol",
               "line": 383,
               "pattern": "0x01",
-              "signer_support": "KEY_OR_CONTRACT",
-              "note": "Recovers the signer of a secp256k1 signature. Library function isValidERC6492SignatureNowAllowSideEffects also holds an ERC-1271 check (line 335)."
+              "signer_support": "NOT_REACHED",
+              "note": "Recovers the signer of a secp256k1 signature in library function isValidERC6492SignatureNowAllowSideEffects. No external or public function of RelayDepository, or of a contract it inherits, reaches it."
             },
             {
               "source": "lib/solady/src/utils/SignatureCheckerLib.sol",
               "line": 415,
               "pattern": "isValidSignature",
-              "signer_support": "KEY_OR_CONTRACT",
-              "note": "Asks the signer contract through ERC-1271. Library function isValidERC6492SignatureNow also holds a key recovery (line 462)."
+              "signer_support": "NOT_REACHED",
+              "note": "Asks the signer contract through ERC-1271 in library function isValidERC6492SignatureNow. No external or public function of RelayDepository, or of a contract it inherits, reaches it."
             },
             {
               "source": "lib/solady/src/utils/SignatureCheckerLib.sol",
               "line": 462,
               "pattern": "0x01",
-              "signer_support": "KEY_OR_CONTRACT",
-              "note": "Recovers the signer of a secp256k1 signature. Library function isValidERC6492SignatureNow also holds an ERC-1271 check (line 415)."
+              "signer_support": "NOT_REACHED",
+              "note": "Recovers the signer of a secp256k1 signature in library function isValidERC6492SignatureNow. No external or public function of RelayDepository, or of a contract it inherits, reaches it."
             },
             {
               "source": "src/RelayDepository.sol",
@@ -1008,57 +1008,57 @@
               "source": "lib/solady/src/utils/SignatureCheckerLib.sol",
               "line": 56,
               "pattern": "0x01",
-              "signer_support": "KEY_OR_CONTRACT",
-              "note": "Recovers the signer of a secp256k1 signature. Library function isValidSignatureNow also holds an ERC-1271 check (line 70)."
+              "signer_support": "NOT_REACHED",
+              "note": "Recovers the signer of a secp256k1 signature in library function isValidSignatureNow. No external or public function of PrioUpdateRegistry, or of a contract it inherits, reaches it."
             },
             {
               "source": "lib/solady/src/utils/SignatureCheckerLib.sol",
               "line": 70,
               "pattern": "isValidSignature",
-              "signer_support": "KEY_OR_CONTRACT",
-              "note": "Asks the signer contract through ERC-1271. Library function isValidSignatureNow also holds a key recovery (line 56)."
+              "signer_support": "NOT_REACHED",
+              "note": "Asks the signer contract through ERC-1271 in library function isValidSignatureNow. No external or public function of PrioUpdateRegistry, or of a contract it inherits, reaches it."
             },
             {
               "source": "lib/solady/src/utils/SignatureCheckerLib.sol",
               "line": 104,
               "pattern": "0x01",
-              "signer_support": "KEY_OR_CONTRACT",
-              "note": "Recovers the signer of a secp256k1 signature. Library function isValidSignatureNowCalldata also holds an ERC-1271 check (line 118)."
+              "signer_support": "NOT_REACHED",
+              "note": "Recovers the signer of a secp256k1 signature in library function isValidSignatureNowCalldata. No external or public function of PrioUpdateRegistry, or of a contract it inherits, reaches it."
             },
             {
               "source": "lib/solady/src/utils/SignatureCheckerLib.sol",
               "line": 118,
               "pattern": "isValidSignature",
-              "signer_support": "KEY_OR_CONTRACT",
-              "note": "Asks the signer contract through ERC-1271. Library function isValidSignatureNowCalldata also holds a key recovery (line 104)."
+              "signer_support": "NOT_REACHED",
+              "note": "Asks the signer contract through ERC-1271 in library function isValidSignatureNowCalldata. No external or public function of PrioUpdateRegistry, or of a contract it inherits, reaches it."
             },
             {
               "source": "lib/solady/src/utils/SignatureCheckerLib.sol",
               "line": 143,
               "pattern": "0x01",
-              "signer_support": "KEY_OR_CONTRACT",
-              "note": "Recovers the signer of a secp256k1 signature. Library function isValidSignatureNow also holds an ERC-1271 check (line 158)."
+              "signer_support": "NOT_REACHED",
+              "note": "Recovers the signer of a secp256k1 signature in library function isValidSignatureNow. No external or public function of PrioUpdateRegistry, or of a contract it inherits, reaches it."
             },
             {
               "source": "lib/solady/src/utils/SignatureCheckerLib.sol",
               "line": 158,
               "pattern": "isValidSignature",
-              "signer_support": "KEY_OR_CONTRACT",
-              "note": "Asks the signer contract through ERC-1271. Library function isValidSignatureNow also holds a key recovery (line 143)."
+              "signer_support": "NOT_REACHED",
+              "note": "Asks the signer contract through ERC-1271 in library function isValidSignatureNow. No external or public function of PrioUpdateRegistry, or of a contract it inherits, reaches it."
             },
             {
               "source": "lib/solady/src/utils/SignatureCheckerLib.sol",
               "line": 183,
               "pattern": "0x01",
-              "signer_support": "KEY_OR_CONTRACT",
-              "note": "Recovers the signer of a secp256k1 signature. Library function isValidSignatureNow also holds an ERC-1271 check (line 198)."
+              "signer_support": "NOT_REACHED",
+              "note": "Recovers the signer of a secp256k1 signature in library function isValidSignatureNow. No external or public function of PrioUpdateRegistry, or of a contract it inherits, reaches it."
             },
             {
               "source": "lib/solady/src/utils/SignatureCheckerLib.sol",
               "line": 198,
               "pattern": "isValidSignature",
-              "signer_support": "KEY_OR_CONTRACT",
-              "note": "Asks the signer contract through ERC-1271. Library function isValidSignatureNow also holds a key recovery (line 183)."
+              "signer_support": "NOT_REACHED",
+              "note": "Asks the signer contract through ERC-1271 in library function isValidSignatureNow. No external or public function of PrioUpdateRegistry, or of a contract it inherits, reaches it."
             },
             {
               "source": "lib/solady/src/utils/SignatureCheckerLib.sol",
@@ -1092,29 +1092,29 @@
               "source": "lib/solady/src/utils/SignatureCheckerLib.sol",
               "line": 335,
               "pattern": "isValidSignature",
-              "signer_support": "KEY_OR_CONTRACT",
-              "note": "Asks the signer contract through ERC-1271. Library function isValidERC6492SignatureNowAllowSideEffects also holds a key recovery (line 383)."
+              "signer_support": "NOT_REACHED",
+              "note": "Asks the signer contract through ERC-1271 in library function isValidERC6492SignatureNowAllowSideEffects. No external or public function of PrioUpdateRegistry, or of a contract it inherits, reaches it."
             },
             {
               "source": "lib/solady/src/utils/SignatureCheckerLib.sol",
               "line": 383,
               "pattern": "0x01",
-              "signer_support": "KEY_OR_CONTRACT",
-              "note": "Recovers the signer of a secp256k1 signature. Library function isValidERC6492SignatureNowAllowSideEffects also holds an ERC-1271 check (line 335)."
+              "signer_support": "NOT_REACHED",
+              "note": "Recovers the signer of a secp256k1 signature in library function isValidERC6492SignatureNowAllowSideEffects. No external or public function of PrioUpdateRegistry, or of a contract it inherits, reaches it."
             },
             {
               "source": "lib/solady/src/utils/SignatureCheckerLib.sol",
               "line": 415,
               "pattern": "isValidSignature",
-              "signer_support": "KEY_OR_CONTRACT",
-              "note": "Asks the signer contract through ERC-1271. Library function isValidERC6492SignatureNow also holds a key recovery (line 462)."
+              "signer_support": "NOT_REACHED",
+              "note": "Asks the signer contract through ERC-1271 in library function isValidERC6492SignatureNow. No external or public function of PrioUpdateRegistry, or of a contract it inherits, reaches it."
             },
             {
               "source": "lib/solady/src/utils/SignatureCheckerLib.sol",
               "line": 462,
               "pattern": "0x01",
-              "signer_support": "KEY_OR_CONTRACT",
-              "note": "Recovers the signer of a secp256k1 signature. Library function isValidERC6492SignatureNow also holds an ERC-1271 check (line 415)."
+              "signer_support": "NOT_REACHED",
+              "note": "Recovers the signer of a secp256k1 signature in library function isValidERC6492SignatureNow. No external or public function of PrioUpdateRegistry, or of a contract it inherits, reaches it."
             },
             {
               "source": "src/PrioUpdateRegistry.sol",
@@ -1633,22 +1633,22 @@
               "source": "lib/solady/src/utils/SignatureCheckerLib.sol",
               "line": 49,
               "pattern": "0x01",
-              "signer_support": "KEY_OR_CONTRACT",
-              "note": "Recovers the signer of a secp256k1 signature. Library function isValidSignatureNow also holds an ERC-1271 check (line 103)."
+              "signer_support": "NOT_REACHED",
+              "note": "Recovers the signer of a secp256k1 signature in library function isValidSignatureNow. No external or public function of RelayApprovalProxy, or of a contract it inherits, reaches it."
             },
             {
               "source": "lib/solady/src/utils/SignatureCheckerLib.sol",
               "line": 69,
               "pattern": "0x01",
-              "signer_support": "KEY_OR_CONTRACT",
-              "note": "Recovers the signer of a secp256k1 signature. Library function isValidSignatureNow also holds an ERC-1271 check (line 103)."
+              "signer_support": "NOT_REACHED",
+              "note": "Recovers the signer of a secp256k1 signature in library function isValidSignatureNow. No external or public function of RelayApprovalProxy, or of a contract it inherits, reaches it."
             },
             {
               "source": "lib/solady/src/utils/SignatureCheckerLib.sol",
               "line": 103,
               "pattern": "isValidSignature",
-              "signer_support": "KEY_OR_CONTRACT",
-              "note": "Asks the signer contract through ERC-1271. Library function isValidSignatureNow also holds a key recovery (line 49)."
+              "signer_support": "NOT_REACHED",
+              "note": "Asks the signer contract through ERC-1271 in library function isValidSignatureNow. No external or public function of RelayApprovalProxy, or of a contract it inherits, reaches it."
             },
             {
               "source": "lib/solady/src/utils/SignatureCheckerLib.sol",
@@ -1675,29 +1675,29 @@
               "source": "lib/solady/src/utils/SignatureCheckerLib.sol",
               "line": 223,
               "pattern": "0x01",
-              "signer_support": "KEY_OR_CONTRACT",
-              "note": "Recovers the signer of a secp256k1 signature. Library function isValidSignatureNow also holds an ERC-1271 check (line 255)."
+              "signer_support": "NOT_REACHED",
+              "note": "Recovers the signer of a secp256k1 signature in library function isValidSignatureNow. No external or public function of RelayApprovalProxy, or of a contract it inherits, reaches it."
             },
             {
               "source": "lib/solady/src/utils/SignatureCheckerLib.sol",
               "line": 255,
               "pattern": "isValidSignature",
-              "signer_support": "KEY_OR_CONTRACT",
-              "note": "Asks the signer contract through ERC-1271. Library function isValidSignatureNow also holds a key recovery (line 223)."
+              "signer_support": "NOT_REACHED",
+              "note": "Asks the signer contract through ERC-1271 in library function isValidSignatureNow. No external or public function of RelayApprovalProxy, or of a contract it inherits, reaches it."
             },
             {
               "source": "lib/solady/src/utils/SignatureCheckerLib.sol",
               "line": 289,
               "pattern": "0x01",
-              "signer_support": "KEY_OR_CONTRACT",
-              "note": "Recovers the signer of a secp256k1 signature. Library function isValidSignatureNow also holds an ERC-1271 check (line 321)."
+              "signer_support": "NOT_REACHED",
+              "note": "Recovers the signer of a secp256k1 signature in library function isValidSignatureNow. No external or public function of RelayApprovalProxy, or of a contract it inherits, reaches it."
             },
             {
               "source": "lib/solady/src/utils/SignatureCheckerLib.sol",
               "line": 321,
               "pattern": "isValidSignature",
-              "signer_support": "KEY_OR_CONTRACT",
-              "note": "Asks the signer contract through ERC-1271. Library function isValidSignatureNow also holds a key recovery (line 289)."
+              "signer_support": "NOT_REACHED",
+              "note": "Asks the signer contract through ERC-1271 in library function isValidSignatureNow. No external or public function of RelayApprovalProxy, or of a contract it inherits, reaches it."
             },
             {
               "source": "lib/solady/src/utils/SignatureCheckerLib.sol",
@@ -1809,8 +1809,8 @@
               "source": "contracts/networks/AggregationRouterV6.mainnet.sol",
               "line": 976,
               "pattern": "0x01",
-              "signer_support": "KEY_ONLY",
-              "note": "Recovers the signer of a secp256k1 signature. Function fillOrder reaches this line and no ERC-1271 check: a contract account cannot be the signer this line recovers."
+              "signer_support": "NOT_REACHED",
+              "note": "Recovers the signer of a secp256k1 signature in library function recover. No external or public function of AggregationRouterV6, or of a contract it inherits, reaches it."
             },
             {
               "source": "contracts/networks/AggregationRouterV6.mainnet.sol",
@@ -1823,8 +1823,8 @@
               "source": "contracts/networks/AggregationRouterV6.mainnet.sol",
               "line": 1038,
               "pattern": "0x01",
-              "signer_support": "KEY_ONLY",
-              "note": "Recovers the signer of a secp256k1 signature. Function fillOrder reaches this line and no ERC-1271 check: a contract account cannot be the signer this line recovers."
+              "signer_support": "NOT_REACHED",
+              "note": "Recovers the signer of a secp256k1 signature in library function recover. No external or public function of AggregationRouterV6, or of a contract it inherits, reaches it."
             },
             {
               "source": "contracts/networks/AggregationRouterV6.mainnet.sol",
@@ -1837,15 +1837,15 @@
               "source": "contracts/networks/AggregationRouterV6.mainnet.sol",
               "line": 1137,
               "pattern": "isValidSignature",
-              "signer_support": "CONTRACT_ONLY",
-              "note": "Asks the signer contract through ERC-1271. Function fillContractOrder reaches this line and no key recovery: only a contract signer can pass this line."
+              "signer_support": "NOT_REACHED",
+              "note": "Asks the signer contract through ERC-1271 in library function isValidSignature. No external or public function of AggregationRouterV6, or of a contract it inherits, reaches it."
             },
             {
               "source": "contracts/networks/AggregationRouterV6.mainnet.sol",
               "line": 1161,
               "pattern": "isValidSignature",
-              "signer_support": "CONTRACT_ONLY",
-              "note": "Asks the signer contract through ERC-1271. Function fillContractOrder reaches this line and no key recovery: only a contract signer can pass this line."
+              "signer_support": "NOT_REACHED",
+              "note": "Asks the signer contract through ERC-1271 in library function isValidSignature. No external or public function of AggregationRouterV6, or of a contract it inherits, reaches it."
             },
             {
               "source": "contracts/networks/AggregationRouterV6.mainnet.sol",
@@ -1974,7 +1974,7 @@
       "address": "0x5c7bcd6e7de5423a257d81b442095a1a6ced35c5",
       "transactions": 219,
       "status": "SCANNED",
-      "verdict": "UNDETERMINED",
+      "verdict": "CONTRACT_SIGNERS_ACCEPTED",
       "contracts": [
         {
           "address": "0x5c7bcd6e7de5423a257d81b442095a1a6ced35c5",
@@ -2008,8 +2008,8 @@
               "source": "node_modules/@openzeppelin/contracts-upgradeable-v4/token/ERC20/utils/SafeERC20Upgradeable.sol",
               "line": 106,
               "pattern": "permit",
-              "signer_support": "CALLEE_DECIDES",
-              "note": "Passes v, r and s to another contract, which decides how to check them. The three values hold one 65-byte signature."
+              "signer_support": "NOT_REACHED",
+              "note": "Passes v, r and s to another contract in library function safePermit. No external or public function of Ethereum_SpokePool, or of a contract it inherits, reaches it."
             },
             {
               "source": "node_modules/@openzeppelin/contracts-upgradeable-v4/utils/cryptography/ECDSAUpgradeable.sol",
@@ -2022,8 +2022,8 @@
               "source": "node_modules/@openzeppelin/contracts-v4/token/ERC20/utils/SafeERC20.sol",
               "line": 106,
               "pattern": "permit",
-              "signer_support": "CALLEE_DECIDES",
-              "note": "Passes v, r and s to another contract, which decides how to check them. The three values hold one 65-byte signature."
+              "signer_support": "NOT_REACHED",
+              "note": "Passes v, r and s to another contract in library function safePermit. No external or public function of Ethereum_SpokePool, or of a contract it inherits, reaches it."
             },
             {
               "source": "node_modules/@openzeppelin/contracts-v4/utils/cryptography/ECDSA.sol",
@@ -2127,7 +2127,7 @@
       "address": "0x0439e60f02a8900a951603950d8d4527f400c3f1",
       "transactions": 205,
       "status": "SCANNED",
-      "verdict": "UNDETERMINED",
+      "verdict": "NO_SIGNATURE_CHECK",
       "contracts": [
         {
           "address": "0x0439e60f02a8900a951603950d8d4527f400c3f1",
@@ -2143,8 +2143,8 @@
               "source": "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol",
               "line": 106,
               "pattern": "permit",
-              "signer_support": "CALLEE_DECIDES",
-              "note": "Passes v, r and s to another contract, which decides how to check them. The three values hold one 65-byte signature."
+              "signer_support": "NOT_REACHED",
+              "note": "Passes v, r and s to another contract in library function safePermit. No external or public function of MetaBridge, or of a contract it inherits, reaches it."
             }
           ]
         }
@@ -2211,36 +2211,36 @@
               "source": "lib/solady/src/utils/SafeTransferLib.sol",
               "line": 508,
               "pattern": "permit",
-              "signer_support": "CALLEE_DECIDES",
-              "note": "Passes v, r and s to another contract, which decides how to check them. The three values hold one 65-byte signature."
+              "signer_support": "NOT_REACHED",
+              "note": "Passes v, r and s to another contract in library function permit2. No external or public function of Angstrom, or of a contract it inherits, reaches it."
             },
             {
               "source": "lib/solady/src/utils/SafeTransferLib.sol",
               "line": 516,
               "pattern": "permit",
-              "signer_support": "CALLEE_DECIDES",
-              "note": "Passes v, r and s to another contract, which decides how to check them. The three values hold one 65-byte signature."
+              "signer_support": "NOT_REACHED",
+              "note": "Passes v, r and s to another contract in library function permit2. No external or public function of Angstrom, or of a contract it inherits, reaches it."
             },
             {
               "source": "lib/solady/src/utils/SafeTransferLib.sol",
               "line": 569,
               "pattern": "Permit2.",
-              "signer_support": "KEY_OR_CONTRACT",
-              "note": "The called code accepts a secp256k1 signature from a key holder, or asks a contract signer through ERC-1271."
+              "signer_support": "NOT_REACHED",
+              "note": "Calls a checker that accepts a key holder or a contract signer in library function simplePermit2. No external or public function of Angstrom, or of a contract it inherits, reaches it."
             },
             {
               "source": "lib/solady/src/utils/SignatureCheckerLib.sol",
               "line": 56,
               "pattern": "0x01",
-              "signer_support": "KEY_OR_CONTRACT",
-              "note": "Recovers the signer of a secp256k1 signature. Library function isValidSignatureNow also holds an ERC-1271 check (line 70)."
+              "signer_support": "NOT_REACHED",
+              "note": "Recovers the signer of a secp256k1 signature in library function isValidSignatureNow. No external or public function of Angstrom, or of a contract it inherits, reaches it."
             },
             {
               "source": "lib/solady/src/utils/SignatureCheckerLib.sol",
               "line": 70,
               "pattern": "isValidSignature",
-              "signer_support": "KEY_OR_CONTRACT",
-              "note": "Asks the signer contract through ERC-1271. Library function isValidSignatureNow also holds a key recovery (line 56)."
+              "signer_support": "NOT_REACHED",
+              "note": "Asks the signer contract through ERC-1271 in library function isValidSignatureNow. No external or public function of Angstrom, or of a contract it inherits, reaches it."
             },
             {
               "source": "lib/solady/src/utils/SignatureCheckerLib.sol",
@@ -2260,29 +2260,29 @@
               "source": "lib/solady/src/utils/SignatureCheckerLib.sol",
               "line": 143,
               "pattern": "0x01",
-              "signer_support": "KEY_OR_CONTRACT",
-              "note": "Recovers the signer of a secp256k1 signature. Library function isValidSignatureNow also holds an ERC-1271 check (line 158)."
+              "signer_support": "NOT_REACHED",
+              "note": "Recovers the signer of a secp256k1 signature in library function isValidSignatureNow. No external or public function of Angstrom, or of a contract it inherits, reaches it."
             },
             {
               "source": "lib/solady/src/utils/SignatureCheckerLib.sol",
               "line": 158,
               "pattern": "isValidSignature",
-              "signer_support": "KEY_OR_CONTRACT",
-              "note": "Asks the signer contract through ERC-1271. Library function isValidSignatureNow also holds a key recovery (line 143)."
+              "signer_support": "NOT_REACHED",
+              "note": "Asks the signer contract through ERC-1271 in library function isValidSignatureNow. No external or public function of Angstrom, or of a contract it inherits, reaches it."
             },
             {
               "source": "lib/solady/src/utils/SignatureCheckerLib.sol",
               "line": 183,
               "pattern": "0x01",
-              "signer_support": "KEY_OR_CONTRACT",
-              "note": "Recovers the signer of a secp256k1 signature. Library function isValidSignatureNow also holds an ERC-1271 check (line 198)."
+              "signer_support": "NOT_REACHED",
+              "note": "Recovers the signer of a secp256k1 signature in library function isValidSignatureNow. No external or public function of Angstrom, or of a contract it inherits, reaches it."
             },
             {
               "source": "lib/solady/src/utils/SignatureCheckerLib.sol",
               "line": 198,
               "pattern": "isValidSignature",
-              "signer_support": "KEY_OR_CONTRACT",
-              "note": "Asks the signer contract through ERC-1271. Library function isValidSignatureNow also holds a key recovery (line 183)."
+              "signer_support": "NOT_REACHED",
+              "note": "Asks the signer contract through ERC-1271 in library function isValidSignatureNow. No external or public function of Angstrom, or of a contract it inherits, reaches it."
             },
             {
               "source": "lib/solady/src/utils/SignatureCheckerLib.sol",
@@ -2316,29 +2316,29 @@
               "source": "lib/solady/src/utils/SignatureCheckerLib.sol",
               "line": 335,
               "pattern": "isValidSignature",
-              "signer_support": "KEY_OR_CONTRACT",
-              "note": "Asks the signer contract through ERC-1271. Library function isValidERC6492SignatureNowAllowSideEffects also holds a key recovery (line 383)."
+              "signer_support": "NOT_REACHED",
+              "note": "Asks the signer contract through ERC-1271 in library function isValidERC6492SignatureNowAllowSideEffects. No external or public function of Angstrom, or of a contract it inherits, reaches it."
             },
             {
               "source": "lib/solady/src/utils/SignatureCheckerLib.sol",
               "line": 383,
               "pattern": "0x01",
-              "signer_support": "KEY_OR_CONTRACT",
-              "note": "Recovers the signer of a secp256k1 signature. Library function isValidERC6492SignatureNowAllowSideEffects also holds an ERC-1271 check (line 335)."
+              "signer_support": "NOT_REACHED",
+              "note": "Recovers the signer of a secp256k1 signature in library function isValidERC6492SignatureNowAllowSideEffects. No external or public function of Angstrom, or of a contract it inherits, reaches it."
             },
             {
               "source": "lib/solady/src/utils/SignatureCheckerLib.sol",
               "line": 415,
               "pattern": "isValidSignature",
-              "signer_support": "KEY_OR_CONTRACT",
-              "note": "Asks the signer contract through ERC-1271. Library function isValidERC6492SignatureNow also holds a key recovery (line 462)."
+              "signer_support": "NOT_REACHED",
+              "note": "Asks the signer contract through ERC-1271 in library function isValidERC6492SignatureNow. No external or public function of Angstrom, or of a contract it inherits, reaches it."
             },
             {
               "source": "lib/solady/src/utils/SignatureCheckerLib.sol",
               "line": 462,
               "pattern": "0x01",
-              "signer_support": "KEY_OR_CONTRACT",
-              "note": "Recovers the signer of a secp256k1 signature. Library function isValidERC6492SignatureNow also holds an ERC-1271 check (line 415)."
+              "signer_support": "NOT_REACHED",
+              "note": "Recovers the signer of a secp256k1 signature in library function isValidERC6492SignatureNow. No external or public function of Angstrom, or of a contract it inherits, reaches it."
             },
             {
               "source": "src/libraries/SignatureLib.sol",
@@ -2392,7 +2392,7 @@
       "address": "0x0729e2a4716d9f7dd17858d5d504426d228697f7",
       "transactions": 199,
       "status": "SCANNED",
-      "verdict": "UNDETERMINED",
+      "verdict": "NO_SIGNATURE_CHECK",
       "contracts": [
         {
           "address": "0x0729e2a4716d9f7dd17858d5d504426d228697f7",
@@ -2408,22 +2408,22 @@
               "source": "lib/solady/src/utils/SafeTransferLib.sol",
               "line": 493,
               "pattern": "permit",
-              "signer_support": "CALLEE_DECIDES",
-              "note": "Passes v, r and s to another contract, which decides how to check them. The three values hold one 65-byte signature."
+              "signer_support": "NOT_REACHED",
+              "note": "Passes v, r and s to another contract in library function permit2. No external or public function of RelayRouter, or of a contract it inherits, reaches it."
             },
             {
               "source": "lib/solady/src/utils/SafeTransferLib.sol",
               "line": 501,
               "pattern": "permit",
-              "signer_support": "CALLEE_DECIDES",
-              "note": "Passes v, r and s to another contract, which decides how to check them. The three values hold one 65-byte signature."
+              "signer_support": "NOT_REACHED",
+              "note": "Passes v, r and s to another contract in library function permit2. No external or public function of RelayRouter, or of a contract it inherits, reaches it."
             },
             {
               "source": "lib/solady/src/utils/SafeTransferLib.sol",
               "line": 553,
               "pattern": "Permit2.",
-              "signer_support": "KEY_OR_CONTRACT",
-              "note": "The called code accepts a secp256k1 signature from a key holder, or asks a contract signer through ERC-1271."
+              "signer_support": "NOT_REACHED",
+              "note": "Calls a checker that accepts a key holder or a contract signer in library function simplePermit2. No external or public function of RelayRouter, or of a contract it inherits, reaches it."
             }
           ]
         }
@@ -2529,19 +2529,19 @@
     },
     "verdicts": {
       "KEY_ONLY_PATH": 4,
-      "CONTRACT_SIGNERS_ACCEPTED": 11,
-      "NO_SIGNATURE_CHECK": 18,
-      "UNDETERMINED": 10,
+      "CONTRACT_SIGNERS_ACCEPTED": 13,
+      "NO_SIGNATURE_CHECK": 20,
+      "UNDETERMINED": 6,
       "NOT_SCANNED": 7
     },
     "sinks": 170,
     "signer_answers": {
-      "KEY_ONLY": 11,
-      "CONTRACT_ONLY": 4,
-      "KEY_OR_CONTRACT": 104,
+      "KEY_ONLY": 9,
+      "CONTRACT_ONLY": 2,
+      "KEY_OR_CONTRACT": 62,
       "CALLERS_UNKNOWN": 0,
-      "NOT_REACHED": 28,
-      "CALLEE_DECIDES": 19,
+      "NOT_REACHED": 84,
+      "CALLEE_DECIDES": 9,
       "NOT_APPLICABLE": 4,
       "NOT_ASSESSED": 0
     }

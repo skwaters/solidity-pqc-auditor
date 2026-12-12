@@ -7,17 +7,19 @@ and compares the two.
 * ``eligible_positions`` lists every sink on a line that checks a signer: all
   but those the scanner answers ``NOT_APPLICABLE``.
 * ``draw_sample`` draws ``SAMPLE_SIZE`` of them with a seed, from a fixed order,
-  so the sample can be rebuilt and was not picked by hand.
+  so the sample can be rebuilt and was not picked by hand. Sinks labelled for an
+  earlier run can be left out, so that a later sample is new to the scanner.
 * ``compare`` counts the labels the survey agrees with and lists the rest.
 
-The command prints the comparison for the committed pilot survey.
+The command prints the comparison for the committed pilot survey: its current
+run, its first run, and the first run's labels against the current results.
 """
 
 from __future__ import annotations
 
 import random
 import sys
-from collections.abc import Sequence
+from collections.abc import Collection, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -30,6 +32,9 @@ SURVEY_DIR = Path(__file__).resolve().parent / "survey"
 SELECTION_PATH = SURVEY_DIR / "selection.json"
 LABELS_PATH = SURVEY_DIR / "hand_labels.json"
 RESULTS_PATH = SURVEY_DIR / "results.json"
+FIRST_RUN_DIR = SURVEY_DIR / "first_run"
+FIRST_LABELS_PATH = FIRST_RUN_DIR / "hand_labels.json"
+FIRST_RESULTS_PATH = FIRST_RUN_DIR / "results.json"
 
 SAMPLE_SIZE = 25
 """Sinks labelled by hand. Every eligible sink is labelled when there are no more than this."""
@@ -46,6 +51,10 @@ LABEL_VALUES = frozenset(
     }
 )
 """The answers a label can give."""
+
+
+SinkKey = tuple[int, str, str, int, str]
+"""What tells one sink of a survey from another: rank, address, source, line, pattern."""
 
 
 class SurveyCheckError(Exception):
@@ -75,7 +84,7 @@ class SinkPosition(StrictAuditModel):
     pattern: str = Field(..., min_length=1)
 
     @property
-    def key(self) -> tuple[int, str, str, int, str]:
+    def key(self) -> SinkKey:
         """What tells one sink of a survey from another, and orders them."""
         return (self.rank, self.address, self.source, self.line, self.pattern)
 
@@ -99,22 +108,50 @@ class HandLabel(SinkPosition):
         return value
 
 
+class SecondReader(StrictAuditModel):
+    """How a second reader's labels compared with the first reader's.
+
+    Attributes:
+        who: Who the second reader was and what they were given.
+        agreed: How many labels the two readers gave alike before any was settled.
+        total: How many labels both readers gave.
+        settled: How each label the readers gave differently was settled.
+    """
+
+    who: str = Field(..., min_length=1)
+    agreed: int = Field(..., ge=0)
+    total: int = Field(..., ge=1)
+    settled: str = Field(..., min_length=1)
+
+    @model_validator(mode="after")
+    def _agreed_is_no_more_than_total(self) -> SecondReader:
+        if self.agreed > self.total:
+            raise ValueError("more labels agreed than were given")
+        return self
+
+
 class HandLabels(StrictAuditModel):
     """The labels for one survey.
 
     Attributes:
         question: The question each label answers.
         eligible: How many sinks the sample was drawn from.
+        left_out: How many eligible sinks were kept out of the draw because an
+            earlier run had labelled them. They are not counted in ``eligible``.
         seed: The seed the sample was drawn with.
         seen_before_labelling: What of the survey's results had been seen when the
             labels were written.
+        second_reader: How a second reader's labels compared with these before
+            any label was settled. Absent when nobody else labelled the sample.
         labels: The labels, in the order of ``SinkPosition.key``.
     """
 
     question: str = Field(..., min_length=1)
     eligible: int = Field(..., ge=1)
+    left_out: int = Field(0, ge=0)
     seed: int = Field(..., ge=0)
     seen_before_labelling: str = Field(..., min_length=1)
+    second_reader: SecondReader | None = None
     labels: list[HandLabel] = Field(..., min_length=1)
 
     @model_validator(mode="after")
@@ -126,6 +163,8 @@ class HandLabels(StrictAuditModel):
             raise ValueError("labels must be in the order of their positions")
         if len(keys) > self.eligible:
             raise ValueError("more labels than eligible sinks")
+        if self.second_reader is not None and self.second_reader.total != len(keys):
+            raise ValueError("the second reader must have labelled every sink")
         return self
 
 
@@ -153,9 +192,18 @@ def eligible_positions(survey: Survey) -> list[SinkPosition]:
     return sorted(positions, key=lambda position: position.key)
 
 
-def draw_sample(survey: Survey, seed: int, size: int = SAMPLE_SIZE) -> list[SinkPosition]:
-    """The sinks to label: all eligible ones, or ``size`` of them drawn with ``seed``."""
-    eligible = eligible_positions(survey)
+def draw_sample(
+    survey: Survey,
+    seed: int,
+    size: int = SAMPLE_SIZE,
+    left_out: Collection[SinkKey] = (),
+) -> list[SinkPosition]:
+    """The sinks to label: all eligible ones, or ``size`` of them drawn with ``seed``.
+
+    A sink whose key is in ``left_out`` is never drawn.
+    """
+    skipped = frozenset(left_out)
+    eligible = [position for position in eligible_positions(survey) if position.key not in skipped]
     if len(eligible) <= size:
         return eligible
     drawn = random.Random(seed).sample(eligible, size)
@@ -200,7 +248,7 @@ def compare(labels: HandLabels, survey: Survey) -> Agreement:
     Raises:
         SurveyCheckError: A label names a sink the survey does not hold.
     """
-    answers: dict[tuple[int, str, str, int, str], SurveySink] = {}
+    answers: dict[SinkKey, SurveySink] = {}
     for record in survey.records:
         for contract in record.contracts:
             for sink in contract.sinks:
@@ -240,9 +288,16 @@ def format_agreement(agreement: Agreement) -> str:
 
 
 def main(argv: Sequence[str] | None = None) -> int:
-    """Print the comparison for the committed pilot survey. Returns the exit code."""
+    """Print the comparisons for the committed pilot survey. Returns the exit code."""
     del argv
-    print(format_agreement(compare(load_labels(), load_survey())))
+    first_labels = load_labels(FIRST_LABELS_PATH)
+    current = load_survey()
+    parts = (
+        ("Current run, fresh sample", compare(load_labels(), current)),
+        ("First run", compare(first_labels, load_survey(FIRST_RESULTS_PATH))),
+        ("First run's labels against the current results", compare(first_labels, current)),
+    )
+    print("\n".join(f"{title}\n{format_agreement(agreement)}" for title, agreement in parts))
     return 0
 
 
