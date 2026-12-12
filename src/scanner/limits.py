@@ -69,6 +69,17 @@ once for each of them.
 MAX_REMAPPINGS = 256
 """Most compiler remappings of an untrusted set that are used. The rest are ignored."""
 
+MAX_FUNCTION_HEADER_CHARS = 4_096
+"""Longest function header, from the parameter list to the body, that is followed.
+
+A header holds the visibility, the modifiers and the return types. The longest in
+the tracked, golden and held-out sources is a few hundred characters. A longer
+one is treated like a declaration without a body.
+"""
+
+MAX_NOTE_NAME_CHARS = 64
+"""Longest function name quoted whole in a signer note. A longer one is cut."""
+
 
 class ScanLimitError(ValueError):
     """Raised when a scan would report more than the caller allowed."""

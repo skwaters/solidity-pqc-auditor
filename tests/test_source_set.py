@@ -471,6 +471,8 @@ def test_finding_matches_a_scan_of_the_one_source() -> None:
         "matched_pattern",
         "sink_line",
         "context_window",
+        "signer_support",
+        "signer_note",
     }
 
 

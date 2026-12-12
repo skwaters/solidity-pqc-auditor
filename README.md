@@ -73,6 +73,32 @@ python -m pipeline.sink_catalog
 
 The scanner does not find every sink of these kinds. The [held-out benchmark](#held-out-benchmark) measures what it misses.
 
+### Which signers a check accepts
+
+Each finding also carries `signer_support`: whether the check can be passed by the holder of a secp256k1 key, by a contract signer, or by either. `ecrecover` and the ECDSA libraries return an address derived from a secp256k1 public key, so a contract account can never be the signer they recover. An ERC-1271 call asks the signer contract, which chooses its own scheme. An account that verifies another signature scheme in a contract can pass the second kind of check and not the first.
+
+| Value | Meaning |
+| :--- | :--- |
+| `KEY_ONLY` | An external or public function of a contract reaches this key recovery and reaches no ERC-1271 check. |
+| `CONTRACT_ONLY` | An external or public function reaches this ERC-1271 check and reaches no key recovery. |
+| `KEY_OR_CONTRACT` | The call accepts either, as a signature checker library and Permit2 do, or the code that reaches the line also reaches a check of the other kind. |
+| `CALLERS_UNKNOWN` | No external or public function in the file reaches the line, as in a library scanned on its own. |
+| `CALLEE_DECIDES` | `v`, `r` and `s` are passed to the `permit` of another contract, which decides how to check them. |
+| `NOT_APPLICABLE` | The call works on a key, a proof or a number passed to it: P-256, RSA, pairings and modular exponentiation. No account is recovered or asked. |
+| `NOT_ASSESSED` | The function the line belongs to could not be determined. |
+
+`signer_note` gives the reason in a sentence and names the function. The scanner works the answer out on its own: it finds the function each finding is in, follows calls between the functions of the file, and asks which external and public functions reach the line. In full mode the model is not asked for the answer and cannot change it.
+
+What the answer cannot see:
+
+- **One file at a time.** A check in a helper whose callers are in another file is `CALLERS_UNKNOWN`.
+- **Calls are matched by name.** Every function of a called name counts as called, so an overload, or a function of the same name in another contract of the file, is included. A call through a function pointer or a `delegatecall` is not followed.
+- **Reaching two checks is not proof that they are about one signer.** A function that recovers one party's key and asks another party's contract is reported as `KEY_OR_CONTRACT`.
+- **A call that accepts either kind stands alone.** It does not count as the contract half of a separate key recovery in the same function.
+- **Every `ecrecover` is read as a signer check.** Code that uses it for curve arithmetic, as a VRF verifier does, gets the same answer as a signature check.
+
+The answer agrees with 68 of 68 hand labels: every finding in the held-out and untouched sources that recovers a key, asks a contract signer or calls a signature checker library (`evals/signer_support_labels.json`). The labels were written by reading each file, and committed, before the answer was first run on those sources. They record what the definition above gives for a file on its own. They do not record whether a contract account can use the deployed system, which depends on code in other files.
+
 ### Hostile input
 
 The scanner is written to be safe to run on text from a stranger. It never executes or compiles what it reads, and its running time grows in proportion to the size of the input, whatever the input holds. A 1 MB file of unclosed brackets, nested calls or unterminated statements is scanned in under a second.

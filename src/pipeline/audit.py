@@ -32,6 +32,7 @@ from schemas.audit_schema import (
     CryptographicFinding,
     MigrationDifficulty,
     UsageCategory,
+    signer_fields,
 )
 
 
@@ -75,6 +76,7 @@ def sink_to_scan_only_finding(sink: dict[str, str | int]) -> CryptographicFindin
         context_window=str(sink["context_window"]),
         rationale="",
         migration_guidance="",
+        **signer_fields(sink),
     )
 
 

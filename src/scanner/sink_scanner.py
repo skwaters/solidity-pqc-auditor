@@ -17,6 +17,7 @@ from scanner.lexer import (
 from scanner.library_calls import find_library_calls, library_patterns
 from scanner.limits import ScanLimitError
 from scanner.precompile_calls import find_precompile_calls, precompile_patterns
+from scanner.signer_support import assess_signer_support
 
 __all__ = [
     "mask_string_literals",
@@ -144,7 +145,9 @@ def scan_solidity_file(
 
     Returns:
         A list of match dictionaries with keys ``file_path``, ``line_number``,
-        ``matched_pattern``, ``sink_line``, and ``context_window``.
+        ``matched_pattern``, ``sink_line`` and ``context_window``, and the signer
+        answer for the finding in ``signer_support`` and ``signer_note`` (see
+        ``scanner.signer_support``).
 
     Raises:
         ScanLimitError: The file has more findings than ``max_findings``, or
@@ -271,4 +274,14 @@ def _scan(
                     "context_window": context_window,
                 }
             )
+    answers = assess_signer_support(
+        stripped_source,
+        [
+            (int(finding["line_number"]) - 1, str(finding["matched_pattern"]))
+            for finding in findings
+        ],
+    )
+    for finding, answer in zip(findings, answers, strict=True):
+        finding["signer_support"] = answer.support
+        finding["signer_note"] = answer.note
     return findings
