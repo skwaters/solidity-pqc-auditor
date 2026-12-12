@@ -83,6 +83,7 @@ Each finding also carries `signer_support`: whether the check can be passed by t
 | `CONTRACT_ONLY` | An external or public function reaches this ERC-1271 check and reaches no key recovery. |
 | `KEY_OR_CONTRACT` | The call accepts either, as a signature checker library and Permit2 do, or the code that reaches the line also reaches a check of the other kind. |
 | `CALLERS_UNKNOWN` | No external or public function in the file reaches the line, as in a library scanned on its own. |
+| `NOT_REACHED` | In the sources of a deployed contract, no external or public function of that contract reaches the line. The code is in the published set and the contract does not call it. |
 | `CALLEE_DECIDES` | `v`, `r` and `s` are passed to the `permit` of another contract, which decides how to check them. |
 | `NOT_APPLICABLE` | The call works on a key, a proof or a number passed to it: P-256, RSA, pairings and modular exponentiation. No account is recovered or asked. |
 | `NOT_ASSESSED` | The function the line belongs to could not be determined. |
@@ -91,8 +92,9 @@ Each finding also carries `signer_support`: whether the check can be passed by t
 
 What the answer cannot see:
 
-- **One file at a time.** A check in a helper whose callers are in another file is `CALLERS_UNKNOWN`.
-- **Calls are matched by name.** Every function of a called name counts as called, so an overload, or a function of the same name in another contract of the file, is included. A call through a function pointer or a `delegatecall` is not followed.
+- **One file at a time, except for a deployed contract.** For a path or pasted source, a check in a helper whose callers are in another file is `CALLERS_UNKNOWN`. For a contract scanned by its address, calls are followed across its whole source set, and the entry points are the functions of the deployed contract and of the contracts it inherits.
+- **Calls are matched by name.** Every function of a called name counts as called, so an overload is included. `f(...)`, `this.f(...)` and `super.f(...)` are followed into a contract, and `Name.f(...)` into the contract or library called `Name`. A call on anything else, such as `token.f(...)`, is how a call to another contract is written, so it is followed only into a library. A call through a function pointer or a `delegatecall` is not followed.
+- **Inheritance is read by name.** A function of an inherited contract stops being an entry point when a nearer contract defines one of the same name and parameter types. "Nearer" counts steps in the inheritance lists, which is not always the order the compiler uses.
 - **Reaching two checks is not proof that they are about one signer.** A function that recovers one party's key and asks another party's contract is reported as `KEY_OR_CONTRACT`.
 - **A call that accepts either kind stands alone.** It does not count as the contract half of a separate key recovery in the same function.
 - **Every `ecrecover` is read as a signer check.** Code that uses it for curve arithmetic, as a VRF verifier does, gets the same answer as a signature check.
@@ -155,6 +157,7 @@ pqc-audit-mcp
 
 - A published source set often holds more than the contract was compiled from, such as a second copy of a library. Only the sources that the contract's own source imports, directly or through other sources, are scanned. If one of those imports names no source in the set, every Solidity source is scanned and the summary says so.
 - Imports are followed inside the set, including package imports, using the compiler remappings published with the contract.
+- The signer answer of each finding is given from the deployed contract's own entry points (see [Which signers a check accepts](#which-signers-a-check-accepts)). The summary counts the sinks that the contract's functions do not reach, such as a check in a base contract that is imported for its type and not inherited.
 - When Sourcify reports that the contract is a proxy, each implementation it names is fetched and scanned too, one level deep. `--no-implementations` turns that off. The summary lists an implementation that is not verified.
 - Only scan-only mode is supported. Full mode checks each citation against a file on disk, and fetched source is never written to disk.
 - The command exits with 5 when the contract is not verified on Sourcify, and with 6 when the request fails or the reply cannot be used.

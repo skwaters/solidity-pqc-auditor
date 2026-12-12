@@ -87,6 +87,8 @@ class SignerSupport(StrEnum):
       line also reaches a check of the other kind.
     * ``CALLERS_UNKNOWN``: no external or public function in the file reaches the
       line, as in a library scanned on its own.
+    * ``NOT_REACHED``: in the sources of a deployed contract, no external or
+      public function of that contract reaches the line.
     * ``CALLEE_DECIDES``: ``v, r, s`` are passed to another contract.
     * ``NOT_APPLICABLE``: not a check of an account's signature.
     * ``NOT_ASSESSED``: the scanner gave no answer.
@@ -96,6 +98,7 @@ class SignerSupport(StrEnum):
     CONTRACT_ONLY = "CONTRACT_ONLY"
     KEY_OR_CONTRACT = "KEY_OR_CONTRACT"
     CALLERS_UNKNOWN = "CALLERS_UNKNOWN"
+    NOT_REACHED = "NOT_REACHED"
     CALLEE_DECIDES = "CALLEE_DECIDES"
     NOT_APPLICABLE = "NOT_APPLICABLE"
     NOT_ASSESSED = "NOT_ASSESSED"

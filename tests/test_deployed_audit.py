@@ -393,7 +393,10 @@ def test_report_summary_says_when_every_source_was_scanned() -> None:
 
 
 def test_report_for_one_sink_uses_the_singular() -> None:
-    server = _Server({PLAIN: _reply(PLAIN, "ECDSA", {"ECDSA.sol": RECOVER_SOURCE})})
+    source = RECOVER_SOURCE.replace("library ECDSA", "contract Recoverer").replace(
+        "internal pure", "public pure"
+    )
+    server = _Server({PLAIN: _reply(PLAIN, "Recoverer", {"Recoverer.sol": source})})
     summary = run_address_audit(PLAIN, get=server).summary
     assert "; 1 cryptographic sink;" in summary
     assert "1 published source, 1 used by the contract and scanned, 1 sink." in summary
