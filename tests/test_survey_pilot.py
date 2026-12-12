@@ -1,6 +1,7 @@
-"""The pilot survey's files and the check of its answers against hand labels (issue #147).
+"""The pilot survey's files and the check of its answers against hand labels (#147, #154).
 
-No test makes a network call: the survey was run once and its results are committed.
+No test makes a network call: the survey was run twice and the results of both runs are
+committed.
 """
 
 from __future__ import annotations
@@ -13,6 +14,8 @@ from typing import Any
 import pytest
 from evals import survey_check
 from evals.survey_check import (
+    FIRST_LABELS_PATH,
+    FIRST_RESULTS_PATH,
     LABEL_VALUES,
     LABELS_PATH,
     MAX_WHY_CHARS,
@@ -22,6 +25,7 @@ from evals.survey_check import (
     Agreement,
     HandLabel,
     HandLabels,
+    SecondReader,
     SinkPosition,
     SurveyCheckError,
     compare,
@@ -181,6 +185,36 @@ def test_sample_of_many_is_drawn_with_the_seed_and_kept_in_order() -> None:
     assert len(draw_sample(survey, seed=147, size=4)) == 4
 
 
+def test_sink_left_out_is_never_drawn() -> None:
+    survey = _survey([["KEY_ONLY"] * 40, ["KEY_OR_CONTRACT"] * 40])
+    eligible = eligible_positions(survey)
+    earlier = draw_sample(survey, seed=147)
+    left_out = {position.key for position in earlier}
+    later = draw_sample(survey, seed=154, left_out=left_out)
+    assert len(later) == SAMPLE_SIZE
+    assert not left_out & {position.key for position in later}
+    assert later == draw_sample(survey, seed=154, left_out=sorted(left_out))
+    remaining = [position for position in eligible if position.key not in left_out]
+    assert set(position.key for position in later) <= {position.key for position in remaining}
+    assert later != draw_sample(survey, seed=154)
+
+
+def test_sample_is_every_sink_not_left_out_when_few_remain() -> None:
+    survey = _survey([["KEY_ONLY"] * 20, ["KEY_OR_CONTRACT"] * 20])
+    eligible = eligible_positions(survey)
+    left_out = [position.key for position in eligible[:30]]
+    assert draw_sample(survey, seed=1, left_out=left_out) == eligible[30:]
+    assert draw_sample(survey, seed=1, left_out=[position.key for position in eligible]) == []
+
+
+def test_leaving_out_nothing_or_a_sink_the_survey_does_not_hold_changes_nothing() -> None:
+    survey = _survey([["KEY_ONLY"] * 40, ["KEY_OR_CONTRACT"] * 40])
+    sample = draw_sample(survey, seed=147)
+    assert draw_sample(survey, seed=147, left_out=()) == sample
+    stranger = (9, _address(9), "src/T.sol", 1, "ecrecover")
+    assert draw_sample(survey, seed=147, left_out=[stranger]) == sample
+
+
 # --- Comparing -----------------------------------------------------------------------------------
 
 
@@ -336,6 +370,88 @@ def test_every_field_of_the_labels_file_is_required(field: str) -> None:
 def test_as_many_labels_as_eligible_sinks_are_accepted() -> None:
     document = _labels(_label(1, 1, "KEY_ONLY"), _label(1, 2, "NOT_REACHED"), eligible=2)
     assert len(HandLabels.model_validate(document).labels) == 2
+
+
+def test_labels_file_without_the_later_fields_leaves_nothing_out_and_has_one_reader() -> None:
+    labels = HandLabels.model_validate(_labels(_label(1, 1, "KEY_ONLY")))
+    assert labels.left_out == 0
+    assert labels.second_reader is None
+
+
+def _second_reader(**overrides: Any) -> dict[str, Any]:
+    reader: dict[str, Any] = {
+        "who": "A second reader, given the question and the sources.",
+        "agreed": 1,
+        "total": 2,
+        "settled": "By reading the line again.",
+    }
+    reader.update(overrides)
+    return reader
+
+
+def test_labels_file_with_the_later_fields_round_trips() -> None:
+    document = _labels(
+        _label(1, 1, "KEY_ONLY"),
+        _label(1, 2, "NOT_REACHED"),
+        left_out=25,
+        second_reader=_second_reader(),
+    )
+    labels = HandLabels.model_validate(document)
+    assert labels.left_out == 25
+    assert labels.second_reader == SecondReader(**_second_reader())
+    assert HandLabels.model_validate_json(labels.model_dump_json()) == labels
+
+
+@pytest.mark.parametrize("agreed", [0, 2])
+def test_second_reader_can_agree_on_none_or_on_all(agreed: int) -> None:
+    assert SecondReader.model_validate(_second_reader(agreed=agreed)).agreed == agreed
+
+
+@pytest.mark.parametrize(
+    ("overrides", "message"),
+    [
+        ({"who": ""}, "at least 1 character"),
+        ({"settled": ""}, "at least 1 character"),
+        ({"agreed": -1}, "greater than or equal to 0"),
+        ({"total": 0}, "greater than or equal to 1"),
+        ({"total": -1}, "greater than or equal to 1"),
+        ({"agreed": 3}, "more labels agreed than were given"),
+        ({"agreed": None}, "Input should be a valid integer"),
+        ({"total": "many"}, "Input should be a valid integer"),
+        ({"reviewer": "x"}, "Extra inputs are not permitted"),
+    ],
+)
+def test_second_reader_that_breaks_a_rule_is_refused(
+    overrides: dict[str, Any], message: str
+) -> None:
+    with pytest.raises(ValidationError, match=message):
+        SecondReader.model_validate(_second_reader(**overrides))
+
+
+@pytest.mark.parametrize("field", ["who", "agreed", "total", "settled"])
+def test_every_field_of_the_second_reader_is_required(field: str) -> None:
+    reader = _second_reader()
+    del reader[field]
+    with pytest.raises(ValidationError, match="Field required"):
+        SecondReader.model_validate(reader)
+
+
+@pytest.mark.parametrize(
+    ("overrides", "message"),
+    [
+        ({"left_out": -1}, "greater than or equal to 0"),
+        ({"left_out": None}, "Input should be a valid integer"),
+        ({"second_reader": _second_reader(total=1, agreed=1)}, "must have labelled every sink"),
+        ({"second_reader": _second_reader(total=3)}, "must have labelled every sink"),
+        ({"second_reader": "someone"}, "Input should be"),
+    ],
+)
+def test_later_field_of_the_labels_file_that_breaks_a_rule_is_refused(
+    overrides: dict[str, Any], message: str
+) -> None:
+    document = _labels(_label(1, 1, "KEY_ONLY"), _label(1, 2, "NOT_REACHED"), **overrides)
+    with pytest.raises(ValidationError, match=message):
+        HandLabels.model_validate(document)
 
 
 # --- The committed pilot -------------------------------------------------------------------------
