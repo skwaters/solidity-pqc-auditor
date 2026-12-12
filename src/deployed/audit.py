@@ -33,7 +33,8 @@ from scanner.limits import (
     MAX_WINDOW_SIZE,
     ScanLimitError,
 )
-from scanner.source_set import reachable_sources, scan_solidity_source_set
+from scanner.signer_support import NOT_REACHED
+from scanner.source_set import reachable_sources, scan_deployed_source_set
 from schemas.audit_schema import AuditReport, CryptographicFinding
 
 NOT_VERIFIED = "not verified on Sourcify"
@@ -53,6 +54,9 @@ class ScannedContract:
             the one that declares the contract, name no source in the set. When it
             is zero only the reached sources were scanned. Otherwise every source
             was, because a source the contract uses may not have been reached.
+        entry_points_found: ``False`` when the signer answers needed the
+            contract's own functions and no scanned source declares a contract
+            of its name. Each answer is then for one source on its own.
     """
 
     contract: VerifiedContract
@@ -60,6 +64,12 @@ class ScannedContract:
     sinks: tuple[dict[str, str | int], ...]
     sources_scanned: int
     unresolved_imports: int
+    entry_points_found: bool = True
+
+    @property
+    def unreached_sinks(self) -> int:
+        """How many sinks no external or public function of the contract reaches."""
+        return sum(1 for sink in self.sinks if sink.get("signer_support") == NOT_REACHED)
 
 
 @dataclass(frozen=True)
@@ -96,6 +106,10 @@ def scan_verified_contract(
     are scanned. When an import among them names no source in the set, every
     Solidity source is scanned instead, so that nothing the contract uses is missed.
 
+    The signer answer of each finding is given from the contract's own entry
+    points: its external and public functions and those of the contracts it
+    inherits, with calls followed across the scanned sources.
+
     Raises:
         DeployedSourceError: The scan passed a limit on findings, quoted source or
             imported constants.
@@ -106,8 +120,9 @@ def scan_verified_contract(
     else:
         chosen = {name: contract.sources[name] for name in reach.names}
     try:
-        sinks = scan_solidity_source_set(
+        scan = scan_deployed_source_set(
             chosen,
+            contract.name,
             window_size=window_size,
             remappings=contract.remappings,
             max_findings=MAX_UNTRUSTED_FINDINGS,
@@ -119,9 +134,10 @@ def scan_verified_contract(
     return ScannedContract(
         contract=contract,
         role=role,
-        sinks=tuple(sinks),
+        sinks=tuple(scan.findings),
         sources_scanned=len(chosen),
         unresolved_imports=reach.unresolved,
+        entry_points_found=scan.contract_found,
     )
 
 
@@ -195,10 +211,21 @@ def _describe(item: ScannedContract) -> str:
         )
     else:
         scanned = f"{item.sources_scanned} used by the contract and scanned"
+    unreached = (
+        f" ({item.unreached_sinks} in code its functions do not reach)"
+        if item.unreached_sinks
+        else ""
+    )
+    not_found = (
+        ""
+        if item.entry_points_found
+        else " Its own functions could not be identified, so each signer answer is for one "
+        "source on its own."
+    )
     return (
         f"{label} {contract.address} {contract.name}{kind}: "
         f"{_plural(len(contract.sources), 'published source')}, {scanned}, "
-        f"{_plural(len(item.sinks), 'sink')}{partial}."
+        f"{_plural(len(item.sinks), 'sink')}{unreached}{partial}.{not_found}"
     )
 
 

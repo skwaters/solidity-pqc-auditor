@@ -48,6 +48,7 @@ from scanner.limits import (
     MAX_SOURCE_SET_FILES,
     ScanLimitError,
 )
+from scanner.signer_support import assess_signer_support_in_set
 from scanner.sink_scanner import scan_solidity_source
 
 SOLIDITY_SUFFIX = ".sol"
@@ -213,6 +214,64 @@ def check_untrusted_source_set(sources: Mapping[str, str]) -> None:
         raise ScanLimitError("the set holds no Solidity source")
 
 
+@dataclass(frozen=True)
+class DeployedSetScan:
+    """The findings of a deployed contract's sources, answered from its entry points.
+
+    Attributes:
+        findings: The findings, as ``scan_solidity_source_set`` gives them.
+        contract_found: ``False`` when the signer answers needed the contract's
+            entry points and no scanned source declares a contract of that name.
+            The answers are then those of each source on its own.
+    """
+
+    findings: list[dict[str, str | int]]
+    contract_found: bool
+
+
+def scan_deployed_source_set(
+    sources: Mapping[str, str],
+    contract_name: str,
+    *,
+    window_size: int = 15,
+    remappings: Sequence[str] = (),
+    max_findings: int | None = None,
+    max_context_chars: int | None = None,
+    max_imported_chars: int | None = None,
+) -> DeployedSetScan:
+    """Scan the sources of one deployed contract and answer signer support from it.
+
+    The findings are those of ``scan_solidity_source_set``. Their signer answers
+    come from ``scanner.signer_support.assess_signer_support_in_set``: calls are
+    followed across the sources, and only the functions of ``contract_name`` and
+    of the contracts it inherits count as entry points.
+
+    Raises:
+        ScanLimitError: A limit was passed. The scan stops there.
+    """
+    findings, prepared = _scan_set(
+        sources, window_size, remappings, max_findings, max_context_chars, max_imported_chars
+    )
+    by_source: dict[str, list[dict[str, str | int]]] = {}
+    for finding in findings:
+        by_source.setdefault(str(finding["file_path"]), []).append(finding)
+    answers = assess_signer_support_in_set(
+        prepared,
+        {
+            name: [(int(item["line_number"]) - 1, str(item["matched_pattern"])) for item in found]
+            for name, found in by_source.items()
+        },
+        contract_name,
+    )
+    if answers is None:
+        return DeployedSetScan(findings=findings, contract_found=False)
+    for name, found in by_source.items():
+        for finding, answer in zip(found, answers[name], strict=True):
+            finding["signer_support"] = answer.support
+            finding["signer_note"] = answer.note
+    return DeployedSetScan(findings=findings, contract_found=True)
+
+
 def scan_solidity_source_set(
     sources: Mapping[str, str],
     *,
@@ -223,6 +282,9 @@ def scan_solidity_source_set(
     max_imported_chars: int | None = None,
 ) -> list[dict[str, str | int]]:
     """Scan every Solidity source of a set, following imports inside the set.
+
+    The signer answer of each finding is that of its source on its own. Use
+    ``scan_deployed_source_set`` to answer from one contract's entry points.
 
     Args:
         sources: Source name to source text. Only names that end with ``.sol`` are
@@ -242,6 +304,21 @@ def scan_solidity_source_set(
     Raises:
         ScanLimitError: A limit was passed. The scan stops there.
     """
+    findings, _prepared = _scan_set(
+        sources, window_size, remappings, max_findings, max_context_chars, max_imported_chars
+    )
+    return findings
+
+
+def _scan_set(
+    sources: Mapping[str, str],
+    window_size: int,
+    remappings: Sequence[str],
+    max_findings: int | None,
+    max_context_chars: int | None,
+    max_imported_chars: int | None,
+) -> tuple[list[dict[str, str | int]], dict[str, str]]:
+    """Scan a set. Returns the findings and the prepared text of each scanned source."""
     texts = {
         name: text.replace("\r\n", "\n").replace("\r", "\n")
         for name, text in sources.items()
@@ -249,6 +326,7 @@ def scan_solidity_source_set(
     }
     rules = parse_remappings(remappings)
     parsed: dict[str, ParsedSource | None] = {}
+    prepared_sources: dict[str, str] = {}
     imported_chars = 0
     context_chars = 0
     findings: list[dict[str, str | int]] = []
@@ -264,6 +342,7 @@ def scan_solidity_source_set(
 
         def imported(prepared: str, readable: str, origin: str = name) -> str:
             nonlocal imported_chars
+            prepared_sources[origin] = prepared
             declarations = render_declarations(
                 collect_imported_constants(origin, prepared, readable, resolve, load, parsed)
             )
@@ -292,4 +371,4 @@ def scan_solidity_source_set(
             raise ScanLimitError(
                 f"findings quote more than {max_context_chars} characters of source"
             )
-    return findings
+    return findings, prepared_sources

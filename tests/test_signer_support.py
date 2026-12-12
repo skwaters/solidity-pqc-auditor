@@ -343,14 +343,99 @@ def test_file_level_function_is_reached_from_a_contract() -> None:
 
 
 @pytest.mark.parametrize(
-    "call", ["this.check(h)", "super.check(h)", "Lib.check(h)", "helper().check(h)", "check (h)"]
+    "call",
+    ["check(h)", "check (h)", "this.check(h)", "super.check(h)", "C.check(h)", "C . check(h)"],
 )
-def test_call_is_matched_by_name_whatever_it_is_made_on(call: str) -> None:
+def test_call_to_a_function_of_the_contract_is_followed(call: str) -> None:
     source = _contract(
         f"function check(bytes32 h) internal view {{ {RECOVER} }}",
         f"function act(bytes32 h) external {{ {call}; }}",
     )
     assert _supports(source) == [KEY_ONLY]
+
+
+@pytest.mark.parametrize(
+    "call",
+    [
+        "token.check(h)",
+        "IToken(token).check(h)",
+        "tokens[0].check(h)",
+        "Other.check(h)",
+        "a.b.check(h)",
+    ],
+)
+def test_call_on_something_else_is_not_followed_into_a_contract(call: str) -> None:
+    """That is how a call to another contract is written."""
+    source = _contract(
+        f"function check(bytes32 h) public view {{ {ASK} }}",
+        f"function act(bytes32 h) external {{ {call}; {RECOVER} }}",
+    )
+    assert _answers(source) == [
+        (2, "isValidSignature", CONTRACT_ONLY),
+        (3, "ecrecover", KEY_ONLY),
+    ]
+
+
+@pytest.mark.parametrize("call", ["h.check()", "wrap(h).check()", "Checks.check(h)"])
+def test_call_on_something_else_is_followed_into_a_library(call: str) -> None:
+    """``using Checks for bytes32`` attaches the function to a value."""
+    source = (
+        f"library Checks {{\n    function check(bytes32 h) internal view {{ {RECOVER} }}\n}}\n"
+        + _contract(f"function act(bytes32 h) external {{ {call}; }}")
+    )
+    assert _supports(source) == [KEY_ONLY]
+
+
+def test_call_on_something_else_is_followed_into_a_file_level_function() -> None:
+    source = f"function check(bytes32 h) view {{ {RECOVER} }}\n" + _contract(
+        "function act(bytes32 h) external { h.check(); }"
+    )
+    assert _supports(source) == [KEY_ONLY]
+
+
+def test_call_without_a_receiver_in_a_contract_does_not_reach_a_library() -> None:
+    source = (
+        f"library Checks {{\n    function check(bytes32 h) internal view {{ {RECOVER} }}\n}}\n"
+        + _contract("function act(bytes32 h) external { check(h); }")
+    )
+    assert _supports(source) == [CALLERS_UNKNOWN]
+
+
+def test_call_without_a_receiver_in_a_library_reaches_that_library_only() -> None:
+    source = (
+        "library One {\n"
+        f"    function inner(bytes32 h) internal view {{ {RECOVER} }}\n"
+        "    function outer(bytes32 h) internal view { inner(h); }\n"
+        "}\n"
+        "library Two {\n"
+        f"    function inner(bytes32 h, bytes memory sig) internal view {{ {ASK} }}\n"
+        "}\n" + _contract("function act(bytes32 h) external { One.outer(h); }")
+    )
+    assert _answers(source) == [
+        (2, "ecrecover", KEY_ONLY),
+        (6, "isValidSignature", CALLERS_UNKNOWN),
+    ]
+
+
+def test_call_on_a_named_library_reaches_that_library_only() -> None:
+    source = (
+        f"library One {{\n    function check(bytes32 h) internal view {{ {RECOVER} }}\n}}\n"
+        "library Two {\n"
+        f"    function check(bytes32 h, bytes memory sig) internal view {{ {ASK} }}\n"
+        "}\n" + _contract("function act(bytes32 h) external { One.check(h); }")
+    )
+    assert _answers(source) == [
+        (2, "ecrecover", KEY_ONLY),
+        (5, "isValidSignature", CALLERS_UNKNOWN),
+    ]
+
+
+def test_call_does_not_reach_a_modifier_of_the_same_name() -> None:
+    source = _contract(
+        f"modifier check(bytes32 h) {{ {RECOVER} _; }}",
+        "function act(bytes32 h) external { check(h); }",
+    )
+    assert _supports(source) == [CALLERS_UNKNOWN]
 
 
 @pytest.mark.parametrize("mention", ["check.selector", "checker(h)", "_check(h)", "check"])

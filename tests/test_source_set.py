@@ -725,6 +725,7 @@ def test_source_set_module_uses_the_standard_library_and_scanner_only() -> None:
         "dataclasses",
         "scanner.imports",
         "scanner.limits",
+        "scanner.signer_support",
         "scanner.sink_scanner",
     }
     assert "open(" not in source

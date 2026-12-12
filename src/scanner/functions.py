@@ -42,8 +42,12 @@ _FUNCTION_HEAD = re.compile(
     r"|(?P<special>constructor|fallback|receive)(?![\w$]))"
 )
 _CONTAINER_HEAD = re.compile(
-    rf"(?<![\w$])(?P<kind>contract|library|interface)\s+{IDENTIFIER}(?![\w$])"
+    rf"(?<![\w$])(?P<kind>contract|library|interface)\s+(?P<name>{IDENTIFIER})(?![\w$])"
 )
+_INHERITS = re.compile(r"\s*is(?![\w$])")
+_BASE_NAME = re.compile(rf"\s*(?:{IDENTIFIER}\s*\.\s*)*(?P<name>{IDENTIFIER})\s*")
+# The type at the start of a parameter: a name, which may be qualified, and any array suffixes.
+_PARAMETER_TYPE = re.compile(rf"\s*({IDENTIFIER}(?:\s*\.\s*{IDENTIFIER})*(?:\s*\[[^\]]*\])*)")
 _HEAD_KEYWORD = r"(?<![\w$])(?:function|modifier|constructor|fallback|receive)(?![\w$])"
 # What ends a stretch of header: a bracket, a semicolon, or the head of another function.
 _HEADER_STOP = re.compile(rf"[()\[\]{{}};]|{_HEAD_KEYWORD}")
@@ -62,6 +66,10 @@ class FunctionScope:
         container: ``CONTRACT``, ``LIBRARY`` or ``INTERFACE``, or ``FILE_LEVEL``
             for a function outside all of them.
         visibility: The visibility keyword in the header, or ``""`` for none.
+        container_name: The name of the contract, library or interface the
+            function is in, or ``""`` at file level.
+        parameter_types: The type each parameter starts with, without spaces,
+            as written: a data location and a parameter name are left out.
         start: Offset of the keyword that opens the head.
         header_start: Offset just after the parameter list, or after the name of
             a modifier without one.
@@ -73,10 +81,26 @@ class FunctionScope:
     kind: str
     container: str
     visibility: str
+    container_name: str
+    parameter_types: tuple[str, ...]
     start: int
     header_start: int
     body_start: int
     body_end: int
+
+    @property
+    def is_exposed(self) -> bool:
+        """Whether this is callable from outside when its container is deployed.
+
+        True for an external or public function, a fallback or receive function
+        and a constructor, in a contract or a library. A function written
+        without a visibility keyword is public, as it was before Solidity 0.5.
+        """
+        if self.kind == MODIFIER or self.container in (INTERFACE, FILE_LEVEL):
+            return False
+        if self.kind != FUNCTION:
+            return True
+        return self.visibility in ("external", "public", "")
 
     @property
     def is_entry(self) -> bool:
@@ -88,11 +112,27 @@ class FunctionScope:
         Solidity 0.5. A function of a library is never an entry: a library is
         reached through the contract that uses it.
         """
-        if self.container != CONTRACT or self.kind == MODIFIER:
-            return False
-        if self.kind != FUNCTION:
-            return True
-        return self.visibility in ("external", "public", "")
+        return self.container == CONTRACT and self.is_exposed
+
+
+@dataclass(frozen=True)
+class ContainerScope:
+    """One contract, library or interface.
+
+    Attributes:
+        name: Its name.
+        kind: ``CONTRACT``, ``LIBRARY`` or ``INTERFACE``.
+        bases: The names after ``is``, in the order written. A qualified name
+            such as ``Lib.Base`` is given by its last part.
+        start: Offset of the keyword that opens the head.
+        end: Offset of the brace that closes the body.
+    """
+
+    name: str
+    kind: str
+    bases: tuple[str, ...]
+    start: int
+    end: int
 
 
 def find_functions(source: str) -> list[FunctionScope]:
@@ -103,8 +143,8 @@ def find_functions(source: str) -> list[FunctionScope]:
     body, is left out.
     """
     brackets = bracket_map(source)
-    containers = _find_containers(source, brackets)
-    container_starts = [start for start, _end, _kind in containers]
+    containers = find_containers(source)
+    container_starts = [container.start for container in containers]
     found: list[FunctionScope] = []
     consumed_until = 0
     for head in _FUNCTION_HEAD.finditer(source):
@@ -124,12 +164,15 @@ def find_functions(source: str) -> list[FunctionScope]:
             continue
         consumed_until = body_end + 1
         visibility = _VISIBILITY.search(source, header_start, body_start)
+        container = _container_of(head.start(), containers, container_starts)
         found.append(
             FunctionScope(
                 name=head.group("name") or "",
                 kind=kind,
-                container=_container_of(head.start(), containers, container_starts),
+                container=container.kind if container else FILE_LEVEL,
                 visibility=visibility.group(1) if visibility and kind != MODIFIER else "",
+                container_name=container.name if container else "",
+                parameter_types=_parameter_types(source, brackets, head.end()),
                 start=head.start(),
                 header_start=header_start,
                 body_start=body_start,
@@ -185,9 +228,27 @@ def _find_body(source: str, brackets: BracketMap, header_start: int) -> tuple[in
     return None, max(position, header_start)
 
 
-def _find_containers(source: str, brackets: BracketMap) -> list[tuple[int, int, str]]:
-    """``(start, end, kind)`` of each contract, library and interface, in order."""
-    found: list[tuple[int, int, str]] = []
+def _parameter_types(source: str, brackets: BracketMap, position: int) -> tuple[str, ...]:
+    """The type each parameter of the list at or after ``position`` starts with."""
+    space = _SPACE.match(source, position)
+    open_index = space.end() if space else position
+    if open_index >= len(source) or source[open_index] != "(":
+        return ()
+    spans = brackets.argument_spans(open_index)
+    types: list[str] = []
+    for start, end in spans or ():
+        found = _PARAMETER_TYPE.match(source, start, end)
+        if found is not None:
+            types.append("".join(found.group(1).split()))
+        elif source[start:end].strip():
+            types.append("?")
+    return tuple(types)
+
+
+def find_containers(source: str) -> list[ContainerScope]:
+    """Each contract, library and interface of prepared ``source``, in source order."""
+    brackets = bracket_map(source)
+    found: list[ContainerScope] = []
     consumed_until = 0
     for head in _CONTAINER_HEAD.finditer(source):
         if head.start() < consumed_until:
@@ -200,17 +261,51 @@ def _find_containers(source: str, brackets: BracketMap) -> list[tuple[int, int, 
         if body_end is None:
             continue
         consumed_until = body_end + 1
-        found.append((head.start(), body_end, head.group("kind")))
+        found.append(
+            ContainerScope(
+                name=head.group("name"),
+                kind=head.group("kind"),
+                bases=_base_names(source, brackets, head.end(), body_start),
+                start=head.start(),
+                end=body_end,
+            )
+        )
     return found
 
 
-def _container_of(offset: int, containers: list[tuple[int, int, str]], starts: list[int]) -> str:
-    """The kind of the container that holds ``offset``, or ``FILE_LEVEL``."""
+def _base_names(source: str, brackets: BracketMap, start: int, end: int) -> tuple[str, ...]:
+    """The names a container inherits from, read from its header."""
+    inherits = _INHERITS.match(source, start, end)
+    if inherits is None:
+        return ()
+    names: list[str] = []
+    position = inherits.end()
+    while position < end:
+        base = _BASE_NAME.match(source, position, end)
+        if base is None:
+            break
+        names.append(base.group("name"))
+        position = base.end()
+        if position < end and source[position] == "(":
+            close_index = brackets.close_of(position)
+            if close_index is None or close_index >= end:
+                break
+            space = _SPACE.match(source, close_index + 1, end)
+            position = space.end() if space else close_index + 1
+        if position >= end or source[position] != ",":
+            break
+        position += 1
+    return tuple(names)
+
+
+def _container_of(
+    offset: int, containers: list[ContainerScope], starts: list[int]
+) -> ContainerScope | None:
+    """The container that holds ``offset``, or ``None`` at file level."""
     index = bisect_right(starts, offset) - 1
     if index < 0:
-        return FILE_LEVEL
-    _start, end, kind = containers[index]
-    return kind if offset <= end else FILE_LEVEL
+        return None
+    return containers[index] if offset <= containers[index].end else None
 
 
 def function_index_at_line(
