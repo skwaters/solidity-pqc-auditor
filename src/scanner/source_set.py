@@ -37,6 +37,7 @@ from scanner.imports import (
     MAX_IMPORTED_FILE_BYTES,
     ParsedSource,
     collect_imported_constants,
+    parse_source,
     render_declarations,
 )
 from scanner.limits import (
@@ -133,6 +134,52 @@ def resolve_set_import(
     else:
         candidates = [remap_import(importing_name, import_path, remappings), import_path]
     return next((candidate for candidate in candidates if candidate in names), None)
+
+
+@dataclass(frozen=True)
+class Reach:
+    """The sources one source brings in through its imports.
+
+    Attributes:
+        names: The starting source and every source reached from it by following
+            import statements of any form, to any depth.
+        unresolved: How many import statements in those sources name no Solidity
+            source in the set. When it is not zero, ``names`` may be incomplete.
+    """
+
+    names: frozenset[str]
+    unresolved: int
+
+
+def reachable_sources(
+    sources: Mapping[str, str], start: str, remappings: Sequence[str] = ()
+) -> Reach:
+    """Return the sources that ``start`` imports, directly or through other sources.
+
+    A published set often holds more than one contract was compiled from: copies of
+    a library under two names, or files no contract in it uses. The sources reached
+    from the one that declares the contract are the ones its code can come from.
+
+    Raises:
+        ValueError: ``start`` is not a Solidity source in the set.
+    """
+    if start not in sources or not start.endswith(SOLIDITY_SUFFIX):
+        raise ValueError("the starting source is not a Solidity source in the set")
+    rules = parse_remappings(remappings)
+    reached = {start}
+    waiting = [start]
+    unresolved = 0
+    while waiting:
+        name = waiting.pop()
+        text = sources[name].replace("\r\n", "\n").replace("\r", "\n")
+        for directive in parse_source(text).directives:
+            target = resolve_set_import(name, directive.path, sources, rules)
+            if target is None:
+                unresolved += 1
+            elif target not in reached:
+                reached.add(target)
+                waiting.append(target)
+    return Reach(names=frozenset(reached), unresolved=unresolved)
 
 
 def check_untrusted_source_set(sources: Mapping[str, str]) -> None:

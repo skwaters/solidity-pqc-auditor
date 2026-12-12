@@ -2,9 +2,27 @@
 
 from __future__ import annotations
 
+import unicodedata
 from collections import Counter
 
 from schemas.audit_schema import AuditReport, CryptographicFinding
+
+REPLACEMENT = "\ufffd"
+
+
+def visible_text(text: str) -> str:
+    """Show control and formatting characters as a placeholder.
+
+    A report may quote source that a stranger wrote. An escape sequence in it could
+    rewrite the terminal the report is printed to, and a direction override could
+    make a line read differently from what it says. Tabs and line ends are kept.
+    """
+    return "".join(
+        REPLACEMENT
+        if unicodedata.category(character).startswith("C") and character not in "\t\n"
+        else character
+        for character in text
+    )
 
 
 def _escape_pipe(text: str) -> str:
@@ -13,7 +31,7 @@ def _escape_pipe(text: str) -> str:
 
 
 def _finding_heading(index: int, finding: CryptographicFinding) -> str:
-    location = f"{finding.file_path}:{finding.line_number}"
+    location = f"{visible_text(finding.file_path)}:{finding.line_number}"
     return f"### {index}. `{finding.primitive_type.value}` @ `{location}`"
 
 
@@ -21,15 +39,15 @@ def _render_finding(index: int, finding: CryptographicFinding) -> str:
     lines = [
         _finding_heading(index, finding),
         "",
-        f"- **Matched pattern:** `{finding.matched_pattern}`",
+        f"- **Matched pattern:** `{visible_text(finding.matched_pattern)}`",
         f"- **Usage category:** `{finding.usage_category.value}`",
         f"- **Migration difficulty:** `{finding.migration_difficulty.value}`",
-        f"- **Sink line:** `{_escape_pipe(finding.sink_line.strip())}`",
+        f"- **Sink line:** `{_escape_pipe(visible_text(finding.sink_line).strip())}`",
     ]
     if finding.rationale:
-        lines.append(f"- **Rationale:** {finding.rationale}")
+        lines.append(f"- **Rationale:** {visible_text(finding.rationale)}")
     if finding.migration_guidance:
-        lines.append(f"- **Migration guidance:** {finding.migration_guidance}")
+        lines.append(f"- **Migration guidance:** {visible_text(finding.migration_guidance)}")
     lines.append("")
     return "\n".join(lines)
 
@@ -37,7 +55,7 @@ def _render_finding(index: int, finding: CryptographicFinding) -> str:
 def render_markdown_report(report: AuditReport) -> str:
     """Convert an audit report into Markdown with summary counts and findings."""
     primitive_counts = Counter(finding.primitive_type.value for finding in report.findings)
-    summary = report.summary.strip() or "(no summary)"
+    summary = visible_text(report.summary).strip() or "(no summary)"
 
     parts: list[str] = [
         "# Solidity PQC Audit Report",

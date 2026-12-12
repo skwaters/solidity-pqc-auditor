@@ -110,15 +110,30 @@ pqc-audit path/to/contracts --mode scan-only --format markdown --out audit.md
 # 8. Full pipeline: scan → LLM classify → citation guardrails
 pqc-audit path/to/Contract.sol --mode full --out report.json
 
-# 9. HTTP API (same pipeline)
+# 9. Scan a deployed contract by its address (source fetched from Sourcify)
+pqc-audit --address 0x000000000022D473030F116dDEE9F6B43aC78BA3
+
+# 10. HTTP API (same pipeline)
 pip install -e ".[api]"
 uvicorn api.app:app --reload --port 8000
 
-# 10. MCP stdio server for audit and stored-finding tools
+# 11. MCP stdio server for audit and stored-finding tools
 pqc-audit-mcp
 ```
 
 `scan-only` emits an `AuditReport` JSON with scanner citations and placeholder semantic fields (`OTHER` / `UNKNOWN`). `full` fills usage and migration fields via the guarded classifier and requires `LLM_API_KEY`. Directory mode reuses the same pipeline per `.sol` file and merges findings into one report.
+
+### Scanning a deployed contract
+
+`pqc-audit --address 0x...` scans a contract that is already deployed. It asks [Sourcify](https://sourcify.dev) for the contract's verified source, scans it in memory, and prints the same report as for a path. `--chain-id` names another chain (the default is 1, Ethereum mainnet). Each finding's `file_path` is the contract address, a colon, and the name of the source the finding is in.
+
+- A published source set often holds more than the contract was compiled from, such as a second copy of a library. Only the sources that the contract's own source imports, directly or through other sources, are scanned. If one of those imports names no source in the set, every Solidity source is scanned and the summary says so.
+- Imports are followed inside the set, including package imports, using the compiler remappings published with the contract.
+- When Sourcify reports that the contract is a proxy, each implementation it names is fetched and scanned too, one level deep. `--no-implementations` turns that off. The summary lists an implementation that is not verified.
+- Only scan-only mode is supported. Full mode checks each citation against a file on disk, and fetched source is never written to disk.
+- The command exits with 5 when the contract is not verified on Sourcify, and with 6 when the request fails or the reply cannot be used.
+
+Fetched source is untrusted. Requests go to one HTTPS host and a redirect is not followed. A reply must be for the address and chain that were asked for, hold a Solidity contract, and stay within the limits for untrusted source: 2,000 sources, 16,000,000 characters, and 1,000,000 characters in one source. No fetched name is used as a path, an error never repeats fetched text, the JSON report is written in plain ASCII with escapes, and the Markdown report shows control characters as a placeholder. The scanner reports what the published source contains. It does not check that the source is what the chain runs: Sourcify does that, and the summary says when its match covers the bytecode only.
 
 The pinned seed corpus in `corpus/seed_manifest.json` remains the original four fixtures. The tracked corpus in `corpus/tracked_manifest.json` adds sources whose recorded npm weekly downloads meet the published minimum of 10000. Each tracked entry is one file from a package such as OpenZeppelin Contracts, Solady, Chainlink, Hyperlane, Axelar, EAS, thirdweb or Optimism. A file must carry a permissive licence, and it is chosen before the scanner is run on it. Tracked entries with a public upstream file scan the vendored source at the recorded commit. `corpus/usage_measurements.json` lists every package that was measured, including the ones that were not admitted. The website Findings page reads `website/data/findings_index.json`. After a change to the tracked manifest or the scanner rules, regenerate it with `python -m corpus.publish`.
 
