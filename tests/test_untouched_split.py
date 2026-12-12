@@ -50,6 +50,15 @@ PERMISSIVE_LICENCES = frozenset(
 )
 # Files whose own headers say they are adapted from a file in another set.
 ADAPTED_SOURCES = ("nouns-erc721-checkpointable", "circle-signature-checker")
+# What the first run measured. These never change: later scanner changes are
+# recorded beside them, not in place of them.
+FIRST_RUN_REPORTED_LABELS = 21
+FIRST_RUN_LABELLED = 23
+FIRST_RUN_FINDINGS = 22
+# Sources where the first run reported fewer labelled sinks than were labelled.
+FIRST_RUN_SHORTFALLS = {"circle-signature-checker": 0}
+FIRST_RUN_SECTION = "## Result of the first run"
+CHANGES_SECTION = "## Changes since the first run"
 
 
 def _repository_key(location: str) -> str:
@@ -240,24 +249,69 @@ def test_run_resolves_sources_beside_the_untouched_manifest() -> None:
         run_heldout_eval(UNTOUCHED_MANIFEST, DEFAULT_MANIFEST.parent)
 
 
-def test_notes_state_the_measured_result() -> None:
+def _section(notes: str, start: str, end: str) -> str:
+    assert notes.count(f"\n{start}\n") == 1, start
+    return notes[notes.index(start) : notes.index(end)]
+
+
+def test_notes_keep_the_first_run_result() -> None:
+    """The first run is history: its figures stay whatever the scanner reports now."""
+    first = _section(NOTES.read_text(encoding="utf-8"), FIRST_RUN_SECTION, CHANGES_SECTION)
+    assert (
+        f"The scanner reported {FIRST_RUN_REPORTED_LABELS} of the {FIRST_RUN_LABELLED} "
+        f"labelled sinks, and {FIRST_RUN_REPORTED_LABELS} of its {FIRST_RUN_FINDINGS} "
+        "findings match a label. Neither control has a finding."
+    ) in first
+    rows = [line for line in first.splitlines() if line.startswith("| ")][2:]
+    assert len(rows) == FIRST_RUN_LABELLED - FIRST_RUN_REPORTED_LABELS
+    assert [row.split("|")[2].strip() for row in rows] == ["`ECDSA`", "`ERC1271`"]
+    assert "line 44" in rows[0] and "lines 64 to 70" in rows[1] and "line 66" in rows[1]
+    assert "the one false positive" in first
+    assert "The scoring was not relaxed for it." in first
+    assert FIRST_RUN_LABELLED == sum(
+        len(source.sinks) for source in load_heldout_manifest(UNTOUCHED_MANIFEST).sources
+    )
+
+
+def test_notes_state_the_result_now() -> None:
     """The notes are written by hand; fail when they no longer match a fresh run."""
     notes = NOTES.read_text(encoding="utf-8")
+    changes = _section(notes, CHANGES_SECTION, "## Limits")
     metrics = run_heldout_eval(UNTOUCHED_MANIFEST)
     assert (
-        f"reported {metrics.true_positives} of the {metrics.labelled} labelled sinks, and "
-        f"{metrics.true_positives} of its {metrics.reported} findings match a label"
-    ) in notes
+        f"The scanner now reports {metrics.true_positives} of the {metrics.labelled} labelled "
+        f"sinks, and {metrics.true_positives} of its {metrics.reported} findings match a label."
+    ) in changes
     assert f"{len(metrics.sources)} files and {metrics.labelled} labels" in notes
     control_findings = sum(
         score.false_positives for score in metrics.sources if score.role == "control"
     )
-    assert ("Neither control has a finding." in notes) == (control_findings == 0)
+    assert ("Neither control has a finding." in changes) == (control_findings == 0)
+
+
+def test_notes_say_the_figures_now_are_not_a_first_run() -> None:
+    notes = NOTES.read_text(encoding="utf-8")
+    changes = _section(notes, CHANGES_SECTION, "## Limits")
+    assert "These figures are not a first-run measurement" in changes
+    assert "This split is not an independent test of the changed rule." in changes
+    assert "No file, pin or label was changed." in changes
+    assert "One scanner rule has been changed since the first run" in notes[: notes.index("## ")]
+    rows = [line for line in changes.splitlines() if line.startswith("| 20")]
+    assert len(rows) == 1
+    date, change, effect = (cell.strip() for cell in rows[0].strip("|").split("|"))
+    assert re.fullmatch(r"\d{4}-\d{2}-\d{2}", date)
+    assert change.startswith("Issue #121.")
+    assert "line 64" in effect
+    metrics = run_heldout_eval(UNTOUCHED_MANIFEST)
+    assert (metrics.true_positives, metrics.reported) != (
+        FIRST_RUN_REPORTED_LABELS,
+        FIRST_RUN_FINDINGS,
+    ), "the figures equal the first run again: say so in the notes"
 
 
 def test_notes_table_lists_every_source_with_its_counts() -> None:
     notes = NOTES.read_text(encoding="utf-8")
-    contents = notes[notes.index("## Contents") : notes.index("## Result of the first run")]
+    contents = _section(notes, "## Contents", FIRST_RUN_SECTION)
     rows = [line for line in contents.splitlines() if line.startswith("| `")]
     manifest = load_heldout_manifest(UNTOUCHED_MANIFEST)
     scores = {score.source_id: score for score in run_heldout_eval(UNTOUCHED_MANIFEST).sources}
@@ -269,13 +323,21 @@ def test_notes_table_lists_every_source_with_its_counts() -> None:
         assert cells[0] == f"`{source.source_id}`"
         assert cells[1] == f"{owner_and_name} `{Path(source.upstream_path).name}`"
         assert cells[2] == source.role.value
+        assert len(cells) == 6
         assert int(cells[3]) == len(source.sinks), source.source_id
-        assert int(cells[4]) == score.true_positives, source.source_id
+        first_run = FIRST_RUN_SHORTFALLS.get(source.source_id, len(source.sinks))
+        assert int(cells[4]) == first_run, source.source_id
+        assert int(cells[5]) == score.true_positives, source.source_id
+    assert "| Labelled | First run | Now |" in contents
+    first_run_total = sum(int(row.strip("|").split("|")[4]) for row in rows)
+    assert first_run_total == FIRST_RUN_REPORTED_LABELS
 
 
-def test_notes_give_a_cause_for_every_miss() -> None:
+def test_notes_give_a_cause_for_every_sink_still_missed() -> None:
     notes = NOTES.read_text(encoding="utf-8")
-    result = notes[notes.index("## Result of the first run") : notes.index("## Limits")]
+    changes = _section(notes, CHANGES_SECTION, "## Limits")
+    assert changes.count("still not reported:") == 1
+    result = changes[changes.index("still not reported:") :]
     rows = [line for line in result.splitlines() if line.startswith("| ")][2:]
     metrics = run_heldout_eval(UNTOUCHED_MANIFEST)
     assert len(rows) == metrics.false_negatives
@@ -333,8 +395,9 @@ def test_notes_describe_how_the_files_were_chosen() -> None:
     chosen = notes[notes.index("## How the files were chosen") : notes.index("## Contents")]
     assert f"committed in `{LABELS_COMMIT}`" in chosen
     assert "The scanner was first run on them after that commit." in chosen
-    assert "No file was dropped and no label was changed after the scan." in chosen
-    assert "No scanner rule was changed for this split." in chosen
+    assert "No file was dropped and no label was changed after the scan, then or since." in chosen
+    assert "For the first run the scanner was at commit `788cf6f`." in chosen
+    assert "No scanner rule was changed" not in notes
     assert "replaced before any scan" in chosen
     assert "evals/heldout_dataset/README.md" in chosen
     assert "python evals/run_heldout_eval.py --split untouched" in notes
@@ -381,10 +444,33 @@ def test_readme_describes_the_untouched_split() -> None:
     assert "are not added to it" in section
     assert "evals/untouched_dataset/README.md" in section
     assert "python evals/run_heldout_eval.py --split untouched" in section
+    assert (
+        f"The first run reported {FIRST_RUN_REPORTED_LABELS} of the {FIRST_RUN_LABELLED} "
+        f"labelled sinks (91%), and {FIRST_RUN_REPORTED_LABELS} of its {FIRST_RUN_FINDINGS} "
+        "findings matched a label (95%)."
+    ) in section
+    assert "the figures below are not a first-run measurement" in section
+    assert section.index("not a first-run measurement") < section.index(UNTOUCHED_SPLIT.block_start)
+    assert "no scanner rule was changed" not in section
+    assert "Both sinks missed in the first run" in section
     metrics = run_heldout_eval(UNTOUCHED_MANIFEST)
-    assert ("Both missed sinks" in section) == (metrics.false_negatives == 2)
-    assert ("the one false positive" in section) == (metrics.false_positives == 1)
+    assert ("It is still missed." in section) == (metrics.false_negatives == 1)
+    assert metrics.false_positives == 0
     assert "golden, held-out and untouched figures" in readme
+
+
+def test_homepage_says_whether_its_figures_are_a_first_run() -> None:
+    """The page shows the figures now. It must say so while they differ from the first run."""
+    page = (REPO_ROOT / "website" / "index.html").read_text(encoding="utf-8")
+    start = page.index("<h3>Untouched split, scored per sink</h3>")
+    section = page[start : page.index('id="untouched-recall-rate"', start)]
+    metrics = run_heldout_eval(UNTOUCHED_MANIFEST)
+    now = (metrics.true_positives, metrics.labelled, metrics.reported)
+    first = (FIRST_RUN_REPORTED_LABELS, FIRST_RUN_LABELLED, FIRST_RUN_FINDINGS)
+    assert ("the figures below are not a first-run measurement" in section) == (now != first)
+    scored_lower = now[0] > first[0] and now[0] * first[2] > first[0] * now[2]
+    assert ("The first run scored lower" in section) == scored_lower
+    assert "no scanner rule was changed" not in page
 
 
 def test_held_out_notes_point_to_the_untouched_split() -> None:

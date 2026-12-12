@@ -705,7 +705,10 @@ def test_homepage_states_what_sets_the_untouched_split_apart() -> None:
     assert heldout_heading < untouched_heading < golden_heading
     block = section[untouched_heading:golden_heading]
     assert "chosen and labelled before the scanner was first run on it" in block
-    assert "no scanner rule was changed for it afterwards" in block
+    assert "no scanner rule was changed" not in block
+    caveat = "the figures below are not a first-run measurement. The first run scored lower"
+    assert caveat in block
+    assert block.index(caveat) < block.index('id="untouched-recall-rate"')
     assert "reported apart from them" in block
     assert "evals/untouched_dataset/README.md" in block
     assert "evals/heldout_dataset/README.md" not in block

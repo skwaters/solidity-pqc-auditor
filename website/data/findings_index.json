@@ -239,19 +239,19 @@
           "upstream_url": "https://github.com/OpenZeppelin/openzeppelin-contracts/blob/69c8def5f222ff96f2b5beff05dfba996368aa79/contracts/utils/cryptography/SignatureChecker.sol#L24"
         },
         {
-          "finding_id": "openzeppelin-signature-checker:69c8def5f222ff96f2b5beff05dfba996368aa79:SignatureChecker.sol:44:isValidSignature",
+          "finding_id": "openzeppelin-signature-checker:69c8def5f222ff96f2b5beff05dfba996368aa79:SignatureChecker.sol:43:isValidSignature",
           "corpus_id": "openzeppelin-signature-checker",
           "revision": "69c8def5f222ff96f2b5beff05dfba996368aa79",
           "file_path": "SignatureChecker.sol",
-          "line_number": 44,
+          "line_number": 43,
           "primitive_type": "ERC1271",
           "matched_pattern": "isValidSignature",
-          "sink_line": "            abi.encodeCall(IERC1271.isValidSignature, (hash, signature))",
-          "context_window": "    }\n\n    /**\n     * @dev Checks if a signature is valid for a given signer and data hash. The signature is validated\n     * against the signer smart contract using ERC-1271.\n     *\n     * NOTE: Unlike ECDSA signatures, contract signatures are revocable, and the outcome of this function can thus\n     * change through time. It could return true at block N and false at block N+1 (or the opposite).\n     */\n    function isValidERC1271SignatureNow(\n        address signer,\n        bytes32 hash,\n        bytes memory signature\n    ) internal view returns (bool) {\n        (bool success, bytes memory result) = signer.staticcall(\n            abi.encodeCall(IERC1271.isValidSignature, (hash, signature))\n        );\n        return (success &&\n            result.length >= 32 &&\n            abi.decode(result, (bytes32)) == bytes32(IERC1271.isValidSignature.selector));\n    }\n}\n",
+          "sink_line": "        (bool success, bytes memory result) = signer.staticcall(",
+          "context_window": "        }\n    }\n\n    /**\n     * @dev Checks if a signature is valid for a given signer and data hash. The signature is validated\n     * against the signer smart contract using ERC-1271.\n     *\n     * NOTE: Unlike ECDSA signatures, contract signatures are revocable, and the outcome of this function can thus\n     * change through time. It could return true at block N and false at block N+1 (or the opposite).\n     */\n    function isValidERC1271SignatureNow(\n        address signer,\n        bytes32 hash,\n        bytes memory signature\n    ) internal view returns (bool) {\n        (bool success, bytes memory result) = signer.staticcall(\n            abi.encodeCall(IERC1271.isValidSignature, (hash, signature))\n        );\n        return (success &&\n            result.length >= 32 &&\n            abi.decode(result, (bytes32)) == bytes32(IERC1271.isValidSignature.selector));\n    }\n}\n",
           "usage_category": "OTHER",
           "migration_difficulty": "UNKNOWN",
           "unclassified": true,
-          "upstream_url": "https://github.com/OpenZeppelin/openzeppelin-contracts/blob/69c8def5f222ff96f2b5beff05dfba996368aa79/contracts/utils/cryptography/SignatureChecker.sol#L44"
+          "upstream_url": "https://github.com/OpenZeppelin/openzeppelin-contracts/blob/69c8def5f222ff96f2b5beff05dfba996368aa79/contracts/utils/cryptography/SignatureChecker.sol#L43"
         }
       ],
       "error": "",

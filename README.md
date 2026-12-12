@@ -218,13 +218,15 @@ python evals/run_heldout_eval.py
 
 ### Untouched split
 
-`evals/untouched_dataset/` is a stricter check on a smaller set: 12 files from 12 repositories that are in none of the other sets. Each file was chosen, pinned and labelled before the scanner was first run on it. The files and labels were committed (`a3889c4`) before the commit that records the results. No file was dropped and no label was changed after the scan, and no scanner rule was changed for these files. The figures are reported apart from the held-out set and are not added to it.
+`evals/untouched_dataset/` is a stricter check on a smaller set: 12 files from 12 repositories that are in none of the other sets. Each file was chosen, pinned and labelled before the scanner was first run on it. The files and labels were committed (`a3889c4`) before the commit that records the results. No file was dropped and no label was changed after the scan. The figures are reported apart from the held-out set and are not added to it.
+
+The first run reported 21 of the 23 labelled sinks (91%), and 21 of its 22 findings matched a label (95%). One scanner rule has been changed since, with that result known, so the figures below are not a first-run measurement.
 
 <!-- untouched-benchmark:start -->
 | Untouched-split metric | Result | Count |
 | :--- | :--- | :--- |
-| Sink recall | 91% | 21 of 23 labelled sinks reported |
-| Sink precision | 95% | 21 of 22 findings match a label |
+| Sink recall | 96% | 22 of 23 labelled sinks reported |
+| Sink precision | 100% | 22 of 22 findings match a label |
 | Sources | 12 | 2 are controls with no sinks |
 
 | Sink kind | Labelled | Reported |
@@ -232,13 +234,13 @@ python evals/run_heldout_eval.py
 | `BN254_PRECOMPILE` | 3 | 3 |
 | `ECDSA` | 3 | 2 |
 | `ECRECOVER` | 3 | 3 |
-| `ERC1271` | 3 | 2 |
+| `ERC1271` | 3 | 3 |
 | `ERC2612_PERMIT` | 1 | 1 |
 | `MODEXP_PRECOMPILE` | 8 | 8 |
 | `SIGNATURE_CHECKER` | 2 | 2 |
 <!-- untouched-benchmark:end -->
 
-Both missed sinks are in Circle's `SignatureChecker`. One is a call to Circle's own `ECRecover.recover` library, which the scanner has no rule for. The other is an ERC-1271 call that the scanner does report, but two lines below the labelled line, so it counts as one miss and as the one false positive. The causes and the limits of this split are in `evals/untouched_dataset/README.md`.
+Both sinks missed in the first run are in Circle's `SignatureChecker`. One is a call to Circle's own `ECRecover.recover` library, which the scanner has no rule for. It is still missed. The other was an ERC-1271 call that the scanner reported two lines below the labelled line, so it counted as one miss and as the one false positive. The scanner now reports an encoded call on the line of the low-level call that sends it, which is where the labelling rules put it. The causes, the change and the limits of this split are in `evals/untouched_dataset/README.md`.
 
 ```bash
 python evals/run_heldout_eval.py --split untouched

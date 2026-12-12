@@ -25,13 +25,14 @@ from scanner.limits import (
 )
 from scanner.precompile_calls import find_precompile_calls, parse_address_value
 from scanner.signature_functions import ERC1271_PATTERN
-from scanner.sink_scanner import scan_solidity_file
+from scanner.sink_scanner import scan_solidity_file, scan_solidity_source
 
 HOSTILE_CHARS = 200_000
 TIME_BUDGET_SECONDS = 5.0
 
 _ASSEMBLY_OPEN = "contract A { function f() public { assembly {\n"
 _ERC1271_CALL = "pop(staticcall(gas(), s, add(m, 0x1c), 4, 0, 0))\n"
+_ENCODED_CALL = "abi.encodeCall(I.isValidSignature, (h, s));\n"
 
 
 def _numbered(template: str, size: int) -> str:
@@ -151,6 +152,18 @@ HOSTILE_SHAPES: dict[str, Callable[[int], str]] = {
     "many-signature-strings": lambda n: (
         'abi.encodeWithSignature("isValidSignature(bytes32,bytes)", h, s);\n' * (n // 66)
     ),
+    "many-sent-encoded-calls": lambda n: (
+        "x.staticcall(abi.encodeCall(I.isValidSignature, (h, s)));\n" * (n // 57)
+    ),
+    # One encoded call, so that every low-level call in the file is looked at.
+    "unclosed-call-options": lambda n: _ENCODED_CALL + "x.call{" * (n // 7),
+    "nested-call-options": lambda n: _ENCODED_CALL + "x.call{" * (n // 8) + "}" * (n // 8),
+    "call-options-nested-around-sent-calls": lambda n: (
+        "x.call{value: " * (n // 60) + "0" + ("}(" + _ENCODED_CALL.rstrip(";\n") + ")") * (n // 60)
+    ),
+    "spaces-after-call-keywords": lambda n: _ENCODED_CALL + ("x.call" + " " * 94) * (n // 100),
+    "spaces-after-call-options": lambda n: _ENCODED_CALL + ("x.call{}" + " " * 92) * (n // 100),
+    "spaces-inside-low-level-calls": lambda n: _ENCODED_CALL + ("x.call(" + " " * 93) * (n // 100),
 }
 
 
@@ -182,6 +195,11 @@ def test_hostile_shape_is_scanned_within_the_time_budget(shape: str, tmp_path: P
         ("many-permit-lines", HOSTILE_CHARS // 35),
         ("many-precompile-lines", HOSTILE_CHARS // 29),
         ("many-signature-strings", HOSTILE_CHARS // 66),
+        ("many-sent-encoded-calls", HOSTILE_CHARS // 57),
+        ("unclosed-call-options", 1),
+        ("nested-call-options", 1),
+        ("call-options-nested-around-sent-calls", 1),
+        ("spaces-after-call-keywords", 1),
         ("many-stores-and-calls", HOSTILE_CHARS // 72),
         # Shapes that only look like sinks report nothing.
         ("unclosed-permit-calls", 0),
@@ -205,6 +223,31 @@ def test_scan_time_grows_in_proportion_to_the_input(tmp_path: Path) -> None:
         for _ in range(3):
             started = time.perf_counter()
             scan_solidity_file(str(path))
+            best = min(best, time.perf_counter() - started)
+        return best
+
+    small = seconds(HOSTILE_CHARS)
+    large = seconds(HOSTILE_CHARS * 5)
+    assert large < max(small, 0.01) * 15
+
+
+@pytest.mark.parametrize(
+    "shape",
+    [
+        "unclosed-call-options",
+        "call-options-nested-around-sent-calls",
+        "spaces-inside-low-level-calls",
+    ],
+)
+def test_time_to_find_low_level_calls_grows_in_proportion_to_the_input(shape: str) -> None:
+    """Each timed scan is of a text not scanned before, so nothing kept from another helps."""
+
+    def seconds(size: int) -> float:
+        best = float("inf")
+        for attempt in range(3):
+            source = HOSTILE_SHAPES[shape](size) + f"\nuint256 constant A{attempt} = {size};\n"
+            started = time.perf_counter()
+            scan_solidity_source(source)
             best = min(best, time.perf_counter() - started)
         return best
 

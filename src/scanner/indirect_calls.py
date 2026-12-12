@@ -15,6 +15,11 @@ same function encoded for a low-level call with ``abi.encodeCall``,
 ``abi.encodeWithSelector`` or ``abi.encodeWithSignature``. Declarations,
 implementations and ``.selector`` comparisons are not.
 
+A member call is reported on the line that holds the function name. So is an
+encoded call, unless the encoder is the argument of a ``.call``, ``.staticcall``
+or ``.delegatecall``: that one is reported on the line that holds the call
+keyword, as assembly and precompile calls are.
+
 A permit is told apart by its argument count, because the scanner does not know
 argument types. A seven-argument permit on another token standard is therefore
 reported as an ERC-20 permit. Permits that pass the signature as ``bytes`` to a
@@ -31,7 +36,7 @@ import re
 from collections.abc import Iterator
 from dataclasses import dataclass
 
-from scanner.brackets import argument_count, argument_spans, receiver_before
+from scanner.brackets import argument_count, argument_spans, matching_close, receiver_before
 from scanner.limits import MAX_EXPRESSION_CHARS
 from scanner.signature_functions import (
     ERC20_PERMIT_PATTERN,
@@ -61,6 +66,7 @@ _PERMIT2_WITNESS_TRANSFER_ARGUMENTS = 6
 _PERMIT2_NAME = re.compile(r"permit2|allowancetransfer|signaturetransfer", re.IGNORECASE)
 
 _NAME_CHARACTER = re.compile(r"[\w$]")
+_LOW_LEVEL_CALL = re.compile(r"\.\s*(?P<keyword>staticcall|delegatecall|call)\s*(?P<open>[({])")
 _HEX_LITERAL = re.compile(r"0[xX][0-9a-fA-F]+")
 _BYTES4_CAST = re.compile(r"bytes4\s*\(\s*(0[xX][0-9a-fA-F]+)\s*\)")
 
@@ -125,8 +131,9 @@ def find_indirect_signature_calls(
 ) -> list[tuple[int, str]]:
     """Return ``(0-based line index, pattern)`` for each indirect signature call.
 
-    The line is the one holding the function name. Results are ordered by line,
-    then by rule order. A pattern is reported once per line.
+    The line is the one holding the function name, or the call keyword when an
+    encoded call is the argument of a low-level call. Results are ordered by
+    line, then by rule order. A pattern is reported once per line.
 
     ``readable_source`` is the same file with comments stripped and strings kept.
     It is needed to read the signature in ``abi.encodeWithSignature("...")``; without
@@ -135,23 +142,66 @@ def find_indirect_signature_calls(
     starts = line_starts(prepared_source)
     order = {pattern: index for index, pattern in enumerate(indirect_patterns())}
     hits: set[tuple[int, int]] = set()
+    encoded: list[tuple[EncodedCall, str]] = []
     for rule in INDIRECT_RULES:
-        for offset in _call_offsets(prepared_source, rule):
+        for offset in _member_call_offsets(prepared_source, rule):
             hits.add((line_index(starts, offset), order[rule.pattern]))
-    for offset, pattern in _literal_selector_offsets(prepared_source):
-        hits.add((line_index(starts, offset), order[pattern]))
+        for call in _encode_call_offsets(prepared_source, rule):
+            encoded.append((call, rule.pattern))
+        for call in _encode_with_selector_offsets(prepared_source, rule):
+            encoded.append((call, rule.pattern))
+    encoded.extend(_literal_selector_offsets(prepared_source))
     if readable_source is not None:
-        for offset, pattern in _encode_with_signature_offsets(prepared_source, readable_source):
+        encoded.extend(_encode_with_signature_offsets(prepared_source, readable_source))
+    if encoded:
+        senders = low_level_call_arguments(prepared_source)
+        for call, pattern in encoded:
+            offset = senders.get(call.encoder, call.name)
             hits.add((line_index(starts, offset), order[pattern]))
     patterns = indirect_patterns()
     return [(line, patterns[index]) for line, index in sorted(hits)]
 
 
-def _call_offsets(source: str, rule: IndirectRule) -> Iterator[int]:
-    """Offsets of the function name in each external call for ``rule``."""
-    yield from _member_call_offsets(source, rule)
-    yield from _encode_call_offsets(source, rule)
-    yield from _encode_with_selector_offsets(source, rule)
+@dataclass(frozen=True)
+class EncodedCall:
+    """One tracked function encoded with ``abi.encode...``.
+
+    Attributes:
+        encoder: Offset of ``abi`` in the encoder expression.
+        name: Offset of the function name, selector or signature it encodes.
+    """
+
+    encoder: int
+    name: int
+
+
+def low_level_call_arguments(source: str) -> dict[int, int]:
+    """Map where the argument of each low-level call starts to its call keyword.
+
+    For ``target.staticcall(abi.encodeCall(...))`` the key is the offset of
+    ``abi`` and the value is the offset of ``staticcall``. Call options in
+    braces, as in ``target.call{gas: g}(data)``, are stepped over. A call whose
+    options never close, or are not followed by ``(``, is left out.
+    """
+    arguments: dict[int, int] = {}
+    for match in _LOW_LEVEL_CALL.finditer(source):
+        open_index = match.start("open")
+        if source[open_index] == "{":
+            close_index = matching_close(source, open_index)
+            if close_index is None:
+                continue
+            open_index = _after_space(source, close_index + 1)
+            if open_index >= len(source) or source[open_index] != "(":
+                continue
+        arguments[_after_space(source, open_index + 1)] = match.start("keyword")
+    return arguments
+
+
+def _after_space(source: str, index: int) -> int:
+    """The first offset at or after ``index`` that is not white space."""
+    while index < len(source) and source[index].isspace():
+        index += 1
+    return index
 
 
 def _has_expected_arguments(count: int | None, expected: frozenset[int] | None) -> bool:
@@ -199,7 +249,7 @@ def _trailing_name(source: str, dot_index: int) -> str:
     return source[start:end]
 
 
-def _encode_call_offsets(source: str, rule: IndirectRule) -> Iterator[int]:
+def _encode_call_offsets(source: str, rule: IndirectRule) -> Iterator[EncodedCall]:
     """``abi.encodeCall(Interface.function, (arguments))``."""
     pattern = re.compile(
         rf"\babi\s*\.\s*encodeCall\s*(?P<open>\()\s*(?P<path>(?:[\w$]+\s*\.\s*)+)"
@@ -212,10 +262,10 @@ def _encode_call_offsets(source: str, rule: IndirectRule) -> Iterator[int]:
         if outer is None or len(outer) != 2:
             continue
         if _has_expected_arguments(_tuple_item_count(source, *outer[1]), rule.argument_counts):
-            yield match.start("name")
+            yield EncodedCall(match.start(), match.start("name"))
 
 
-def _encode_with_selector_offsets(source: str, rule: IndirectRule) -> Iterator[int]:
+def _encode_with_selector_offsets(source: str, rule: IndirectRule) -> Iterator[EncodedCall]:
     """``abi.encodeWithSelector(Interface.function.selector, arguments...)``."""
     pattern = re.compile(
         rf"\babi\s*\.\s*encodeWithSelector\s*(?P<open>\()\s*(?P<path>(?:[\w$]+\s*\.\s*)+)"
@@ -229,14 +279,14 @@ def _encode_with_selector_offsets(source: str, rule: IndirectRule) -> Iterator[i
             continue
         # The first argument is the selector.
         if _has_expected_arguments(count - 1, rule.argument_counts):
-            yield match.start("name")
+            yield EncodedCall(match.start(), match.start("name"))
 
 
 _ENCODE_WITH_SELECTOR = re.compile(r"\babi\s*\.\s*(?P<name>encodeWithSelector)\s*(?P<open>\()")
 _ENCODE_WITH_SIGNATURE = re.compile(r"\babi\s*\.\s*encodeWithSignature\s*\(\s*(?P<quote>[\"'])")
 
 
-def _literal_selector_offsets(source: str) -> Iterator[tuple[int, str]]:
+def _literal_selector_offsets(source: str) -> Iterator[tuple[EncodedCall, str]]:
     """``abi.encodeWithSelector(0x1626ba7e, ...)``, bare or wrapped in ``bytes4(...)``."""
     for match in _ENCODE_WITH_SELECTOR.finditer(source):
         spans = argument_spans(source, match.start("open"))
@@ -252,15 +302,17 @@ def _literal_selector_offsets(source: str) -> Iterator[tuple[int, str]]:
             continue
         pattern = PATTERN_BY_SELECTOR.get(int(literal, 16))
         if pattern is not None:
-            yield match.start("name"), pattern
+            yield EncodedCall(match.start(), match.start("name")), pattern
 
 
-def _encode_with_signature_offsets(prepared: str, readable: str) -> Iterator[tuple[int, str]]:
+def _encode_with_signature_offsets(
+    prepared: str, readable: str
+) -> Iterator[tuple[EncodedCall, str]]:
     """``abi.encodeWithSignature("isValidSignature(bytes32,bytes)", ...)``.
 
     The call is found in the prepared source, so that one inside a comment or a
     string is ignored. The signature is then read from ``readable`` at the same
-    offsets. The reported offset is where the signature text starts.
+    offsets. The name offset is where the signature text starts.
     """
     if len(readable) != len(prepared):
         return
@@ -271,7 +323,7 @@ def _encode_with_signature_offsets(prepared: str, readable: str) -> Iterator[tup
             continue
         pattern = pattern_for_signature(readable[start:end])
         if pattern is not None:
-            yield start, pattern
+            yield EncodedCall(match.start(), start), pattern
 
 
 def _tuple_item_count(source: str, start: int, end: int) -> int | None:
