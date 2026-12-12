@@ -131,6 +131,7 @@ function readOutcome(payload, kinds) {
       line_number: Number(item.line_number) || 0,
       matched_pattern: pattern,
       primitive_type: kindOf(kinds, pattern),
+      sink_line: String(item.sink_line),
       context_window: String(item.context_window),
       usage_category: "OTHER",
       migration_difficulty: "UNKNOWN",
@@ -188,7 +189,12 @@ function renderFindings(fileName, findings, how) {
       document.querySelector("#d-line").textContent = String(finding.line_number);
       document.querySelector("#d-usage").textContent = usageLabel(finding);
       document.querySelector("#d-mig").textContent = migrationLabel(finding);
-      document.querySelector("#d-context").textContent = String(finding.context_window);
+      showContext(
+        document.querySelector("#d-context"),
+        finding.context_window,
+        finding.line_number,
+        finding.sink_line,
+      );
     };
     tr.addEventListener("click", show);
     tr.addEventListener("keydown", (event) => {

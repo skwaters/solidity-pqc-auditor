@@ -42,16 +42,25 @@ def test_findings_page_has_empty_and_error_states() -> None:
     assert "Unclassified" in (WEBSITE / "index.js").read_text(encoding="utf-8")
 
 
-def test_homepage_animation_and_share_bar_exist() -> None:
+def test_homepage_graphic_and_share_bar_exist() -> None:
     html = (WEBSITE / "index.html").read_text(encoding="utf-8")
     css = (WEBSITE / "styles.css").read_text(encoding="utf-8")
     script = (WEBSITE / "index.js").read_text(encoding="utf-8")
-    assert 'id="opening-scene"' in html
+    assert 'id="corpus-map"' in html
     assert 'id="share-bar"' in html
     assert "prefers-reduced-motion" in css
     assert ".share-fill" in css
-    assert "prefers-reduced-motion" in script
+    assert "renderCorpusMap(index);" in script
     assert "not a full security proof" in html
+
+
+def test_homepage_graphic_is_drawn_once_and_does_not_move() -> None:
+    """Regression: a canvas above the headline replayed its animation on every load."""
+    script = (WEBSITE / "index.js").read_text(encoding="utf-8")
+    for moving in ("requestAnimationFrame", "setInterval", "setTimeout", "canvas", ".animate("):
+        assert moving not in script, moving
+    for page in WEBSITE.glob("*.html"):
+        assert "<canvas" not in page.read_text(encoding="utf-8"), page.name
 
 
 def test_auditor_page_scans_in_the_browser() -> None:

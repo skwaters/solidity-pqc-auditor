@@ -16,10 +16,6 @@ const DIFFICULTY_LABELS = {
   UNKNOWN: "Unknown",
 };
 
-function prefersReducedMotion() {
-  return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-}
-
 async function loadIndex() {
   const response = await fetch(INDEX_URL);
   if (!response.ok) {
@@ -234,23 +230,65 @@ function describeClassified(classified, shown, total) {
   );
 }
 
-function showFinding(entry, finding, answer) {
+// The detail of a selected finding sits in a table row of its own, under the row it
+// describes. Selecting that row again, or pressing Escape on it, closes the detail.
+let openRow = null;
+
+function detailHolder(detail, columns) {
+  let holder = document.querySelector("#index-detail-row");
+  if (!holder) {
+    holder = document.createElement("tr");
+    holder.id = "index-detail-row";
+    holder.className = "detail-row";
+    const cell = document.createElement("td");
+    cell.colSpan = columns;
+    cell.append(detail);
+    holder.append(cell);
+  }
+  return holder;
+}
+
+function closeFinding() {
+  const detail = document.querySelector("#index-detail");
+  const holder = document.querySelector("#index-detail-row");
+  if (openRow) openRow.setAttribute("aria-expanded", "false");
+  openRow = null;
+  if (holder) holder.hidden = true;
+  if (detail) detail.hidden = true;
+}
+
+function showFinding(tr, entry, finding, answer) {
   const detail = document.querySelector("#index-detail");
   if (!detail) return;
-  detail.hidden = false;
+  if (openRow === tr) {
+    closeFinding();
+    return;
+  }
+  if (openRow) openRow.setAttribute("aria-expanded", "false");
   showClassification(answer);
   setText("#i-corpus", finding.corpus_id);
   setText("#i-file", finding.file_path);
   setText("#i-line", String(finding.line_number));
   setText("#i-pattern", finding.matched_pattern);
   setText("#i-package", describePackage(entry));
-  setText("#i-context", finding.context_window);
+  showContext(
+    document.querySelector("#i-context"),
+    finding.context_window,
+    finding.line_number,
+    finding.sink_line
+  );
   const upstream = document.querySelector("#i-upstream");
   if (upstream) {
     const path = entry.upstream ? String(entry.upstream.path) : "";
     const link = lineLink(entry, finding, path + ", line " + String(finding.line_number));
     upstream.replaceChildren(link || "No upstream line.");
   }
+  const holder = detailHolder(detail, tr.cells.length);
+  tr.after(holder);
+  holder.hidden = false;
+  detail.hidden = false;
+  tr.setAttribute("aria-expanded", "true");
+  openRow = tr;
 }
 
 function findingRow(entry, finding, answer) {
@@ -265,13 +303,20 @@ function findingRow(entry, finding, answer) {
     tableCell("td", answer ? labelFor(USAGE_LABELS, answer.usage_category) : "Unclassified"),
     tableCell("td", answer ? labelFor(DIFFICULTY_LABELS, answer.migration_difficulty) : "")
   );
-  tr.addEventListener("click", () => showFinding(entry, finding, answer));
+  tr.setAttribute("aria-expanded", "false");
+  tr.addEventListener("click", (event) => {
+    // A click on the link inside the row opens the link and leaves the row as it is.
+    if (event.target instanceof Element && event.target.closest("a")) return;
+    showFinding(tr, entry, finding, answer);
+  });
   tr.addEventListener("keydown", (event) => {
     // A key pressed on the link inside the row belongs to the link.
     if (event.target !== tr) return;
     if (event.key === "Enter" || event.key === " ") {
       event.preventDefault();
-      showFinding(entry, finding, answer);
+      showFinding(tr, entry, finding, answer);
+    } else if (event.key === "Escape" && openRow === tr) {
+      closeFinding();
     }
   });
   return tr;
@@ -342,58 +387,104 @@ function renderShare(index) {
   fill.style.width = String(percent) + "%";
 }
 
-function drawOpeningScene(index, settled) {
-  const canvas = document.querySelector("#opening-scene");
-  const summaryEl = document.querySelector("#scene-summary");
-  if (!(canvas instanceof HTMLCanvasElement)) return;
-  const ctx = canvas.getContext("2d");
-  if (!ctx) return;
-  const width = canvas.width;
-  const height = canvas.height;
-  ctx.clearRect(0, 0, width, height);
-  const findings = flattenFindings(index);
-  const count = index.summary ? index.summary.finding_count : findings.length;
-  if (summaryEl) {
-    summaryEl.textContent =
-      String(count) + " stored findings across " + String(index.entries.length) + " tracked sources.";
-    summaryEl.dataset.findingCount = String(count);
-  }
+// Home: one column for each tracked source and one mark for each stored finding,
+// grouped by package. It is drawn once from the index and does not move.
+const MAX_MARKS_PER_SOURCE = 24;
 
-  const points = Math.max(18, Math.min(48, count + 12));
-  for (let i = 0; i < points; i += 1) {
-    const seed = (i * 47) % 100;
-    const x = settled ? 40 + ((i * 53) % (width - 80)) : 20 + ((seed * 7 + i * 11) % (width - 40));
-    const y = settled ? 30 + ((i * 29) % (height - 60)) : 10 + ((seed * 5 + i * 17) % (height - 20));
-    const marked = i < findings.length;
-    ctx.beginPath();
-    ctx.fillStyle = marked ? "#c49bff" : "rgba(230, 225, 216, 0.45)";
-    ctx.arc(x, y, marked ? 3.2 : 1.6, 0, Math.PI * 2);
-    ctx.fill();
-  }
+function corpusMark(className) {
+  const mark = document.createElement("span");
+  mark.className = className;
+  return mark;
 }
 
-function animateOpeningScene(index) {
-  const canvas = document.querySelector("#opening-scene");
-  if (!(canvas instanceof HTMLCanvasElement)) return;
-  drawOpeningScene(index, true);
-  if (prefersReducedMotion()) {
-    return;
+function countOf(count, one, many) {
+  return String(count) + " " + (count === 1 ? one : many);
+}
+
+function sourceColumn(entry) {
+  const column = document.createElement("span");
+  column.className = "src";
+  const count = Array.isArray(entry.findings) ? entry.findings.length : 0;
+  column.dataset.findings = String(count);
+  column.title =
+    String(entry.corpus_id) + ": " + (count === 0 ? "no named sink" : countOf(count, "finding", "findings"));
+  if (count === 0) column.append(corpusMark("mark mark-none"));
+  for (let drawn = 0; drawn < Math.min(count, MAX_MARKS_PER_SOURCE); drawn += 1) {
+    column.append(corpusMark("mark"));
   }
-  const start = performance.now();
-  const tick = (now) => {
-    const progress = Math.min(1, (now - start) / 900);
-    drawOpeningScene(index, progress > 0.85);
-    if (progress < 1) requestAnimationFrame(tick);
-    else drawOpeningScene(index, true);
-  };
-  requestAnimationFrame(tick);
+  return column;
+}
+
+function packageGroup(name, sources) {
+  const item = document.createElement("li");
+  item.className = "pkg";
+  const columns = document.createElement("div");
+  columns.className = "pkg-sources";
+  columns.setAttribute("aria-hidden", "true");
+  columns.append(...sources.map(sourceColumn));
+  const title = document.createElement("strong");
+  title.className = "pkg-name";
+  title.append(packageName(name));
+  const findings = sources.reduce(
+    (total, entry) => total + (Array.isArray(entry.findings) ? entry.findings.length : 0),
+    0
+  );
+  const counts = document.createElement("span");
+  counts.className = "pkg-count";
+  counts.textContent =
+    countOf(sources.length, "source", "sources") + " \u00b7 " + countOf(findings, "finding", "findings");
+  item.append(columns, title, counts);
+  item.dataset.sources = String(sources.length);
+  item.dataset.findings = String(findings);
+  return item;
+}
+
+// A source belongs to the package whose repository it was taken from. A source with
+// no public original has none, and neither does the package row for local fixtures.
+function repositoryKey(repository) {
+  return typeof repository === "string" ? repository : "";
+}
+
+function renderCorpusMap(index) {
+  const map = document.querySelector("#corpus-map");
+  if (!map) return;
+  const entries = Array.isArray(index.entries) ? index.entries : [];
+  const summaryEl = document.querySelector("#scene-summary");
+  if (summaryEl) {
+    const count = index.summary ? index.summary.finding_count : flattenFindings(index).length;
+    summaryEl.textContent =
+      String(count) + " stored findings across " + String(entries.length) + " tracked sources.";
+    summaryEl.dataset.findingCount = String(count);
+    summaryEl.dataset.sourceCount = String(entries.length);
+  }
+  const byRepository = new Map();
+  for (const entry of entries) {
+    const key = repositoryKey(entry.upstream ? entry.upstream.repository : null);
+    if (!byRepository.has(key)) byRepository.set(key, []);
+    byRepository.get(key).push(entry);
+  }
+  const summary = index.packages;
+  const rows = summary && Array.isArray(summary.packages) ? summary.packages : [];
+  const groups = [];
+  for (const row of rows) {
+    const key = repositoryKey(row.repository);
+    const sources = byRepository.get(key);
+    if (!sources) continue;
+    byRepository.delete(key);
+    groups.push(packageGroup(String(row.package), sources));
+  }
+  // A source whose package has no row is still drawn, so no finding goes unshown.
+  for (const sources of byRepository.values()) {
+    groups.push(packageGroup("Other sources", sources));
+  }
+  map.replaceChildren(...groups);
 }
 
 async function bootIndexViews() {
   const needsIndex =
     document.querySelector("#index-rows") ||
     document.querySelector("#share-bar") ||
-    document.querySelector("#opening-scene");
+    document.querySelector("#corpus-map");
   if (!needsIndex) return;
   try {
     const wantsClassified = Boolean(document.querySelector("#index-rows"));
@@ -403,7 +494,7 @@ async function bootIndexViews() {
     ]);
     renderFindingsPage(index, classified);
     renderShare(index);
-    animateOpeningScene(index);
+    renderCorpusMap(index);
   } catch (_error) {
     const errorEl = document.querySelector("#index-error");
     const status = document.querySelector("#index-status");
@@ -413,10 +504,8 @@ async function bootIndexViews() {
     if (shareLabel) shareLabel.textContent = "The stored findings index could not be loaded.";
     const shareFill = document.querySelector("#share-fill");
     if (shareFill) shareFill.style.width = "0%";
-    const canvas = document.querySelector("#opening-scene");
-    if (canvas instanceof HTMLCanvasElement) {
-      drawOpeningScene({ entries: [], summary: { finding_count: 0 } }, true);
-    }
+    const sceneSummary = document.querySelector("#scene-summary");
+    if (sceneSummary) sceneSummary.textContent = "The stored findings index could not be loaded.";
   }
 }
 

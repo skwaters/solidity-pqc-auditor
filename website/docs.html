@@ -23,7 +23,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-      href="https://fonts.googleapis.com/css2?family=Figtree:wght@500;600;700&family=JetBrains+Mono:wght@400;500&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;700;900&family=JetBrains+Mono:wght@400;500;600&display=swap"
       rel="stylesheet"
     />
     <link rel="stylesheet" href="styles.css" />
@@ -37,62 +37,129 @@
           Menu
         </button>
         <nav class="nav" id="site-nav" aria-label="Primary">
-          <a href="index.html">Home</a>
           <a href="findings.html">Findings</a>
           <a href="auditor.html">Auditor</a>
           <a href="method.html">Method</a>
           <a href="docs.html" aria-current="page">Docs</a>
-          <a class="btn" href="auditor.html">Open auditor</a>
+          <a class="btn btn-accent" href="auditor.html">Open auditor</a>
         </nav>
       </div>
     </header>
 
-    <main id="content" class="wrap docs-block">
+    <main id="content" class="wrap page-body docs-block">
       <header class="page-head">
         <h1>Run the auditor locally</h1>
         <p class="lede">These commands match the current CLI.</p>
       </header>
 
-      <section>
-        <h2>Scan one file</h2>
-        <pre><code>pqc-audit path/to/Contract.sol --mode scan-only</code></pre>
-      </section>
+      <div class="rows">
+        <section class="row">
+          <div>
+            <h2>Install</h2>
+            <p>Clone the repository, then install the package into a virtual environment. Python 3.11 or newer.</p>
+          </div>
+          <div>
+            <pre><code>git clone https://github.com/skwaters/solidity-pqc-auditor.git
+cd solidity-pqc-auditor</code></pre>
+            <pre><code>python -m venv .venv
+source .venv/bin/activate
+pip install -e ".[dev]"</code></pre>
+          </div>
+        </section>
 
-      <section>
-        <h2>Scan a directory</h2>
-        <pre><code>pqc-audit path/to/contracts --mode scan-only --format json</code></pre>
-      </section>
+        <section class="row">
+          <div>
+            <h2>Scan one file</h2>
+            <p>The deterministic scan. No model is called.</p>
+          </div>
+          <pre><code>pqc-audit path/to/Contract.sol --mode scan-only</code></pre>
+        </section>
 
-      <section>
-        <h2>Write a Markdown report</h2>
-        <pre><code>pqc-audit path/to/contracts --mode scan-only --format markdown --out audit.md</code></pre>
-      </section>
+        <section class="row">
+          <div>
+            <h2>Scan a directory</h2>
+            <p>Each Solidity file is scanned and the findings are merged into one JSON report. Dependency and build directories are skipped.</p>
+          </div>
+          <pre><code>pqc-audit path/to/contracts --mode scan-only --format json</code></pre>
+        </section>
 
-      <section>
-        <h2>Classify with guardrails</h2>
-        <pre><code>pqc-audit path/to/Contract.sol --mode full --out report.json</code></pre>
-      </section>
+        <section class="row">
+          <div>
+            <h2>Write a Markdown report</h2>
+            <p>The same findings, written for reading.</p>
+          </div>
+          <pre><code>pqc-audit path/to/contracts --mode scan-only --format markdown --out audit.md</code></pre>
+        </section>
 
-      <section>
-        <h2>Start the audit API</h2>
-        <pre><code>uvicorn api.app:app --reload --port 8000</code></pre>
-      </section>
+        <section class="row">
+          <div>
+            <h2>Classify with guardrails</h2>
+            <p>Full mode scans, asks a model to classify each finding, then checks every citation. It needs an API key in LLM_API_KEY.</p>
+          </div>
+          <pre><code>pqc-audit path/to/Contract.sol --mode full --out report.json</code></pre>
+        </section>
 
-      <section>
-        <h2>Start the MCP server</h2>
-        <pre><code>pqc-audit-mcp</code></pre>
-      </section>
+        <section class="row">
+          <div>
+            <h2>Start the audit API</h2>
+            <p>The same pipeline over HTTP, on your own machine.</p>
+          </div>
+          <div>
+            <pre><code>pip install -e ".[api]"</code></pre>
+            <pre><code>uvicorn api.app:app --reload --port 8000</code></pre>
+          </div>
+        </section>
 
-      <section>
-        <h2>Serve the website</h2>
-        <pre><code>python -m http.server 8765 --directory website</code></pre>
-      </section>
+        <section class="row">
+          <div>
+            <h2>Start the MCP server</h2>
+            <p>A stdio server with tools for audits and stored findings.</p>
+          </div>
+          <pre><code>pqc-audit-mcp</code></pre>
+        </section>
+
+        <section class="row">
+          <div>
+            <h2>Serve the website</h2>
+            <p>This site is static files. Any file server shows it.</p>
+          </div>
+          <pre><code>python -m http.server 8765 --directory website</code></pre>
+        </section>
+      </div>
     </main>
 
     <footer class="site-footer">
       <div class="wrap">
-        <span>See README.md for install steps.</span>
-        <a href="https://github.com/skwaters/solidity-pqc-auditor">Source on GitHub</a>
+        <div class="footer-grid">
+          <div class="footer-brand">
+            <a class="wordmark" href="index.html">PQC <span>Auditor</span></a>
+            <p>
+              Finds the signature checks and precompile calls in Solidity that a quantum computer could break, and cites each one by file and line.
+            </p>
+          </div>
+          <nav class="footer-col" aria-label="Site">
+            <h2>Site</h2>
+            <ul>
+              <li><a href="findings.html">Findings</a></li>
+              <li><a href="auditor.html">Auditor</a></li>
+              <li><a href="method.html">Method</a></li>
+              <li><a href="docs.html">Docs</a></li>
+            </ul>
+          </nav>
+          <nav class="footer-col" aria-label="Project">
+            <h2>Project</h2>
+            <ul>
+              <li><a href="https://github.com/skwaters/solidity-pqc-auditor">Source on GitHub</a></li>
+              <li><a href="https://github.com/skwaters/solidity-pqc-auditor/blob/main/README.md">README</a></li>
+              <li><a href="https://github.com/skwaters/solidity-pqc-auditor/blob/main/CHANGELOG.md">Changelog</a></li>
+              <li><a href="https://github.com/skwaters/solidity-pqc-auditor/blob/main/LICENSE">MIT licence</a></li>
+            </ul>
+          </nav>
+        </div>
+        <p class="footer-base">
+          <span>solidity-pqc-auditor</span>
+          <span>Open source. Not a full security audit.</span>
+        </p>
       </div>
     </footer>
     <script src="site.js"></script>
