@@ -26,7 +26,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-      href="https://fonts.googleapis.com/css2?family=Figtree:wght@500;600;700&family=JetBrains+Mono:wght@400;500&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;700;900&family=JetBrains+Mono:wght@400;500;600&display=swap"
       rel="stylesheet"
     />
     <link rel="stylesheet" href="styles.css" />
@@ -40,17 +40,16 @@
           Menu
         </button>
         <nav class="nav" id="site-nav" aria-label="Primary">
-          <a href="index.html">Home</a>
           <a href="findings.html" aria-current="page">Findings</a>
           <a href="auditor.html">Auditor</a>
           <a href="method.html">Method</a>
           <a href="docs.html">Docs</a>
-          <a class="btn" href="auditor.html">Open auditor</a>
+          <a class="btn btn-accent" href="auditor.html">Open auditor</a>
         </nav>
       </div>
     </header>
 
-    <main id="content" class="wrap">
+    <main id="content" class="wrap page-body">
       <header class="page-head">
         <h1>Stored corpus findings</h1>
         <p class="lede">
@@ -60,7 +59,7 @@
         </p>
       </header>
 
-      <p class="status" id="index-status" role="status">Loading stored findings.</p>
+      <p class="status page-status" id="index-status" role="status">Loading stored findings.</p>
       <p id="index-error" class="note" hidden>The stored findings index could not be loaded.</p>
       <p id="index-empty" class="note" hidden>No stored findings are available.</p>
 
@@ -90,8 +89,8 @@
         <p class="note" id="index-total">Finding total: pending.</p>
         <p class="note" id="classified-note" hidden></p>
         <p class="note">
-          Select a row to read the source around it. A line number that is a link opens that line on GitHub
-          in a new tab.
+          Select a row to read the source around it, and select it again to close it. A line number that is a
+          link opens that line on GitHub in a new tab.
         </p>
         <div class="table-wrap">
           <table>
@@ -141,8 +140,36 @@
 
     <footer class="site-footer">
       <div class="wrap">
-        <span>Stored scan-only index</span>
-        <a href="auditor.html">Inspect one source</a>
+        <div class="footer-grid">
+          <div class="footer-brand">
+            <a class="wordmark" href="index.html">PQC <span>Auditor</span></a>
+            <p>
+              Finds the signature checks and precompile calls in Solidity that a quantum computer could break, and cites each one by file and line.
+            </p>
+          </div>
+          <nav class="footer-col" aria-label="Site">
+            <h2>Site</h2>
+            <ul>
+              <li><a href="findings.html">Findings</a></li>
+              <li><a href="auditor.html">Auditor</a></li>
+              <li><a href="method.html">Method</a></li>
+              <li><a href="docs.html">Docs</a></li>
+            </ul>
+          </nav>
+          <nav class="footer-col" aria-label="Project">
+            <h2>Project</h2>
+            <ul>
+              <li><a href="https://github.com/skwaters/solidity-pqc-auditor">Source on GitHub</a></li>
+              <li><a href="https://github.com/skwaters/solidity-pqc-auditor/blob/main/README.md">README</a></li>
+              <li><a href="https://github.com/skwaters/solidity-pqc-auditor/blob/main/CHANGELOG.md">Changelog</a></li>
+              <li><a href="https://github.com/skwaters/solidity-pqc-auditor/blob/main/LICENSE">MIT licence</a></li>
+            </ul>
+          </nav>
+        </div>
+        <p class="footer-base">
+          <span>solidity-pqc-auditor</span>
+          <span>Open source. Not a full security audit.</span>
+        </p>
       </div>
     </footer>
     <script src="site.js"></script>

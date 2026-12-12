@@ -26,7 +26,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-      href="https://fonts.googleapis.com/css2?family=Figtree:wght@500;600;700&family=JetBrains+Mono:wght@400;500&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;700;900&family=JetBrains+Mono:wght@400;500;600&display=swap"
       rel="stylesheet"
     />
     <link rel="stylesheet" href="styles.css" />
@@ -35,36 +35,30 @@
     <a class="skip" href="#content">Skip to content</a>
     <header class="site-header">
       <div class="wrap">
-        <a class="wordmark" href="index.html">PQC <span>Auditor</span></a>
+        <a class="wordmark" href="index.html" aria-current="page">PQC <span>Auditor</span></a>
         <button class="btn btn-quiet nav-toggle" type="button" aria-expanded="false" aria-controls="site-nav">
           Menu
         </button>
         <nav class="nav" id="site-nav" aria-label="Primary">
-          <a href="index.html" aria-current="page">Home</a>
           <a href="findings.html">Findings</a>
           <a href="auditor.html">Auditor</a>
           <a href="method.html">Method</a>
           <a href="docs.html">Docs</a>
-          <a class="btn" href="auditor.html">Open auditor</a>
+          <a class="btn btn-accent" href="auditor.html">Open auditor</a>
         </nav>
       </div>
     </header>
 
     <main id="content">
-      <section class="wrap opening" aria-label="Opening scene of stored findings">
-        <canvas id="opening-scene" width="960" height="220" aria-hidden="true"></canvas>
-        <p id="scene-summary">Stored corpus findings settle into citation marks.</p>
-      </section>
-
       <section class="wrap hero hero-enter">
         <div>
           <h1>Find signatures quantum computers can break.</h1>
           <p class="lede">
-            Scan Solidity for vulnerable signatures and precompiles.
+            PQC Auditor scans Solidity for the signature checks and precompile calls that rest on elliptic curves, pairings or RSA, and cites each one by file and line.
           </p>
           <div class="hero-actions">
             <a class="btn" href="auditor.html">Open auditor</a>
-            <a class="btn btn-quiet" href="method.html">Read the method</a>
+            <a class="btn" href="method.html">Read the method</a>
           </div>
         </div>
         <figure class="cite" aria-label="Sample finding from ECDSA.sol">
@@ -72,46 +66,72 @@
             <span>ECDSA.sol</span>
             <span>line 148</span>
           </figcaption>
-          <pre><code>        // If the signature is valid (and not malleable), return the signer address
-        address signer = <span class="hit">ecrecover</span>(hash, v, r, s);
-        if (signer == address(0)) {</code></pre>
-          <p class="cite-meta">
-            <span>Ecrecover</span>
-            <span>Scan only, unclassified</span>
-          </p>
+          <pre><code class="ctx"><span class="ctx-line"><span class="ctx-no">147</span><span class="ctx-code">        // If the signature is valid (and not malleable), return the signer address</span></span><span class="ctx-line" data-hit="true"><span class="ctx-no">148</span><span class="ctx-code">        address signer = <span class="hit">ecrecover</span>(hash, v, r, s);</span></span><span class="ctx-line"><span class="ctx-no">149</span><span class="ctx-code">        if (signer == address(0)) {</span></span><span class="ctx-line"><span class="ctx-no">150</span><span class="ctx-code">            return (address(0), RecoverError.InvalidSignature, bytes32(0));</span></span><span class="ctx-line"><span class="ctx-no">151</span><span class="ctx-code">        }</span></span></code></pre>
+          <dl class="cite-meta">
+            <div>
+              <dt>Kind</dt>
+              <dd id="card-kind">ecrecover</dd>
+            </div>
+            <div>
+              <dt>Usage</dt>
+              <dd id="card-usage">Signer check</dd>
+            </div>
+            <div>
+              <dt>Migration</dt>
+              <dd id="card-difficulty">Medium</dd>
+            </div>
+          </dl>
         </figure>
       </section>
 
-      <section class="section">
+      <section class="section" id="corpus">
         <div class="wrap">
-          <h2>Tracked sources with no named sinks</h2>
-          <p>
-            Share of successfully scanned tracked sources whose latest scan found no named quantum-vulnerable sinks. Each source is one file, chosen by hand from a widely used package, so the share describes this set and not Solidity code in general. This is not a full security proof.
-          </p>
-          <div
-            class="share-bar"
-            id="share-bar"
-            role="meter"
-            aria-label="Share of tracked sources with no named sinks"
-            aria-valuemin="0"
-            aria-valuemax="100"
-          >
-            <div class="share-fill" id="share-fill"></div>
+          <div class="split">
+            <h2>The stored scan, source by source</h2>
+            <div>
+              <p>
+                The scanner runs on a pinned set of files from widely used packages, and every finding is stored with its line. Each column below is one source file, and each filled mark is one finding.
+              </p>
+              <p id="scene-summary">Stored findings in tracked sources, by package.</p>
+            </div>
           </div>
-          <p class="share-label" id="share-label">Loading stored corpus results.</p>
-          <p><a href="findings.html">Browse stored findings</a></p>
+          <ol class="corpus-map" id="corpus-map" aria-label="Stored findings in each package"></ol>
+          <ul class="corpus-key" aria-hidden="true">
+            <li><span class="mark"></span>One finding</li>
+            <li><span class="mark mark-none"></span>Source with no named sink</li>
+          </ul>
+          <div class="share split">
+            <h3>Tracked sources with no named sinks</h3>
+            <div>
+              <p class="muted">
+                Share of successfully scanned tracked sources whose latest scan found no named quantum-vulnerable sinks. Each source is one file, chosen by hand from a widely used package, so the share describes this set and not Solidity code in general. This is not a full security proof.
+              </p>
+              <div
+                class="share-bar"
+                id="share-bar"
+                role="meter"
+                aria-label="Share of tracked sources with no named sinks"
+                aria-valuemin="0"
+                aria-valuemax="100"
+              >
+                <div class="share-fill" id="share-fill"></div>
+              </div>
+              <p class="share-label" id="share-label">Loading stored corpus results.</p>
+              <a class="more" href="findings.html">Browse stored findings</a>
+            </div>
+          </div>
         </div>
       </section>
 
       <section class="section" id="sink-kinds-section">
-        <div class="wrap split">
+        <div class="wrap split split-sticky">
           <div>
             <h2>What the scanner actually looks for</h2>
             <p>
               Detection is deterministic. Comments are stripped, line numbers stay intact, and a context window is cut around each sink.
             </p>
-            <p>
-              Each kind below is listed with the pattern labels a finding can carry. The list is generated from the scanner's rule tables.
+            <p class="muted">
+              Each kind is listed with the pattern labels a finding can carry. The list is generated from the scanner's rule tables.
             </p>
             <p class="share-label" id="sink-kinds-status">Loading the list of sink kinds.</p>
           </div>
@@ -121,122 +141,149 @@
 
       <section class="section">
         <div class="wrap">
-          <h2>Four steps, one report</h2>
-          <p>The site is a view over the same pipeline the CLI already runs.</p>
-          <ol class="rail">
-            <li data-current="true">
-              <span class="mark" aria-hidden="true"></span>
-              <div>
-                <h3>Scan</h3>
-                <p>Locate cryptographic sinks and precompile calls with line-accurate citations.</p>
-              </div>
+          <div class="split">
+            <h2>Four steps, one report</h2>
+            <p>The site is a view over the same pipeline the CLI already runs.</p>
+          </div>
+          <ol class="steps">
+            <li>
+              <span class="step-no">01</span>
+              <h3>Scan</h3>
+              <p>Locate cryptographic sinks and precompile calls with line-accurate citations.</p>
             </li>
             <li>
-              <span class="mark" aria-hidden="true"></span>
-              <div>
-                <h3>Classify</h3>
-                <p>In full mode, a constrained model labels usage and migration difficulty.</p>
-              </div>
+              <span class="step-no">02</span>
+              <h3>Classify</h3>
+              <p>In full mode, a constrained model labels usage and migration difficulty.</p>
             </li>
             <li>
-              <span class="mark" aria-hidden="true"></span>
-              <div>
-                <h3>Guard</h3>
-                <p>Citation checks reject fabricated lines or snippets before they enter the report.</p>
-              </div>
+              <span class="step-no">03</span>
+              <h3>Guard</h3>
+              <p>Citation checks reject fabricated lines or snippets before they enter the report.</p>
             </li>
             <li>
-              <span class="mark" aria-hidden="true"></span>
-              <div>
-                <h3>Report</h3>
-                <p>JSON or Markdown lists each finding with scanner fields and classification.</p>
-              </div>
+              <span class="step-no">04</span>
+              <h3>Report</h3>
+              <p>JSON or Markdown lists each finding with scanner fields and classification.</p>
             </li>
           </ol>
+          <a class="more" href="method.html">How a finding stays honest</a>
         </div>
       </section>
 
       <section class="section" id="benchmarks">
         <div class="wrap bench">
-          <h2>How the scanner was measured</h2>
-          <p>
-            Three sets of files, scored in two ways. Each figure is shown with the counts behind it.
-          </p>
-          <p class="share-label" id="benchmarks-status">Loading stored benchmark results.</p>
-
-          <h3>Held-out sources, scored per sink</h3>
-          <p>
-            Upstream files the scanner rules were not written against. Every sink is labelled by hand, and a finding counts only when its line and kind match a label.
-          </p>
-          <div class="metrics">
+          <div class="split">
+            <h2>How the scanner was measured</h2>
             <div>
-              <strong id="heldout-recall-rate">–</strong>
-              <span>Sink recall</span>
-              <span class="metric-count" id="heldout-recall-count"></span>
-            </div>
-            <div>
-              <strong id="heldout-precision-rate">–</strong>
-              <span>Sink precision</span>
-              <span class="metric-count" id="heldout-precision-count"></span>
-            </div>
-            <div>
-              <strong id="heldout-source-count">–</strong>
-              <span>Upstream sources</span>
-              <span class="metric-count" id="heldout-control-count"></span>
+              <p>
+                Three sets of files, scored in two ways. Each figure is shown with the counts behind it.
+              </p>
+              <p class="share-label" id="benchmarks-status">Loading stored benchmark results.</p>
             </div>
           </div>
-          <p id="heldout-misses">
-            Missed sinks by kind: <span id="heldout-missed-kinds">–</span>. Each one is listed with its cause in the
-            <a href="https://github.com/skwaters/solidity-pqc-auditor/blob/main/evals/heldout_dataset/README.md">held-out benchmark notes</a>.
-          </p>
 
-          <h3>Untouched split, scored per sink</h3>
-          <p>
-            A smaller set from projects that are in neither of the other sets. Each file was chosen and labelled before the scanner was first run on it. One scanner rule has been changed since that first run, with its result known, so the figures below are not a first-run measurement. The first run scored lower, and its figures are in the notes linked below. The set is scored like the held-out sources and reported apart from them.
-          </p>
-          <div class="metrics">
+          <div class="bench-block split">
             <div>
-              <strong id="untouched-recall-rate">–</strong>
-              <span>Sink recall</span>
-              <span class="metric-count" id="untouched-recall-count"></span>
+              <h3>Held-out sources, scored per sink</h3>
+              <p>
+                Upstream files the scanner rules were not written against. Every sink is labelled by hand, and a finding counts only when its line and kind match a label.
+              </p>
             </div>
             <div>
-              <strong id="untouched-precision-rate">–</strong>
-              <span>Sink precision</span>
-              <span class="metric-count" id="untouched-precision-count"></span>
-            </div>
-            <div>
-              <strong id="untouched-source-count">–</strong>
-              <span>Upstream sources</span>
-              <span class="metric-count" id="untouched-control-count"></span>
+              <div class="metrics">
+                <div>
+                  <strong id="heldout-recall-rate">–</strong>
+                  <span>Sink recall</span>
+                  <span class="metric-count" id="heldout-recall-count"></span>
+                </div>
+                <div>
+                  <strong id="heldout-precision-rate">–</strong>
+                  <span>Sink precision</span>
+                  <span class="metric-count" id="heldout-precision-count"></span>
+                </div>
+                <div>
+                  <strong id="heldout-source-count">–</strong>
+                  <span>Upstream sources</span>
+                  <span class="metric-count" id="heldout-control-count"></span>
+                </div>
+              </div>
+              <p id="heldout-misses">
+                Missed sinks by kind: <span id="heldout-missed-kinds">–</span>. Each one is listed with its cause in the
+                <a href="https://github.com/skwaters/solidity-pqc-auditor/blob/main/evals/heldout_dataset/README.md">held-out benchmark notes</a>.
+              </p>
             </div>
           </div>
-          <p id="untouched-misses">
-            Missed sinks by kind: <span id="untouched-missed-kinds">–</span>. Each one is listed with its cause in the
-            <a href="https://github.com/skwaters/solidity-pqc-auditor/blob/main/evals/untouched_dataset/README.md">untouched split notes</a>.
-          </p>
 
-          <h3>Golden fixtures, scored per file</h3>
-          <p>
-            A fixture counts as detected when the scanner reports at least one expected sink in it. These fixtures are also the files the scanner rules were written against, so these figures show that the rules still work on them. They do not show how the scanner does on new code.
-          </p>
-          <p class="share-label" id="golden-fixtures"></p>
-          <div class="metrics">
+          <div class="bench-block split">
             <div>
-              <strong id="golden-recall-rate">–</strong>
-              <span>Sink recall, per file</span>
-              <span class="metric-count" id="golden-recall-count"></span>
+              <h3>Untouched split, scored per sink</h3>
+              <p>
+                A smaller set from projects that are in neither of the other sets. Each file was chosen and labelled before the scanner was first run on it. One scanner rule has been changed since that first run, with its result known, so the figures below are not a first-run measurement. The first run scored lower, and its figures are in the notes linked below. The set is scored like the held-out sources and reported apart from them.
+              </p>
             </div>
             <div>
-              <strong id="golden-control-rate">–</strong>
-              <span>Control false positives</span>
-              <span class="metric-count" id="golden-control-count"></span>
+              <div class="metrics">
+                <div>
+                  <strong id="untouched-recall-rate">–</strong>
+                  <span>Sink recall</span>
+                  <span class="metric-count" id="untouched-recall-count"></span>
+                </div>
+                <div>
+                  <strong id="untouched-precision-rate">–</strong>
+                  <span>Sink precision</span>
+                  <span class="metric-count" id="untouched-precision-count"></span>
+                </div>
+                <div>
+                  <strong id="untouched-source-count">–</strong>
+                  <span>Upstream sources</span>
+                  <span class="metric-count" id="untouched-control-count"></span>
+                </div>
+              </div>
+              <p id="untouched-misses">
+                Missed sinks by kind: <span id="untouched-missed-kinds">–</span>. Each one is listed with its cause in the
+                <a href="https://github.com/skwaters/solidity-pqc-auditor/blob/main/evals/untouched_dataset/README.md">untouched split notes</a>.
+              </p>
+            </div>
+          </div>
+
+          <div class="bench-block split">
+            <div>
+              <h3>Golden fixtures, scored per file</h3>
+              <p>
+                A fixture counts as detected when the scanner reports at least one expected sink in it. These fixtures are also the files the scanner rules were written against, so these figures show that the rules still work on them. They do not show how the scanner does on new code.
+              </p>
+              <p class="share-label" id="golden-fixtures"></p>
             </div>
             <div>
-              <strong id="golden-citation-rate">–</strong>
-              <span>Citation line-number accuracy</span>
-              <span class="metric-count" id="golden-citation-count"></span>
+              <div class="metrics">
+                <div>
+                  <strong id="golden-recall-rate">–</strong>
+                  <span>Sink recall, per file</span>
+                  <span class="metric-count" id="golden-recall-count"></span>
+                </div>
+                <div>
+                  <strong id="golden-control-rate">–</strong>
+                  <span>Control false positives</span>
+                  <span class="metric-count" id="golden-control-count"></span>
+                </div>
+                <div>
+                  <strong id="golden-citation-rate">–</strong>
+                  <span>Citation line-number accuracy</span>
+                  <span class="metric-count" id="golden-citation-count"></span>
+                </div>
+              </div>
             </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="section">
+        <div class="wrap closing">
+          <h2>Scan a contract in your browser.</h2>
+          <div class="hero-actions">
+            <a class="btn btn-accent" href="auditor.html">Open auditor</a>
+            <a class="btn" href="findings.html">Browse findings</a>
           </div>
         </div>
       </section>
@@ -244,8 +291,36 @@
 
     <footer class="site-footer">
       <div class="wrap">
-        <span>solidity-pqc-auditor · MIT</span>
-        <a href="https://github.com/skwaters/solidity-pqc-auditor">Source on GitHub</a>
+        <div class="footer-grid">
+          <div class="footer-brand">
+            <a class="wordmark" href="index.html">PQC <span>Auditor</span></a>
+            <p>
+              Finds the signature checks and precompile calls in Solidity that a quantum computer could break, and cites each one by file and line.
+            </p>
+          </div>
+          <nav class="footer-col" aria-label="Site">
+            <h2>Site</h2>
+            <ul>
+              <li><a href="findings.html">Findings</a></li>
+              <li><a href="auditor.html">Auditor</a></li>
+              <li><a href="method.html">Method</a></li>
+              <li><a href="docs.html">Docs</a></li>
+            </ul>
+          </nav>
+          <nav class="footer-col" aria-label="Project">
+            <h2>Project</h2>
+            <ul>
+              <li><a href="https://github.com/skwaters/solidity-pqc-auditor">Source on GitHub</a></li>
+              <li><a href="https://github.com/skwaters/solidity-pqc-auditor/blob/main/README.md">README</a></li>
+              <li><a href="https://github.com/skwaters/solidity-pqc-auditor/blob/main/CHANGELOG.md">Changelog</a></li>
+              <li><a href="https://github.com/skwaters/solidity-pqc-auditor/blob/main/LICENSE">MIT licence</a></li>
+            </ul>
+          </nav>
+        </div>
+        <p class="footer-base">
+          <span>solidity-pqc-auditor</span>
+          <span>Open source. Not a full security audit.</span>
+        </p>
       </div>
     </footer>
     <script src="site.js"></script>
