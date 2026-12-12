@@ -190,7 +190,7 @@
         <article class="row">
           <h2>What the scanner cannot see</h2>
           <p>
-            Calls are matched by name and by the number of arguments, not by type. A function that recovers one party's key and asks another party's contract is read as accepting either. That second limit is behind the lines marked as differing in the table. The scanner also has no pattern for an ERC-4337 account being asked through <code>validateUserOp</code>, for a <code>permit</code> passed on as raw calldata, or for a proxy that keeps its implementation in a storage slot of its own. And where a signer picks a key or a contract with a flag, it reports that both are accepted, while the readers' rules count the key branch as a key-only path.
+            Calls are matched by name and by the number of arguments, not by type. In this run, a function that recovers one party's key and asks another party's contract was read as accepting either, which is behind the lines marked as differing in the table. The scanner now tells the two apart when each check names its signer, and the figures on this page are from before that change. The scanner also has no pattern for an ERC-4337 account being asked through <code>validateUserOp</code>, for a <code>permit</code> passed on as raw calldata, or for a proxy that keeps its implementation in a storage slot of its own. And where a signer picks a key or a contract with a flag, it reports that both are accepted, while the readers' rules count the key branch as a key-only path.
           </p>
         </article>
       </div>

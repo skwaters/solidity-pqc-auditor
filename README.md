@@ -79,9 +79,9 @@ Each finding also carries `signer_support`: whether the check can be passed by t
 
 | Value | Meaning |
 | :--- | :--- |
-| `KEY_ONLY` | An external or public function of a contract reaches this key recovery and reaches no ERC-1271 check. |
-| `CONTRACT_ONLY` | An external or public function reaches this ERC-1271 check and reaches no key recovery. |
-| `KEY_OR_CONTRACT` | The call accepts either, as a signature checker library and Permit2 do, or the code that reaches the line also reaches a check of the other kind. |
+| `KEY_ONLY` | An external or public function of a contract reaches this key recovery and reaches no ERC-1271 check, or none for the same signer. |
+| `CONTRACT_ONLY` | An external or public function reaches this ERC-1271 check and reaches no key recovery, or none for the same signer. |
+| `KEY_OR_CONTRACT` | The call accepts either, as a signature checker library and Permit2 do, or the code that reaches the line also reaches a check of the other kind that is not shown to be for another signer. |
 | `CALLERS_UNKNOWN` | No external or public function in the file reaches the line, as in a library scanned on its own. |
 | `NOT_REACHED` | In the sources of a deployed contract, no external or public function of that contract reaches the line. The code is in the published set and the contract does not call it. This is asked first, so it is the answer whatever the line itself would accept. |
 | `CALLEE_DECIDES` | `v`, `r` and `s` are passed to the `permit` of another contract, which decides how to check them. |
@@ -95,7 +95,7 @@ What the answer cannot see:
 - **One file at a time, except for a deployed contract.** For a path or pasted source, a check in a helper whose callers are in another file is `CALLERS_UNKNOWN`. For a contract scanned by its address, calls are followed across its whole source set, and the entry points are the functions of the deployed contract and of the contracts it inherits.
 - **Calls are matched by name and by the number of arguments.** A call reaches the functions of its name that have as many parameters as it has arguments, so an overload with another number of parameters is left out and one with the same number is included: the types of the arguments are not read. A call written on a value, such as `signer.f(a)`, also reaches a library function with one parameter more, which is how `using L for T` passes the value. Arguments named in braces, as in `f({a: 1})`, count as their names. Call options, as in `this.f{value: 1}(a)`, are stepped over on a call to the contract itself; on any other call they mark a call to another contract, which is not followed. `f(...)`, `this.f(...)` and `super.f(...)` are followed into a contract, and `Name.f(...)` into the contract or library called `Name`. A call on anything else, such as `token.f(...)`, is how a call to another contract is written, so it is followed only into a library. A call through a function pointer or a `delegatecall` is not followed.
 - **Inheritance is read by name.** A function of an inherited contract stops being an entry point when a nearer contract defines one of the same name and parameter types. "Nearer" counts steps in the inheritance lists, which is not always the order the compiler uses.
-- **Reaching two checks is not proof that they are about one signer.** A function that recovers one party's key and asks another party's contract is reported as `KEY_OR_CONTRACT`.
+- **Two checks in one function are told apart only by the names of their signers.** A function that recovers one party's key and asks another party's contract gets `KEY_ONLY` and `CONTRACT_ONLY` when each check names its signer as a plain name, such as `u.signer` and `u.target`, and the names differ. A local copy such as `address who = u.signer;` counts as the name it copies. The two lines stay `KEY_OR_CONTRACT` when a signer is a call result or an array element, when the function assigns to the name anywhere but where it declares it or writes to one of its fields, when one name is worked out from the other, as in `address wallet = wallets[owner];`, or when the two checks are in two helpers. The reading goes by names and not by values. A function that gives one account two unrelated names is read as checking two parties, and so is a function whose callers pass one account under two parameter names.
 - **A call that accepts either kind stands alone.** It does not count as the contract half of a separate key recovery in the same function.
 - **Every `ecrecover` is read as a signer check.** Code that uses it for curve arithmetic, as a VRF verifier does, gets the same answer as a signature check.
 
@@ -337,7 +337,7 @@ Three things to keep in mind when reading the table. `KEY_ONLY_PATH` does not sa
 | :--- | :--- |
 | The function also asks a contract through ERC-1271, but for another party (1) | PrioUpdateRegistry `PrioUpdateRegistry.sol:256` |
 
-That is a limit already listed under [Which signers a check accepts](#which-signers-a-check-accepts). With 25 lines the figure is rough: an exact 95% interval for 24 of 25 runs from 80% to nearly 100%. The check is of single lines, and one wrong line can change a verdict, as it does above. Whole verdicts are checked under **Check of verdicts** below.
+That was a limit of the scanner when this run was made. It was fixed afterwards (#158), and the figures here are from before the fix. With 25 lines the figure is rough: an exact 95% interval for 24 of 25 runs from 80% to nearly 100%. The check is of single lines, and one wrong line can change a verdict, as it does above. Whole verdicts are checked under **Check of verdicts** below.
 
 A second reader labelled the same 25 lines from the question and the sources alone, without the scanner, its answers or the first labels, and gave the same answer for 25 of the 25 lines. Both readers are AI models: the first is the assistant that helped write the scanner and its fix, the second a separate session of it. The labels, the definition and the scanner come from the same author. Nobody independent has checked them.
 
@@ -352,7 +352,7 @@ The verdict agrees with the reading for 33 of the 43 addresses. Of the 37 where 
 | The signer picks a key or a contract with a flag. The scanner reports both as accepted, and the readers' rule 3 counts the key branch as a key-only path (2) | GPv2Settlement, Angstrom |
 | A `permit` passed on as raw calldata is not seen (1) | UniversalRouter at rank 3 |
 | A proxy that keeps its implementation in a storage slot of its own is not recognised as a proxy (1) | OwnedProxy |
-| A key recovery for one party beside an ERC-1271 check for another, the limit described above (1) | PrioUpdateRegistry |
+| A key recovery for one party beside an ERC-1271 check for another, the limit fixed afterwards in #158 (1) | PrioUpdateRegistry |
 
 The readers agreed with each other on 41 of the 43. The two they differ on are GPv2Settlement and Angstrom, and both were settled by rule 3 as written, which is also how both readers labelled the 1inch router. In all three the same party can take a route that asks its contract, so `KEY_ONLY_PATH` there means that a key-only path exists, not that a contract account is shut out.
 
@@ -366,7 +366,7 @@ What this check cannot show: all 43 addresses were read, so the figure is exact 
 | The contract calls one overload, and the line is in another function of the same name (3) | RelayDepository `SignatureCheckerLib.sol:198`, AggregationRouterV6 `AggregationRouterV6.mainnet.sol:1038` and `AggregationRouterV6.mainnet.sol:1137` |
 | The function also recovers a key, but for another party (2) | PrioUpdateRegistry `SignatureCheckerLib.sol:250`, SingleOwnerMSCA `SingleOwnerMSCA.sol:125` |
 
-The first two causes were defects, fixed in #152: reach is now asked before any other answer, and a call is matched by its number of arguments. With the fix the scanner agrees with 23 of the same 25. That is not a measurement, because the fix was written against those lines, which is why the second run drew lines the first had not labelled. The fix moved four verdicts, all out of `UNDETERMINED`: RelayDepository and the Across SpokePool to `CONTRACT_SIGNERS_ACCEPTED`, MetaBridge and RelayRouter to `NO_SIGNATURE_CHECK`. Each had been held there by a forwarded `permit` in library code it never calls.
+The first two causes were defects, fixed in #152: reach is now asked before any other answer, and a call is matched by its number of arguments. With the fix the scanner agrees with 23 of the same 25. That is not a measurement, because the fix was written against those lines, which is why the second run drew lines the first had not labelled. The fix moved four verdicts, all out of `UNDETERMINED`: RelayDepository and the Across SpokePool to `CONTRACT_SIGNERS_ACCEPTED`, MetaBridge and RelayRouter to `NO_SIGNATURE_CHECK`. Each had been held there by a forwarded `permit` in library code it never calls. The third cause was fixed later, in #158: two checks whose lines name different signers are now told apart.
 
 **Related work.** DefiLlama's [quantum readiness pages](https://defillama.com/quantum-readiness) rate chains. [PQBeat](https://github.com/ZKNoxHQ/PQbeat) assigns stages to chains, wallets and a hand-picked list of protocols, with ERC-1271 support as one criterion for a protocol. Neither reads deployed source for each signature check, publishes its selection rule, or states an error rate.
 

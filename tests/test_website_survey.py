@@ -1036,7 +1036,8 @@ def test_what_the_page_says_in_words_holds_for_the_rows(published: WebsiteSurvey
     assert ("GPv2Settlement", ReaderLabel.KEY_ONLY_PATH) in differing
     assert "Both readers are AI models" in page
     # The limit the page blames for the differing lines is the one behind each of them.
-    assert "is read as accepting either" in page
+    assert "was read as accepting either" in page
+    assert "the figures on this page are from before that change" in page
     assert {difference.found for difference in published.check.differences} == {
         SignerSupport.KEY_OR_CONTRACT
     }

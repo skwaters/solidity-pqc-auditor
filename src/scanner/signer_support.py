@@ -6,7 +6,7 @@ they recover. An ERC-1271 call asks the signer contract, which chooses its own
 scheme. This module says, for each finding of one source file, which of the two
 the code around it offers.
 
-The answer is worked out in three steps.
+The answer is worked out in four steps.
 
 1. What the call on the line accepts, from its label and the line alone
    (``line_kind``).
@@ -15,10 +15,16 @@ The answer is worked out in three steps.
 3. For a key recovery: whether an external or public function of a contract
    reaches it without also reaching an ERC-1271 check. The same in reverse for
    an ERC-1271 check.
+4. Where one function reaches both kinds from two of its lines: whether the two
+   are about one signer. Each line's signer is read where the line names it as
+   a plain name, and two lines whose names differ are two checks of two
+   parties (``_Split``). Lines whose signer cannot be read are taken to be
+   about one signer, as are two names when one is worked out from the other.
 
 What this cannot see is stated in each answer: a function in another file, a
-call made through a variable, and whether two checks that one function reaches
-are about the same signer.
+call made through a variable, and a signer that is not written as a plain name
+on the line of its check. Step 4 goes by names. A function that gives one
+account two unrelated names is read as checking two parties.
 
 Functions here expect prepared source (comments stripped, strings masked).
 Deterministic. Standard library only.
@@ -124,7 +130,65 @@ _CALL = re.compile(
 # Where a check of the other kind is: the name of its source and its 1-based line.
 _Sink = tuple[str, int]
 _NAME = re.compile(rf"(?<![\w$]){IDENTIFIER}")
+# A name that stands first: not the member that follows a dot.
+_FIRST_NAME = re.compile(rf"(?<![\w$.]){IDENTIFIER}")
 _SPACE = re.compile(r"\s*")
+
+# A signer written as a plain name: an identifier, or identifiers joined by dots.
+_PATH = rf"{IDENTIFIER}(?:\s*\.\s*{IDENTIFIER})*"
+_PATH_ONLY = re.compile(rf"\s*(?P<path>{_PATH})\s*")
+# The member a contract is asked through: ``.isValidSignature(``, or a low-level call.
+_ASK_MEMBER = re.compile(r"\.\s*(?P<method>isValidSignature|staticcall|call)\s*\(")
+# A member of a signature checker library, as it is called.
+_CHECKER_NAME = re.compile(r"(?<![\w$])(?:is|are)Valid\w*?Signatures?Now\w*\s*\(")
+# A key recovery: ``ecrecover(``, ``ECDSA.recover(``, ``hash.tryRecover(``.
+_RECOVERY = re.compile(r"(?<![\w$])(?:ecrecover|(?:try)?[rR]ecover\w*)\s*\(")
+_COMPARED_AFTER = re.compile(rf"\s*[!=]=\s*(?P<path>{_PATH})(?![\w$])(?!\s*[.(\[])")
+# The patterns below are matched from the start of text read backwards, so each
+# is written back to front and costs no more than the text is long. A name is
+# not plain when it follows a dot, even across a line break, as ``.maker`` does
+# on the line after ``orders[i]``.
+_BACK_NAME = r"[A-Za-z0-9_$]*[A-Za-z_$]"
+_BACK_PATH = rf"{_BACK_NAME}(?:\s*\.\s*{_BACK_NAME})*"
+# What stands just before a member: a dot, then a plain name or a cast of one.
+_DOT_BEFORE = re.compile(r"\s*\.")
+_RECEIVER_BEFORE = re.compile(rf"\s*\.\s*(?P<path>{_BACK_PATH})(?![\w$])(?!\s*\.)")
+_CAST_BEFORE = re.compile(
+    rf"\s*\.\s*\)\s*(?P<path>{_BACK_PATH})\s*\(\s*{_BACK_NAME}(?![\w$])(?!\s*\.)"
+)
+# ``name ==`` and ``name !=`` before a value, and ``name =``.
+_COMPARED_BEFORE = re.compile(rf"\s*=[!=]\s*(?P<path>{_BACK_PATH})(?![\w$])(?!\s*[.\])])")
+_ASSIGNED_BEFORE = re.compile(rf"\s*=\s*(?P<name>{_BACK_NAME})(?![\w$])(?!\s*\.)")
+# The word before a name that is being declared: its type or where it is kept.
+_DECLARED_BEFORE = re.compile(r"\s+(?P<word>[\w$.\[\]]*[A-Za-z_$])(?![\w$.\[\]])")
+# ``(address name, ...) =`` before a value. Matched forwards, on a short text.
+_TUPLE_BEFORE = re.compile(
+    rf"\(\s*(?:address\s+(?:payable\s+)?)?(?P<name>{IDENTIFIER})\s*,[^()=;{{}}]*\)\s*=\s*\Z"
+)
+_COPIED = re.compile(rf"\s*(?P<path>{_PATH})\s*;")
+# The left side of an assignment to several names at once: ``(a, bool b) = ...``.
+_TUPLE_WRITE = re.compile(r"\((?P<items>[^()=;{}]*)\)\s*=(?!=)")
+_NOT_A_TYPE = frozenset({"return", "else", "do", "emit", "delete", "new", "revert", "throw"})
+# The names a signature checker library goes by when no source of the set declares it.
+_CHECKER_LIBRARIES = frozenset(
+    {"SignatureChecker", "SignatureCheckerUpgradeable", "SignatureCheckerLib"}
+)
+# How far before a recovery its comparison or assignment is looked for.
+_LOOK_BACK_CHARS = 256
+# How many names a local copy is followed through.
+_MAX_COPY_STEPS = 4
+# What one look at the characters before a name is charged to the scanning budget.
+_LOOK_COST = 2 * _LOOK_BACK_CHARS
+# How many names the value of a local is traced back through.
+_MAX_DRAWN_NAMES = 16
+# A function with more lines than this that reach one kind of check is not split.
+_MAX_SPLIT_LINES = 64
+# How many lines of functions are kept at once. Functions past that are not split.
+_MAX_SITE_LINES = 100_000
+# Reading signers costs at most this many characters of scanning for each
+# character of source, plus a fixed part. Past that, signers are not read.
+_SPLIT_SCAN_FACTOR = 8
+_SPLIT_SCAN_FIXED = 1_000_000
 
 _KEY_TEXT = "Recovers the signer of a secp256k1 signature"
 _CONTRACT_TEXT = "Asks the signer contract through ERC-1271"
@@ -134,6 +198,8 @@ _ALONE = {
     KEY: "a contract account cannot be the signer this line recovers",
     CONTRACT: "only a contract signer can pass this line",
 }
+# The kinds whose lines can name a signer.
+_NAMING = (KEY, CONTRACT, EITHER)
 
 _DIRECT: dict[str, tuple[str, str]] = {
     EITHER: (
@@ -265,26 +331,34 @@ def _assess(
         return None
     owners: dict[str, list[int | None]] = {}
     sinks: dict[str, dict[int, tuple[str, int]]] = {KEY: {}, CONTRACT: {}}
+    marks: dict[int, dict[int, set[str]]] = {}
     for name, found in findings.items():
         unit = units[name]
         owners[name] = []
         for (line_index, _pattern), kind in zip(found, kinds[name], strict=True):
             owner = None
-            if kind in placed:
+            if kind in placed or kind in _NAMING:
                 start, end = _line_span(sources[name], line_starts[name], line_index)
                 local = function_index_at_line(unit.functions, unit.starts, start, end)
                 if local is not None:
-                    owner = unit.first + local
+                    marks.setdefault(unit.first + local, {}).setdefault(line_index, set()).add(
+                        str(kind)
+                    )
+                    if kind in placed:
+                        owner = unit.first + local
                     if kind in sinks:
-                        sinks[str(kind)].setdefault(owner, (name, line_index + 1))
+                        sinks[str(kind)].setdefault(unit.first + local, (name, line_index + 1))
             owners[name].append(owner)
     reach = _Reach(units, functions)
     paths = {kind: _Paths(reach, entries, sinks[_other(kind)]) for kind in (KEY, CONTRACT)}
+    split = _Split(units, functions, reach, entries, marks, paths)
     reached = paths[KEY].from_entries
     answers: dict[str, list[SignerAnswer]] = {}
     for name in findings:
         answers[name] = []
-        for kind, owner in zip(kinds[name], owners[name], strict=True):
+        for (line_index, _pattern), kind, owner in zip(
+            findings[name], kinds[name], owners[name], strict=True
+        ):
             if kind not in (KEY, CONTRACT):
                 if kind in placed and owner is not None and owner not in reached:
                     where = f"{_UNREACHED_DIRECT[str(kind)]} in {_describe(functions[owner])}"
@@ -296,9 +370,12 @@ def _assess(
             elif owner is None:
                 answers[name].append(SignerAnswer(NOT_ASSESSED, _NO_FUNCTION_NOTE))
             else:
-                answers[name].append(
-                    _path_answer(kind, owner, name, functions, paths[kind], wording)
-                )
+                answer = _path_answer(kind, owner, name, functions, paths[kind], wording)
+                if answer.support == KEY_OR_CONTRACT:
+                    apart = split.alone(kind, owner, line_index)
+                    if apart is not None:
+                        answer = _apart_answer(kind, owner, functions, apart)
+                answers[name].append(answer)
     return answers
 
 
@@ -469,6 +546,20 @@ def _path_answer(
     return unreached
 
 
+def _apart_answer(
+    kind: str, owner: int, functions: list[FunctionScope], apart: _Apart
+) -> SignerAnswer:
+    """The answer for a check that stands alone because the other kind is for another signer."""
+    text = _KEY_TEXT if kind == KEY else _CONTRACT_TEXT
+    where = _sentence_start(_describe(functions[apart.function]))
+    verb = "has this check" if apart.function == owner else "reaches this line"
+    return SignerAnswer(
+        KEY_ONLY if kind == KEY else CONTRACT_ONLY,
+        f"{text}. {where} {verb} for {_cut(apart.here)} and {_OTHER_CHECK[kind]} for "
+        f"{_cut(apart.there)}, so the two are about different signers: {_ALONE[kind]}.",
+    )
+
+
 def _sentence_start(text: str) -> str:
     """``text`` with its first letter in upper case and the rest as it is."""
     return text[:1].upper() + text[1:]
@@ -543,6 +634,9 @@ class _Reach:
         owners: set[str] = set()
         modifiers: set[str] = set()
         names: set[str] = set()
+        self.owners = owners
+        self._modifiers = modifiers
+        self._names = names
         for index, function in enumerate(functions):
             if not function.name:
                 continue
@@ -558,9 +652,9 @@ class _Reach:
                 self._by_count.setdefault((target, count), []).append(index)
         self.calls: list[set[_Call]] = [set() for _ in functions]
         for unit in units.values():
-            self._read_calls(unit, names, owners)
+            self._read_calls(unit)
             if modifiers:
-                self._read_modifiers(unit, modifiers)
+                self._read_modifiers(unit)
         self.callers: dict[_Call, list[int]] = {}
         for index, calls in enumerate(self.calls):
             for call in calls:
@@ -582,53 +676,81 @@ class _Reach:
             targets.append(("in", function.container_name, function.name))
         return targets
 
-    def _read_calls(self, unit: _Unit, names: set[str], owners: set[str]) -> None:
-        brackets: BracketMap | None = None
+    def _read_calls(self, unit: _Unit) -> None:
         for call in _CALL.finditer(unit.source):
-            name = call.group("name")
-            if name not in names:
-                continue
             local = bisect_right(unit.starts, call.start()) - 1
-            if local < 0:
-                continue
-            caller = unit.functions[local]
-            if not caller.body_start < call.start() < caller.body_end:
-                continue
-            receiver = call.group("receiver")
-            if call.group("options") and receiver != "this":
-                # Options are written only on a call to a contract, and the one
-                # contract this reads into is the caller's own.
-                continue
-            if brackets is None:
-                brackets = bracket_map(unit.source)
-            count = _argument_count(unit.source, brackets, call.end() - 1)
-            on_a_value = False
-            targets: tuple[_Target, ...]
-            if receiver == "super":
-                targets = (("contract", name),)
-            elif receiver in owners:
-                targets = (("in", str(receiver), name),)
-            elif receiver is not None and receiver != "this" or call.group("dot"):
-                targets = (("library", name), ("file", name))
-                on_a_value = True
-            elif caller.container == LIBRARY:
-                targets = (("in", caller.container_name, name), ("file", name))
-            elif caller.container == FILE_LEVEL:
-                targets = (("file", name),)
-            else:
-                targets = (("contract", name), ("file", name))
-            calls = self.calls[unit.first + local]
-            calls.update((target, count, on_a_value) for target in targets)
+            if local >= 0:
+                self.calls[unit.first + local].update(self._meant(unit, local, call))
 
-    def _read_modifiers(self, unit: _Unit, modifiers: set[str]) -> None:
+    def _meant(self, unit: _Unit, local: int, call: re.Match[str]) -> tuple[_Call, ...]:
+        """What one call written in function ``local`` of ``unit`` can mean; empty when nothing."""
+        name = call.group("name")
+        if name not in self._names:
+            return ()
+        caller = unit.functions[local]
+        if not caller.body_start < call.start() < caller.body_end:
+            return ()
+        receiver = call.group("receiver")
+        if call.group("options") and receiver != "this":
+            # Options are written only on a call to a contract, and the one
+            # contract this reads into is the caller's own.
+            return ()
+        count = _argument_count(unit.source, bracket_map(unit.source), call.end() - 1)
+        on_a_value = False
+        targets: tuple[_Target, ...]
+        if receiver == "super":
+            targets = (("contract", name),)
+        elif receiver in self.owners:
+            targets = (("in", str(receiver), name),)
+        elif receiver is not None and receiver != "this" or call.group("dot"):
+            targets = (("library", name), ("file", name))
+            on_a_value = True
+        elif caller.container == LIBRARY:
+            targets = (("in", caller.container_name, name), ("file", name))
+        elif caller.container == FILE_LEVEL:
+            targets = (("file", name),)
+        else:
+            targets = (("contract", name), ("file", name))
+        return tuple((target, count, on_a_value) for target in targets)
+
+    def _read_modifiers(self, unit: _Unit) -> None:
         for local, function in enumerate(unit.functions):
-            if function.kind == MODIFIER:
+            self.calls[unit.first + local].update(call for _, call in self._named(unit, function))
+
+    def _named(self, unit: _Unit, function: FunctionScope) -> Iterable[tuple[int, _Call]]:
+        """Each modifier the header of ``function`` names, with where it is written."""
+        if function.kind == MODIFIER or not self._modifiers:
+            return
+        for name in _NAME.finditer(unit.source, function.header_start, function.body_start):
+            if name.group() in self._modifiers:
+                yield name.start(), (("modifier", name.group()), ANY_COUNT, False)
+
+    def written_in(self, unit: _Unit, local: int) -> Iterable[tuple[int, _Call]]:
+        """Each call function ``local`` of ``unit`` makes, with the offset it is written at.
+
+        Together these are the calls of ``self.calls`` for the function.
+        """
+        function = unit.functions[local]
+        yield from self._named(unit, function)
+        for call in _CALL.finditer(unit.source, function.body_start, function.body_end):
+            if bisect_right(unit.starts, call.start()) - 1 != local:
                 continue
-            for name in _NAME.finditer(unit.source, function.header_start, function.body_start):
-                if name.group() in modifiers:
-                    self.calls[unit.first + local].add(
-                        (("modifier", name.group()), ANY_COUNT, False)
-                    )
+            for meant in self._meant(unit, local, call):
+                yield call.start(), meant
+
+    def targets(self, call: _Call) -> Iterable[int]:
+        """The functions one call reaches."""
+        target, count, on_a_value = call
+        if count == ANY_COUNT:
+            yield from self._by_name.get(target, ())
+            return
+        yield from self._by_count.get((target, count), ())
+        if on_a_value:
+            yield from self._by_count.get((target, count + 1), ())
+
+    def callees(self, index: int) -> list[int]:
+        """The functions that function ``index`` calls, in order."""
+        return sorted({found for call in self.calls[index] for found in self.targets(call)})
 
     def forward(self, seeds: Iterable[int]) -> dict[int, int]:
         """Function index -> the seed it is reached from, for every function reached.
@@ -648,13 +770,7 @@ class _Reach:
             if call in seen:
                 continue
             seen.add(call)
-            target, count, on_a_value = call
-            if count == ANY_COUNT:
-                yield from self._by_name.get(target, ())
-                continue
-            yield from self._by_count.get((target, count), ())
-            if on_a_value:
-                yield from self._by_count.get((target, count + 1), ())
+            yield from self.targets(call)
 
     def _callers_of(self, index: int, seen: set[_Call]) -> Iterable[int]:
         function = self._functions[index]
@@ -755,6 +871,572 @@ class _Paths:
         self.from_entries_without_other = reach.forward(
             index for index in entries if index not in self.reaches_other
         )
+
+
+@dataclass(frozen=True)
+class _Apart:
+    """Why a check stands alone beside a check of the other kind.
+
+    Attributes:
+        function: The function whose lines name two different signers.
+        here: The signer named on the line that is, or leads to, the check.
+        there: The signer named on the line of the other kind.
+    """
+
+    function: int
+    here: str
+    there: str
+
+
+@dataclass(frozen=True)
+class _Signer:
+    """The signer one line names.
+
+    Attributes:
+        name: The name as written, with local copies followed.
+        drawn_from: The names the value of its first name is worked out from,
+            when that is a local of the function: ``lookup`` and ``order`` for
+            ``address who = lookup(order);``.
+    """
+
+    name: str
+    drawn_from: frozenset[str]
+
+    @property
+    def first(self) -> str:
+        return self.name.partition(".")[0]
+
+    def differs_from(self, other: _Signer) -> bool:
+        """Whether the two are taken to be two signers.
+
+        Not when they have one name, and not when the value of one is worked
+        out from the other, which may then be the same account.
+        """
+        if self.name == other.name:
+            return False
+        return self.first not in other.drawn_from and other.first not in self.drawn_from
+
+
+@dataclass(frozen=True)
+class _Write:
+    """How a function writes to one name.
+
+    Attributes:
+        kept: Whether the name keeps one value: never assigned, or declared
+            once with its value, and none of its fields written.
+        value_at: The offset after the ``=`` of that one declaration, if any.
+        plain: Whether the declaration is ``T name = ...`` and not a tuple.
+    """
+
+    kept: bool
+    value_at: int | None = None
+    plain: bool = False
+
+
+_NOT_KEPT = _Write(False)
+
+
+@dataclass
+class _Site:
+    """One line of a function: the functions its calls reach and the checks found on it."""
+
+    targets: set[int]
+    finds: set[str]
+
+
+class _Split:
+    """Which checks stand alone because the other kind beside them is for another signer.
+
+    A function that reaches a key recovery and an ERC-1271 check may hold two
+    alternatives for one signer, or two checks of two parties. The signer of a
+    line is read only where the line is a finding and names it as a plain name
+    (``_recovered_for``, ``_asked``, ``_checker_signer``).
+
+    Two lines of one function are apart when both signers are read and are
+    different names (``_Signer.differs_from``). A name is read as written,
+    after a local copy such as ``address x = y;`` is followed. It is not read
+    when the function assigns to it more than once, assigns to a parameter or
+    a state variable of that name, or writes to one of its fields, because it
+    may then stand for two accounts. Two names are not different signers when
+    the value of one is worked out from the other, as in
+    ``address wallet = wallets[owner];``.
+
+    A check of one kind stands alone when an entry point reaches it through
+    functions in which every line that reaches the other kind is apart from the
+    line on the way to the check. A line whose own calls reach the other kind
+    by another function than the one on the way is never apart. With no signer
+    read, this is exactly the rule of ``_Paths``: an entry point that reaches
+    no check of the other kind.
+
+    Everything is worked out on first use, and only for functions that reach
+    both kinds. The scanning is bounded by a budget in characters; past it,
+    signers are not read. A name is looked for in at most ``_LOOK_BACK_CHARS``
+    characters before the call it belongs to.
+    """
+
+    def __init__(
+        self,
+        units: Mapping[str, _Unit],
+        functions: list[FunctionScope],
+        reach: _Reach,
+        entries: list[int],
+        marks: Mapping[int, Mapping[int, set[str]]],
+        paths: Mapping[str, _Paths],
+    ) -> None:
+        self._functions = functions
+        self._reach = reach
+        self._entries = entries
+        self._marks = marks
+        # Kind -> the functions that hold or reach a check of that kind.
+        self._reaching = {kind: paths[_other(kind)].reaches_other for kind in (KEY, CONTRACT)}
+        self._units = sorted(units.values(), key=lambda unit: unit.first)
+        self._firsts = [unit.first for unit in self._units]
+        self._budget = _SPLIT_SCAN_FIXED + _SPLIT_SCAN_FACTOR * sum(
+            len(unit.source) for unit in self._units
+        )
+        self._lines: dict[int, list[int]] = {}
+        self._sites: dict[int, dict[int, _Site] | None] = {}
+        self._signers: dict[tuple[int, int], _Signer | None] = {}
+        self._writes: dict[tuple[int, str], _Write] = {}
+        self._others: dict[tuple[int, str], list[tuple[int, _Signer | None]] | None] = {}
+        self._clean: dict[str, dict[int, _Apart | None]] = {}
+        self._site_lines = 0
+        self._last_unit = -1
+
+    def alone(self, kind: str, owner: int, line_index: int) -> _Apart | None:
+        """What sets the check of ``kind`` on a line of ``owner`` apart, or ``None``.
+
+        ``None`` when some function on every way to the line mixes it with a
+        check of the other kind for the same signer, or for one that is not read.
+        """
+        reached = self._clean_reach(kind)
+        if owner not in reached:
+            return None
+        carried = reached[owner]
+        if owner not in self._reaching[_other(kind)]:
+            return carried
+        sites = self._sites_of(owner)
+        site = sites.get(line_index) if sites is not None else None
+        if site is None or self._reaches(site, _other(kind)):
+            return None
+        fits, apart = self._apart(owner, line_index, kind)
+        if not fits:
+            return None
+        return carried or apart
+
+    def _unit_of(self, index: int) -> _Unit:
+        return self._units[bisect_right(self._firsts, index) - 1]
+
+    def _spend(self, cost: int) -> bool:
+        """Take ``cost`` characters of scanning from the budget; ``False`` when it is used up."""
+        if cost > self._budget:
+            self._budget = 0
+            return False
+        self._budget -= cost
+        return True
+
+    def _line_starts_of(self, unit: _Unit) -> list[int]:
+        if unit.first not in self._lines:
+            self._lines[unit.first] = _line_starts(unit.source)
+        return self._lines[unit.first]
+
+    def _switch_cost(self, unit: _Unit) -> int:
+        """What turning to ``unit`` costs: its length, when the last work was in another source.
+
+        The bracket map of a source is kept for a few sources only, so going
+        back and forth between many of them builds it again each time.
+        """
+        if unit.first == self._last_unit:
+            return 0
+        self._last_unit = unit.first
+        return len(unit.source)
+
+    def _sites_of(self, index: int) -> dict[int, _Site] | None:
+        """Line index -> what is on that line of function ``index``.
+
+        Only calls that lead to a check of either kind are kept. ``None`` past
+        the budget, and once ``_MAX_SITE_LINES`` lines are held.
+        """
+        if index in self._sites:
+            return self._sites[index]
+        unit = self._unit_of(index)
+        function = self._functions[index]
+        sites: dict[int, _Site] | None = None
+        if self._spend(self._switch_cost(unit) + function.body_end - function.start):
+            sites = {}
+            starts = self._line_starts_of(unit)
+            for offset, call in self._reach.written_in(unit, index - unit.first):
+                targets = [
+                    target
+                    for target in self._reach.targets(call)
+                    if target in self._reaching[KEY] or target in self._reaching[CONTRACT]
+                ]
+                if targets:
+                    line = bisect_right(starts, offset) - 1
+                    sites.setdefault(line, _Site(set(), set())).targets.update(targets)
+            for line, kinds in self._marks.get(index, {}).items():
+                sites.setdefault(line, _Site(set(), set())).finds.update(kinds)
+            self._site_lines += len(sites)
+            if self._site_lines > _MAX_SITE_LINES:
+                sites = None
+        self._sites[index] = sites
+        return sites
+
+    def _reaches(self, site: _Site, kind: str) -> bool:
+        reaching = self._reaching[kind]
+        return kind in site.finds or any(target in reaching for target in site.targets)
+
+    def _others_of(self, index: int, kind: str) -> list[tuple[int, _Signer | None]] | None:
+        """The lines of function ``index`` that reach the kind other than ``kind``.
+
+        Each with the signer it names, or ``None`` when that cannot be read.
+        ``None`` for the whole when there are more than ``_MAX_SPLIT_LINES``.
+        """
+        key = (index, kind)
+        if key not in self._others:
+            sites = self._sites_of(index) or {}
+            lines = [line for line in sorted(sites) if self._reaches(sites[line], _other(kind))]
+            self._others[key] = (
+                None
+                if len(lines) > _MAX_SPLIT_LINES
+                else [(line, self._signer(index, line)) for line in lines]
+            )
+        return self._others[key]
+
+    def _apart(self, index: int, line: int, kind: str) -> tuple[bool, _Apart | None]:
+        """Whether ``line`` is apart from every other line of ``index`` that reaches the other kind.
+
+        The second value says which two signers set it apart; ``None`` when no
+        other line reaches the other kind, so nothing had to.
+        """
+        others = self._others_of(index, kind)
+        if others is None:
+            return False, None
+        rest = [signer for other, signer in others if other != line]
+        if not rest:
+            return True, None
+        here = self._signer(index, line)
+        if here is None:
+            return False, None
+        for there in rest:
+            if there is None or not here.differs_from(there):
+                return False, None
+        assert rest[0] is not None  # every other line names a signer
+        return True, _Apart(index, here.name, rest[0].name)
+
+    def _clean_reach(self, kind: str) -> dict[int, _Apart | None]:
+        """Function -> what set a line apart on a way to it from an entry point.
+
+        A function is here when an entry point reaches it through lines that
+        are each apart from the other kind. The value is ``None`` when no line
+        on the way had another line to be apart from.
+        """
+        if kind in self._clean:
+            return self._clean[kind]
+        mixing = self._reaching[_other(kind)]
+        reached: dict[int, _Apart | None] = {}
+        queue: list[int] = []
+        for entry in self._entries:
+            if entry not in reached:
+                reached[entry] = None
+                queue.append(entry)
+        position = 0
+        while position < len(queue):
+            index = queue[position]
+            position += 1
+            carried = reached[index]
+            if index not in mixing:
+                for target in self._reach.callees(index):
+                    if target not in reached:
+                        reached[target] = carried
+                        queue.append(target)
+                continue
+            sites = self._sites_of(index) or {}
+            for line in sorted(sites):
+                site = sites[line]
+                if not site.targets or _other(kind) in site.finds:
+                    continue
+                mixed = [target for target in sorted(site.targets) if target in mixing]
+                if len(mixed) > 1:
+                    continue
+                fits, apart = self._apart(index, line, kind)
+                if not fits:
+                    continue
+                for target in mixed or sorted(site.targets):
+                    if target not in reached:
+                        reached[target] = carried or apart
+                        queue.append(target)
+        self._clean[kind] = reached
+        return reached
+
+    def _signer(self, index: int, line: int) -> _Signer | None:
+        """The signer the finding on ``line`` of function ``index`` names, copies followed."""
+        key = (index, line)
+        if key not in self._signers:
+            self._signers[key] = self._read_signer(index, line)
+        return self._signers[key]
+
+    def _read_signer(self, index: int, line: int) -> _Signer | None:
+        sites = self._sites_of(index)
+        site = sites.get(line) if sites is not None else None
+        if site is None or len(site.finds) != 1:
+            return None
+        unit = self._unit_of(index)
+        function = self._functions[index]
+        start, end = _line_span(unit.source, self._line_starts_of(unit), line)
+        (kind,) = site.finds
+        if not self._spend(self._switch_cost(unit) + _LOOK_COST + end - start):
+            return None
+        signer: str | None
+        if kind == KEY:
+            signer = self._recovered_for(unit, function, start, end)
+        elif kind == CONTRACT:
+            signer = _contract_signer(unit.source, start, end, self._reach.owners)
+        else:
+            signer = _checker_signer(unit.source, start, end, self._reach.owners)
+        return self._followed(unit, function, signer) if signer is not None else None
+
+    def _recovered_for(
+        self, unit: _Unit, function: FunctionScope, start: int, end: int
+    ) -> str | None:
+        """The name a key recovery on the line from ``start`` to ``end`` is compared with.
+
+        Read from the statement itself (``recover(...) == signer`` or
+        ``signer != recover(...)``), or from the one name the function compares
+        a variable with when the recovery is assigned to that variable and to
+        nothing else.
+        """
+        source = unit.source
+        calls = list(_RECOVERY.finditer(source, start, end))
+        if len(calls) != 1:
+            return None
+        close_index = bracket_map(source).close_of(calls[0].end() - 1)
+        if close_index is None:
+            return None
+        after = _COMPARED_AFTER.match(source, close_index + 1)
+        if after is not None:
+            return _plain(after.group("path"))
+        call_start = _call_start(source, calls[0].start())
+        if call_start is None:
+            return None
+        compared = _before(_COMPARED_BEFORE, source, call_start)
+        if compared is not None:
+            return _plain(compared.group("path")[::-1])
+        assigned = _before(_ASSIGNED_BEFORE, source, call_start)
+        holder = assigned.group("name")[::-1] if assigned is not None else None
+        if holder is None:
+            in_tuple = _TUPLE_BEFORE.search(
+                source[max(0, call_start - _LOOK_BACK_CHARS) : call_start]
+            )
+            if in_tuple is None:
+                return None
+            holder = in_tuple.group("name")
+        if not self._spend(function.body_end - function.body_start):
+            return None
+        name = re.escape(holder)
+        body = (function.body_start, function.body_end)
+        written = len(re.compile(rf"(?<![\w$.]){name}\s*=(?!=)").findall(source, *body))
+        if written != (1 if assigned is not None else 0):
+            return None
+        uses = list(re.compile(rf"(?<![\w$.]){name}(?![\w$])").finditer(source, *body))
+        if not self._spend(_LOOK_COST * len(uses)):
+            return None
+        compared_with: set[str] = set()
+        for use in uses:
+            follows = _COMPARED_AFTER.match(source, use.end())
+            if follows is not None:
+                compared_with.add(_plain(follows.group("path")))
+            if source[use.end() : use.end() + 1] in (".", "(", "["):
+                continue
+            precedes = _before(_COMPARED_BEFORE, source, use.start())
+            if precedes is not None:
+                compared_with.add(_plain(precedes.group("path")[::-1]))
+        return compared_with.pop() if len(compared_with) == 1 else None
+
+    def _followed(self, unit: _Unit, function: FunctionScope, signer: str) -> _Signer | None:
+        """``signer`` with its first name replaced by what a local copy says it is.
+
+        ``None`` when the function gives that name a value more than once, or
+        writes to one of its fields: the name may then stand for two accounts.
+        Also ``None`` when the copies go on past ``_MAX_COPY_STEPS``.
+        """
+        for _ in range(_MAX_COPY_STEPS + 1):
+            head, dot, rest = signer.partition(".")
+            copied = self._copy_of(unit, function, head)
+            if copied is None:
+                drawn_from = self._drawn_from(unit, function, head)
+                return _Signer(signer, drawn_from) if drawn_from is not None else None
+            signer = copied + dot + rest
+        return None
+
+    def _copy_of(self, unit: _Unit, function: FunctionScope, name: str) -> str | None:
+        """What ``name`` is a copy of: declared once in the function as ``T name = other;``."""
+        write = self._written(unit, function, name)
+        if not write.kept or write.value_at is None or not write.plain:
+            return None
+        value = _COPIED.match(unit.source, write.value_at)
+        if value is None:
+            return None
+        return _plain(value.group("path"))
+
+    def _drawn_from(self, unit: _Unit, function: FunctionScope, name: str) -> frozenset[str] | None:
+        """The names the value of ``name`` is worked out from, however many steps back.
+
+        Empty for a name the function never writes to, such as a parameter.
+        ``None`` when one of the names does not keep one value, or there are
+        more than ``_MAX_DRAWN_NAMES``.
+        """
+        drawn: set[str] = set()
+        queue = [name]
+        while queue:
+            write = self._written(unit, function, queue.pop())
+            if not write.kept:
+                return None
+            if write.value_at is None:
+                continue
+            end = unit.source.find(";", write.value_at, function.body_end)
+            value_end = end if end != -1 else function.body_end
+            for found in _FIRST_NAME.finditer(unit.source, write.value_at, value_end):
+                if found.group() not in drawn:
+                    if len(drawn) >= _MAX_DRAWN_NAMES:
+                        return None
+                    drawn.add(found.group())
+                    queue.append(found.group())
+        return frozenset(drawn)
+
+    def _written(self, unit: _Unit, function: FunctionScope, name: str) -> _Write:
+        """How the function writes to ``name``."""
+        key = (unit.first + unit.functions.index(function), name)
+        if key not in self._writes:
+            self._writes[key] = self._read_writes(unit, function, name)
+        return self._writes[key]
+
+    def _read_writes(self, unit: _Unit, function: FunctionScope, name: str) -> _Write:
+        source = unit.source
+        body = (function.body_start, function.body_end)
+        if not self._spend(3 * (body[1] - body[0])):
+            return _NOT_KEPT
+        escaped = re.escape(name)
+        to_a_field = re.compile(rf"(?<![\w$.]){escaped}(?:\s*\.\s*{IDENTIFIER})+\s*(?::=|=(?!=))")
+        if to_a_field.search(source, *body) is not None:
+            return _NOT_KEPT
+        plain = list(re.compile(rf"(?<![\w$.]){escaped}\s*(?::=|=(?!=))").finditer(source, *body))
+        declared_in_tuple: list[int] = []
+        for tuple_write in _TUPLE_WRITE.finditer(source, *body):
+            for item in tuple_write.group("items").split(","):
+                names = _NAME.findall(item)
+                if "." in item:
+                    if names and names[0] == name:
+                        return _NOT_KEPT
+                elif names and names[-1] == name:
+                    if len(names) < 2:
+                        return _NOT_KEPT
+                    declared_in_tuple.append(tuple_write.end())
+        if len(plain) + len(declared_in_tuple) > 1:
+            return _NOT_KEPT
+        if declared_in_tuple:
+            return _Write(True, declared_in_tuple[0])
+        if not plain:
+            return _Write(True)
+        if plain[0].group().endswith(":="):
+            return _NOT_KEPT
+        declared = _before(_DECLARED_BEFORE, source, plain[0].start())
+        if declared is None or declared.group("word")[::-1] in _NOT_A_TYPE:
+            return _NOT_KEPT
+        return _Write(True, plain[0].end(), plain=True)
+
+
+def _plain(path: str) -> str:
+    """A name as written, without the white space around its dots."""
+    return "".join(path.split())
+
+
+def _before(pattern: re.Pattern[str], source: str, at: int) -> re.Match[str] | None:
+    """A match of ``pattern`` on the characters just before offset ``at``, read backwards.
+
+    At most ``_LOOK_BACK_CHARS`` of them. The pattern is written back to front,
+    and so are the groups of the match. ``None`` when nothing matches, and
+    when the match runs to where the look-back stops, because it may then be
+    the end of something longer.
+    """
+    low = max(0, at - _LOOK_BACK_CHARS)
+    text = source[low:at][::-1]
+    found = pattern.match(text)
+    if found is None or (found.end() == len(text) and low > 0):
+        return None
+    return found
+
+
+def _call_start(source: str, at: int) -> int | None:
+    """Where the call whose member is written at ``at`` begins.
+
+    ``at`` itself when the member follows no dot, and the start of the plain
+    name it is called on otherwise. ``None`` when it is called on something
+    that is not a plain name.
+    """
+    if _DOT_BEFORE.match(source[max(0, at - _LOOK_BACK_CHARS) : at][::-1]) is None:
+        return at
+    found = _before(_RECEIVER_BEFORE, source, at)
+    return at - found.end() if found is not None else None
+
+
+def _asked(source: str, start: int, end: int) -> str | None:
+    """The contract an ERC-1271 call on the line from ``start`` to ``end`` is made on.
+
+    ``signer.isValidSignature(...)``, with or without a cast around the name,
+    or one low-level call when the line has no such call. ``None`` when the
+    line has more than one, or the contract is not written as a plain name.
+    """
+    calls = list(_ASK_MEMBER.finditer(source, start, end))
+    direct = [call for call in calls if call.group("method") == "isValidSignature"]
+    chosen = direct or calls
+    if len(chosen) != 1:
+        return None
+    after_dot = chosen[0].start() + 1
+    found = _before(_RECEIVER_BEFORE, source, after_dot) or _before(_CAST_BEFORE, source, after_dot)
+    if found is None:
+        return None
+    signer = _plain(found.group("path")[::-1])
+    return None if signer in ("this", "super") else signer
+
+
+def _contract_signer(source: str, start: int, end: int, owners: set[str]) -> str | None:
+    """The contract that the ERC-1271 check on the line from ``start`` to ``end`` asks.
+
+    Read from a call to a signature checker library when the line has one, and
+    from the call made on the contract otherwise. ``None`` when the line has
+    both, because they may be about two signers.
+    """
+    if _CHECKER_NAME.search(source, start, end) is None:
+        return _asked(source, start, end)
+    if _ASK_MEMBER.search(source, start, end) is not None:
+        return None
+    return _checker_signer(source, start, end, owners)
+
+
+def _checker_signer(source: str, start: int, end: int, owners: set[str]) -> str | None:
+    """The signer a signature checker call on the line from ``start`` to ``end`` is given.
+
+    The first argument when the call is written on the library or on nothing,
+    and the value it is written on when the library is attached with ``using``.
+    """
+    calls = list(_CHECKER_NAME.finditer(source, start, end))
+    if len(calls) != 1:
+        return None
+    call = calls[0]
+    receiver: str | None = None
+    if _DOT_BEFORE.match(source[max(0, call.start() - _LOOK_BACK_CHARS) : call.start()][::-1]):
+        found = _before(_RECEIVER_BEFORE, source, call.start())
+        if found is None:
+            return None
+        receiver = _plain(found.group("path")[::-1])
+    if receiver is not None and receiver not in owners and receiver not in _CHECKER_LIBRARIES:
+        return None if receiver in ("this", "super") else receiver
+    spans = bracket_map(source).argument_spans(call.end() - 1)
+    if spans is None or len(spans) < 2:
+        return None
+    first = _PATH_ONLY.fullmatch(source, *spans[0])
+    return _plain(first.group("path")) if first is not None else None
 
 
 def _line_starts(source: str) -> list[int]:
