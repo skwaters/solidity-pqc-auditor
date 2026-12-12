@@ -6,9 +6,14 @@ classifier. No LLM SDK imports belong in this module.
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from enum import StrEnum
+from typing import TypedDict
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
+
+MAX_SIGNER_NOTE_CHARS = 600
+"""Longest signer note. The scanner writes two sentences and cuts a long name."""
 
 
 class StrictAuditModel(BaseModel):
@@ -68,6 +73,56 @@ class MigrationDifficulty(StrEnum):
     UNKNOWN = "UNKNOWN"
 
 
+class SignerSupport(StrEnum):
+    """Which signers a signature check can accept, as the scanner works it out.
+
+    The values are those of ``scanner.signer_support``, which says how each is
+    reached. No model call takes part.
+
+    * ``KEY_ONLY``: an external or public function reaches this key recovery and
+      no ERC-1271 check. A contract account cannot be the recovered signer.
+    * ``CONTRACT_ONLY``: an external or public function reaches this ERC-1271
+      check and no key recovery.
+    * ``KEY_OR_CONTRACT``: the call accepts either, or the code that reaches the
+      line also reaches a check of the other kind.
+    * ``CALLERS_UNKNOWN``: no external or public function in the file reaches the
+      line, as in a library scanned on its own.
+    * ``CALLEE_DECIDES``: ``v, r, s`` are passed to another contract.
+    * ``NOT_APPLICABLE``: not a check of an account's signature.
+    * ``NOT_ASSESSED``: the scanner gave no answer.
+    """
+
+    KEY_ONLY = "KEY_ONLY"
+    CONTRACT_ONLY = "CONTRACT_ONLY"
+    KEY_OR_CONTRACT = "KEY_OR_CONTRACT"
+    CALLERS_UNKNOWN = "CALLERS_UNKNOWN"
+    CALLEE_DECIDES = "CALLEE_DECIDES"
+    NOT_APPLICABLE = "NOT_APPLICABLE"
+    NOT_ASSESSED = "NOT_ASSESSED"
+
+
+class SignerFields(TypedDict):
+    """The two signer fields of a finding, as keyword arguments for a model."""
+
+    signer_support: SignerSupport
+    signer_note: str
+
+
+def signer_fields(sink: Mapping[str, object]) -> SignerFields:
+    """The ``signer_support`` and ``signer_note`` of a scanner finding, for a model.
+
+    A finding without them, as from an older scanner, is not assessed.
+
+    Raises:
+        ValueError: ``signer_support`` is not a value of ``SignerSupport``.
+    """
+    support = sink.get("signer_support", SignerSupport.NOT_ASSESSED.value)
+    return {
+        "signer_support": SignerSupport(str(support)),
+        "signer_note": str(sink.get("signer_note", "")),
+    }
+
+
 class CryptographicFinding(StrictAuditModel):
     """One audited cryptographic sink with classification metadata."""
 
@@ -87,6 +142,8 @@ class CryptographicFinding(StrictAuditModel):
     reference_note_ids: list[str] = Field(default_factory=list)
     notes_attached: bool = False
     similar_finding_ids: list[str] = Field(default_factory=list)
+    signer_support: SignerSupport = SignerSupport.NOT_ASSESSED
+    signer_note: str = Field(default="", max_length=MAX_SIGNER_NOTE_CHARS)
 
     @field_validator("line_number")
     @classmethod

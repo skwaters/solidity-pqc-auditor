@@ -21,7 +21,12 @@ from llm.classifier import (
 )
 from llm.context_tools import ALLOWED_TOOLS, ContextToolError, execute_context_tool
 from scanner.citation_guardrails import validate_finding_against_source
-from schemas.audit_schema import CryptographicFinding, MigrationDifficulty, UsageCategory
+from schemas.audit_schema import (
+    CryptographicFinding,
+    MigrationDifficulty,
+    UsageCategory,
+    signer_fields,
+)
 
 DEFAULT_MAX_STEPS = 4
 
@@ -119,4 +124,5 @@ def unclassified_finding(sink: SinkMatch) -> CryptographicFinding:
         matched_pattern=str(sink["matched_pattern"]),
         sink_line=str(sink["sink_line"]),
         context_window=str(sink["context_window"]),
+        **signer_fields(sink),
     )

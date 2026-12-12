@@ -24,6 +24,7 @@ from schemas.audit_schema import (
     PrimitiveType,
     StrictAuditModel,
     UsageCategory,
+    signer_fields,
 )
 
 SinkMatch = dict[str, str | int]
@@ -288,6 +289,7 @@ def merge_sink_with_classification(
         context_window=str(sink["context_window"]),
         rationale=classification.rationale,
         migration_guidance=classification.migration_guidance,
+        **signer_fields(sink),
     )
 
 

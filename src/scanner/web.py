@@ -29,16 +29,25 @@ WEB_WINDOW_SIZE = 15
 
 DEFAULT_FILE_NAME = "pasted.sol"
 
-_FINDING_KEYS = ("file_path", "line_number", "matched_pattern", "sink_line", "context_window")
+_FINDING_KEYS = (
+    "file_path",
+    "line_number",
+    "matched_pattern",
+    "sink_line",
+    "context_window",
+    "signer_support",
+    "signer_note",
+)
 
 
 def scan_to_json(source: object, file_name: object = DEFAULT_FILE_NAME) -> str:
     """Scan Solidity text and return the outcome as JSON. Never raises.
 
     The result is ``{"ok": true, "findings": [...]}``, where each finding has
-    ``file_path``, ``line_number``, ``matched_pattern``, ``sink_line`` and
-    ``context_window``, or ``{"ok": false, "error": "..."}`` with a message that
-    can be shown to the visitor.
+    ``file_path``, ``line_number``, ``matched_pattern``, ``sink_line``,
+    ``context_window``, ``signer_support`` and ``signer_note``, or
+    ``{"ok": false, "error": "..."}`` with a message that can be shown to the
+    visitor.
 
     Args:
         source: The Solidity text. Anything but a string is refused.

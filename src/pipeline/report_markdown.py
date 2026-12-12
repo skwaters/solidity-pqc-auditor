@@ -5,9 +5,20 @@ from __future__ import annotations
 import unicodedata
 from collections import Counter
 
-from schemas.audit_schema import AuditReport, CryptographicFinding
+from schemas.audit_schema import AuditReport, CryptographicFinding, SignerSupport
 
 REPLACEMENT = "\ufffd"
+
+SIGNER_SUPPORT_TEXT: dict[SignerSupport, str] = {
+    SignerSupport.KEY_ONLY: "a key holder only",
+    SignerSupport.CONTRACT_ONLY: "a contract signer only",
+    SignerSupport.KEY_OR_CONTRACT: "a key holder or a contract signer",
+    SignerSupport.CALLERS_UNKNOWN: "depends on callers that were not scanned",
+    SignerSupport.CALLEE_DECIDES: "decided by the called contract",
+    SignerSupport.NOT_APPLICABLE: "not a check of an account's signature",
+    SignerSupport.NOT_ASSESSED: "not assessed",
+}
+"""How each signer answer reads in a report."""
 
 
 def visible_text(text: str) -> str:
@@ -35,6 +46,12 @@ def _finding_heading(index: int, finding: CryptographicFinding) -> str:
     return f"### {index}. `{finding.primitive_type.value}` @ `{location}`"
 
 
+def _signer_line(finding: CryptographicFinding) -> str:
+    text = SIGNER_SUPPORT_TEXT[finding.signer_support]
+    note = visible_text(finding.signer_note).strip()
+    return f"- **Accepted signer:** {text}." + (f" {note}" if note else "")
+
+
 def _render_finding(index: int, finding: CryptographicFinding) -> str:
     lines = [
         _finding_heading(index, finding),
@@ -44,6 +61,8 @@ def _render_finding(index: int, finding: CryptographicFinding) -> str:
         f"- **Migration difficulty:** `{finding.migration_difficulty.value}`",
         f"- **Sink line:** `{_escape_pipe(visible_text(finding.sink_line).strip())}`",
     ]
+    if finding.signer_support is not SignerSupport.NOT_ASSESSED or finding.signer_note:
+        lines.append(_signer_line(finding))
     if finding.rationale:
         lines.append(f"- **Rationale:** {visible_text(finding.rationale)}")
     if finding.migration_guidance:

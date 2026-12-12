@@ -145,6 +145,11 @@ def test_scan_to_json_reports_findings() -> None:
         "context_window": (
             "contract A {\n  function f() public {\n    ecrecover(h, v, r, s);\n  }\n}\n"
         ),
+        "signer_support": "KEY_ONLY",
+        "signer_note": (
+            "Recovers the signer of a secp256k1 signature. Function f reaches this line and "
+            "no ERC-1271 check: a contract account cannot be the signer this line recovers."
+        ),
     }
 
 

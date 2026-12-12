@@ -1,0 +1,549 @@
+{
+  "description": "Hand labels for the signer support answer: every finding in the held-out and untouched sources that recovers a key, asks a contract signer, or calls a signature checker library. Each label is the value the definition gives for the file on its own, decided by reading the file before the answer was first run on it.",
+  "labels": [
+    {
+      "split": "heldout",
+      "path": "sources/0x-protocol/2c8e51e36ccbafa39f7c9003f4087710665acb02/LibSignature.sol",
+      "line_number": 67,
+      "matched_pattern": "ecrecover",
+      "expected": "CALLERS_UNKNOWN",
+      "why": "library function; no contract in the file calls it"
+    },
+    {
+      "split": "heldout",
+      "path": "sources/0x-protocol/2c8e51e36ccbafa39f7c9003f4087710665acb02/LibSignature.sol",
+      "line_number": 79,
+      "matched_pattern": "ecrecover",
+      "expected": "CALLERS_UNKNOWN",
+      "why": "library function; no contract in the file calls it"
+    },
+    {
+      "split": "heldout",
+      "path": "sources/account-abstraction/1c6b669d0eea734e09a87e095ba15e076151718a/SimpleAccount.sol",
+      "line_number": 94,
+      "matched_pattern": "ECDSA.",
+      "expected": "CALLERS_UNKNOWN",
+      "why": "internal _validateSignature; its caller validateUserOp is in another file"
+    },
+    {
+      "split": "heldout",
+      "path": "sources/axelar-cgp-solidity/a4367a0006ab5852fe705e7e4cd15ee6d6ea6bef/AxelarAuthWeighted.sol",
+      "line_number": 105,
+      "matched_pattern": "ECDSA.",
+      "expected": "KEY_ONLY",
+      "why": "external validateProof calls _validateSignatures; no ERC-1271 check in the file"
+    },
+    {
+      "split": "heldout",
+      "path": "sources/compound-protocol/a3214f67b73310d547e00fc578e8355911c9d376/Comp.sol",
+      "line_number": 165,
+      "matched_pattern": "ecrecover",
+      "expected": "KEY_ONLY",
+      "why": "public delegateBySig"
+    },
+    {
+      "split": "heldout",
+      "path": "sources/eas-contracts/e6e970286ff18bbdfc5d8eff2742c5ece46040e4/EIP1271Verifier.sol",
+      "line_number": 122,
+      "matched_pattern": "SignatureChecker.",
+      "expected": "KEY_OR_CONTRACT",
+      "why": "the library call accepts a key or a contract signer"
+    },
+    {
+      "split": "heldout",
+      "path": "sources/eas-contracts/e6e970286ff18bbdfc5d8eff2742c5ece46040e4/EIP1271Verifier.sol",
+      "line_number": 156,
+      "matched_pattern": "SignatureChecker.",
+      "expected": "KEY_OR_CONTRACT",
+      "why": "the library call accepts a key or a contract signer"
+    },
+    {
+      "split": "heldout",
+      "path": "sources/erc6551-reference/da16a63fb53db6375175a9dca22f1e19e652a193/ERC6551Account.sol",
+      "line_number": 72,
+      "matched_pattern": "SignatureChecker.",
+      "expected": "KEY_OR_CONTRACT",
+      "why": "the library call accepts a key or a contract signer"
+    },
+    {
+      "split": "heldout",
+      "path": "sources/hyperlane-monorepo/219a7a438152f26ab227f2e60ed92c0cbb6e685b/AbstractMultisigIsm.sol",
+      "line_number": 110,
+      "matched_pattern": "ECDSA.",
+      "expected": "KEY_ONLY",
+      "why": "public verify"
+    },
+    {
+      "split": "heldout",
+      "path": "sources/lens-core/d4c662aac780e669cd23769730cdc4f0189ee5be/MetaTxLib.sol",
+      "line_number": 363,
+      "matched_pattern": "isValidSignature",
+      "expected": "KEY_OR_CONTRACT",
+      "why": "the function holds a key recovery and an ERC-1271 check"
+    },
+    {
+      "split": "heldout",
+      "path": "sources/lens-core/d4c662aac780e669cd23769730cdc4f0189ee5be/MetaTxLib.sol",
+      "line_number": 367,
+      "matched_pattern": "ecrecover",
+      "expected": "KEY_OR_CONTRACT",
+      "why": "the function holds a key recovery and an ERC-1271 check"
+    },
+    {
+      "split": "heldout",
+      "path": "sources/libocr/7112dc75ac4720640a4aa9816ded8fc2ee398f7c/OCR2Aggregator.sol",
+      "line_number": 677,
+      "matched_pattern": "ecrecover",
+      "expected": "KEY_ONLY",
+      "why": "external transmit"
+    },
+    {
+      "split": "heldout",
+      "path": "sources/magicspend/988d48c4d61eefa10e44b873380d6587dff1884e/MagicSpend.sol",
+      "line_number": 286,
+      "matched_pattern": "SignatureCheckerLib.",
+      "expected": "KEY_OR_CONTRACT",
+      "why": "the library call accepts a key or a contract signer"
+    },
+    {
+      "split": "heldout",
+      "path": "sources/nexus/9007ba1352e606575e32456512e25c41a9bf449c/K1Validator.sol",
+      "line_number": 229,
+      "matched_pattern": "ECDSA.",
+      "expected": "KEY_ONLY",
+      "why": "external validateUserOp calls _validateSignatureForOwner, which calls _recoverSigner"
+    },
+    {
+      "split": "heldout",
+      "path": "sources/openzeppelin-contracts/69c8def5f222ff96f2b5beff05dfba996368aa79/ERC2771Forwarder.sol",
+      "line_number": 235,
+      "matched_pattern": "ECDSA.",
+      "expected": "KEY_ONLY",
+      "why": "public verify calls _validate, which calls _recoverForwardRequestSigner"
+    },
+    {
+      "split": "heldout",
+      "path": "sources/openzeppelin-contracts/69c8def5f222ff96f2b5beff05dfba996368aa79/Governor.sol",
+      "line_number": 563,
+      "matched_pattern": "SignatureChecker.",
+      "expected": "KEY_OR_CONTRACT",
+      "why": "the library call accepts a key or a contract signer"
+    },
+    {
+      "split": "heldout",
+      "path": "sources/openzeppelin-contracts/69c8def5f222ff96f2b5beff05dfba996368aa79/Governor.sol",
+      "line_number": 587,
+      "matched_pattern": "SignatureChecker.",
+      "expected": "KEY_OR_CONTRACT",
+      "why": "the library call accepts a key or a contract signer"
+    },
+    {
+      "split": "heldout",
+      "path": "sources/openzeppelin-contracts/69c8def5f222ff96f2b5beff05dfba996368aa79/Votes.sol",
+      "line_number": 153,
+      "matched_pattern": "ECDSA.",
+      "expected": "KEY_ONLY",
+      "why": "public delegateBySig"
+    },
+    {
+      "split": "heldout",
+      "path": "sources/permit2/a9f1e5cd88aa4899b027861837498353857a1f50/SignatureVerification.sol",
+      "line_number": 39,
+      "matched_pattern": "ecrecover",
+      "expected": "KEY_OR_CONTRACT",
+      "why": "the function holds a key recovery and an ERC-1271 check"
+    },
+    {
+      "split": "heldout",
+      "path": "sources/permit2/a9f1e5cd88aa4899b027861837498353857a1f50/SignatureVerification.sol",
+      "line_number": 43,
+      "matched_pattern": "isValidSignature",
+      "expected": "KEY_OR_CONTRACT",
+      "why": "the function holds a key recovery and an ERC-1271 check"
+    },
+    {
+      "split": "heldout",
+      "path": "sources/seaport/ab3b5cb6e10580ea979d63983e409e679935c702/tree/contracts/lib/SignatureVerification.sol",
+      "line_number": 147,
+      "matched_pattern": "0x01",
+      "expected": "KEY_OR_CONTRACT",
+      "why": "the function holds a key recovery and an ERC-1271 check"
+    },
+    {
+      "split": "heldout",
+      "path": "sources/seaport/ab3b5cb6e10580ea979d63983e409e679935c702/tree/contracts/lib/SignatureVerification.sol",
+      "line_number": 223,
+      "matched_pattern": "isValidSignature",
+      "expected": "KEY_OR_CONTRACT",
+      "why": "the function holds a key recovery and an ERC-1271 check"
+    },
+    {
+      "split": "heldout",
+      "path": "sources/singleton-paymaster/1e2305d1102242379b582142f62bd17add12b8c2/SingletonPaymasterV7.sol",
+      "line_number": 170,
+      "matched_pattern": "ECDSA.",
+      "expected": "KEY_ONLY",
+      "why": "external validatePaymasterUserOp calls _validatePaymasterUserOp, which calls this helper"
+    },
+    {
+      "split": "heldout",
+      "path": "sources/singleton-paymaster/1e2305d1102242379b582142f62bd17add12b8c2/SingletonPaymasterV7.sol",
+      "line_number": 199,
+      "matched_pattern": "ECDSA.",
+      "expected": "KEY_ONLY",
+      "why": "external validatePaymasterUserOp calls _validatePaymasterUserOp, which calls this helper"
+    },
+    {
+      "split": "heldout",
+      "path": "sources/smart-wallet/facf1a5a00a393c859c77a7cff38de1e557c393f/CoinbaseSmartWallet.sol",
+      "line_number": 313,
+      "matched_pattern": "SignatureCheckerLib.",
+      "expected": "KEY_OR_CONTRACT",
+      "why": "the library call accepts a key or a contract signer"
+    },
+    {
+      "split": "heldout",
+      "path": "sources/solady/acd959aa4bd04720d640bf4e6a5c71037510cc4b/ECDSA.sol",
+      "line_number": 70,
+      "matched_pattern": "0x01",
+      "expected": "CALLERS_UNKNOWN",
+      "why": "library function; no contract in the file calls it"
+    },
+    {
+      "split": "heldout",
+      "path": "sources/solady/acd959aa4bd04720d640bf4e6a5c71037510cc4b/ECDSA.sol",
+      "line_number": 104,
+      "matched_pattern": "0x01",
+      "expected": "CALLERS_UNKNOWN",
+      "why": "library function; no contract in the file calls it"
+    },
+    {
+      "split": "heldout",
+      "path": "sources/solady/acd959aa4bd04720d640bf4e6a5c71037510cc4b/ECDSA.sol",
+      "line_number": 123,
+      "matched_pattern": "0x01",
+      "expected": "CALLERS_UNKNOWN",
+      "why": "library function; no contract in the file calls it"
+    },
+    {
+      "split": "heldout",
+      "path": "sources/solady/acd959aa4bd04720d640bf4e6a5c71037510cc4b/ECDSA.sol",
+      "line_number": 148,
+      "matched_pattern": "0x01",
+      "expected": "CALLERS_UNKNOWN",
+      "why": "library function; no contract in the file calls it"
+    },
+    {
+      "split": "heldout",
+      "path": "sources/solady/acd959aa4bd04720d640bf4e6a5c71037510cc4b/ECDSA.sol",
+      "line_number": 191,
+      "matched_pattern": "0x01",
+      "expected": "CALLERS_UNKNOWN",
+      "why": "library function; no contract in the file calls it"
+    },
+    {
+      "split": "heldout",
+      "path": "sources/solady/acd959aa4bd04720d640bf4e6a5c71037510cc4b/ECDSA.sol",
+      "line_number": 223,
+      "matched_pattern": "0x01",
+      "expected": "CALLERS_UNKNOWN",
+      "why": "library function; no contract in the file calls it"
+    },
+    {
+      "split": "heldout",
+      "path": "sources/solady/acd959aa4bd04720d640bf4e6a5c71037510cc4b/ECDSA.sol",
+      "line_number": 247,
+      "matched_pattern": "0x01",
+      "expected": "CALLERS_UNKNOWN",
+      "why": "library function; no contract in the file calls it"
+    },
+    {
+      "split": "heldout",
+      "path": "sources/solady/acd959aa4bd04720d640bf4e6a5c71037510cc4b/ECDSA.sol",
+      "line_number": 269,
+      "matched_pattern": "0x01",
+      "expected": "CALLERS_UNKNOWN",
+      "why": "library function; no contract in the file calls it"
+    },
+    {
+      "split": "heldout",
+      "path": "sources/solady/acd959aa4bd04720d640bf4e6a5c71037510cc4b/ERC4337.sol",
+      "line_number": 125,
+      "matched_pattern": "SignatureCheckerLib.",
+      "expected": "KEY_OR_CONTRACT",
+      "why": "the library call accepts a key or a contract signer"
+    },
+    {
+      "split": "heldout",
+      "path": "sources/solady/acd959aa4bd04720d640bf4e6a5c71037510cc4b/SignatureCheckerLib.sol",
+      "line_number": 56,
+      "matched_pattern": "0x01",
+      "expected": "KEY_OR_CONTRACT",
+      "why": "the function holds a key recovery and an ERC-1271 check"
+    },
+    {
+      "split": "heldout",
+      "path": "sources/solady/acd959aa4bd04720d640bf4e6a5c71037510cc4b/SignatureCheckerLib.sol",
+      "line_number": 70,
+      "matched_pattern": "isValidSignature",
+      "expected": "KEY_OR_CONTRACT",
+      "why": "the function holds a key recovery and an ERC-1271 check"
+    },
+    {
+      "split": "heldout",
+      "path": "sources/solady/acd959aa4bd04720d640bf4e6a5c71037510cc4b/SignatureCheckerLib.sol",
+      "line_number": 104,
+      "matched_pattern": "0x01",
+      "expected": "KEY_OR_CONTRACT",
+      "why": "the function holds a key recovery and an ERC-1271 check"
+    },
+    {
+      "split": "heldout",
+      "path": "sources/solady/acd959aa4bd04720d640bf4e6a5c71037510cc4b/SignatureCheckerLib.sol",
+      "line_number": 118,
+      "matched_pattern": "isValidSignature",
+      "expected": "KEY_OR_CONTRACT",
+      "why": "the function holds a key recovery and an ERC-1271 check"
+    },
+    {
+      "split": "heldout",
+      "path": "sources/solady/acd959aa4bd04720d640bf4e6a5c71037510cc4b/SignatureCheckerLib.sol",
+      "line_number": 143,
+      "matched_pattern": "0x01",
+      "expected": "KEY_OR_CONTRACT",
+      "why": "the function holds a key recovery and an ERC-1271 check"
+    },
+    {
+      "split": "heldout",
+      "path": "sources/solady/acd959aa4bd04720d640bf4e6a5c71037510cc4b/SignatureCheckerLib.sol",
+      "line_number": 158,
+      "matched_pattern": "isValidSignature",
+      "expected": "KEY_OR_CONTRACT",
+      "why": "the function holds a key recovery and an ERC-1271 check"
+    },
+    {
+      "split": "heldout",
+      "path": "sources/solady/acd959aa4bd04720d640bf4e6a5c71037510cc4b/SignatureCheckerLib.sol",
+      "line_number": 183,
+      "matched_pattern": "0x01",
+      "expected": "KEY_OR_CONTRACT",
+      "why": "the function holds a key recovery and an ERC-1271 check"
+    },
+    {
+      "split": "heldout",
+      "path": "sources/solady/acd959aa4bd04720d640bf4e6a5c71037510cc4b/SignatureCheckerLib.sol",
+      "line_number": 198,
+      "matched_pattern": "isValidSignature",
+      "expected": "KEY_OR_CONTRACT",
+      "why": "the function holds a key recovery and an ERC-1271 check"
+    },
+    {
+      "split": "heldout",
+      "path": "sources/solady/acd959aa4bd04720d640bf4e6a5c71037510cc4b/SignatureCheckerLib.sol",
+      "line_number": 228,
+      "matched_pattern": "isValidSignature",
+      "expected": "CALLERS_UNKNOWN",
+      "why": "ERC-1271-only library function; nothing in the file calls it"
+    },
+    {
+      "split": "heldout",
+      "path": "sources/solady/acd959aa4bd04720d640bf4e6a5c71037510cc4b/SignatureCheckerLib.sol",
+      "line_number": 250,
+      "matched_pattern": "isValidSignature",
+      "expected": "CALLERS_UNKNOWN",
+      "why": "ERC-1271-only library function; nothing in the file calls it"
+    },
+    {
+      "split": "heldout",
+      "path": "sources/solady/acd959aa4bd04720d640bf4e6a5c71037510cc4b/SignatureCheckerLib.sol",
+      "line_number": 274,
+      "matched_pattern": "isValidSignature",
+      "expected": "CALLERS_UNKNOWN",
+      "why": "ERC-1271-only library function; nothing in the file calls it"
+    },
+    {
+      "split": "heldout",
+      "path": "sources/solady/acd959aa4bd04720d640bf4e6a5c71037510cc4b/SignatureCheckerLib.sol",
+      "line_number": 298,
+      "matched_pattern": "isValidSignature",
+      "expected": "CALLERS_UNKNOWN",
+      "why": "ERC-1271-only library function; nothing in the file calls it"
+    },
+    {
+      "split": "heldout",
+      "path": "sources/solady/acd959aa4bd04720d640bf4e6a5c71037510cc4b/SignatureCheckerLib.sol",
+      "line_number": 335,
+      "matched_pattern": "isValidSignature",
+      "expected": "KEY_OR_CONTRACT",
+      "why": "the function holds a key recovery and an ERC-1271 check (inside a Yul function)"
+    },
+    {
+      "split": "heldout",
+      "path": "sources/solady/acd959aa4bd04720d640bf4e6a5c71037510cc4b/SignatureCheckerLib.sol",
+      "line_number": 383,
+      "matched_pattern": "0x01",
+      "expected": "KEY_OR_CONTRACT",
+      "why": "the function holds a key recovery and an ERC-1271 check (inside a Yul function)"
+    },
+    {
+      "split": "heldout",
+      "path": "sources/solady/acd959aa4bd04720d640bf4e6a5c71037510cc4b/SignatureCheckerLib.sol",
+      "line_number": 415,
+      "matched_pattern": "isValidSignature",
+      "expected": "KEY_OR_CONTRACT",
+      "why": "the function holds a key recovery and an ERC-1271 check (inside a Yul function)"
+    },
+    {
+      "split": "heldout",
+      "path": "sources/solady/acd959aa4bd04720d640bf4e6a5c71037510cc4b/SignatureCheckerLib.sol",
+      "line_number": 462,
+      "matched_pattern": "0x01",
+      "expected": "KEY_OR_CONTRACT",
+      "why": "the function holds a key recovery and an ERC-1271 check (inside a Yul function)"
+    },
+    {
+      "split": "heldout",
+      "path": "sources/solidity-utils/c34e966abacd13c533cc462f3d38b5cc2abce118/ECDSA.sol",
+      "line_number": 49,
+      "matched_pattern": "0x01",
+      "expected": "CALLERS_UNKNOWN",
+      "why": "library recover; it is called from recoverOrIsValidSignature, which is a library function too"
+    },
+    {
+      "split": "heldout",
+      "path": "sources/solidity-utils/c34e966abacd13c533cc462f3d38b5cc2abce118/ECDSA.sol",
+      "line_number": 78,
+      "matched_pattern": "0x01",
+      "expected": "CALLERS_UNKNOWN",
+      "why": "library recover; it is called from recoverOrIsValidSignature, which is a library function too"
+    },
+    {
+      "split": "heldout",
+      "path": "sources/solidity-utils/c34e966abacd13c533cc462f3d38b5cc2abce118/ECDSA.sol",
+      "line_number": 125,
+      "matched_pattern": "0x01",
+      "expected": "CALLERS_UNKNOWN",
+      "why": "library recover; it is called from recoverOrIsValidSignature, which is a library function too"
+    },
+    {
+      "split": "heldout",
+      "path": "sources/solidity-utils/c34e966abacd13c533cc462f3d38b5cc2abce118/ECDSA.sol",
+      "line_number": 244,
+      "matched_pattern": "isValidSignature",
+      "expected": "CALLERS_UNKNOWN",
+      "why": "ERC-1271-only library function; its in-file callers are library functions"
+    },
+    {
+      "split": "heldout",
+      "path": "sources/solidity-utils/c34e966abacd13c533cc462f3d38b5cc2abce118/ECDSA.sol",
+      "line_number": 278,
+      "matched_pattern": "isValidSignature",
+      "expected": "CALLERS_UNKNOWN",
+      "why": "ERC-1271-only library function; its in-file callers are library functions"
+    },
+    {
+      "split": "heldout",
+      "path": "sources/solidity-utils/c34e966abacd13c533cc462f3d38b5cc2abce118/ECDSA.sol",
+      "line_number": 311,
+      "matched_pattern": "isValidSignature",
+      "expected": "CALLERS_UNKNOWN",
+      "why": "ERC-1271-only library function; its in-file callers are library functions"
+    },
+    {
+      "split": "heldout",
+      "path": "sources/solidity-utils/c34e966abacd13c533cc462f3d38b5cc2abce118/ECDSA.sol",
+      "line_number": 344,
+      "matched_pattern": "isValidSignature",
+      "expected": "CALLERS_UNKNOWN",
+      "why": "ERC-1271-only library function; its in-file callers are library functions"
+    },
+    {
+      "split": "heldout",
+      "path": "sources/wormhole/6c77a63b2cbc16b645f5a4398df3299392755b1f/Messages.sol",
+      "line_number": 116,
+      "matched_pattern": "ecrecover",
+      "expected": "KEY_ONLY",
+      "why": "public verifySignatures"
+    },
+    {
+      "split": "untouched",
+      "path": "sources/blobstream-contracts/60e0c0a949b52aacd7b84b82cedb6d706f1e2584/Blobstream.sol",
+      "line_number": 138,
+      "matched_pattern": "ECDSA.",
+      "expected": "KEY_ONLY",
+      "why": "external updateValidatorSet calls checkValidatorSignatures, which calls verifySig"
+    },
+    {
+      "split": "untouched",
+      "path": "sources/delegation-framework/b4b8c41fc912455a1af2300bfcd1276676b92a2e/DelegationManager.sol",
+      "line_number": 166,
+      "matched_pattern": "ECDSA.",
+      "expected": "KEY_OR_CONTRACT",
+      "why": "the function holds a key recovery and an ERC-1271 check"
+    },
+    {
+      "split": "untouched",
+      "path": "sources/delegation-framework/b4b8c41fc912455a1af2300bfcd1276676b92a2e/DelegationManager.sol",
+      "line_number": 176,
+      "matched_pattern": "isValidSignature",
+      "expected": "KEY_OR_CONTRACT",
+      "why": "the function holds a key recovery and an ERC-1271 check"
+    },
+    {
+      "split": "untouched",
+      "path": "sources/farcaster-contracts/98945092577e4bce9dcdfd0b961b12c41db326ce/Signatures.sol",
+      "line_number": 14,
+      "matched_pattern": "SignatureChecker.",
+      "expected": "KEY_OR_CONTRACT",
+      "why": "the library call accepts a key or a contract signer"
+    },
+    {
+      "split": "untouched",
+      "path": "sources/nouns-monorepo/2213eea1c15f331f786784c2621d53bdecf907e2/ERC721Checkpointable.sol",
+      "line_number": 139,
+      "matched_pattern": "ecrecover",
+      "expected": "KEY_ONLY",
+      "why": "public delegateBySig"
+    },
+    {
+      "split": "untouched",
+      "path": "sources/sound-protocol/cd04022e178d071c3e86d201106335bc960161c4/SuperMinter.sol",
+      "line_number": 1008,
+      "matched_pattern": "SignatureCheckerLib.",
+      "expected": "KEY_OR_CONTRACT",
+      "why": "the library call accepts a key or a contract signer"
+    },
+    {
+      "split": "untouched",
+      "path": "sources/stablecoin-evm/fc85788bc7c23cefe3df1a757133048bfddadeaa/SignatureChecker.sol",
+      "line_number": 64,
+      "matched_pattern": "isValidSignature",
+      "expected": "CALLERS_UNKNOWN",
+      "why": "ERC-1271-only library function; the key recovery it is paired with is in another file"
+    },
+    {
+      "split": "untouched",
+      "path": "sources/wallet-contracts/bd0db973a66023ad734e5ea7ac2837a27ba42834/SignatureValidator.sol",
+      "line_number": 84,
+      "matched_pattern": "ecrecover",
+      "expected": "CALLERS_UNKNOWN",
+      "why": "library function; no contract in the file calls it"
+    },
+    {
+      "split": "untouched",
+      "path": "sources/wallet-contracts/bd0db973a66023ad734e5ea7ac2837a27ba42834/SignatureValidator.sol",
+      "line_number": 88,
+      "matched_pattern": "ecrecover",
+      "expected": "CALLERS_UNKNOWN",
+      "why": "library function; no contract in the file calls it"
+    },
+    {
+      "split": "untouched",
+      "path": "sources/wallet-contracts/bd0db973a66023ad734e5ea7ac2837a27ba42834/SignatureValidator.sol",
+      "line_number": 129,
+      "matched_pattern": "isValidSignature",
+      "expected": "KEY_OR_CONTRACT",
+      "why": "the library function asks the contract here and calls recoverSigner for a key"
+    }
+  ]
+}
