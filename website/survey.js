@@ -25,6 +25,15 @@ const ANSWER_LABELS = {
   NOT_ASSESSED: "not assessed",
 };
 
+// What the readers of a whole contract answered, in the words the page shows.
+const READ_LABELS = {
+  KEY_ONLY_PATH: "a key-only path",
+  FORWARDED_ONLY: "the signature is passed to another contract",
+  CONTRACT_SIGNERS_ACCEPTED: "accepts a contract signer",
+  NO_SIGNATURE_CHECK: "no signature check",
+  SOURCE_MISSING: "the implementation's source is missing",
+};
+
 // Why an address has no source to show.
 const STATUS_LABELS = {
   NOT_VERIFIED: "Not verified on Sourcify",
@@ -61,6 +70,7 @@ function figures(survey) {
   const selection = survey.selection || {};
   const check = survey.check || {};
   const first = survey.first_run || {};
+  const read = survey.verdict_check || {};
   return {
     addresses: count(selection.addresses),
     "transactions-counted": count(selection.transactions_counted),
@@ -80,6 +90,11 @@ function figures(survey) {
     "check-seed": Number.isInteger(check.seed) && check.seed >= 0 ? String(check.seed) : "–",
     "check-interval": `${count(check.interval_low_percent)}%`,
     "reader-agreed": count(check.second_reader_agreed),
+    "read-agreed": count(read.agreed),
+    "read-labelled": count(read.labelled),
+    "read-answered-agreed": count(read.answered_agreed),
+    "read-answered": count(read.answered),
+    "read-readers-agreed": count(read.readers_agreed),
     "first-agreed": outOf(first.agreed, first.labelled),
     "first-after-fix": outOf(first.agreed_after_fix, first.labelled),
     "first-changed": count(first.verdicts_changed),
@@ -109,6 +124,28 @@ function showDifferences(check) {
   if (items.length === 0) {
     const none = document.createElement("li");
     none.textContent = "Nowhere in this sample.";
+    items.push(none);
+  }
+  list.replaceChildren(...items);
+}
+
+// One line for each address whose verdict the reading of its contract does not agree with.
+function showVerdictDifferences(read) {
+  const list = document.querySelector("#verdict-differences");
+  if (!list) return;
+  const differences = Array.isArray(read.differences) ? read.differences : [];
+  const items = differences.map((difference) => {
+    const item = document.createElement("li");
+    const where = document.createElement("strong");
+    where.textContent = `${String(difference.contract)}, rank ${count(difference.rank)}`;
+    const reading = labelFor(READ_LABELS, difference.read);
+    const found = labelFor(VERDICT_LABELS, difference.found);
+    item.append(where, `: read as "${reading}", the scanner says "${found}".`);
+    return item;
+  });
+  if (items.length === 0) {
+    const none = document.createElement("li");
+    none.textContent = "Nowhere.";
     items.push(none);
   }
   list.replaceChildren(...items);
@@ -193,6 +230,17 @@ function verdictCell(row) {
     }
     td.append(checked);
   }
+  if (typeof row.read === "string") {
+    const reading = document.createElement("span");
+    reading.className = "checked";
+    if (row.reading_agrees === true) {
+      reading.textContent = "Reading the contract agrees";
+    } else {
+      reading.dataset.differs = "true";
+      reading.textContent = `Read as: ${labelFor(READ_LABELS, row.read)}`;
+    }
+    td.append(reading);
+  }
   return td;
 }
 
@@ -238,6 +286,7 @@ async function showSurvey() {
     if (!survey || typeof survey !== "object") throw new Error("unreadable survey");
     fill(figures(survey));
     showDifferences(survey.check || {});
+    showVerdictDifferences(survey.verdict_check || {});
     showRows(survey);
     if (status) status.hidden = true;
   } catch (_error) {

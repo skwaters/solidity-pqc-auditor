@@ -122,7 +122,41 @@
               <li>Pending.</li>
             </ul>
             <p>
-              The check is of single lines. No verdict of a whole contract was checked by reading, and one wrong line can change a verdict. Both readers are AI models, and the labels, the question and the scanner come from the same author. Nobody independent has checked them.
+              This check is of single lines, and one wrong line can change a verdict. Whole verdicts are checked below. Both readers are AI models, and the labels, the question and the scanner come from the same author. Nobody independent has checked them.
+            </p>
+          </div>
+        </div>
+        <div class="bench-block split">
+          <div>
+            <h2 class="block-title">Each verdict, checked</h2>
+            <p>
+              Two readers then read every scanned contract whole and answered one question: can a call to it run a check of an account's signature, and who can that account be? The question and its rules were fixed first, and the answers were committed before they were set beside the verdicts.
+            </p>
+          </div>
+          <div>
+            <div class="metrics">
+              <div>
+                <strong data-fill="read-agreed">–</strong>
+                <span>Verdicts the reading agrees with</span>
+                <span class="metric-count">of <span data-fill="read-labelled">–</span> scanned addresses.</span>
+              </div>
+              <div>
+                <strong data-fill="read-answered-agreed">–</strong>
+                <span>Where the scanner gave a verdict</span>
+                <span class="metric-count">of <span data-fill="read-answered">–</span>. The rest it left undetermined.</span>
+              </div>
+              <div>
+                <strong data-fill="read-readers-agreed">–</strong>
+                <span>Addresses the readers agreed on</span>
+                <span class="metric-count">of <span data-fill="read-labelled">–</span>. The others were settled by the rules as written.</span>
+              </div>
+            </div>
+            <p>Where the reading and the verdict differ:</p>
+            <ul class="plain-list" id="verdict-differences">
+              <li>Pending.</li>
+            </ul>
+            <p>
+              Most of these are checks the scanner has no pattern for, listed under what it cannot see. A reader may answer that a contract only passes the signature to another contract, or that a proxy's implementation has no source: both count as agreeing with "Undetermined". These readers are AI models too, in sessions that were given the sources and not the scanner. All of the scanned addresses were read, so the figure is exact for this list and says nothing about other contracts.
             </p>
           </div>
         </div>
@@ -144,7 +178,7 @@
         <article class="row">
           <h2>No signature check reached</h2>
           <p>
-            No check of an account's signature is reached. This includes the three ERC-4337 EntryPoint contracts on the list, which hand the check to the account itself.
+            No check of an account's signature is reached. This includes the three ERC-4337 EntryPoint contracts on the list, which hand the check to the account itself. The readers count that as a signature passed on, so those three verdicts are among the differences above.
           </p>
         </article>
         <article class="row">
@@ -156,7 +190,7 @@
         <article class="row">
           <h2>What the scanner cannot see</h2>
           <p>
-            Calls are matched by name and by the number of arguments, not by type. A function that recovers one party's key and asks another party's contract is read as accepting either. That second limit is behind the lines marked as differing in the table.
+            Calls are matched by name and by the number of arguments, not by type. A function that recovers one party's key and asks another party's contract is read as accepting either. That second limit is behind the lines marked as differing in the table. The scanner also has no pattern for an ERC-4337 account being asked through <code>validateUserOp</code>, for a <code>permit</code> passed on as raw calldata, or for a proxy that keeps its implementation in a storage slot of its own. And where a signer picks a key or a contract with a flag, it reports that both are accepted, while the readers' rules count the key branch as a key-only path.
           </p>
         </article>
       </div>
