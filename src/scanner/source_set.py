@@ -1,0 +1,248 @@
+"""Scan a set of Solidity sources that is held in memory.
+
+A deployed contract's verified source is a set of named sources, the compiler's
+"source units", that import each other:
+
+    {"src/Token.sol": "...", "src/lib/Constants.sol": "...", "lib/solmate/src/..."}
+
+The names are chosen by whoever published the set. This module scans every
+Solidity source in such a set and follows imports inside the set only. Nothing is
+read from or written to disk, so a name cannot choose a place on this machine.
+
+How an import is resolved:
+
+* A path that starts with ``./`` or ``../`` is joined to the directory of the
+  importing source's name, as for a file on disk.
+* Any other path is looked up by name. The compiler remappings that came with the
+  set are applied first, the one with the longest matching context and then the
+  longest matching prefix, as the compiler chooses. When the remapped name is not
+  in the set, the path as written is tried.
+* A path that does not end with ``.sol``, or that names no source in the set, is
+  not followed.
+
+The limits of ``scanner.imports`` on depth and on sources read per scanned source
+apply. Each source is parsed once for the whole set.
+
+Standard library only.
+"""
+
+from __future__ import annotations
+
+import posixpath
+import unicodedata
+from collections.abc import Collection, Mapping, Sequence
+from dataclasses import dataclass
+
+from scanner.imports import (
+    MAX_IMPORTED_FILE_BYTES,
+    ParsedSource,
+    collect_imported_constants,
+    render_declarations,
+)
+from scanner.limits import (
+    MAX_REMAPPINGS,
+    MAX_SOURCE_CHARS,
+    MAX_SOURCE_NAME_CHARS,
+    MAX_SOURCE_SET_CHARS,
+    MAX_SOURCE_SET_FILES,
+    ScanLimitError,
+)
+from scanner.sink_scanner import scan_solidity_source
+
+SOLIDITY_SUFFIX = ".sol"
+
+
+@dataclass(frozen=True)
+class Remapping:
+    """One compiler remapping, written ``context:prefix=target``.
+
+    An import path that starts with ``prefix``, in a source whose name starts with
+    ``context``, is read with ``prefix`` replaced by ``target``.
+    """
+
+    context: str
+    prefix: str
+    target: str
+
+
+def parse_remapping(text: str) -> Remapping | None:
+    """Read one remapping, or return ``None`` when the text is not one.
+
+    The prefix must not be empty. The context and the target may be.
+    """
+    if len(text) > MAX_SOURCE_NAME_CHARS:
+        return None
+    left, equals, target = text.partition("=")
+    if not equals:
+        return None
+    context, colon, prefix = left.partition(":")
+    if not colon:
+        context, prefix = "", left
+    if not prefix:
+        return None
+    return Remapping(context=context, prefix=prefix, target=target)
+
+
+def parse_remappings(texts: Sequence[str]) -> tuple[Remapping, ...]:
+    """Read remappings, skipping any that is malformed. At most ``MAX_REMAPPINGS`` are kept."""
+    kept: list[Remapping] = []
+    for text in texts:
+        if len(kept) >= MAX_REMAPPINGS:
+            break
+        remapping = parse_remapping(text)
+        if remapping is not None:
+            kept.append(remapping)
+    return tuple(kept)
+
+
+def remap_import(importing_name: str, import_path: str, remappings: Sequence[Remapping]) -> str:
+    """Apply the remapping the compiler would choose for an import, if there is one.
+
+    Among the remappings whose context starts the importing source's name and whose
+    prefix starts the import path, the longest context wins, then the longest
+    prefix, then the one listed last.
+    """
+    chosen: Remapping | None = None
+    for remapping in remappings:
+        if not importing_name.startswith(remapping.context):
+            continue
+        if not import_path.startswith(remapping.prefix):
+            continue
+        if chosen is None or (len(remapping.context), len(remapping.prefix)) >= (
+            len(chosen.context),
+            len(chosen.prefix),
+        ):
+            chosen = remapping
+    if chosen is None:
+        return import_path
+    return chosen.target + import_path[len(chosen.prefix) :]
+
+
+def resolve_set_import(
+    importing_name: str,
+    import_path: str,
+    names: Collection[str],
+    remappings: Sequence[Remapping] = (),
+) -> str | None:
+    """Return the name of the source in the set that an import names, or ``None``."""
+    if not import_path.endswith(SOLIDITY_SUFFIX):
+        return None
+    if import_path.startswith(("./", "../")):
+        joined = posixpath.join(posixpath.dirname(importing_name), import_path)
+        candidates = [posixpath.normpath(joined)]
+    else:
+        candidates = [remap_import(importing_name, import_path, remappings), import_path]
+    return next((candidate for candidate in candidates if candidate in names), None)
+
+
+def check_untrusted_source_set(sources: Mapping[str, str]) -> None:
+    """Raise unless a set from an untrusted caller is within the stated limits.
+
+    Raises:
+        ScanLimitError: The set is empty or holds no Solidity source, holds too many
+            sources or too many characters, one source is longer than the limit for
+            a single source, or a name is empty, too long, or holds a control,
+            formatting or unpaired surrogate character. The message never repeats a
+            name or any source text.
+    """
+    if not sources:
+        raise ScanLimitError("the set holds no source")
+    if len(sources) > MAX_SOURCE_SET_FILES:
+        raise ScanLimitError(f"the set holds more than {MAX_SOURCE_SET_FILES} sources")
+    total = 0
+    for name, text in sources.items():
+        if not name or len(name) > MAX_SOURCE_NAME_CHARS:
+            raise ScanLimitError(f"a source name must hold 1 to {MAX_SOURCE_NAME_CHARS} characters")
+        if any(unicodedata.category(character).startswith("C") for character in name):
+            raise ScanLimitError("a source name holds characters that are not allowed in a name")
+        if len(text) > MAX_SOURCE_CHARS:
+            raise ScanLimitError(f"a source is longer than {MAX_SOURCE_CHARS} characters")
+        total += len(text)
+        if total > MAX_SOURCE_SET_CHARS:
+            raise ScanLimitError(
+                f"the sources hold more than {MAX_SOURCE_SET_CHARS} characters together"
+            )
+    if not any(name.endswith(SOLIDITY_SUFFIX) for name in sources):
+        raise ScanLimitError("the set holds no Solidity source")
+
+
+def scan_solidity_source_set(
+    sources: Mapping[str, str],
+    *,
+    window_size: int = 15,
+    remappings: Sequence[str] = (),
+    max_findings: int | None = None,
+    max_context_chars: int | None = None,
+    max_imported_chars: int | None = None,
+) -> list[dict[str, str | int]]:
+    """Scan every Solidity source of a set, following imports inside the set.
+
+    Args:
+        sources: Source name to source text. Only names that end with ``.sol`` are
+            scanned and followed.
+        window_size: Number of lines of context before and after each match.
+        remappings: The compiler remappings that came with the set, as written.
+        max_findings: Most findings to report for the whole set, or ``None``.
+        max_context_chars: Most characters of sink lines and context windows to
+            report for the whole set, or ``None``.
+        max_imported_chars: Most characters of imported constant declarations to
+            read for the whole set, or ``None``.
+
+    Returns:
+        The findings of every source, in name order and then line order. Each
+        ``file_path`` is the source's name as given.
+
+    Raises:
+        ScanLimitError: A limit was passed. The scan stops there.
+    """
+    texts = {
+        name: text.replace("\r\n", "\n").replace("\r", "\n")
+        for name, text in sources.items()
+        if name.endswith(SOLIDITY_SUFFIX)
+    }
+    rules = parse_remappings(remappings)
+    parsed: dict[str, ParsedSource | None] = {}
+    imported_chars = 0
+    context_chars = 0
+    findings: list[dict[str, str | int]] = []
+
+    def resolve(importing_name: str, import_path: str) -> str | None:
+        return resolve_set_import(importing_name, import_path, texts, rules)
+
+    def load(name: str) -> str | None:
+        text = texts[name]
+        return text if len(text) <= MAX_IMPORTED_FILE_BYTES else None
+
+    for name in sorted(texts):
+
+        def imported(prepared: str, readable: str, origin: str = name) -> str:
+            nonlocal imported_chars
+            declarations = render_declarations(
+                collect_imported_constants(origin, prepared, readable, resolve, load, parsed)
+            )
+            imported_chars += len(declarations)
+            if max_imported_chars is not None and imported_chars > max_imported_chars:
+                raise ScanLimitError(
+                    f"imports make more than {max_imported_chars} characters of constants visible"
+                )
+            return declarations
+
+        found = scan_solidity_source(
+            texts[name],
+            file_path=name,
+            window_size=window_size,
+            imported_for=imported,
+            max_findings=max_findings,
+            max_context_chars=max_context_chars,
+        )
+        findings.extend(found)
+        if max_findings is not None and len(findings) > max_findings:
+            raise ScanLimitError(f"more than {max_findings} findings")
+        context_chars += sum(
+            len(str(item["sink_line"])) + len(str(item["context_window"])) for item in found
+        )
+        if max_context_chars is not None and context_chars > max_context_chars:
+            raise ScanLimitError(
+                f"findings quote more than {max_context_chars} characters of source"
+            )
+    return findings

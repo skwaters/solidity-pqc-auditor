@@ -821,7 +821,9 @@ def test_imports_module_uses_the_standard_library_and_scanner_only() -> None:
     assert set(imported) <= {
         "__future__",
         "bisect",
+        "collections.abc",
         "os",
+        "typing",
         "re",
         "dataclasses",
         "pathlib",

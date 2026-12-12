@@ -36,6 +36,11 @@ its bare name. The module does not check that the scanned file inherits from it.
 
 Only files reached through imports are read, and only their constant declarations
 are used. Standard library only.
+
+The walk itself does not depend on a disk. ``collect_imported_constants`` takes a
+function that resolves an import to a key and a function that loads the source for a
+key, so the same rules apply to a set of sources held in memory (see
+``scanner.source_set``).
 """
 
 from __future__ import annotations
@@ -43,8 +48,10 @@ from __future__ import annotations
 import os
 import re
 from bisect import bisect_right
+from collections.abc import Callable, Hashable
 from dataclasses import dataclass, replace
 from pathlib import Path
+from typing import Generic, TypeVar
 
 from scanner.brackets import matching_close
 from scanner.lexer import prepare_source_for_scan, strip_solidity_comments
@@ -53,6 +60,9 @@ from scanner.statements import statements
 MAX_IMPORT_DEPTH = 8
 MAX_IMPORTED_FILES = 64
 MAX_IMPORTED_FILE_BYTES = 1_000_000
+
+Key = TypeVar("Key", bound=Hashable)
+"""What names one source: a ``Path`` on disk, or a source name in a set."""
 
 _IMPORT_HEAD = re.compile(r"(?<![.\w$])import\b")
 _NAMED = re.compile(r"\{(?P<names>[^{}]*)\}\s*from")
@@ -261,11 +271,46 @@ def imported_constants(
     its ``scope``.
     """
     origin = Path(os.path.normpath(file_path))
-    collector = _Collector(origin)
+    return collect_imported_constants(
+        origin, prepared_source, readable_source, resolve_relative_import, _read_file
+    )
+
+
+def collect_imported_constants(
+    origin: Key,
+    prepared_source: str,
+    readable_source: str,
+    resolve: Callable[[Key, str], Key | None],
+    load: Callable[[Key], str | None],
+    parsed: dict[Key, ParsedSource | None] | None = None,
+) -> list[ConstantDeclaration]:
+    """Return the constants that the imports of the source ``origin`` make visible.
+
+    Args:
+        origin: The key of the scanned source.
+        prepared_source: Its text, prepared for scanning.
+        readable_source: Its text with comments removed and strings kept.
+        resolve: Given the key of an importing source and an import path, returns
+            the key of the imported source, or ``None`` when it is not followed.
+        load: Returns the text of a source, or ``None`` when it cannot be used.
+        parsed: Sources already parsed, by key. Pass one dictionary for every
+            source of a set so each is parsed once. It is added to.
+    """
+    collector = _Collector(origin, resolve, load, {} if parsed is None else parsed)
     visible: list[ConstantDeclaration] = []
     for directive in parse_imports(prepared_source, readable_source):
         visible.extend(collector.visible(origin, directive, depth=1))
     return list(dict.fromkeys(visible))
+
+
+def _read_file(path: Path) -> str | None:
+    """The text of a file on disk, or ``None`` when it is unreadable or too large."""
+    try:
+        if path.stat().st_size > MAX_IMPORTED_FILE_BYTES:
+            return None
+        return path.read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError):
+        return None
 
 
 def imported_constant_source(file_path: Path, prepared_source: str, readable_source: str) -> str:
@@ -278,22 +323,44 @@ def imported_constant_source(file_path: Path, prepared_source: str, readable_sou
 
 
 @dataclass(frozen=True)
-class _ParsedFile:
+class ParsedSource:
+    """The imports and the constant declarations of one source."""
+
     directives: tuple[ImportDirective, ...]
     declarations: tuple[ConstantDeclaration, ...]
 
 
-class _Collector:
-    """Walks the import graph from one scanned file, within the two limits."""
+def parse_source(source: str) -> ParsedSource:
+    """Read the imports and constant declarations of one source."""
+    prepared = prepare_source_for_scan(source)
+    return ParsedSource(
+        directives=tuple(parse_imports(prepared, strip_solidity_comments(source))),
+        declarations=tuple(constant_declarations(prepared)),
+    )
 
-    def __init__(self, origin: Path) -> None:
-        self._parsed: dict[Path, _ParsedFile | None] = {}
-        self._exports: dict[Path, tuple[ConstantDeclaration, ...]] = {}
-        self._in_progress: set[Path] = {origin}
+
+class _Collector(Generic[Key]):
+    """Walks the import graph from one scanned source, within the two limits."""
+
+    def __init__(
+        self,
+        origin: Key,
+        resolve: Callable[[Key, str], Key | None],
+        load: Callable[[Key], str | None],
+        parsed: dict[Key, ParsedSource | None],
+    ) -> None:
+        self._resolve = resolve
+        self._load = load
+        # May be shared with the walks from other sources, so it does not count
+        # what this walk has read. ``_read`` does.
+        self._parsed = parsed
+        self._read: set[Key] = set()
+        self._exports: dict[Key, tuple[ConstantDeclaration, ...]] = {}
+        self._in_progress: set[Key] = {origin}
 
     def visible(
         self,
-        importing_file: Path,
+        importing_file: Key,
         directive: ImportDirective,
         *,
         depth: int,
@@ -301,7 +368,7 @@ class _Collector:
         """Constants that ``directive``, written in ``importing_file``, makes visible."""
         if directive.namespace or depth > MAX_IMPORT_DEPTH:
             return []
-        target = resolve_relative_import(importing_file, directive.path)
+        target = self._resolve(importing_file, directive.path)
         if target is None:
             return []
         exported = self._exported(target, depth)
@@ -316,7 +383,7 @@ class _Collector:
                     selected.append(replace(declaration, scope=local))
         return selected
 
-    def _exported(self, path: Path, depth: int) -> tuple[ConstantDeclaration, ...]:
+    def _exported(self, path: Key, depth: int) -> tuple[ConstantDeclaration, ...]:
         """Everything a plain ``import "path";`` would make visible."""
         if path in self._exports:
             return self._exports[path]
@@ -334,24 +401,15 @@ class _Collector:
         self._exports[path] = result
         return result
 
-    def _parse(self, path: Path) -> _ParsedFile | None:
-        """Read and parse ``path`` once. ``None`` when unreadable or past the file limit."""
+    def _parse(self, path: Key) -> ParsedSource | None:
+        """Parse ``path`` once. ``None`` when unusable or past the limit on files read."""
+        if path not in self._read:
+            if len(self._read) >= MAX_IMPORTED_FILES:
+                return None
+            self._read.add(path)
         if path in self._parsed:
             return self._parsed[path]
-        if len(self._parsed) >= MAX_IMPORTED_FILES:
-            return None
-        parsed: _ParsedFile | None
-        try:
-            if path.stat().st_size > MAX_IMPORTED_FILE_BYTES:
-                raise OSError("imported file is too large")
-            source = path.read_text(encoding="utf-8")
-        except (OSError, UnicodeDecodeError):
-            parsed = None
-        else:
-            prepared = prepare_source_for_scan(source)
-            parsed = _ParsedFile(
-                directives=tuple(parse_imports(prepared, strip_solidity_comments(source))),
-                declarations=tuple(constant_declarations(prepared)),
-            )
+        source = self._load(path)
+        parsed = None if source is None else parse_source(source)
         self._parsed[path] = parsed
         return parsed
