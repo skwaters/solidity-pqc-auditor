@@ -19,6 +19,14 @@ from evals.survey_check import (
     load_labels,
     load_survey,
 )
+from evals.verdict_check import (
+    CORRESPONDING_VERDICT,
+    VERDICT_LABELS_PATH,
+    ReaderLabel,
+    VerdictLabels,
+    compare_verdicts,
+    load_verdict_labels,
+)
 from evals.website_survey import (
     DEFAULT_OUTPUT,
     MAX_NAME_CHARS,
@@ -28,7 +36,9 @@ from evals.website_survey import (
     ReadingCheck,
     SelectionFacts,
     SurveyRow,
+    VerdictCheck,
     VerdictCount,
+    VerdictDifferenceRow,
     WebsiteSurvey,
     WebsiteSurveyError,
     _row,
@@ -102,6 +112,7 @@ def test_published_file_is_out_of_step_when_the_results_change() -> None:
         load_labels(),
         load_survey(FIRST_RESULTS_PATH),
         load_labels(FIRST_LABELS_PATH),
+        load_verdict_labels(),
     )
     assert changed != load_website_survey()
 
@@ -174,11 +185,15 @@ def test_row_counts_the_sinks_of_a_proxy_and_of_what_is_behind_it() -> None:
     )
     (contract,) = record.contracts
     behind = contract.model_copy(update={"name": "Behind", "sinks": contract.sinks[:1]})
-    row = _row(record.model_copy(update={"contracts": [contract, behind]}), 0, 0)
+    read = ReaderLabel(record.verdict.value)
+    row = _row(record.model_copy(update={"contracts": [contract, behind]}), 0, 0, read)
     assert row.name == "Behind"
     assert row.behind_proxy is True
     assert sum(count.lines for count in row.answers) == len(contract.sinks) + 1
-    alone = _row(record, 0, 0)
+    alone = _row(record, 0, 0, read)
+    assert (row.read, row.reading_agrees) == (read, True)
+    differing = _row(record, 0, 0, ReaderLabel.SOURCE_MISSING)
+    assert (differing.read, differing.reading_agrees) == (ReaderLabel.SOURCE_MISSING, False)
     assert (alone.name, alone.behind_proxy) == (contract.name, False)
     assert sum(count.lines for count in alone.answers) == len(contract.sinks)
 
@@ -198,6 +213,48 @@ def test_rows_count_the_lines_checked_by_reading_in_both_runs(published: Website
         assert checked[rank] == (len(both), len(differing))
     assert sum(count for count, _differing in checked.values()) == 50
     assert sum(differing for _count, differing in checked.values()) == 3
+
+
+def test_verdict_check_is_the_comparison_of_the_committed_labels(
+    published: WebsiteSurvey,
+) -> None:
+    labels, survey = load_verdict_labels(), load_survey()
+    agreement = compare_verdicts(labels, survey)
+    check = published.verdict_check
+    assert (check.labelled, check.agreed) == (agreement.total, agreement.agreed)
+    assert (check.answered, check.answered_agreed) == (
+        agreement.answered,
+        agreement.answered_agreed,
+    )
+    assert check.readers_agreed == labels.readers_agreed
+    assert [(d.rank, d.contract, d.read, d.found) for d in check.differences] == [
+        (d.label.rank, d.label.contract, d.label.expected, d.found) for d in agreement.differences
+    ]
+    read = {label.rank: label.expected for label in labels.labels}
+    for row in published.rows:
+        assert row.read == read.get(row.rank)
+        if row.read is None:
+            assert row.reading_agrees is None
+        else:
+            assert row.reading_agrees is (CORRESPONDING_VERDICT[row.read] == row.verdict)
+    assert check.labelled == published.scanned
+
+
+def test_published_file_is_out_of_step_when_a_verdict_label_changes() -> None:
+    labels = json.loads(VERDICT_LABELS_PATH.read_text(encoding="utf-8"))
+    first = labels["labels"][0]
+    assert first["expected"] == "NO_SIGNATURE_CHECK"
+    first["expected"] = first["reader_a"] = first["reader_b"] = "SOURCE_MISSING"
+    changed = build_website_survey(
+        load_survey(),
+        load_labels(),
+        load_survey(FIRST_RESULTS_PATH),
+        load_labels(FIRST_LABELS_PATH),
+        VerdictLabels.model_validate(labels),
+    )
+    assert changed != load_website_survey()
+    assert changed.verdict_check.agreed == load_website_survey().verdict_check.agreed - 1
+    assert changed.verdict_check.differences[0].rank == 1
 
 
 def test_selection_facts_are_those_of_the_committed_selection(published: WebsiteSurvey) -> None:
@@ -231,6 +288,12 @@ def test_published_file_holds_no_local_path_and_no_source_text(payload: dict[str
 def _readme_current_part() -> str:
     readme = README.read_text(encoding="utf-8")
     start = readme.index("### Pilot survey of deployed contracts")
+    return readme[start : readme.index("**Check of verdicts.**", start)]
+
+
+def _readme_verdict_part() -> str:
+    readme = README.read_text(encoding="utf-8")
+    start = readme.index("**Check of verdicts.**")
     return readme[start : readme.index("**First run.**", start)]
 
 
@@ -252,6 +315,31 @@ def test_page_figures_equal_the_readme(published: WebsiteSurvey) -> None:
         assert f"`{difference.line_ref}`" in part
     reader = f"gave the same answer for {check.second_reader_agreed} of the {check.labelled} lines"
     assert reader in part
+
+
+def test_page_figures_for_the_verdicts_equal_the_readme(published: WebsiteSurvey) -> None:
+    part = _readme_verdict_part()
+    check = published.verdict_check
+    assert f"each of the {check.labelled} scanned addresses" in part
+    assert f"agrees with the reading for {check.agreed} of the {check.labelled} addresses" in part
+    assert f"Of the {check.answered} where the scanner gave a verdict" in part
+    assert f"`UNDETERMINED`, {check.answered_agreed} agree." in part
+    assert f"The {len(check.differences)} that differ:" in part
+    stated = [int(count) for count in re.findall(r"\((\d+)\) \|", part)]
+    assert sum(stated) == len(check.differences)
+    table = part[part.index("| Cause |") : part.index("The readers agreed with each other")]
+    for difference in check.differences:
+        assert difference.contract in table
+    for rank in re.findall(r"ranks? ([\d, and]+)", table):
+        for number in re.findall(r"\d+", rank):
+            assert int(number) in {difference.rank for difference in check.differences}
+    agreed = f"agreed with each other on {check.readers_agreed} of the {check.labelled}"
+    assert agreed in part
+    assert "nobody independent has checked the labels" in part
+    # The line check no longer says that no verdict was read, on the page or in the README.
+    assert "Whole verdicts are checked under **Check of verdicts** below." in _readme_current_part()
+    for text in (README.read_text(encoding="utf-8"), _page()):
+        assert "No verdict of a whole contract was checked" not in text
 
 
 def test_readme_says_how_to_rebuild_the_page_data() -> None:
@@ -296,6 +384,7 @@ def test_long_contract_name_reaches_the_file_cut() -> None:
         load_labels(),
         load_survey(FIRST_RESULTS_PATH),
         load_labels(FIRST_LABELS_PATH),
+        load_verdict_labels(),
     )
     assert built.rows[record["rank"] - 1].name == "Long" + "x" * (MAX_NAME_CHARS - 4) + "..."
 
@@ -324,6 +413,7 @@ def test_hostile_name_in_a_hand_label_reaches_the_file_cleaned() -> None:
         HandLabels.model_validate(labels),
         load_survey(FIRST_RESULTS_PATH),
         load_labels(FIRST_LABELS_PATH),
+        load_verdict_labels(),
     )
     (difference,) = built.check.differences
     assert difference.contract == "Prio\ufffd\ufffd" + "y" * (MAX_NAME_CHARS - 6) + "..."
@@ -369,6 +459,8 @@ def test_file_round_trips_through_json(published: WebsiteSurvey) -> None:
         ["check", "extra"],
         ["check", "differences", 0, "extra"],
         ["first_run", "extra"],
+        ["verdict_check", "extra"],
+        ["verdict_check", "differences", 0, "extra"],
         ["rows", 0, "extra"],
         ["rows", 1, "answers", 0, "extra"],
     ],
@@ -391,6 +483,11 @@ def test_unknown_field_is_refused(payload: dict[str, Any], path: list[Any]) -> N
         ],
         *[["check", "differences", 0, field] for field in sorted(CheckDifference.model_fields)],
         *[["first_run", field] for field in sorted(FirstRun.model_fields)],
+        *[["verdict_check", field] for field in sorted(VerdictCheck.model_fields)],
+        *[
+            ["verdict_check", "differences", 0, field]
+            for field in sorted(VerdictDifferenceRow.model_fields)
+        ],
         *[["rows", 0, field] for field in sorted(SurveyRow.model_fields)],
         *[["rows", 1, "answers", 0, field] for field in sorted(AnswerCount.model_fields)],
     ],
@@ -491,6 +588,47 @@ def test_second_reader_can_be_left_out(payload: dict[str, Any]) -> None:
         (["rows", 1, "answers", 0, "lines"], 0, "greater than or equal to 1"),
         (["rows", 1, "answers", 0, "answer"], "MAYBE", "Input should be"),
         (["rows", 8, "name"], "Named", "has no name and no answers"),
+        (["rows", 0, "read"], None, "every scanned address, and no other, has a reading"),
+        (["rows", 0, "read"], "MAYBE", "Input should be"),
+        (["rows", 8, "read"], "NO_SIGNATURE_CHECK", "every scanned address, and no other"),
+        (["rows", 0, "read"], "SOURCE_MISSING", "reading_agrees does not match"),
+        (["rows", 0, "reading_agrees"], False, "reading_agrees does not match"),
+        (["rows", 0, "reading_agrees"], None, "reading_agrees does not match"),
+        (["rows", 8, "reading_agrees"], True, "reading_agrees does not match"),
+        (["rows", 0, "reading_agrees"], "perhaps", "Input should be a valid boolean"),
+        (["rows", 2, "reading_agrees"], True, "reading_agrees does not match"),
+        (["verdict_check", "labelled"], 0, "greater than or equal to 1"),
+        (["verdict_check", "labelled"], 44, "agreed and differences must add up to labelled"),
+        (["verdict_check", "agreed"], -1, "greater than or equal to 0"),
+        (["verdict_check", "agreed"], 34, "agreed and differences must add up to labelled"),
+        (["verdict_check", "answered"], -1, "greater than or equal to 0"),
+        (["verdict_check", "answered"], 44, "must not fall in size"),
+        (["verdict_check", "answered"], 36, "the verdict check's counts do not match the rows"),
+        (["verdict_check", "answered_agreed"], -1, "greater than or equal to 0"),
+        (["verdict_check", "answered_agreed"], 38, "must not fall in size"),
+        (["verdict_check", "answered_agreed"], 27, "the verdict check's counts do not match"),
+        (["verdict_check", "readers_agreed"], -1, "greater than or equal to 0"),
+        (["verdict_check", "readers_agreed"], 44, "the readers agreed on more addresses"),
+        (["verdict_check", "differences"], [], "agreed and differences must add up to labelled"),
+        (["verdict_check", "differences", 0, "rank"], 0, "greater than or equal to 1"),
+        (["verdict_check", "differences", 0, "rank"], 2, "differences do not match the rows"),
+        (["verdict_check", "differences", 0, "rank"], 4, "in rank order, each rank once"),
+        (["verdict_check", "differences", 0, "contract"], "", "at least 1 character"),
+        (["verdict_check", "differences", 0, "contract"], "c" * 52, "at most"),
+        (["verdict_check", "differences", 0, "read"], "MAYBE", "Input should be"),
+        (
+            ["verdict_check", "differences", 0, "read"],
+            "CONTRACT_SIGNERS_ACCEPTED",
+            "a verdict the reading does not agree with",
+        ),
+        (["verdict_check", "differences", 0, "read"], "SOURCE_MISSING", "do not match the rows"),
+        (["verdict_check", "differences", 0, "found"], "MAYBE", "Input should be"),
+        (
+            ["verdict_check", "differences", 0, "found"],
+            "UNDETERMINED",
+            "a verdict the reading does not agree with",
+        ),
+        (["verdict_check", "differences", 0, "found"], "NOT_SCANNED", "do not match the rows"),
         (["rows", 8, "behind_proxy"], True, "has no name and no answers"),
     ],
 )
@@ -512,6 +650,26 @@ def test_address_with_two_rows_is_refused(payload: dict[str, Any]) -> None:
         WebsiteSurvey.model_validate(
             _changed(payload, ["rows", 1, "address"], payload["rows"][0]["address"])
         )
+
+
+def test_differences_out_of_rank_order_are_refused(payload: dict[str, Any]) -> None:
+    differences = payload["verdict_check"]["differences"]
+    swapped = [differences[1], differences[0], *differences[2:]]
+    with pytest.raises(ValidationError, match="in rank order, each rank once"):
+        WebsiteSurvey.model_validate(_changed(payload, ["verdict_check", "differences"], swapped))
+
+
+def test_rows_the_verdict_cases_rely_on(payload: dict[str, Any]) -> None:
+    """The cases above use the first difference and the third row, which is that address."""
+    first = payload["verdict_check"]["differences"][0]
+    assert (first["rank"], first["read"], first["found"]) == (
+        3,
+        "FORWARDED_ONLY",
+        "CONTRACT_SIGNERS_ACCEPTED",
+    )
+    assert payload["rows"][2]["reading_agrees"] is False
+    assert payload["rows"][0]["read"] == "NO_SIGNATURE_CHECK"
+    assert payload["verdict_check"]["differences"][1]["rank"] == 4
 
 
 def test_row_that_was_not_scanned_is_the_ninth(payload: dict[str, Any]) -> None:
@@ -594,7 +752,13 @@ def test_page_loads_its_script_after_the_shared_one() -> None:
 
 def test_page_has_the_places_the_script_fills() -> None:
     page = _page()
-    for element_id in ("survey-status", "check-differences", "survey-table", "survey-rows"):
+    for element_id in (
+        "survey-status",
+        "check-differences",
+        "verdict-differences",
+        "survey-table",
+        "survey-rows",
+    ):
         assert f'id="{element_id}"' in page
         assert f'"#{element_id}"' in _script()
     assert '<table class="survey-table" id="survey-table" role="table" hidden>' in page
@@ -631,6 +795,11 @@ FIGURE_SOURCES = {
     "check-seed": 'Number.isInteger(check.seed) && check.seed >= 0 ? String(check.seed) : "–"',
     "check-interval": "`${count(check.interval_low_percent)}%`",
     "reader-agreed": "count(check.second_reader_agreed)",
+    "read-agreed": "count(read.agreed)",
+    "read-labelled": "count(read.labelled)",
+    "read-answered-agreed": "count(read.answered_agreed)",
+    "read-answered": "count(read.answered)",
+    "read-readers-agreed": "count(read.readers_agreed)",
     "first-agreed": "outOf(first.agreed, first.labelled)",
     "first-after-fix": "outOf(first.agreed_after_fix, first.labelled)",
     "first-changed": "count(first.verdicts_changed)",
@@ -646,11 +815,18 @@ def test_each_figure_is_read_from_its_own_field(published: WebsiteSurvey) -> Non
     assert "const selection = survey.selection || {};" in body
     assert "const check = survey.check || {};" in body
     assert "const first = survey.first_run || {};" in body
+    assert "const read = survey.verdict_check || {};" in body
     # Every field the script reads is one the file has.
     stored = published.model_dump()
     for source in FIGURE_SOURCES.values():
-        for holder, field in re.findall(r"\b(survey|selection|check|first)\.([a-z_]+)", source):
-            held = {"survey": stored, "first": stored["first_run"]}.get(holder) or stored[holder]
+        for holder, field in re.findall(
+            r"\b(survey|selection|check|first|read)\.([a-z_]+)", source
+        ):
+            held = {
+                "survey": stored,
+                "first": stored["first_run"],
+                "read": stored["verdict_check"],
+            }.get(holder) or stored[holder]
             assert field in held, source
     counts = _named_function(_script(), "verdictCounts")
     assert "counts.set(entry.verdict, entry.addresses);" in counts
@@ -665,6 +841,9 @@ def test_page_puts_each_figure_beside_its_own_words() -> None:
         "check-agreed": "Lines the scanner got right",
         "check-interval": "Lower end of a 95% interval",
         "reader-agreed": "Lines a second reader matched",
+        "read-agreed": "Verdicts the reading agrees with",
+        "read-answered-agreed": "Where the scanner gave a verdict",
+        "read-readers-agreed": "Addresses the readers agreed on",
     }.items():
         assert f'<strong data-fill="{key}">–</strong> <span>{words}</span>' in page
     assert 'of <span data-fill="scanned">–</span> scanned.' in page
@@ -672,6 +851,8 @@ def test_page_puts_each_figure_beside_its_own_words() -> None:
     assert '<span data-fill="verdict-undetermined">–</span> more could not be settled' in page
     assert '<span data-fill="not-verified">–</span> are not verified on Sourcify' in page
     assert '<span data-fill="unreached-lines">–</span> of them are in library code' in page
+    assert 'of <span data-fill="read-labelled">–</span> scanned addresses.' in page
+    assert 'of <span data-fill="read-answered">–</span>. The rest it left undetermined.' in page
 
 
 def test_script_shows_the_table_the_differences_and_the_notes() -> None:
@@ -680,6 +861,7 @@ def test_script_shows_the_table_the_differences_and_the_notes() -> None:
     steps = [
         "fill(figures(survey));",
         "showDifferences(survey.check || {});",
+        "showVerdictDifferences(survey.verdict_check || {});",
         "showRows(survey);",
         "if (status) status.hidden = true;",
     ]
@@ -701,6 +883,11 @@ def test_script_shows_the_table_the_differences_and_the_notes() -> None:
     assert "const expected = labelFor(ANSWER_LABELS, difference.expected);" in differences
     assert "const found = labelFor(ANSWER_LABELS, difference.found);" in differences
     assert "`: the reader says ${expected}, the scanner says ${found}.`" in differences
+    read = _named_function(script, "showVerdictDifferences")
+    assert "const reading = labelFor(READ_LABELS, difference.read);" in read
+    assert "const found = labelFor(VERDICT_LABELS, difference.found);" in read
+    assert '`: read as "${reading}", the scanner says "${found}".`' in read
+    assert "`${String(difference.contract)}, rank ${count(difference.rank)}`" in read
     contract = _named_function(script, "contractCell")
     assert "row.behind_proxy === true ? `${row.name}, behind a proxy` : row.name;" in contract
     answers = _named_function(script, "answersText")
@@ -711,6 +898,10 @@ def test_script_shows_the_table_the_differences_and_the_notes() -> None:
     assert "if (differing > 0) {" in verdict
     assert "`${lines} checked by reading, ${count(differing)} differing`" in verdict
     assert "`${lines} checked by reading, none differing`" in verdict
+    assert 'if (typeof row.read === "string") {' in verdict
+    assert "if (row.reading_agrees === true) {" in verdict
+    assert 'reading.textContent = "Reading the contract agrees";' in verdict
+    assert "reading.textContent = `Read as: ${labelFor(READ_LABELS, row.read)}`;" in verdict
 
 
 def test_every_figure_starts_as_a_dash_and_not_as_a_number() -> None:
@@ -724,6 +915,7 @@ def test_script_has_a_label_for_every_verdict_answer_and_status() -> None:
     assert sorted(_object_keys(script, "ANSWER_LABELS")) == sorted(
         answer.value for answer in SignerSupport
     )
+    assert _object_keys(script, "READ_LABELS") == [label.value for label in ReaderLabel]
     assert sorted(_object_keys(script, "STATUS_LABELS")) == sorted(
         status.value for status in Status if status != Status.SCANNED
     )
@@ -783,7 +975,7 @@ def test_script_writes_every_value_as_text() -> None:
     # The only attribute given a value from the data is one checked against the known verdicts.
     assert re.findall(r"setAttribute\(\"([a-z-]+)\"", script) == ["role", "role"]
     assert script.count(".dataset.verdict = ") == 1
-    assert script.count('.dataset.differs = "true"') == 1
+    assert script.count('.dataset.differs = "true"') == 2
 
 
 def test_page_reports_a_survey_it_cannot_load() -> None:
@@ -825,6 +1017,23 @@ def test_what_the_page_says_in_words_holds_for_the_rows(published: WebsiteSurvey
     assert router.verdict == Verdict.KEY_ONLY_PATH
     assert "The survey was run twice." in page
     assert "Nobody independent has checked them." in page
+    assert "Whole verdicts are checked below." in page
+    assert "These readers are AI models too" in page
+    assert "says nothing about other contracts" in page
+    # What the page says the scanner has no pattern for is behind differences in the data.
+    differing = {(d.contract, d.read) for d in published.verdict_check.differences}
+    assert "an ERC-4337 account being asked through <code>validateUserOp</code>" in page
+    assert ("EntryPoint", ReaderLabel.FORWARDED_ONLY) in differing
+    assert "a <code>permit</code> passed on as raw calldata" in page
+    assert ("UniversalRouter", ReaderLabel.FORWARDED_ONLY) in differing
+    assert "a proxy that keeps its implementation in a storage slot of its own" in page
+    assert ("OwnedProxy", ReaderLabel.SOURCE_MISSING) in differing
+    assert "those three verdicts are among the differences above" in page
+    assert {d.found for d in published.verdict_check.differences if d.contract == "EntryPoint"} == {
+        Verdict.NO_SIGNATURE_CHECK
+    }
+    assert "the readers' rules count the key branch as a key-only path" in page
+    assert ("GPv2Settlement", ReaderLabel.KEY_ONLY_PATH) in differing
     assert "Both readers are AI models" in page
     # The limit the page blames for the differing lines is the one behind each of them.
     assert "is read as accepting either" in page

@@ -55,6 +55,75 @@
     ],
     "second_reader_agreed": 25
   },
+  "verdict_check": {
+    "labelled": 43,
+    "agreed": 33,
+    "answered": 37,
+    "answered_agreed": 28,
+    "readers_agreed": 41,
+    "differences": [
+      {
+        "rank": 3,
+        "contract": "UniversalRouter",
+        "read": "FORWARDED_ONLY",
+        "found": "CONTRACT_SIGNERS_ACCEPTED"
+      },
+      {
+        "rank": 4,
+        "contract": "EntryPoint",
+        "read": "FORWARDED_ONLY",
+        "found": "NO_SIGNATURE_CHECK"
+      },
+      {
+        "rank": 5,
+        "contract": "OwnedProxy",
+        "read": "SOURCE_MISSING",
+        "found": "NO_SIGNATURE_CHECK"
+      },
+      {
+        "rank": 14,
+        "contract": "GPv2Settlement",
+        "read": "KEY_ONLY_PATH",
+        "found": "CONTRACT_SIGNERS_ACCEPTED"
+      },
+      {
+        "rank": 17,
+        "contract": "EntryPoint",
+        "read": "FORWARDED_ONLY",
+        "found": "NO_SIGNATURE_CHECK"
+      },
+      {
+        "rank": 18,
+        "contract": "PrioUpdateRegistry",
+        "read": "KEY_ONLY_PATH",
+        "found": "CONTRACT_SIGNERS_ACCEPTED"
+      },
+      {
+        "rank": 25,
+        "contract": "SingleOwnerMSCA",
+        "read": "FORWARDED_ONLY",
+        "found": "CONTRACT_SIGNERS_ACCEPTED"
+      },
+      {
+        "rank": 26,
+        "contract": "EntryPoint",
+        "read": "FORWARDED_ONLY",
+        "found": "NO_SIGNATURE_CHECK"
+      },
+      {
+        "rank": 30,
+        "contract": "SingleOwnerMSCA",
+        "read": "FORWARDED_ONLY",
+        "found": "CONTRACT_SIGNERS_ACCEPTED"
+      },
+      {
+        "rank": 47,
+        "contract": "Angstrom",
+        "read": "KEY_ONLY_PATH",
+        "found": "UNDETERMINED"
+      }
+    ]
+  },
   "first_run": {
     "labelled": 25,
     "agreed": 16,
@@ -95,7 +164,9 @@
       "verdict": "NO_SIGNATURE_CHECK",
       "answers": [],
       "checked": 0,
-      "differing": 0
+      "differing": 0,
+      "read": "NO_SIGNATURE_CHECK",
+      "reading_agrees": true
     },
     {
       "rank": 2,
@@ -113,7 +184,9 @@
         }
       ],
       "checked": 1,
-      "differing": 0
+      "differing": 0,
+      "read": "CONTRACT_SIGNERS_ACCEPTED",
+      "reading_agrees": true
     },
     {
       "rank": 3,
@@ -135,7 +208,9 @@
         }
       ],
       "checked": 0,
-      "differing": 0
+      "differing": 0,
+      "read": "FORWARDED_ONLY",
+      "reading_agrees": false
     },
     {
       "rank": 4,
@@ -148,7 +223,9 @@
       "verdict": "NO_SIGNATURE_CHECK",
       "answers": [],
       "checked": 0,
-      "differing": 0
+      "differing": 0,
+      "read": "FORWARDED_ONLY",
+      "reading_agrees": false
     },
     {
       "rank": 5,
@@ -161,7 +238,9 @@
       "verdict": "NO_SIGNATURE_CHECK",
       "answers": [],
       "checked": 0,
-      "differing": 0
+      "differing": 0,
+      "read": "SOURCE_MISSING",
+      "reading_agrees": false
     },
     {
       "rank": 6,
@@ -183,7 +262,9 @@
         }
       ],
       "checked": 1,
-      "differing": 0
+      "differing": 0,
+      "read": "KEY_ONLY_PATH",
+      "reading_agrees": true
     },
     {
       "rank": 7,
@@ -209,7 +290,9 @@
         }
       ],
       "checked": 1,
-      "differing": 0
+      "differing": 0,
+      "read": "KEY_ONLY_PATH",
+      "reading_agrees": true
     },
     {
       "rank": 8,
@@ -231,7 +314,9 @@
         }
       ],
       "checked": 5,
-      "differing": 0
+      "differing": 0,
+      "read": "CONTRACT_SIGNERS_ACCEPTED",
+      "reading_agrees": true
     },
     {
       "rank": 9,
@@ -244,7 +329,9 @@
       "verdict": "NOT_SCANNED",
       "answers": [],
       "checked": 0,
-      "differing": 0
+      "differing": 0,
+      "read": null,
+      "reading_agrees": null
     },
     {
       "rank": 10,
@@ -262,7 +349,9 @@
         }
       ],
       "checked": 0,
-      "differing": 0
+      "differing": 0,
+      "read": "FORWARDED_ONLY",
+      "reading_agrees": true
     },
     {
       "rank": 11,
@@ -275,7 +364,9 @@
       "verdict": "NO_SIGNATURE_CHECK",
       "answers": [],
       "checked": 0,
-      "differing": 0
+      "differing": 0,
+      "read": "NO_SIGNATURE_CHECK",
+      "reading_agrees": true
     },
     {
       "rank": 12,
@@ -293,7 +384,9 @@
         }
       ],
       "checked": 1,
-      "differing": 0
+      "differing": 0,
+      "read": "FORWARDED_ONLY",
+      "reading_agrees": true
     },
     {
       "rank": 13,
@@ -306,7 +399,9 @@
       "verdict": "NO_SIGNATURE_CHECK",
       "answers": [],
       "checked": 0,
-      "differing": 0
+      "differing": 0,
+      "read": "NO_SIGNATURE_CHECK",
+      "reading_agrees": true
     },
     {
       "rank": 14,
@@ -324,7 +419,9 @@
         }
       ],
       "checked": 0,
-      "differing": 0
+      "differing": 0,
+      "read": "KEY_ONLY_PATH",
+      "reading_agrees": false
     },
     {
       "rank": 15,
@@ -337,7 +434,9 @@
       "verdict": "NOT_SCANNED",
       "answers": [],
       "checked": 0,
-      "differing": 0
+      "differing": 0,
+      "read": null,
+      "reading_agrees": null
     },
     {
       "rank": 16,
@@ -350,7 +449,9 @@
       "verdict": "NO_SIGNATURE_CHECK",
       "answers": [],
       "checked": 0,
-      "differing": 0
+      "differing": 0,
+      "read": "NO_SIGNATURE_CHECK",
+      "reading_agrees": true
     },
     {
       "rank": 17,
@@ -368,7 +469,9 @@
         }
       ],
       "checked": 0,
-      "differing": 0
+      "differing": 0,
+      "read": "FORWARDED_ONLY",
+      "reading_agrees": false
     },
     {
       "rank": 18,
@@ -390,7 +493,9 @@
         }
       ],
       "checked": 9,
-      "differing": 2
+      "differing": 2,
+      "read": "KEY_ONLY_PATH",
+      "reading_agrees": false
     },
     {
       "rank": 19,
@@ -403,7 +508,9 @@
       "verdict": "UNDETERMINED",
       "answers": [],
       "checked": 0,
-      "differing": 0
+      "differing": 0,
+      "read": "SOURCE_MISSING",
+      "reading_agrees": true
     },
     {
       "rank": 20,
@@ -421,7 +528,9 @@
         }
       ],
       "checked": 0,
-      "differing": 0
+      "differing": 0,
+      "read": "CONTRACT_SIGNERS_ACCEPTED",
+      "reading_agrees": true
     },
     {
       "rank": 21,
@@ -443,7 +552,9 @@
         }
       ],
       "checked": 1,
-      "differing": 0
+      "differing": 0,
+      "read": "KEY_ONLY_PATH",
+      "reading_agrees": true
     },
     {
       "rank": 22,
@@ -456,7 +567,9 @@
       "verdict": "NOT_SCANNED",
       "answers": [],
       "checked": 0,
-      "differing": 0
+      "differing": 0,
+      "read": null,
+      "reading_agrees": null
     },
     {
       "rank": 23,
@@ -469,7 +582,9 @@
       "verdict": "NO_SIGNATURE_CHECK",
       "answers": [],
       "checked": 0,
-      "differing": 0
+      "differing": 0,
+      "read": "NO_SIGNATURE_CHECK",
+      "reading_agrees": true
     },
     {
       "rank": 24,
@@ -482,7 +597,9 @@
       "verdict": "NO_SIGNATURE_CHECK",
       "answers": [],
       "checked": 0,
-      "differing": 0
+      "differing": 0,
+      "read": "NO_SIGNATURE_CHECK",
+      "reading_agrees": true
     },
     {
       "rank": 25,
@@ -500,7 +617,9 @@
         }
       ],
       "checked": 2,
-      "differing": 0
+      "differing": 0,
+      "read": "FORWARDED_ONLY",
+      "reading_agrees": false
     },
     {
       "rank": 26,
@@ -513,7 +632,9 @@
       "verdict": "NO_SIGNATURE_CHECK",
       "answers": [],
       "checked": 0,
-      "differing": 0
+      "differing": 0,
+      "read": "FORWARDED_ONLY",
+      "reading_agrees": false
     },
     {
       "rank": 27,
@@ -526,7 +647,9 @@
       "verdict": "UNDETERMINED",
       "answers": [],
       "checked": 0,
-      "differing": 0
+      "differing": 0,
+      "read": "SOURCE_MISSING",
+      "reading_agrees": true
     },
     {
       "rank": 28,
@@ -539,7 +662,9 @@
       "verdict": "NO_SIGNATURE_CHECK",
       "answers": [],
       "checked": 0,
-      "differing": 0
+      "differing": 0,
+      "read": "NO_SIGNATURE_CHECK",
+      "reading_agrees": true
     },
     {
       "rank": 29,
@@ -557,7 +682,9 @@
         }
       ],
       "checked": 0,
-      "differing": 0
+      "differing": 0,
+      "read": "CONTRACT_SIGNERS_ACCEPTED",
+      "reading_agrees": true
     },
     {
       "rank": 30,
@@ -575,7 +702,9 @@
         }
       ],
       "checked": 5,
-      "differing": 1
+      "differing": 1,
+      "read": "FORWARDED_ONLY",
+      "reading_agrees": false
     },
     {
       "rank": 31,
@@ -588,7 +717,9 @@
       "verdict": "NO_SIGNATURE_CHECK",
       "answers": [],
       "checked": 0,
-      "differing": 0
+      "differing": 0,
+      "read": "NO_SIGNATURE_CHECK",
+      "reading_agrees": true
     },
     {
       "rank": 32,
@@ -614,7 +745,9 @@
         }
       ],
       "checked": 4,
-      "differing": 0
+      "differing": 0,
+      "read": "FORWARDED_ONLY",
+      "reading_agrees": true
     },
     {
       "rank": 33,
@@ -627,7 +760,9 @@
       "verdict": "NO_SIGNATURE_CHECK",
       "answers": [],
       "checked": 0,
-      "differing": 0
+      "differing": 0,
+      "read": "NO_SIGNATURE_CHECK",
+      "reading_agrees": true
     },
     {
       "rank": 34,
@@ -653,7 +788,9 @@
         }
       ],
       "checked": 7,
-      "differing": 0
+      "differing": 0,
+      "read": "KEY_ONLY_PATH",
+      "reading_agrees": true
     },
     {
       "rank": 35,
@@ -671,7 +808,9 @@
         }
       ],
       "checked": 1,
-      "differing": 0
+      "differing": 0,
+      "read": "CONTRACT_SIGNERS_ACCEPTED",
+      "reading_agrees": true
     },
     {
       "rank": 36,
@@ -684,7 +823,9 @@
       "verdict": "NOT_SCANNED",
       "answers": [],
       "checked": 0,
-      "differing": 0
+      "differing": 0,
+      "read": null,
+      "reading_agrees": null
     },
     {
       "rank": 37,
@@ -697,7 +838,9 @@
       "verdict": "NO_SIGNATURE_CHECK",
       "answers": [],
       "checked": 0,
-      "differing": 0
+      "differing": 0,
+      "read": "NO_SIGNATURE_CHECK",
+      "reading_agrees": true
     },
     {
       "rank": 38,
@@ -710,7 +853,9 @@
       "verdict": "NO_SIGNATURE_CHECK",
       "answers": [],
       "checked": 0,
-      "differing": 0
+      "differing": 0,
+      "read": "NO_SIGNATURE_CHECK",
+      "reading_agrees": true
     },
     {
       "rank": 39,
@@ -723,7 +868,9 @@
       "verdict": "NOT_SCANNED",
       "answers": [],
       "checked": 0,
-      "differing": 0
+      "differing": 0,
+      "read": null,
+      "reading_agrees": null
     },
     {
       "rank": 40,
@@ -745,7 +892,9 @@
         }
       ],
       "checked": 1,
-      "differing": 0
+      "differing": 0,
+      "read": "CONTRACT_SIGNERS_ACCEPTED",
+      "reading_agrees": true
     },
     {
       "rank": 41,
@@ -763,7 +912,9 @@
         }
       ],
       "checked": 1,
-      "differing": 0
+      "differing": 0,
+      "read": "CONTRACT_SIGNERS_ACCEPTED",
+      "reading_agrees": true
     },
     {
       "rank": 42,
@@ -776,7 +927,9 @@
       "verdict": "NO_SIGNATURE_CHECK",
       "answers": [],
       "checked": 0,
-      "differing": 0
+      "differing": 0,
+      "read": "NO_SIGNATURE_CHECK",
+      "reading_agrees": true
     },
     {
       "rank": 43,
@@ -794,7 +947,9 @@
         }
       ],
       "checked": 0,
-      "differing": 0
+      "differing": 0,
+      "read": "NO_SIGNATURE_CHECK",
+      "reading_agrees": true
     },
     {
       "rank": 44,
@@ -807,7 +962,9 @@
       "verdict": "NOT_SCANNED",
       "answers": [],
       "checked": 0,
-      "differing": 0
+      "differing": 0,
+      "read": null,
+      "reading_agrees": null
     },
     {
       "rank": 45,
@@ -820,7 +977,9 @@
       "verdict": "NO_SIGNATURE_CHECK",
       "answers": [],
       "checked": 0,
-      "differing": 0
+      "differing": 0,
+      "read": "NO_SIGNATURE_CHECK",
+      "reading_agrees": true
     },
     {
       "rank": 46,
@@ -833,7 +992,9 @@
       "verdict": "NOT_SCANNED",
       "answers": [],
       "checked": 0,
-      "differing": 0
+      "differing": 0,
+      "read": null,
+      "reading_agrees": null
     },
     {
       "rank": 47,
@@ -859,7 +1020,9 @@
         }
       ],
       "checked": 8,
-      "differing": 0
+      "differing": 0,
+      "read": "KEY_ONLY_PATH",
+      "reading_agrees": false
     },
     {
       "rank": 48,
@@ -877,7 +1040,9 @@
         }
       ],
       "checked": 0,
-      "differing": 0
+      "differing": 0,
+      "read": "NO_SIGNATURE_CHECK",
+      "reading_agrees": true
     },
     {
       "rank": 49,
@@ -890,7 +1055,9 @@
       "verdict": "NO_SIGNATURE_CHECK",
       "answers": [],
       "checked": 0,
-      "differing": 0
+      "differing": 0,
+      "read": "NO_SIGNATURE_CHECK",
+      "reading_agrees": true
     },
     {
       "rank": 50,
@@ -908,7 +1075,9 @@
         }
       ],
       "checked": 2,
-      "differing": 0
+      "differing": 0,
+      "read": "CONTRACT_SIGNERS_ACCEPTED",
+      "reading_agrees": true
     }
   ]
 }

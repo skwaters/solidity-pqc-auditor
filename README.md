@@ -337,9 +337,26 @@ Three things to keep in mind when reading the table. `KEY_ONLY_PATH` does not sa
 | :--- | :--- |
 | The function also asks a contract through ERC-1271, but for another party (1) | PrioUpdateRegistry `PrioUpdateRegistry.sol:256` |
 
-That is a limit already listed under [Which signers a check accepts](#which-signers-a-check-accepts). With 25 lines the figure is rough: an exact 95% interval for 24 of 25 runs from 80% to nearly 100%. The check is of single lines. No verdict of a whole contract was checked by reading, and one wrong line can change a verdict, as it does above.
+That is a limit already listed under [Which signers a check accepts](#which-signers-a-check-accepts). With 25 lines the figure is rough: an exact 95% interval for 24 of 25 runs from 80% to nearly 100%. The check is of single lines, and one wrong line can change a verdict, as it does above. Whole verdicts are checked under **Check of verdicts** below.
 
 A second reader labelled the same 25 lines from the question and the sources alone, without the scanner, its answers or the first labels, and gave the same answer for 25 of the 25 lines. Both readers are AI models: the first is the assistant that helped write the scanner and its fix, the second a separate session of it. The labels, the definition and the scanner come from the same author. Nobody independent has checked them.
+
+**Check of verdicts.** Every verdict was then set against a reading of the whole contract (#157). Two readers answered one question for each of the 43 scanned addresses, from its verified source: can a call to the contract run a check of an account's signature, and who can that account be? The question and its rules were fixed before any contract was read, and the labels were committed before they were compared with the verdicts (`evals/survey/verdict_labels.json`, which holds the question, both answers and the lines each label rests on). A reader can also answer that the contract only passes the signature to another contract, or that a proxy's implementation has no source. Both count as agreeing with `UNDETERMINED`.
+
+The verdict agrees with the reading for 33 of the 43 addresses. Of the 37 where the scanner gave a verdict other than `UNDETERMINED`, 28 agree. The 10 that differ:
+
+| Cause | Addresses |
+| :--- | :--- |
+| No pattern for an ERC-4337 EntryPoint, which asks the account through `validateUserOp` and passes aggregated signatures to an aggregator. The scanner reports no signature check (3) | EntryPoint at ranks 4, 17 and 26 |
+| A plugin asked in place of the owner. The scanner reads it as an ERC-1271 check, the readers as a signature passed to another contract (2) | SingleOwnerMSCA at ranks 25 and 30 |
+| The signer picks a key or a contract with a flag. The scanner reports both as accepted, and the readers' rule 3 counts the key branch as a key-only path (2) | GPv2Settlement, Angstrom |
+| A `permit` passed on as raw calldata is not seen (1) | UniversalRouter at rank 3 |
+| A proxy that keeps its implementation in a storage slot of its own is not recognised as a proxy (1) | OwnedProxy |
+| A key recovery for one party beside an ERC-1271 check for another, the limit described above (1) | PrioUpdateRegistry |
+
+The readers agreed with each other on 41 of the 43. The two they differ on are GPv2Settlement and Angstrom, and both were settled by rule 3 as written, which is also how both readers labelled the 1inch router. In all three the same party can take a route that asks its contract, so `KEY_ONLY_PATH` there means that a key-only path exists, not that a contract account is shut out.
+
+What this check cannot show: all 43 addresses were read, so the figure is exact for this list and says nothing about other contracts. The readers are AI models, in sessions that were given the question and the sources and not the scanner, its answers or this repository. The reader who settled the two differences had seen the scanner's verdicts. The question, the rules and the scanner come from the same author, and nobody independent has checked the labels. Several labels rest on a judgement both readers made the same way and marked as uncertain: counting an EntryPoint's aggregator call and an account's plugin call as a signature passed on, and counting the recovery in the newer UniversalRouter's `executeSigned` as a key-only check.
 
 **First run.** The first run (`evals/survey/first_run/`) counted `KEY_ONLY_PATH` 4, `CONTRACT_SIGNERS_ACCEPTED` 11, `NO_SIGNATURE_CHECK` 18, `UNDETERMINED` 10 and `NOT_SCANNED` 7. Its 25 lines were drawn from all 166 with a fixed seed (147), and the scanner agreed with 16 of the 25. The nine it got wrong:
 
@@ -359,9 +376,10 @@ To rebuild the list and the results, and to compare them with the labels (the fi
 python -m deployed.selection --rpc-url https://<an Ethereum JSON-RPC endpoint> --last-block 26616000 --code-block <a recent block> --out selection.json
 python -m deployed.survey --selection evals/survey/selection.json --out results.json
 python evals/survey_check.py
+python evals/verdict_check.py
 ```
 
-The last command prints the agreement of the current run, of the first run, and of the first run's labels against the current results.
+The third command prints the agreement of the current run, of the first run, and of the first run's labels against the current results. The fourth prints how the verdicts compare with the reading of each contract.
 
 The site's [Survey page](https://skwaters.github.io/solidity-pqc-auditor/survey.html) shows these figures and one row for each address. It reads `website/data/survey.json`, which holds only what the page shows and is built from the committed results and labels. A test fails when the two are out of step. To rebuild it:
 

@@ -479,9 +479,9 @@ def _readme_section() -> str:
 
 
 def _current_part() -> str:
-    """What the README says of the current run: all before the first run's history."""
+    """What the README says of the current run's lines: all before the check of verdicts."""
     section = _readme_section()
-    return section[: section.index("**First run.**")]
+    return section[: section.index("**Check of verdicts.**")]
 
 
 def _first_run_part() -> str:

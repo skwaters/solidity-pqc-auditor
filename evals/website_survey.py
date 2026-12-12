@@ -38,6 +38,14 @@ from evals.survey_check import (  # noqa: E402
     load_labels,
     load_survey,
 )
+from evals.verdict_check import (  # noqa: E402
+    CORRESPONDING_VERDICT,
+    VERDICT_LABELS_PATH,
+    ReaderLabel,
+    VerdictLabels,
+    compare_verdicts,
+    load_verdict_labels,
+)
 from schemas.audit_schema import SignerSupport, StrictAuditModel  # noqa: E402
 
 DEFAULT_OUTPUT = ROOT / "website" / "data" / "survey.json"
@@ -147,6 +155,62 @@ class ReadingCheck(StrictAuditModel):
         return self
 
 
+class VerdictDifferenceRow(StrictAuditModel):
+    """An address whose verdict does not agree with the reading of its contract.
+
+    Attributes:
+        rank: The address's place on the selection.
+        contract: The contract's name, made safe to show.
+        read: What the readers answered.
+        found: The scanner's verdict.
+    """
+
+    rank: int = Field(..., ge=1)
+    contract: str = Field(..., min_length=1, max_length=MAX_NAME_CHARS + len(_CUT))
+    read: ReaderLabel
+    found: Verdict
+
+    @model_validator(mode="after")
+    def _answers_differ(self) -> VerdictDifferenceRow:
+        if CORRESPONDING_VERDICT[self.read] == self.found:
+            raise ValueError("a difference needs a verdict the reading does not agree with")
+        return self
+
+
+class VerdictCheck(StrictAuditModel):
+    """The check of every verdict against a reading of the whole contract.
+
+    Attributes:
+        labelled: How many addresses were read.
+        agreed: How many verdicts agree with the reading.
+        answered: How many addresses the scanner gave a verdict other than
+            ``UNDETERMINED``.
+        answered_agreed: How many of those verdicts agree with the reading.
+        readers_agreed: How many addresses the two readers answered alike.
+        differences: The addresses whose verdict does not agree, by rank.
+    """
+
+    labelled: int = Field(..., ge=1)
+    agreed: int = Field(..., ge=0)
+    answered: int = Field(..., ge=0)
+    answered_agreed: int = Field(..., ge=0)
+    readers_agreed: int = Field(..., ge=0)
+    differences: list[VerdictDifferenceRow]
+
+    @model_validator(mode="after")
+    def _counts_fit_together(self) -> VerdictCheck:
+        if self.agreed + len(self.differences) != self.labelled:
+            raise ValueError("agreed and differences must add up to labelled")
+        if not self.answered_agreed <= self.answered <= self.labelled:
+            raise ValueError("answered_agreed, answered and labelled must not fall in size")
+        if self.readers_agreed > self.labelled:
+            raise ValueError("the readers agreed on more addresses than were read")
+        ranks = [difference.rank for difference in self.differences]
+        if ranks != sorted(set(ranks)):
+            raise ValueError("differences must be in rank order, each rank once")
+        return self
+
+
 class FirstRun(StrictAuditModel):
     """The first run, kept as history.
 
@@ -189,6 +253,10 @@ class SurveyRow(StrictAuditModel):
         answers: The count of each signer answer among its sinks.
         checked: How many of its sinks were labelled by reading, in either run.
         differing: How many of those labels the current run does not agree with.
+        read: What the readers of the whole contract answered, or ``None`` for
+            an address that was not scanned.
+        reading_agrees: Whether the verdict agrees with that answer, or
+            ``None`` for an address that was not scanned.
     """
 
     rank: int = Field(..., ge=1)
@@ -202,6 +270,8 @@ class SurveyRow(StrictAuditModel):
     answers: list[AnswerCount]
     checked: int = Field(..., ge=0)
     differing: int = Field(..., ge=0)
+    read: ReaderLabel | None
+    reading_agrees: bool | None
 
     @model_validator(mode="after")
     def _row_fits_together(self) -> SurveyRow:
@@ -216,6 +286,11 @@ class SurveyRow(StrictAuditModel):
             raise ValueError("only an address that was not scanned has the verdict NOT_SCANNED")
         if self.status != Status.SCANNED and (self.name or self.answers or self.behind_proxy):
             raise ValueError("an address that was not scanned has no name and no answers")
+        if (self.status == Status.SCANNED) != (self.read is not None):
+            raise ValueError("every scanned address, and no other, has a reading")
+        agrees = None if self.read is None else CORRESPONDING_VERDICT[self.read] == self.verdict
+        if self.reading_agrees is not agrees:
+            raise ValueError("reading_agrees does not match the reading and the verdict")
         return self
 
 
@@ -231,7 +306,8 @@ class WebsiteSurvey(StrictAuditModel):
         signer_lines: Sinks on a line that checks a signer.
         unreached_lines: Signer lines the deployed contract never reaches.
         verdicts: The count of each verdict, in the order of ``Verdict``.
-        check: The check by reading.
+        check: The check of single lines by reading.
+        verdict_check: The check of every verdict by reading the whole contract.
         first_run: The first run, kept as history.
         rows: One row for each address, by rank.
     """
@@ -245,6 +321,7 @@ class WebsiteSurvey(StrictAuditModel):
     unreached_lines: int = Field(..., ge=0)
     verdicts: list[VerdictCount]
     check: ReadingCheck
+    verdict_check: VerdictCheck
     first_run: FirstRun
     rows: list[SurveyRow] = Field(..., min_length=1)
 
@@ -282,6 +359,19 @@ class WebsiteSurvey(StrictAuditModel):
             raise ValueError("the sample was not drawn from the signer lines")
         if sum(row.checked for row in self.rows) != self.check.labelled + self.first_run.labelled:
             raise ValueError("the rows do not hold every labelled sink")
+        read = [row for row in self.rows if row.read is not None]
+        answered = [row for row in read if row.verdict != Verdict.UNDETERMINED]
+        verdicts = self.verdict_check
+        if (verdicts.labelled, verdicts.answered, verdicts.answered_agreed) != (
+            len(read),
+            len(answered),
+            sum(1 for row in answered if row.reading_agrees),
+        ):
+            raise ValueError("the verdict check's counts do not match the rows")
+        if [(d.rank, d.read, d.found) for d in verdicts.differences] != [
+            (row.rank, row.read, row.verdict) for row in read if not row.reading_agrees
+        ]:
+            raise ValueError("the verdict check's differences do not match the rows")
         return self
 
 
@@ -348,7 +438,7 @@ def _difference(agreement: Agreement) -> list[CheckDifference]:
     ]
 
 
-def _row(record: SurveyRecord, checked: int, differing: int) -> SurveyRow:
+def _row(record: SurveyRecord, checked: int, differing: int, read: ReaderLabel | None) -> SurveyRow:
     answers = Counter(
         sink.signer_support for contract in record.contracts for sink in contract.sinks
     )
@@ -368,17 +458,26 @@ def _row(record: SurveyRecord, checked: int, differing: int) -> SurveyRow:
         ],
         checked=checked,
         differing=differing,
+        read=read,
+        reading_agrees=None if read is None else CORRESPONDING_VERDICT[read] == record.verdict,
     )
 
 
 def build_website_survey(
-    survey: Survey, labels: HandLabels, first_survey: Survey, first_labels: HandLabels
+    survey: Survey,
+    labels: HandLabels,
+    first_survey: Survey,
+    first_labels: HandLabels,
+    verdict_labels: VerdictLabels,
 ) -> WebsiteSurvey:
-    """The page's data, from both runs of the survey and their labels.
+    """The page's data, from both runs of the survey and the labels written by reading.
 
     Raises:
-        SurveyCheckError: A label names a sink its survey does not hold.
+        SurveyCheckError: A label names a sink its survey does not hold, or the
+            verdict labels are not for the survey's scanned addresses.
     """
+    verdicts = compare_verdicts(verdict_labels, survey)
+    read = {label.rank: label.expected for label in verdict_labels.labels}
     agreement = compare(labels, survey)
     first_now = compare(first_labels, survey)
     checked = Counter[int]()
@@ -419,6 +518,22 @@ def build_website_survey(
             differences=_difference(agreement),
             second_reader_agreed=reader.agreed if reader is not None else None,
         ),
+        verdict_check=VerdictCheck(
+            labelled=verdicts.total,
+            agreed=verdicts.agreed,
+            answered=verdicts.answered,
+            answered_agreed=verdicts.answered_agreed,
+            readers_agreed=verdict_labels.readers_agreed,
+            differences=[
+                VerdictDifferenceRow(
+                    rank=difference.label.rank,
+                    contract=display_name(difference.label.contract),
+                    read=difference.label.expected,
+                    found=difference.found,
+                )
+                for difference in verdicts.differences
+            ],
+        ),
         first_run=FirstRun(
             labelled=first_now.total,
             agreed=compare(first_labels, first_survey).agreed,
@@ -431,7 +546,8 @@ def build_website_survey(
             ),
         ),
         rows=[
-            _row(record, checked[record.rank], differing[record.rank]) for record in survey.records
+            _row(record, checked[record.rank], differing[record.rank], read.get(record.rank))
+            for record in survey.records
         ],
     )
 
@@ -443,6 +559,7 @@ def build_committed_website_survey() -> WebsiteSurvey:
         load_labels(),
         load_survey(FIRST_RESULTS_PATH),
         load_labels(FIRST_LABELS_PATH),
+        load_verdict_labels(VERDICT_LABELS_PATH),
     )
 
 
@@ -485,6 +602,8 @@ def main(argv: list[str] | None = None) -> int:
     print(f"Wrote {args.output}")
     print(f"  {len(survey.rows)} addresses, {survey.scanned} scanned")
     print(f"  check by reading: {survey.check.agreed} of {survey.check.labelled}")
+    verdicts = survey.verdict_check
+    print(f"  verdicts that agree with a reading: {verdicts.agreed} of {verdicts.labelled}")
     return 0
 
 

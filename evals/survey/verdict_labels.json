@@ -1,0 +1,856 @@
+{
+  "question": "For the contract deployed at one address, answer one question by reading its verified source:\n\n**When someone calls this contract, can code run that checks a signature made by an account, and if so, who can that account be?**\n\n\"Calls this contract\" means its external and public functions, the ones it inherits included, and its fallback and receive functions. For a proxy it means the functions of the implementation behind it as well.\n\nGive one label.\n\n- `KEY_ONLY_PATH`: at least one check that only the holder of a secp256k1 key can pass. The code recovers an address from the signature (`ecrecover`, the precompile at address 1, an ECDSA library) and requires it to be a given address or one of a set, and gives that party no way to pass through a contract's own answer.\n- `FORWARDED_ONLY`: no key-only check, and at least one place where the contract hands a signature it was given (v, r and s, or bytes) to a different contract to check, where that contract is neither the signing account itself nor part of this source. A token's `permit` called by a router is the usual case.\n- `CONTRACT_SIGNERS_ACCEPTED`: neither of the above, and at least one check that a contract account can pass: the code asks the signing account's own contract (ERC-1271 `isValidSignature`, ERC-4337 `validateUserOp` on the account, or another call that asks the account itself to approve), alone or as an alternative to a key recovery for the same party.\n- `NO_SIGNATURE_CHECK`: none of the above can run.\n- `SOURCE_MISSING`: the address is a proxy, the folder holds no source for its implementation, and the proxy's own code has no key-only check.\n\nThe order above is the order of precedence: the first label that fits is the answer.\n\nRules, fixed before any contract was read:\n\n1. Only code that a call to the deployed contract can run counts. Library and base-contract code that is in the source and never called does not. Calls are resolved by reading: overloads, inheritance and `using ... for` included, not by name alone. A check that runs only in the constructor does not count; say so in the notes.\n2. A key recovery for one party beside an ERC-1271 check for another party is key-only for the first party.\n3. When a check is reached on paths that treat the party differently, it is key-only if on at least one path the party has only the key.\n4. A call to a signature checker library that recovers a key and otherwise asks the signer's contract counts as accepting a contract. So does a call to Uniswap's Permit2, whose own code does the same.\n5. These are not signatures of an account and do not count: BLS, P-256, WebAuthn or passkey, RSA, pairing checks, Merkle proofs, hash preimages, and checks of `msg.sender`.\n6. When the answer is not clear, give the best one and mark the confidence low.",
+  "readers": [
+    {
+      "who": "An AI model (Claude), in sessions separate from the one that wrote the scanner. The addresses were split into six batches, each read by its own session.",
+      "saw": "The question and its rules, and the verified sources of its batch. Not the scanner, its answers, the published verdicts, this repository or the other reader's answers. Told not to search the web."
+    },
+    {
+      "who": "An AI model (Claude), in sessions separate from the one that wrote the scanner. The addresses were split into six batches, each read by its own session. The batches differ from the first reader's.",
+      "saw": "The question and its rules, and the verified sources of its batch. Not the scanner, its answers, the published verdicts, this repository or the other reader's answers. Told not to search the web."
+    }
+  ],
+  "settler": {
+    "who": "The AI assistant (Claude) that helped write the scanner and the question.",
+    "saw": "Both readers' answers and notes, the sources, and the scanner's published verdicts."
+  },
+  "labels": [
+    {
+      "rank": 1,
+      "address": "0xdac17f958d2ee523a2206206994597c13d831ec7",
+      "contract": "TetherToken",
+      "expected": "NO_SIGNATURE_CHECK",
+      "reader_a": "NO_SIGNATURE_CHECK",
+      "reader_b": "NO_SIGNATURE_CHECK",
+      "settled": "",
+      "lines": [],
+      "note": "The single source file contains no ecrecover, permit, ERC-1271 or other signature code; authorisation is by msg.sender (owner, allowances) only. When deprecated, transfer/transferFrom/approve are passed to upgradedAddress with msg.sender and amounts, never with a signature."
+    },
+    {
+      "rank": 2,
+      "address": "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48",
+      "contract": "FiatTokenV2_2",
+      "expected": "CONTRACT_SIGNERS_ACCEPTED",
+      "reader_a": "CONTRACT_SIGNERS_ACCEPTED",
+      "reader_b": "CONTRACT_SIGNERS_ACCEPTED",
+      "settled": "",
+      "lines": [
+        {
+          "source": ".../contracts/v2/EIP2612.sol",
+          "line": 103,
+          "kind": "EITHER"
+        },
+        {
+          "source": ".../contracts/v2/EIP3009.sol",
+          "line": 282,
+          "kind": "EITHER"
+        }
+      ],
+      "note": "The proxy (FiatTokenProxy) has no signature code; every check is in the FiatTokenV2_2 implementation. All signature entry points go through the project's SignatureChecker (.../contracts/util/SignatureChecker.sol:38), which uses ecrecover when the signer has no code and ERC-1271 isValidSignature on the signer when it has code, so a contract account can pass and there is no key-only path. The checker is an external library function in this same source, so it is not a forward to an outside contract."
+    },
+    {
+      "rank": 3,
+      "address": "0x66a9893cc07d91d95644aedd05d03f95e1dba8af",
+      "contract": "UniversalRouter",
+      "expected": "FORWARDED_ONLY",
+      "reader_a": "FORWARDED_ONLY",
+      "reader_b": "FORWARDED_ONLY",
+      "settled": "",
+      "lines": [
+        {
+          "source": "src/pkgs/universal-router/contracts/base/Dispatcher.sol",
+          "line": 109,
+          "kind": "EITHER"
+        },
+        {
+          "source": "src/pkgs/universal-router/contracts/base/Dispatcher.sol",
+          "line": 195,
+          "kind": "EITHER"
+        },
+        {
+          "source": "src/pkgs/universal-router/contracts/base/Dispatcher.sol",
+          "line": 254,
+          "kind": "FORWARDED"
+        }
+      ],
+      "note": "The router has no key recovery of its own. The v3 position manager permit command hands v, r, s to a separate contract that is neither the signer nor in this source, which makes FORWARDED_ONLY outrank the two Permit2 permit commands (rule 4 would make those CONTRACT_SIGNERS_ACCEPTED on their own). V4 swap actions, V4 position manager calls (modifyLiquidities only) and EXECUTE_SUB_PLAN carry no signature."
+    },
+    {
+      "rank": 4,
+      "address": "0x0000000071727de22e5e9d8baf0edac6f37da032",
+      "contract": "EntryPoint",
+      "expected": "FORWARDED_ONLY",
+      "reader_a": "FORWARDED_ONLY",
+      "reader_b": "FORWARDED_ONLY",
+      "settled": "",
+      "lines": [
+        {
+          "source": "contracts/core/EntryPoint.sol",
+          "line": 228,
+          "kind": "FORWARDED"
+        },
+        {
+          "source": "contracts/core/EntryPoint.sol",
+          "line": 490,
+          "kind": "CONTRACT"
+        },
+        {
+          "source": "contracts/core/EntryPoint.sol",
+          "line": 538,
+          "kind": "CONTRACT"
+        }
+      ],
+      "note": "EntryPoint has no ecrecover or ECDSA code at all. Every user operation is validated by calling validateUserOp on the sender account itself (a contract signer, CONTRACT_SIGNERS_ACCEPTED on its own), but handleAggregatedOps also passes signature bytes to a third-party aggregator contract, which fits the wording of FORWARDED_ONLY and that label has precedence. Confidence is low because of that choice: if the aggregator call is not counted (its aggregated signature is typically a non-ECDSA scheme and the account itself must still name the aggregator in validateUserOp), the label is CONTRACT_SIGNERS_ACCEPTED. The paymaster call validatePaymasterUserOp (line 538) also receives the whole user operation but EntryPoint does not treat any part of it as a signature."
+    },
+    {
+      "rank": 5,
+      "address": "0x278d858f05b94576c1e6f73285886876ff6ef8d2",
+      "contract": "OwnedProxy",
+      "expected": "SOURCE_MISSING",
+      "reader_a": "SOURCE_MISSING",
+      "reader_b": "SOURCE_MISSING",
+      "settled": "",
+      "lines": [],
+      "note": "OwnedProxy is a proxy by its code: the fallback delegatecalls the address stored in a custom slot, and the folder holds no implementation source (the manifest lists no implementation at all, with implementations_without_source 0, probably because the slot is non-standard). The proxy's own functions (upgradeTo_2v93DM, implementation_67SpLH, receive) check only msg.sender and contain no signature code. If the address is to be judged on the proxy's own code alone, the label would be NO_SIGNATURE_CHECK."
+    },
+    {
+      "rank": 6,
+      "address": "0x51c72848c68a965f66fa7a88855f9f7784502a7f",
+      "contract": "Bot",
+      "expected": "KEY_ONLY_PATH",
+      "reader_a": "KEY_ONLY_PATH",
+      "reader_b": "KEY_ONLY_PATH",
+      "settled": "",
+      "lines": [
+        {
+          "source": "src/Bot.sol",
+          "line": 697,
+          "kind": "KEY_ONLY"
+        }
+      ],
+      "note": "The contract is itself an ERC-1271 signer for RFQ venues, and its own isValidSignature does a plain key recovery against one stored address with no contract alternative."
+    },
+    {
+      "rank": 7,
+      "address": "0x23617e59a5925b2a4bf75d73ff6711cd0b29de85",
+      "contract": "UniversalRouter",
+      "expected": "KEY_ONLY_PATH",
+      "reader_a": "KEY_ONLY_PATH",
+      "reader_b": "KEY_ONLY_PATH",
+      "settled": "",
+      "lines": [
+        {
+          "source": "contracts/base/Dispatcher.sol",
+          "line": 120,
+          "kind": "EITHER"
+        },
+        {
+          "source": "contracts/base/Dispatcher.sol",
+          "line": 219,
+          "kind": "EITHER"
+        },
+        {
+          "source": "contracts/base/Dispatcher.sol",
+          "line": 279,
+          "kind": "FORWARDED"
+        },
+        {
+          "source": "contracts/base/RouteSigner.sol",
+          "line": 63,
+          "kind": "KEY_ONLY"
+        }
+      ],
+      "note": "executeSigned runs ECDSA.recover (OpenZeppelin, ecrecover, reverts on an invalid signature), keys the nonce on the recovered address and stores it in transient storage for signedRouteContext(); there is no ERC-1271 alternative, so the signer can only be a key holder. The router itself does not compare the recovered address with a given address (consumers of signedRouteContext do that), which is why confidence is medium: if that recovery is not counted as a check, the label would be FORWARDED_ONLY because of the v3 position manager permit, with the Permit2 permit calls counting as contract-accepting under rule 4."
+    },
+    {
+      "rank": 8,
+      "address": "0x4cd00e387622c35bddb9b4c962c136462338bc31",
+      "contract": "RelayDepository",
+      "expected": "CONTRACT_SIGNERS_ACCEPTED",
+      "reader_a": "CONTRACT_SIGNERS_ACCEPTED",
+      "reader_b": "CONTRACT_SIGNERS_ACCEPTED",
+      "settled": "",
+      "lines": [
+        {
+          "source": "src/RelayDepository.sol",
+          "line": 167,
+          "kind": "EITHER"
+        }
+      ],
+      "note": "One check, on the allocator's signature over the EIP-712 CallRequest digest, through a signature-checker library that accepts either a key or the allocator's own contract (rule 4). Nothing else in the contract or in Ownable/EIP712 checks a signature."
+    },
+    {
+      "rank": 10,
+      "address": "0x68b3465833fb72a70ecdf485e0e4c7bd8665fc45",
+      "contract": "SwapRouter02",
+      "expected": "FORWARDED_ONLY",
+      "reader_a": "FORWARDED_ONLY",
+      "reader_b": "FORWARDED_ONLY",
+      "settled": "",
+      "lines": [
+        {
+          "source": "@uniswap/v3-periphery/contracts/base/SelfPermit.sol",
+          "line": 24,
+          "kind": "FORWARDED"
+        },
+        {
+          "source": "@uniswap/v3-periphery/contracts/base/SelfPermit.sol",
+          "line": 48,
+          "kind": "FORWARDED"
+        }
+      ],
+      "note": "SwapRouter02 inherits SelfPermit, whose four external/public functions pass v, r, s to an arbitrary token contract's permit; the router itself never recovers a key or calls isValidSignature. No ecrecover, precompile-1 staticcall, ERC-1271 or signature-checker call exists in the inheritance tree (V2SwapRouter, V3SwapRouter, ApproveAndCall, MulticallExtended, the periphery payment/validation bases). callPositionManager forwards arbitrary caller bytes to the position manager, which is a generic call and was not counted as a signature hand-off."
+    },
+    {
+      "rank": 11,
+      "address": "0xeff6cb8b614999d130e537751ee99724d01aa167",
+      "contract": "Router",
+      "expected": "NO_SIGNATURE_CHECK",
+      "reader_a": "NO_SIGNATURE_CHECK",
+      "reader_b": "NO_SIGNATURE_CHECK",
+      "settled": "",
+      "lines": [],
+      "note": "Router is a single-file swap executor gated by msg.sender (immutable owner, worker list in code and storage, pool callbacks checked against transient storage). It has no ecrecover, ERC-1271, permit or Permit2 code. Two functions make a generic call or delegatecall with caller-supplied calldata to owner-allowlisted targets whose code is not in this source; nothing in the Router itself takes or passes a signature."
+    },
+    {
+      "rank": 12,
+      "address": "0x7a250d5630b4cf539739df2c5dacb4c659f2488d",
+      "contract": "UniswapV2Router02",
+      "expected": "FORWARDED_ONLY",
+      "reader_a": "FORWARDED_ONLY",
+      "reader_b": "FORWARDED_ONLY",
+      "settled": "",
+      "lines": [
+        {
+          "source": "UniswapV2Router02.sol",
+          "line": 368,
+          "kind": "FORWARDED"
+        },
+        {
+          "source": "UniswapV2Router02.sol",
+          "line": 382,
+          "kind": "FORWARDED"
+        },
+        {
+          "source": "UniswapV2Router02.sol",
+          "line": 419,
+          "kind": "FORWARDED"
+        }
+      ],
+      "note": "The router never recovers a key or calls isValidSignature itself; its only signature handling is passing v, r, s to permit on the pair contract, whose address is derived by UniswapV2Library.pairFor and whose code is present here only as an interface. The pair is a different contract and is not the signing account."
+    },
+    {
+      "rank": 13,
+      "address": "0x3fe0acebc6df928bc480f1a24811c4c216b95a59",
+      "contract": "QVault721",
+      "expected": "NO_SIGNATURE_CHECK",
+      "reader_a": "NO_SIGNATURE_CHECK",
+      "reader_b": "NO_SIGNATURE_CHECK",
+      "settled": "",
+      "lines": [],
+      "note": "The only signature code is _checkSignature / _rootFromSig (src/QVault721.sol lines 497-553), a WOTS+ hash-chain one-time signature checked against a stored commitment; it is reached from vaultTransfer, unvault and list. It is not a secp256k1 recovery and asks no contract, so under rule 5 (hash-based, like hash preimages) it does not count. Everything else is msg.sender checks, a Merkle proof and a hash preimage (cancel)."
+    },
+    {
+      "rank": 14,
+      "address": "0x9008d19f58aabd9ed0d60971565aa8510560ab41",
+      "contract": "GPv2Settlement",
+      "expected": "KEY_ONLY_PATH",
+      "reader_a": "KEY_ONLY_PATH",
+      "reader_b": "CONTRACT_SIGNERS_ACCEPTED",
+      "settled": "Both readers found the same code: recoverOrderSigner picks the scheme from the trade's flags, an ecrecover whose result becomes the order's owner, or ERC-1271 on the owner's contract. They differ on rule 3. Reader A applied it as written: on the ECDSA scheme the party has only the key. Reader B, with low confidence, read the two schemes as alternatives for one party and named rule 3 as the other reading. Settled by rule 3 as written, which is also how both readers labelled AggregationRouterV6. The same owner can use the ERC-1271 scheme, so the label says a key-only path exists, not that contract accounts are shut out.",
+      "lines": [
+        {
+          "source": "src/contracts/mixins/GPv2Signing.sol",
+          "line": 198,
+          "kind": "KEY_ONLY"
+        },
+        {
+          "source": "src/contracts/mixins/GPv2Signing.sol",
+          "line": 294,
+          "kind": "CONTRACT"
+        }
+      ],
+      "note": "The signing scheme is a per-trade flag. On the EIP-712 and eth_sign branches the owner is the address ecrecover returns, so that party has only the key (rule 3). The PreSign scheme is a stored flag set by msg.sender and is not a signature check. settle and swap are solver-only but are external functions of the contract."
+    },
+    {
+      "rank": 16,
+      "address": "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2",
+      "contract": "WETH9",
+      "expected": "NO_SIGNATURE_CHECK",
+      "reader_a": "NO_SIGNATURE_CHECK",
+      "reader_b": "NO_SIGNATURE_CHECK",
+      "settled": "",
+      "lines": [],
+      "note": "WETH9 has only deposit, withdraw, approve, transfer, transferFrom, totalSupply and the payable fallback; authority is msg.sender and allowances. The only matches for the search terms are in the GPL licence text appended to the file."
+    },
+    {
+      "rank": 17,
+      "address": "0x4337084d9e255ff0702461cf8895ce9e3b5ff108",
+      "contract": "EntryPoint",
+      "expected": "FORWARDED_ONLY",
+      "reader_a": "FORWARDED_ONLY",
+      "reader_b": "FORWARDED_ONLY",
+      "settled": "",
+      "lines": [
+        {
+          "source": "contracts/core/EntryPoint.sol",
+          "line": 100,
+          "kind": "FORWARDED"
+        },
+        {
+          "source": "contracts/core/EntryPoint.sol",
+          "line": 585,
+          "kind": "CONTRACT"
+        },
+        {
+          "source": "contracts/core/EntryPoint.sol",
+          "line": 654,
+          "kind": "CONTRACT"
+        }
+      ],
+      "note": "The EntryPoint never recovers a key itself. The label turns on handleAggregatedOps: it passes a signature to an aggregator that is neither the signing account nor in this source, which fits FORWARDED_ONLY as written and takes precedence. If that hand-off is not counted (the aggregator is named by the account's own validateUserOp answer, and aggregate schemes are usually BLS, rule 5), the answer is CONTRACT_SIGNERS_ACCEPTED."
+    },
+    {
+      "rank": 18,
+      "address": "0xda7afeed021eafc1c1af9c362de477dad0396b81",
+      "contract": "PrioUpdateRegistry",
+      "expected": "KEY_ONLY_PATH",
+      "reader_a": "KEY_ONLY_PATH",
+      "reader_b": "KEY_ONLY_PATH",
+      "settled": "",
+      "lines": [
+        {
+          "source": "src/PrioUpdateRegistry.sol",
+          "line": 251,
+          "kind": "CONTRACT"
+        },
+        {
+          "source": "src/PrioUpdateRegistry.sol",
+          "line": 256,
+          "kind": "KEY_ONLY"
+        }
+      ],
+      "note": "The two branches check different parties: an updater other than the target can pass only by pure ECDSA recovery with no ERC-1271 alternative, while the target is checked by ERC-1271 alone. Under rule 2 the updater branch is key-only, which sets the label. updateState is a msg.sender check and does not count."
+    },
+    {
+      "rank": 19,
+      "address": "0x4313c378cc91ea583c91387b9216e2c03096b27f",
+      "contract": "TransparentUpgradeableProxy",
+      "expected": "SOURCE_MISSING",
+      "reader_a": "SOURCE_MISSING",
+      "reader_b": "SOURCE_MISSING",
+      "settled": "",
+      "lines": [],
+      "note": "The address is an OpenZeppelin TransparentUpgradeableProxy and the manifest gives one implementation without source. The proxy's own code only checks msg.sender against the admin and delegates; it has no ecrecover or other signature code."
+    },
+    {
+      "rank": 20,
+      "address": "0x6c3ea9036406852006290770bedfcaba0e23a0e8",
+      "contract": "PYUSD",
+      "expected": "CONTRACT_SIGNERS_ACCEPTED",
+      "reader_a": "CONTRACT_SIGNERS_ACCEPTED",
+      "reader_b": "CONTRACT_SIGNERS_ACCEPTED",
+      "settled": "",
+      "lines": [
+        {
+          "source": "contracts/lib/EIP2612.sol",
+          "line": 93,
+          "kind": "EITHER"
+        },
+        {
+          "source": "contracts/lib/EIP3009.sol",
+          "line": 336,
+          "kind": "EITHER"
+        },
+        {
+          "source": "contracts/lib/EIP3009.sol",
+          "line": 378,
+          "kind": "EITHER"
+        }
+      ],
+      "note": "The proxy (AdminUpgradeabilityProxy) has no signature code; every check is in the PYUSD implementation (PaxosTokenV2 is EIP2612, EIP3009). All v, r, s entry points pack the signature into bytes and go through OpenZeppelin SignatureChecker.isValidSignatureNow, which tries ecrecover and otherwise calls ERC-1271 isValidSignature on the signer, so there is no key-only path."
+    },
+    {
+      "rank": 21,
+      "address": "0xe844701934d9c6085b292e428f41b911cc0b3872",
+      "contract": "CompressedOracleV1",
+      "expected": "KEY_ONLY_PATH",
+      "reader_a": "KEY_ONLY_PATH",
+      "reader_b": "KEY_ONLY_PATH",
+      "settled": "",
+      "lines": [
+        {
+          "source": "contracts/oracles/compressed/CompressedOracle.sol",
+          "line": 240,
+          "kind": "KEY_ONLY"
+        },
+        {
+          "source": "contracts/oracles/compressed/CompressedOracle.sol",
+          "line": 272,
+          "kind": "CONTRACT"
+        },
+        {
+          "source": "contracts/oracles/compressed/CompressedOracle.sol",
+          "line": 344,
+          "kind": "KEY_ONLY"
+        }
+      ],
+      "note": "Both checks require ECDSA.recover(hash, signature) to equal the named address with no ERC-1271 fallback. Contract pushers have a separate function, allowContractPushers, that staticcalls isPusher(address) on the pusher instead of checking a signature; it does not change the label because the signature paths are key-only."
+    },
+    {
+      "rank": 23,
+      "address": "0xc1d13492285eb664951e201bf7c80c7c6318a1b5",
+      "contract": "SwftSwap",
+      "expected": "NO_SIGNATURE_CHECK",
+      "reader_a": "NO_SIGNATURE_CHECK",
+      "reader_b": "NO_SIGNATURE_CHECK",
+      "settled": "",
+      "lines": [],
+      "note": "SwftSwap has swap, swapEth, withdrawETH, withdraw and receive, plus Ownable's owner functions; none takes or checks a signature. The only access checks are onlyOwner (msg.sender), and no file in the folder contains ecrecover, permit, isValidSignature or a precompile call."
+    },
+    {
+      "rank": 24,
+      "address": "0xa9d1e08c7793af67e9d92fe308d5697fb81d3e43",
+      "contract": "HotWallet",
+      "expected": "NO_SIGNATURE_CHECK",
+      "reader_a": "NO_SIGNATURE_CHECK",
+      "reader_b": "NO_SIGNATURE_CHECK",
+      "settled": "",
+      "lines": [],
+      "note": "HotWallet and HotWalletBase gate everything by msg.sender (owner, controller, pauser) and the initialized flag; the batch transfer functions make plain ETH and ERC-20 transfer calls. Neither file contains ecrecover, permit, isValidSignature, a signature parameter or a precompile call."
+    },
+    {
+      "rank": 25,
+      "address": "0xce43851485f437005ef3c1821e250c4d3c53b946",
+      "contract": "SingleOwnerMSCA",
+      "expected": "FORWARDED_ONLY",
+      "reader_a": "FORWARDED_ONLY",
+      "reader_b": "FORWARDED_ONLY",
+      "settled": "",
+      "lines": [
+        {
+          "source": "src/msca/6900/v0.7/account/semi/SingleOwnerMSCA.sol",
+          "line": 125,
+          "kind": "FORWARDED"
+        },
+        {
+          "source": "src/msca/6900/v0.7/account/semi/SingleOwnerMSCA.sol",
+          "line": 133,
+          "kind": "EITHER"
+        },
+        {
+          "source": "src/msca/6900/v0.7/account/semi/SingleOwnerMSCA.sol",
+          "line": 239,
+          "kind": "FORWARDED"
+        },
+        {
+          "source": "src/msca/6900/v0.7/account/semi/SingleOwnerMSCA.sol",
+          "line": 243,
+          "kind": "EITHER"
+        },
+        {
+          "source": "src/msca/6900/v0.7/account/semi/SingleOwnerMSCA.sol",
+          "line": 385,
+          "kind": "FORWARDED"
+        }
+      ],
+      "note": "No key-only check: the owner check always goes through SignatureChecker, which accepts a contract owner (rule 4). The label is FORWARDED_ONLY because the code also hands the signature to an ERC-6900 plugin contract whose source is not here; those branches run only when the native owner has been renounced (owner == 0), which cannot be told from source. If plugins are treated as part of the account rather than a different contract, the answer becomes CONTRACT_SIGNERS_ACCEPTED."
+    },
+    {
+      "rank": 26,
+      "address": "0x5ff137d4b0fdcd49dca30c7cf57e578a026d2789",
+      "contract": "EntryPoint",
+      "expected": "FORWARDED_ONLY",
+      "reader_a": "FORWARDED_ONLY",
+      "reader_b": "FORWARDED_ONLY",
+      "settled": "",
+      "lines": [
+        {
+          "source": "contracts/core/EntryPoint.sol",
+          "line": 137,
+          "kind": "FORWARDED"
+        },
+        {
+          "source": "contracts/core/EntryPoint.sol",
+          "line": 410,
+          "kind": "CONTRACT"
+        },
+        {
+          "source": "contracts/core/EntryPoint.sol",
+          "line": 452,
+          "kind": "CONTRACT"
+        }
+      ],
+      "note": "EntryPoint has no ecrecover or ECDSA code of its own; every operation is approved by calling the sender account's validateUserOp, which on its own would be CONTRACT_SIGNERS_ACCEPTED. The label is FORWARDED_ONLY only because handleAggregatedOps also passes the aggregated signature bytes to an external aggregator contract (interface only in this source, not the signing account), and precedence puts forwarding first. Confidence is low because the aggregator's scheme is not fixed by this code (if it is treated as BLS under rule 5, or as part of the account's own approval since the account must return that aggregator's address, the label becomes CONTRACT_SIGNERS_ACCEPTED)."
+    },
+    {
+      "rank": 27,
+      "address": "0xee39678386f5bfc68df2c65656ec8e23f60063b5",
+      "contract": "ERC1967Proxy",
+      "expected": "SOURCE_MISSING",
+      "reader_a": "SOURCE_MISSING",
+      "reader_b": "SOURCE_MISSING",
+      "settled": "",
+      "lines": [],
+      "note": "The address is a plain OpenZeppelin ERC1967Proxy (three identical copies of the same proxy sources in the folder) and the manifest lists one implementation without source. The proxy's own code only delegates through its fallback and has no signature check."
+    },
+    {
+      "rank": 28,
+      "address": "0x881d40237659c251811cec9c364ef91dc08d300c",
+      "contract": "MetaSwap",
+      "expected": "NO_SIGNATURE_CHECK",
+      "reader_a": "NO_SIGNATURE_CHECK",
+      "reader_b": "NO_SIGNATURE_CHECK",
+      "settled": "",
+      "lines": [],
+      "note": "MetaSwap pulls tokens with safeTransferFrom and calls its Spender, which delegatecalls an owner-registered adapter; nothing in this source recovers or forwards a signature. The adapters' source is not in the folder, and they run in the Spender contract, not at this address."
+    },
+    {
+      "rank": 29,
+      "address": "0x8feab81d36e7576107d5de0758c1b839be31b4f6",
+      "contract": "DexRouter",
+      "expected": "CONTRACT_SIGNERS_ACCEPTED",
+      "reader_a": "CONTRACT_SIGNERS_ACCEPTED",
+      "reader_b": "CONTRACT_SIGNERS_ACCEPTED",
+      "settled": "",
+      "lines": [
+        {
+          "source": "contracts/8/libraries/TransferLib.sol",
+          "line": 174,
+          "kind": "EITHER"
+        }
+      ],
+      "note": "The only signature path is the call to the canonical Permit2 address (0x000000000022D473030F116dDEE9F6B43aC78BA3) with the caller-supplied signature, which rule 4 counts as accepting a contract signer; it is the label rather than FORWARDED_ONLY because the token-permit forwarder is dead code. The router does no key recovery itself, and the _MODE_PERMIT2_ALLOWANCE paths call Permit2.transferFrom without a signature."
+    },
+    {
+      "rank": 30,
+      "address": "0x2744dfd9898f0babbc570cc594bbbc84b487a22b",
+      "contract": "SingleOwnerMSCA",
+      "expected": "FORWARDED_ONLY",
+      "reader_a": "FORWARDED_ONLY",
+      "reader_b": "FORWARDED_ONLY",
+      "settled": "",
+      "lines": [
+        {
+          "source": "src/msca/6900/v0.7/account/semi/SingleOwnerMSCA.sol",
+          "line": 125,
+          "kind": "FORWARDED"
+        },
+        {
+          "source": "src/msca/6900/v0.7/account/semi/SingleOwnerMSCA.sol",
+          "line": 133,
+          "kind": "EITHER"
+        },
+        {
+          "source": "src/msca/6900/v0.7/account/semi/SingleOwnerMSCA.sol",
+          "line": 239,
+          "kind": "FORWARDED"
+        },
+        {
+          "source": "src/msca/6900/v0.7/account/semi/SingleOwnerMSCA.sol",
+          "line": 243,
+          "kind": "EITHER"
+        },
+        {
+          "source": "src/msca/6900/v0.7/account/semi/SingleOwnerMSCA.sol",
+          "line": 385,
+          "kind": "FORWARDED"
+        }
+      ],
+      "note": "Same implementation as rank 25 (the two implementation folders are byte-identical), so the same answer. No key-only check: the owner check always goes through SignatureChecker, which accepts a contract owner (rule 4). FORWARDED_ONLY rests on the hand-off to an ERC-6900 plugin when the native owner is zero; if plugins are treated as part of the account, the answer becomes CONTRACT_SIGNERS_ACCEPTED."
+    },
+    {
+      "rank": 31,
+      "address": "0x514910771af9ca656af840dff83e8264ecf986ca",
+      "contract": "LinkToken",
+      "expected": "NO_SIGNATURE_CHECK",
+      "reader_a": "NO_SIGNATURE_CHECK",
+      "reader_b": "NO_SIGNATURE_CHECK",
+      "settled": "",
+      "lines": [],
+      "note": "LinkToken is a Solidity 0.4 ERC20 with ERC677 transferAndCall; it has no permit, no ecrecover and no ERC-1271 call. Every state change is authorised by msg.sender or by allowance."
+    },
+    {
+      "rank": 32,
+      "address": "0x5567954cd026cebfe486062cb75848e0f1c12e58",
+      "contract": "RelayApprovalProxy",
+      "expected": "FORWARDED_ONLY",
+      "reader_a": "FORWARDED_ONLY",
+      "reader_b": "FORWARDED_ONLY",
+      "settled": "",
+      "lines": [
+        {
+          "source": "lib/trustlessPermit/TrustlessPermit.sol",
+          "line": 18,
+          "kind": "FORWARDED"
+        },
+        {
+          "source": "src/RelayApprovalProxy.sol",
+          "line": 420,
+          "kind": "EITHER"
+        },
+        {
+          "source": "src/RelayApprovalProxy.sol",
+          "line": 432,
+          "kind": "FORWARDED"
+        },
+        {
+          "source": "src/RelayApprovalProxy.sol",
+          "line": 633,
+          "kind": "EITHER"
+        }
+      ],
+      "note": "No key-only check: the one in-source verification uses a checker library that falls back to ERC-1271, and Permit2 counts the same way. The ERC-2612 permit and ERC-3009 receiveWithAuthorization calls hand v, r, s to an arbitrary token contract that is neither the signer nor part of this source, so FORWARDED_ONLY takes precedence over CONTRACT_SIGNERS_ACCEPTED."
+    },
+    {
+      "rank": 33,
+      "address": "0xca11bde05977b3631167028862be2a173976ca11",
+      "contract": "Multicall3",
+      "expected": "NO_SIGNATURE_CHECK",
+      "reader_a": "NO_SIGNATURE_CHECK",
+      "reader_b": "NO_SIGNATURE_CHECK",
+      "settled": "",
+      "lines": [],
+      "note": "Multicall3 only relays caller-supplied calldata to caller-chosen targets and exposes block getters. It never takes a signature as an argument and has no ecrecover, ERC-1271 or permit code; the only 'signature' hits are comments about the Error(string) selector."
+    },
+    {
+      "rank": 34,
+      "address": "0x111111125421ca6dc452d289314280a0f8842a65",
+      "contract": "AggregationRouterV6",
+      "expected": "KEY_ONLY_PATH",
+      "reader_a": "KEY_ONLY_PATH",
+      "reader_b": "KEY_ONLY_PATH",
+      "settled": "",
+      "lines": [
+        {
+          "source": "contracts/networks/AggregationRouterV6.mainnet.sol",
+          "line": 2429,
+          "kind": "FORWARDED"
+        },
+        {
+          "source": "contracts/networks/AggregationRouterV6.mainnet.sol",
+          "line": 3814,
+          "kind": "KEY_ONLY"
+        },
+        {
+          "source": "contracts/networks/AggregationRouterV6.mainnet.sol",
+          "line": 3819,
+          "kind": "FORWARDED"
+        },
+        {
+          "source": "contracts/networks/AggregationRouterV6.mainnet.sol",
+          "line": 3875,
+          "kind": "CONTRACT"
+        },
+        {
+          "source": "contracts/networks/AggregationRouterV6.mainnet.sol",
+          "line": 4648,
+          "kind": "FORWARDED"
+        }
+      ],
+      "note": "fillOrder / fillOrderArgs require the maker address to equal the address recovered from r, vs with no ERC-1271 fallback, so the label is KEY_ONLY_PATH by precedence. Contract makers use the separate fillContractOrder path (ERC-1271 only), which by rule 3 does not change the label; the permit and Clipper forwards are also present but lower in precedence."
+    },
+    {
+      "rank": 35,
+      "address": "0x0000000000000068f116a894984e2db1123eb395",
+      "contract": "Seaport",
+      "expected": "CONTRACT_SIGNERS_ACCEPTED",
+      "reader_a": "CONTRACT_SIGNERS_ACCEPTED",
+      "reader_b": "CONTRACT_SIGNERS_ACCEPTED",
+      "settled": "",
+      "lines": [
+        {
+          "source": "src/lib/SignatureVerification.sol",
+          "line": 147,
+          "kind": "EITHER"
+        },
+        {
+          "source": "src/lib/SignatureVerification.sol",
+          "line": 223,
+          "kind": "EITHER"
+        }
+      ],
+      "note": "The only signature check is _assertValidSignature, and on every path (plain, EIP-2098 compact and bulk-order signatures) a failed ecrecover falls through to ERC-1271 on the offerer, so there is no key-only path; the check is skipped when the offerer is msg.sender or the order is already validated. Zone calls (authorizeOrder/validateOrder) and conduit calls receive order data and opaque extraData but not the order signature, so I did not count them as forwarding; contract orders (OrderType.CONTRACT) are approved by calling the offerer's generateOrder/ratifyOrder with no signature, which also points to contract acceptance."
+    },
+    {
+      "rank": 37,
+      "address": "0xe41698520e4817b55c1841859a36847d50f0c82f",
+      "contract": "Bot",
+      "expected": "NO_SIGNATURE_CHECK",
+      "reader_a": "NO_SIGNATURE_CHECK",
+      "reader_b": "NO_SIGNATURE_CHECK",
+      "settled": "",
+      "lines": [],
+      "note": "Bot.sol contains no ecrecover, precompile-1 call, ERC-1271 call, permit call or signature parameter; every entry point is gated by msg.sender roles (trader, owner, maintainer, rebalancer) or is a swap callback, and the only 'sig' hits are msg.sig selector comparisons. Confidence is medium because execute_2271761017 and the fallback delegatecall into owner-set extension implementations (_execExtension line 1117, _checkExtensionCallback line 1136) whose source is not in the folder, so code run there could not be read; the address is not a proxy in the manifest's sense."
+    },
+    {
+      "rank": 38,
+      "address": "0x00fe78205f5f0e63b8ad2b2ae5337f538a610e04",
+      "contract": "Poisoner",
+      "expected": "NO_SIGNATURE_CHECK",
+      "reader_a": "NO_SIGNATURE_CHECK",
+      "reader_b": "NO_SIGNATURE_CHECK",
+      "settled": "",
+      "lines": [],
+      "note": "Poisoner has one function, executeBatch, gated by msg.sender == deployer, which makes arbitrary calls with caller-supplied targets and data. It has no signature code of its own; the generic call is not counted as handing over a signature."
+    },
+    {
+      "rank": 40,
+      "address": "0x5c7bcd6e7de5423a257d81b442095a1a6ced35c5",
+      "contract": "Ethereum_SpokePool",
+      "expected": "CONTRACT_SIGNERS_ACCEPTED",
+      "reader_a": "CONTRACT_SIGNERS_ACCEPTED",
+      "reader_b": "CONTRACT_SIGNERS_ACCEPTED",
+      "settled": "",
+      "lines": [
+        {
+          "source": "contracts/spoke-pools/SpokePool.sol",
+          "line": 1605,
+          "kind": "EITHER"
+        }
+      ],
+      "note": "The address is an ERC1967Proxy with no signature code of its own; the implementation Ethereum_SpokePool inherits SpokePool and does not override the virtual _verifyDepositorSignature. That is the only signature check in the implementation and it goes through SignatureChecker (key recovery, otherwise the signer's contract), which rule 4 counts as accepting a contract. No permit or other forwarding of signatures is reachable; the root-bundle and refund paths use Merkle proofs only."
+    },
+    {
+      "rank": 41,
+      "address": "0xbd216513d74c8cf14cf4747e6aaa6420ff64ee9e",
+      "contract": "PositionManager",
+      "expected": "CONTRACT_SIGNERS_ACCEPTED",
+      "reader_a": "CONTRACT_SIGNERS_ACCEPTED",
+      "reader_b": "CONTRACT_SIGNERS_ACCEPTED",
+      "settled": "",
+      "lines": [
+        {
+          "source": "src/base/ERC721Permit_v4.sol",
+          "line": 36,
+          "kind": "EITHER"
+        },
+        {
+          "source": "src/base/ERC721Permit_v4.sol",
+          "line": 52,
+          "kind": "EITHER"
+        },
+        {
+          "source": "src/base/Permit2Forwarder.sol",
+          "line": 23,
+          "kind": "EITHER"
+        },
+        {
+          "source": "src/base/Permit2Forwarder.sol",
+          "line": 36,
+          "kind": "EITHER"
+        }
+      ],
+      "note": "PositionManager (Uniswap v4 position NFT) has no check that only a key holder can pass: its own ERC-721 permit and permitForAll go through SignatureVerification.verify, which asks the signer's contract when the signer has code. The two Permit2Forwarder functions pass the signature to the permit2 address fixed in the constructor; by rule 4 a call to Permit2 counts as accepting a contract rather than as a forward, which is why the label is not FORWARDED_ONLY. That the constructor argument is Uniswap's Permit2 is taken from the type and naming, it cannot be confirmed from the source."
+    },
+    {
+      "rank": 42,
+      "address": "0xe73d53e3a982ab2750a0b76f9012e18b256cc243",
+      "contract": "N",
+      "expected": "NO_SIGNATURE_CHECK",
+      "reader_a": "NO_SIGNATURE_CHECK",
+      "reader_b": "NO_SIGNATURE_CHECK",
+      "settled": "",
+      "lines": [],
+      "note": "Single-file ERC-20-style token (transfer, approve, transferFrom, mint). No permit, no ecrecover, no external calls at all."
+    },
+    {
+      "rank": 43,
+      "address": "0x0439e60f02a8900a951603950d8d4527f400c3f1",
+      "contract": "MetaBridge",
+      "expected": "NO_SIGNATURE_CHECK",
+      "reader_a": "NO_SIGNATURE_CHECK",
+      "reader_b": "NO_SIGNATURE_CHECK",
+      "settled": "",
+      "lines": [],
+      "note": "MetaBridge's functions (setAdapter, removeAdapter, bridge, pauseBridge, unpauseBridge and the Ownable/Pausable ones) check msg.sender only. bridge passes opaque caller data through its Spender to an owner-registered adapter by delegatecall; the adapter source is not in the folder and nothing in MetaBridge or Spender treats any of that data as a signature (the comment 'bridge signature' at MetaBridge.sol line 95 refers to a function selector)."
+    },
+    {
+      "rank": 45,
+      "address": "0xb693196446db5f5a95b9a1887e8a4c51a17ea86d",
+      "contract": "TA",
+      "expected": "NO_SIGNATURE_CHECK",
+      "reader_a": "NO_SIGNATURE_CHECK",
+      "reader_b": "NO_SIGNATURE_CHECK",
+      "settled": "",
+      "lines": [],
+      "note": "TA is a plain OpenZeppelin ERC20 with a constructor mint and no permit extension; the sources contain no signature code at all."
+    },
+    {
+      "rank": 47,
+      "address": "0x0000000aa232009084bd71a5797d089aa4edfad4",
+      "contract": "Angstrom",
+      "expected": "KEY_ONLY_PATH",
+      "reader_a": "KEY_ONLY_PATH",
+      "reader_b": "FORWARDED_ONLY",
+      "settled": "Both readers found the same code: a flag on each order chooses readAndCheckEcdsa, whose recovered address becomes the order's maker, or readAndCheckERC1271 on the maker's contract; compose also hands v, r and s to a token's permit. They differ on rule 3. Reader A applied it as written. Reader B, with low confidence, read the two as alternatives for one party, which leaves the forwarded permit as the label, and named rule 3 as the other reading. Settled by rule 3 as written, as for GPv2Settlement. The same maker can use the ERC-1271 flag, so the label says a key-only path exists, not that contract accounts are shut out.",
+      "lines": [
+        {
+          "source": "src/libraries/SignatureLib.sol",
+          "line": 28,
+          "kind": "KEY_ONLY"
+        },
+        {
+          "source": "src/libraries/SignatureLib.sol",
+          "line": 46,
+          "kind": "CONTRACT"
+        },
+        {
+          "source": "src/modules/PermitSubmitterHook.sol",
+          "line": 35,
+          "kind": "FORWARDED"
+        },
+        {
+          "source": "src/modules/TopLevelAuth.sol",
+          "line": 206,
+          "kind": "EITHER"
+        }
+      ],
+      "note": "Each order carries a variant flag choosing ECDSA or ERC-1271; on the ECDSA branch the owner is whatever address the precompile recovers, so that party has only the key (rule 3). unlockCallback is restricted to the Uniswap v4 PoolManager as caller but is an external function of the contract. The recovered address is not compared to a stored address; it becomes the account whose funds are moved."
+    },
+    {
+      "rank": 48,
+      "address": "0x0729e2a4716d9f7dd17858d5d504426d228697f7",
+      "contract": "RelayRouter",
+      "expected": "NO_SIGNATURE_CHECK",
+      "reader_a": "NO_SIGNATURE_CHECK",
+      "reader_b": "NO_SIGNATURE_CHECK",
+      "settled": "",
+      "lines": [],
+      "note": "RelayRouter's functions (multicall, cleanupErc20s, cleanupErc20sViaCall, cleanupNative, cleanupNativeViaCall, the ERC721/ERC1155 receive hooks, receive) contain no signature parameter and no recovery or ERC-1271 call. multicall and the *ViaCall functions make calls with caller-chosen target and opaque calldata; the router itself never identifies or hands over a signature."
+    },
+    {
+      "rank": 49,
+      "address": "0xe957ea0b072910f508dd2009f4acb7238c308e29",
+      "contract": "Ethcoin",
+      "expected": "NO_SIGNATURE_CHECK",
+      "reader_a": "NO_SIGNATURE_CHECK",
+      "reader_b": "NO_SIGNATURE_CHECK",
+      "settled": "",
+      "lines": [],
+      "note": "EthcoinProxy is an ERC-1967 proxy over Ethcoin (ERC20Upgradeable, OwnableUpgradeable, UUPSUpgradeable, no permit extension). Neither the proxy nor the implementation has any ecrecover, ERC-1271 or permit code; the only staticcall is to the EIP-4788 beacon roots contract for randomness, and access control is msg.sender based."
+    },
+    {
+      "rank": 50,
+      "address": "0xcab2fa2eeab7065b45cbcf6e3936dde2506b4f6c",
+      "contract": "DSLOProtocol",
+      "expected": "CONTRACT_SIGNERS_ACCEPTED",
+      "reader_a": "CONTRACT_SIGNERS_ACCEPTED",
+      "reader_b": "CONTRACT_SIGNERS_ACCEPTED",
+      "settled": "",
+      "lines": [
+        {
+          "source": "DSLOProtocol.sol",
+          "line": 1383,
+          "kind": "EITHER"
+        },
+        {
+          "source": "DSLOProtocol.sol",
+          "line": 1404,
+          "kind": "EITHER"
+        }
+      ],
+      "note": "Both checks call OpenZeppelin SignatureChecker.isValidSignatureNow (line 588), which accepts a recovered key or the signer's ERC-1271 answer, for the maker and for the operator signer alike. No check uses a bare key recovery and no signature is handed to an outside contract."
+    }
+  ]
+}
