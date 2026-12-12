@@ -11,7 +11,7 @@ The answer is worked out in three steps.
 1. What the call on the line accepts, from its label and the line alone
    (``line_kind``).
 2. Which function the line belongs to, and which functions call which. A call
-   is matched by name only, inside this one file.
+   is matched by its name and its number of arguments, inside this one file.
 3. For a key recovery: whether an external or public function of a contract
    reaches it without also reaching an ERC-1271 check. The same in reverse for
    an ERC-1271 check.
@@ -31,6 +31,7 @@ from bisect import bisect_right
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 
+from scanner.brackets import BracketMap, bracket_map
 from scanner.functions import (
     CONSTRUCTOR,
     FALLBACK,
@@ -114,13 +115,16 @@ LABEL_KINDS: dict[str, str] = {
 # name skips the key recovery and only asks the signer contract.
 _CHECKER_MEMBER = re.compile(r"(?<![\w$])(?:is|are)Valid(?P<middle>\w*?)Signatures?Now\w*")
 # A call, with what it is made on when that is a plain name: ``f(``, ``name.f(``, or
-# ``.f(`` after something else, such as a closing bracket.
+# ``.f(`` after something else, such as a closing bracket. Call options, as in
+# ``this.f{value: 1}(``, may stand before the arguments.
 _CALL = re.compile(
-    rf"(?<![\w$])(?:(?P<receiver>{IDENTIFIER})\s*\.\s*|(?P<dot>\.)\s*)?(?P<name>{IDENTIFIER})\s*\("
+    rf"(?<![\w$])(?:(?P<receiver>{IDENTIFIER})\s*\.\s*|(?P<dot>\.)\s*)?(?P<name>{IDENTIFIER})\s*"
+    r"(?P<options>\{[^{}]*\}\s*)?\("
 )
 # Where a check of the other kind is: the name of its source and its 1-based line.
 _Sink = tuple[str, int]
 _NAME = re.compile(rf"(?<![\w$]){IDENTIFIER}")
+_SPACE = re.compile(r"\s*")
 
 _KEY_TEXT = "Recovers the signer of a secp256k1 signature"
 _CONTRACT_TEXT = "Asks the signer contract through ERC-1271"
@@ -146,6 +150,11 @@ _DIRECT: dict[str, tuple[str, str]] = {
         NOT_APPLICABLE,
         "Works on a key, a proof or a number passed to it. No account is recovered or asked.",
     ),
+}
+# How a line whose answer is direct is described when the deployed contract does not reach it.
+_UNREACHED_DIRECT = {
+    EITHER: "Calls a checker that accepts a key holder or a contract signer",
+    CALLEE: "Passes v, r and s to another contract",
 }
 _UNKNOWN_LABEL_NOTE = "This kind of finding has no signer answer."
 _NO_FUNCTION_NOTE = "The function this line belongs to could not be determined."
@@ -233,7 +242,14 @@ def _assess(
             line_kind(pattern, _line_text(sources[name], line_starts[name], line_index))
             for line_index, pattern in found
         ]
-    if not any(kind in (KEY, CONTRACT) for found in kinds.values() for kind in found):
+    # A file on its own has no known entry points for a library, so a call that
+    # accepts either kind, or passes the signature on, keeps its direct answer
+    # there. In a deployed contract's set such a line is first asked whether the
+    # contract reaches it.
+    placed: tuple[str, ...] = (KEY, CONTRACT)
+    if entry_contract is not None:
+        placed = (KEY, CONTRACT, EITHER, CALLEE)
+    if not any(kind in placed for found in kinds.values() for kind in found):
         return {name: [_direct_answer(kind) for kind in found] for name, found in kinds.items()}
     units = _units(sources)
     functions = [function for unit in units.values() for function in unit.functions]
@@ -254,21 +270,29 @@ def _assess(
         owners[name] = []
         for (line_index, _pattern), kind in zip(found, kinds[name], strict=True):
             owner = None
-            if kind in (KEY, CONTRACT):
+            if kind in placed:
                 start, end = _line_span(sources[name], line_starts[name], line_index)
                 local = function_index_at_line(unit.functions, unit.starts, start, end)
                 if local is not None:
                     owner = unit.first + local
-                    sinks[str(kind)].setdefault(owner, (name, line_index + 1))
+                    if kind in sinks:
+                        sinks[str(kind)].setdefault(owner, (name, line_index + 1))
             owners[name].append(owner)
     reach = _Reach(units, functions)
     paths = {kind: _Paths(reach, entries, sinks[_other(kind)]) for kind in (KEY, CONTRACT)}
+    reached = paths[KEY].from_entries
     answers: dict[str, list[SignerAnswer]] = {}
     for name in findings:
         answers[name] = []
         for kind, owner in zip(kinds[name], owners[name], strict=True):
             if kind not in (KEY, CONTRACT):
-                answers[name].append(_direct_answer(kind))
+                if kind in placed and owner is not None and owner not in reached:
+                    where = f"{_UNREACHED_DIRECT[str(kind)]} in {_describe(functions[owner])}"
+                    answers[name].append(
+                        SignerAnswer(wording.unreached, f"{where}. {wording.unreached_text}")
+                    )
+                else:
+                    answers[name].append(_direct_answer(kind))
             elif owner is None:
                 answers[name].append(SignerAnswer(NOT_ASSESSED, _NO_FUNCTION_NOTE))
             else:
@@ -314,11 +338,14 @@ class _Wording:
         every: How "every entry point that reaches this line" is said.
         unreached: The answer for a check no entry point reaches.
         unreached_text: The sentence that goes with it.
+        reach_first: Whether a check no entry point reaches gets that answer even
+            when its own function holds or reaches a check of the other kind.
     """
 
     every: str
     unreached: str
     unreached_text: str
+    reach_first: bool
 
 
 _FILE_WORDING = _Wording(
@@ -328,6 +355,7 @@ _FILE_WORDING = _Wording(
         "No external or public function of a contract in this file reaches it, so what "
         "its callers accept is not known."
     ),
+    reach_first=False,
 )
 
 
@@ -339,6 +367,7 @@ def _set_wording(entry_contract: str) -> _Wording:
         unreached_text=(
             f"No external or public function of {name}, or of a contract it inherits, reaches it."
         ),
+        reach_first=True,
     )
 
 
@@ -413,6 +442,11 @@ def _path_answer(
     text = _KEY_TEXT if kind == KEY else _CONTRACT_TEXT
     other = _OTHER_CHECK[kind]
     scope = functions[owner]
+    unreached = SignerAnswer(
+        wording.unreached, f"{text} in {_describe(scope)}. {wording.unreached_text}"
+    )
+    if wording.reach_first and owner not in paths.from_entries:
+        return unreached
     other_sink = paths.reaches_other.get(owner)
     if other_sink is not None:
         other_source, other_line = other_sink
@@ -432,9 +466,7 @@ def _path_answer(
         )
     if owner in paths.from_entries:
         return SignerAnswer(KEY_OR_CONTRACT, f"{text}. {wording.every} also reaches {other}.")
-    return SignerAnswer(
-        wording.unreached, f"{text} in {_describe(scope)}. {wording.unreached_text}"
-    )
+    return unreached
 
 
 def _sentence_start(text: str) -> str:
@@ -472,6 +504,11 @@ def _describe(scope: FunctionScope) -> str:
 #   ("in", owner, name)   a function of the contract or library called ``owner``
 #   ("modifier", name)    a modifier
 _Target = tuple[str, ...]
+# A call as written: what it can mean, how many arguments it has (``ANY_COUNT``
+# when they cannot be counted), and whether what it is written on may be passed
+# as one more argument, as ``using L for T`` does.
+_Call = tuple[_Target, int, bool]
+ANY_COUNT = -1
 
 
 class _Reach:
@@ -491,12 +528,18 @@ class _Reach:
       function, as ``using L for T`` attaches. It is not followed into a
       contract, because that is how a call to another contract is written.
 
-    Every function that fits counts as called, so an overload is included.
+    Among the functions a name can mean, a call reaches those with as many
+    parameters as it has arguments. A call written on a value also reaches a
+    library or file-level function with one parameter more, which is how
+    ``using L for T`` passes the value. Arguments named in braces count as
+    their names. A call whose arguments cannot be counted reaches every
+    function of the name.
     """
 
     def __init__(self, units: Mapping[str, _Unit], functions: list[FunctionScope]) -> None:
         self._functions = functions
-        self._targets: dict[_Target, list[int]] = {}
+        self._by_name: dict[_Target, list[int]] = {}
+        self._by_count: dict[tuple[_Target, int], list[int]] = {}
         owners: set[str] = set()
         modifiers: set[str] = set()
         names: set[str] = set()
@@ -509,17 +552,19 @@ class _Reach:
                 modifiers.add(function.name)
             else:
                 names.add(function.name)
+            count = len(function.parameter_types)
             for target in self._targets_of(function):
-                self._targets.setdefault(target, []).append(index)
-        self.calls: list[set[_Target]] = [set() for _ in functions]
+                self._by_name.setdefault(target, []).append(index)
+                self._by_count.setdefault((target, count), []).append(index)
+        self.calls: list[set[_Call]] = [set() for _ in functions]
         for unit in units.values():
             self._read_calls(unit, names, owners)
             if modifiers:
                 self._read_modifiers(unit, modifiers)
-        self.callers: dict[_Target, list[int]] = {}
-        for index, targets in enumerate(self.calls):
-            for target in targets:
-                self.callers.setdefault(target, []).append(index)
+        self.callers: dict[_Call, list[int]] = {}
+        for index, calls in enumerate(self.calls):
+            for call in calls:
+                self.callers.setdefault(call, []).append(index)
 
     @staticmethod
     def _targets_of(function: FunctionScope) -> list[_Target]:
@@ -538,6 +583,7 @@ class _Reach:
         return targets
 
     def _read_calls(self, unit: _Unit, names: set[str], owners: set[str]) -> None:
+        brackets: BracketMap | None = None
         for call in _CALL.finditer(unit.source):
             name = call.group("name")
             if name not in names:
@@ -549,19 +595,30 @@ class _Reach:
             if not caller.body_start < call.start() < caller.body_end:
                 continue
             receiver = call.group("receiver")
-            calls = self.calls[unit.first + local]
+            if call.group("options") and receiver != "this":
+                # Options are written only on a call to a contract, and the one
+                # contract this reads into is the caller's own.
+                continue
+            if brackets is None:
+                brackets = bracket_map(unit.source)
+            count = _argument_count(unit.source, brackets, call.end() - 1)
+            on_a_value = False
+            targets: tuple[_Target, ...]
             if receiver == "super":
-                calls.add(("contract", name))
+                targets = (("contract", name),)
             elif receiver in owners:
-                calls.add(("in", str(receiver), name))
+                targets = (("in", str(receiver), name),)
             elif receiver is not None and receiver != "this" or call.group("dot"):
-                calls.update((("library", name), ("file", name)))
+                targets = (("library", name), ("file", name))
+                on_a_value = True
             elif caller.container == LIBRARY:
-                calls.update((("in", caller.container_name, name), ("file", name)))
+                targets = (("in", caller.container_name, name), ("file", name))
             elif caller.container == FILE_LEVEL:
-                calls.add(("file", name))
+                targets = (("file", name),)
             else:
-                calls.update((("contract", name), ("file", name)))
+                targets = (("contract", name), ("file", name))
+            calls = self.calls[unit.first + local]
+            calls.update((target, count, on_a_value) for target in targets)
 
     def _read_modifiers(self, unit: _Unit, modifiers: set[str]) -> None:
         for local, function in enumerate(unit.functions):
@@ -569,7 +626,9 @@ class _Reach:
                 continue
             for name in _NAME.finditer(unit.source, function.header_start, function.body_start):
                 if name.group() in modifiers:
-                    self.calls[unit.first + local].add(("modifier", name.group()))
+                    self.calls[unit.first + local].add(
+                        (("modifier", name.group()), ANY_COUNT, False)
+                    )
 
     def forward(self, seeds: Iterable[int]) -> dict[int, int]:
         """Function index -> the seed it is reached from, for every function reached.
@@ -584,24 +643,39 @@ class _Reach:
         origins = self._walk(seeds, self._callers_of)
         return {index: seeds[origin] for index, origin in origins.items()}
 
-    def _called_by(self, index: int, seen: set[_Target]) -> Iterable[int]:
-        for target in sorted(self.calls[index]):
-            if target not in seen:
-                seen.add(target)
-                yield from self._targets.get(target, ())
+    def _called_by(self, index: int, seen: set[_Call]) -> Iterable[int]:
+        for call in sorted(self.calls[index]):
+            if call in seen:
+                continue
+            seen.add(call)
+            target, count, on_a_value = call
+            if count == ANY_COUNT:
+                yield from self._by_name.get(target, ())
+                continue
+            yield from self._by_count.get((target, count), ())
+            if on_a_value:
+                yield from self._by_count.get((target, count + 1), ())
 
-    def _callers_of(self, index: int, seen: set[_Target]) -> Iterable[int]:
+    def _callers_of(self, index: int, seen: set[_Call]) -> Iterable[int]:
         function = self._functions[index]
         if not function.name:
             return
+        count = len(function.parameter_types)
         for target in self._targets_of(function):
-            if target not in seen:
-                seen.add(target)
-                yield from self.callers.get(target, ())
+            for call in (
+                (target, ANY_COUNT, False),
+                (target, ANY_COUNT, True),
+                (target, count, False),
+                (target, count, True),
+                (target, count - 1, True),
+            ):
+                if call not in seen:
+                    seen.add(call)
+                    yield from self.callers.get(call, ())
 
     @staticmethod
     def _walk(
-        seeds: Iterable[int], step: Callable[[int, set[_Target]], Iterable[int]]
+        seeds: Iterable[int], step: Callable[[int, set[_Call]], Iterable[int]]
     ) -> dict[int, int]:
         origin: dict[int, int] = {}
         queue: list[int] = []
@@ -609,7 +683,7 @@ class _Reach:
             if seed not in origin:
                 origin[seed] = seed
                 queue.append(seed)
-        seen: set[_Target] = set()
+        seen: set[_Call] = set()
         position = 0
         while position < len(queue):
             index = queue[position]
@@ -619,6 +693,46 @@ class _Reach:
                     origin[neighbour] = origin[index]
                     queue.append(neighbour)
         return origin
+
+
+def _argument_count(source: str, brackets: BracketMap, open_index: int) -> int:
+    """How many arguments the call opened at ``open_index`` has, or ``ANY_COUNT``.
+
+    Arguments named in braces, as in ``f({a: 1, b: 2})``, count as their names.
+    The count is not known when the bracket never closes, or when the braces
+    are followed by more text inside the call.
+    """
+    spans = brackets.argument_spans(open_index)
+    if spans is None:
+        return ANY_COUNT
+    count = _listed(source, spans)
+    if count != 1:
+        return count
+    start, end = spans[0]
+    first = _after_space(source, start, end)
+    if source[first] != "{":
+        return 1
+    close_index = brackets.close_of(first)
+    names = brackets.argument_spans(first)
+    if close_index is None or names is None:
+        return ANY_COUNT
+    if _after_space(source, close_index + 1, end) != end:
+        return ANY_COUNT
+    return _listed(source, names)
+
+
+def _listed(source: str, spans: list[tuple[int, int]]) -> int:
+    """How many items a bracket holds: none when its one span is blank."""
+    if len(spans) > 1:
+        return len(spans)
+    start, end = spans[0]
+    return 0 if _after_space(source, start, end) == end else 1
+
+
+def _after_space(source: str, start: int, end: int) -> int:
+    """The first offset from ``start`` that is not white space, or ``end``."""
+    space = _SPACE.match(source, start, end)
+    return space.end() if space else start
 
 
 class _Paths:
