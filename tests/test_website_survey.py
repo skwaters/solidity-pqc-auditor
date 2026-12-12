@@ -1,0 +1,857 @@
+"""The Survey page: its data file, the schema of that file, and the page that reads it (#148)."""
+
+from __future__ import annotations
+
+import json
+import re
+from pathlib import Path
+from typing import Any
+
+import pytest
+from evals.survey_check import (
+    FIRST_LABELS_PATH,
+    FIRST_RESULTS_PATH,
+    LABELS_PATH,
+    RESULTS_PATH,
+    HandLabels,
+    compare,
+    eligible_positions,
+    load_labels,
+    load_survey,
+)
+from evals.website_survey import (
+    DEFAULT_OUTPUT,
+    MAX_NAME_CHARS,
+    AnswerCount,
+    CheckDifference,
+    FirstRun,
+    ReadingCheck,
+    SelectionFacts,
+    SurveyRow,
+    VerdictCount,
+    WebsiteSurvey,
+    WebsiteSurveyError,
+    _row,
+    build_committed_website_survey,
+    build_website_survey,
+    display_name,
+    interval_low_percent,
+    load_website_survey,
+    main,
+    render_website_survey,
+    write_website_survey,
+)
+from pydantic import ValidationError
+
+from deployed.survey import Status, Survey, Verdict
+from schemas.audit_schema import SignerSupport
+
+REPO_ROOT = Path(__file__).resolve().parents[1]
+WEBSITE = REPO_ROOT / "website"
+README = REPO_ROOT / "README.md"
+REGENERATE = "run: python evals/website_survey.py"
+
+
+@pytest.fixture(scope="module")
+def published() -> WebsiteSurvey:
+    return load_website_survey()
+
+
+@pytest.fixture(scope="module")
+def payload() -> dict[str, Any]:
+    """The published file as plain data, for tests that break one rule at a time."""
+    loaded: dict[str, Any] = json.loads(DEFAULT_OUTPUT.read_text(encoding="utf-8"))
+    return loaded
+
+
+def _changed(payload: dict[str, Any], path: list[Any], value: Any) -> dict[str, Any]:
+    """A deep copy of ``payload`` with the value at ``path`` replaced."""
+    copy: dict[str, Any] = json.loads(json.dumps(payload))
+    target: Any = copy
+    for key in path[:-1]:
+        target = target[key]
+    target[path[-1]] = value
+    return copy
+
+
+def _without(payload: dict[str, Any], path: list[Any]) -> dict[str, Any]:
+    copy: dict[str, Any] = json.loads(json.dumps(payload))
+    target: Any = copy
+    for key in path[:-1]:
+        target = target[key]
+    del target[path[-1]]
+    return copy
+
+
+# --- The published file is in step with the committed survey --------------------------------------
+
+
+def test_published_file_is_what_the_committed_survey_gives(published: WebsiteSurvey) -> None:
+    fresh = build_committed_website_survey()
+    assert published == fresh, REGENERATE
+    assert DEFAULT_OUTPUT.read_text(encoding="utf-8") == render_website_survey(fresh), REGENERATE
+
+
+def test_published_file_is_out_of_step_when_the_results_change() -> None:
+    """The check above can fail: another answer in the results gives another file."""
+    results = json.loads(RESULTS_PATH.read_text(encoding="utf-8"))
+    record = next(record for record in results["records"] if record["contracts"])
+    record["contracts"][0]["name"] = "Renamed"
+    changed = build_website_survey(
+        Survey.model_validate(results),
+        load_labels(),
+        load_survey(FIRST_RESULTS_PATH),
+        load_labels(FIRST_LABELS_PATH),
+    )
+    assert changed != load_website_survey()
+
+
+def test_figures_are_those_of_the_committed_results(published: WebsiteSurvey) -> None:
+    survey, labels = load_survey(), load_labels()
+    first_survey, first_labels = load_survey(FIRST_RESULTS_PATH), load_labels(FIRST_LABELS_PATH)
+    summary = survey.summary
+    assert published.scanned == summary.statuses[Status.SCANNED]
+    assert published.not_verified == summary.statuses[Status.NOT_VERIFIED]
+    assert published.not_usable == summary.statuses[Status.NOT_USABLE]
+    assert published.sinks == summary.sinks
+    assert published.signer_lines == len(eligible_positions(survey))
+    assert published.unreached_lines == summary.signer_answers[SignerSupport.NOT_REACHED]
+    assert {count.verdict: count.addresses for count in published.verdicts} == summary.verdicts
+    agreement = compare(labels, survey)
+    check = published.check
+    assert (check.labelled, check.agreed) == (agreement.total, agreement.agreed)
+    assert (check.seed, check.drawn_from, check.left_out) == (
+        labels.seed,
+        labels.eligible,
+        labels.left_out,
+    )
+    assert labels.second_reader is not None
+    assert check.second_reader_agreed == labels.second_reader.agreed
+    assert [(d.contract, d.line_ref, d.expected, d.found) for d in check.differences] == [
+        (
+            d.label.contract,
+            f"{d.label.source.rsplit('/', 1)[-1]}:{d.label.line}",
+            d.label.expected,
+            d.found,
+        )
+        for d in agreement.differences
+    ]
+    first = published.first_run
+    assert first.agreed == compare(first_labels, first_survey).agreed
+    assert first.agreed_after_fix == compare(first_labels, survey).agreed
+    assert first.labelled == len(first_labels.labels)
+    assert {count.verdict: count.addresses for count in first.verdicts} == (
+        first_survey.summary.verdicts
+    )
+    assert first.verdicts_changed == 4
+
+
+def test_each_row_is_its_record(published: WebsiteSurvey) -> None:
+    survey = load_survey()
+    assert len(published.rows) == len(survey.records) == published.selection.addresses
+    for row, record in zip(published.rows, survey.records, strict=True):
+        assert (row.rank, row.address, row.transactions) == (
+            record.rank,
+            record.address,
+            record.transactions,
+        )
+        assert (row.status, row.verdict) == (record.status, record.verdict)
+        assert row.name == (record.contracts[-1].name if record.contracts else "")
+        assert row.behind_proxy is (len(record.contracts) > 1)
+        assert row.unscanned_implementations == len(record.unscanned)
+        sinks = [sink for contract in record.contracts for sink in contract.sinks]
+        assert sum(count.lines for count in row.answers) == len(sinks)
+        for count in row.answers:
+            assert count.lines == sum(1 for sink in sinks if sink.signer_support == count.answer)
+
+
+def test_row_counts_the_sinks_of_a_proxy_and_of_what_is_behind_it() -> None:
+    """No committed proxy holds a sink of its own, so one is put together here."""
+    record = next(
+        record
+        for record in load_survey().records
+        if len(record.contracts) == 1 and record.contracts[0].sinks
+    )
+    (contract,) = record.contracts
+    behind = contract.model_copy(update={"name": "Behind", "sinks": contract.sinks[:1]})
+    row = _row(record.model_copy(update={"contracts": [contract, behind]}), 0, 0)
+    assert row.name == "Behind"
+    assert row.behind_proxy is True
+    assert sum(count.lines for count in row.answers) == len(contract.sinks) + 1
+    alone = _row(record, 0, 0)
+    assert (alone.name, alone.behind_proxy) == (contract.name, False)
+    assert sum(count.lines for count in alone.answers) == len(contract.sinks)
+
+
+def test_rows_count_the_lines_checked_by_reading_in_both_runs(published: WebsiteSurvey) -> None:
+    survey = load_survey()
+    labels, first_labels = load_labels(), load_labels(FIRST_LABELS_PATH)
+    checked = {row.rank: (row.checked, row.differing) for row in published.rows}
+    for rank in checked:
+        both = [label for label in (*labels.labels, *first_labels.labels) if label.rank == rank]
+        differing = [
+            difference
+            for agreement in (compare(labels, survey), compare(first_labels, survey))
+            for difference in agreement.differences
+            if difference.label.rank == rank
+        ]
+        assert checked[rank] == (len(both), len(differing))
+    assert sum(count for count, _differing in checked.values()) == 50
+    assert sum(differing for _count, differing in checked.values()) == 3
+
+
+def test_selection_facts_are_those_of_the_committed_selection(published: WebsiteSurvey) -> None:
+    selection = load_survey().selection
+    facts = published.selection
+    assert facts == SelectionFacts(
+        chain_id=selection.chain_id,
+        first_block=selection.first_block,
+        last_block=selection.last_block,
+        step=selection.step,
+        blocks_sampled=selection.blocks_sampled,
+        transactions_counted=selection.transactions_counted,
+        addresses=len(selection.entries),
+        skipped_without_code=selection.skipped_without_code,
+        skipped_delegations=selection.skipped_delegations,
+    )
+
+
+def test_published_file_holds_no_local_path_and_no_source_text(payload: dict[str, Any]) -> None:
+    stored = DEFAULT_OUTPUT.read_text(encoding="utf-8")
+    assert "/Users/" not in stored
+    assert "/home/" not in stored
+    assert stored.endswith("}\n")
+    assert set(payload) == set(WebsiteSurvey.model_fields)
+    assert set(payload["rows"][0]) == set(SurveyRow.model_fields)
+
+
+# --- The figures on the page are the figures in the README ----------------------------------------
+
+
+def _readme_current_part() -> str:
+    readme = README.read_text(encoding="utf-8")
+    start = readme.index("### Pilot survey of deployed contracts")
+    return readme[start : readme.index("**First run.**", start)]
+
+
+def test_page_figures_equal_the_readme(published: WebsiteSurvey) -> None:
+    part = _readme_current_part()
+    stated = {
+        name: int(count)
+        for name, count in re.findall(r"^\| `([A-Z_]+)` \| (\d+) \|", part, re.MULTILINE)
+    }
+    assert stated == {count.verdict.value: count.addresses for count in published.verdicts}
+    check = published.check
+    assert f"The scanner agrees with {check.agreed} of the {check.labelled}." in part
+    assert f"{check.labelled} of the {check.drawn_from} lines the first run had not" in part
+    assert f"runs from {check.interval_low_percent}% to nearly 100%" in part
+    assert f"{published.scanned} were scanned" in part
+    assert f"found {published.sinks} sinks, {published.signer_lines} of them" in part
+    assert f"{published.unreached_lines} of the {published.signer_lines} are in code" in part
+    for difference in check.differences:
+        assert f"`{difference.line_ref}`" in part
+    reader = f"gave the same answer for {check.second_reader_agreed} of the {check.labelled} lines"
+    assert reader in part
+
+
+def test_readme_says_how_to_rebuild_the_page_data() -> None:
+    readme = README.read_text(encoding="utf-8")
+    assert "python evals/website_survey.py" in readme
+    assert "website/data/survey.json" in readme
+    assert "survey.html" in readme
+
+
+# --- Names from the registry are made safe to show ------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("name", "shown"),
+    [
+        ("Token", "Token"),
+        ("", ""),
+        ("  Spaced\t\nName ", "Spaced Name"),
+        ("Line\u2028Break", "Line Break"),
+        ("A\x00B", "A�B"),
+        ("A\x1b[31mB", "A�[31mB"),
+        ("A‮B", "A�B"),
+        ("A​B", "A�B"),
+        ("A\ud800B", "A�B"),
+        ("<img src=x onerror=alert(1)>", "<img src=x onerror=alert(1)>"),
+        ("N" * MAX_NAME_CHARS, "N" * MAX_NAME_CHARS),
+        ("N" * (MAX_NAME_CHARS + 1), "N" * MAX_NAME_CHARS + "..."),
+        ("N" * 5_000, "N" * MAX_NAME_CHARS + "..."),
+    ],
+)
+def test_name_is_shown_printable_and_short(name: str, shown: str) -> None:
+    assert display_name(name) == shown
+    assert display_name(shown) == shown or shown.endswith("...")
+
+
+def test_long_contract_name_reaches_the_file_cut() -> None:
+    results = json.loads(RESULTS_PATH.read_text(encoding="utf-8"))
+    record = next(record for record in results["records"] if record["contracts"])
+    record["contracts"][-1]["name"] = "Long" + "x" * 252
+    built = build_website_survey(
+        Survey.model_validate(results),
+        load_labels(),
+        load_survey(FIRST_RESULTS_PATH),
+        load_labels(FIRST_LABELS_PATH),
+    )
+    assert built.rows[record["rank"] - 1].name == "Long" + "x" * (MAX_NAME_CHARS - 4) + "..."
+
+
+@pytest.mark.parametrize("name", ["Evil\u202e", "Bell\x07", "<b>", "Two Words", "", "x" * 257])
+def test_contract_name_that_is_not_an_identifier_never_reaches_the_builder(name: str) -> None:
+    """The results refuse such a name, so the cleaning in the builder is a second defence."""
+    results = json.loads(RESULTS_PATH.read_text(encoding="utf-8"))
+    record = next(record for record in results["records"] if record["contracts"])
+    record["contracts"][-1]["name"] = name
+    with pytest.raises(ValidationError, match="name must be a Solidity identifier"):
+        Survey.model_validate(results)
+
+
+def test_hostile_name_in_a_hand_label_reaches_the_file_cleaned() -> None:
+    """A label's contract name is free text, and the page shows it for a differing line."""
+    labels = json.loads(LABELS_PATH.read_text(encoding="utf-8"))
+    (wrong,) = [
+        label
+        for label in labels["labels"]
+        if label["source"].endswith("/PrioUpdateRegistry.sol") and label["line"] == 256
+    ]
+    wrong["contract"] = "Prio\x00\u202e" + "y" * 300
+    built = build_website_survey(
+        load_survey(),
+        HandLabels.model_validate(labels),
+        load_survey(FIRST_RESULTS_PATH),
+        load_labels(FIRST_LABELS_PATH),
+    )
+    (difference,) = built.check.differences
+    assert difference.contract == "Prio\ufffd\ufffd" + "y" * (MAX_NAME_CHARS - 6) + "..."
+    assert difference.contract.isprintable()
+    assert difference.line_ref == "PrioUpdateRegistry.sol:256"
+
+
+# --- The interval ---------------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("agreed", "total", "percent"),
+    [(24, 25, 80), (25, 25, 86), (16, 25, 43), (0, 25, 0), (1, 1, 2), (0, 1, 0), (50, 100, 40)],
+)
+def test_lower_end_of_the_interval(agreed: int, total: int, percent: int) -> None:
+    assert interval_low_percent(agreed, total) == percent
+
+
+def test_interval_narrows_as_the_sample_grows() -> None:
+    assert interval_low_percent(24, 25) < interval_low_percent(96, 100) < 96
+
+
+@pytest.mark.parametrize(("agreed", "total"), [(1, 0), (0, 0), (-1, 5), (6, 5), (0, -1)])
+def test_interval_of_counts_that_do_not_fit_is_refused(agreed: int, total: int) -> None:
+    with pytest.raises(ValueError, match="agreed must be between 0 and total"):
+        interval_low_percent(agreed, total)
+
+
+# --- The schema of the file -----------------------------------------------------------------------
+
+
+def test_file_round_trips_through_json(published: WebsiteSurvey) -> None:
+    assert WebsiteSurvey.model_validate_json(published.model_dump_json()) == published
+    assert WebsiteSurvey.model_validate_json(render_website_survey(published)) == published
+
+
+@pytest.mark.parametrize(
+    "path",
+    [
+        ["extra"],
+        ["selection", "extra"],
+        ["verdicts", 0, "extra"],
+        ["check", "extra"],
+        ["check", "differences", 0, "extra"],
+        ["first_run", "extra"],
+        ["rows", 0, "extra"],
+        ["rows", 1, "answers", 0, "extra"],
+    ],
+)
+def test_unknown_field_is_refused(payload: dict[str, Any], path: list[Any]) -> None:
+    with pytest.raises(ValidationError, match="Extra inputs are not permitted"):
+        WebsiteSurvey.model_validate(_changed(payload, path, 1))
+
+
+@pytest.mark.parametrize(
+    "path",
+    [
+        *[[field] for field in sorted(WebsiteSurvey.model_fields)],
+        *[["selection", field] for field in sorted(SelectionFacts.model_fields)],
+        *[["verdicts", 0, field] for field in sorted(VerdictCount.model_fields)],
+        *[
+            ["check", field]
+            for field in sorted(ReadingCheck.model_fields)
+            if field != "second_reader_agreed"
+        ],
+        *[["check", "differences", 0, field] for field in sorted(CheckDifference.model_fields)],
+        *[["first_run", field] for field in sorted(FirstRun.model_fields)],
+        *[["rows", 0, field] for field in sorted(SurveyRow.model_fields)],
+        *[["rows", 1, "answers", 0, field] for field in sorted(AnswerCount.model_fields)],
+    ],
+)
+def test_every_field_is_required(payload: dict[str, Any], path: list[Any]) -> None:
+    with pytest.raises(ValidationError, match="Field required"):
+        WebsiteSurvey.model_validate(_without(payload, path))
+
+
+def test_second_reader_can_be_left_out(payload: dict[str, Any]) -> None:
+    survey = WebsiteSurvey.model_validate(_without(payload, ["check", "second_reader_agreed"]))
+    assert survey.check.second_reader_agreed is None
+    assert WebsiteSurvey.model_validate_json(survey.model_dump_json()) == survey
+
+
+@pytest.mark.parametrize(
+    ("path", "value", "message"),
+    [
+        (["selection", "chain_id"], 0, "greater than or equal to 1"),
+        (["selection", "first_block"], -1, "greater than or equal to 0"),
+        (["selection", "last_block"], -1, "greater than or equal to 0"),
+        (["selection", "last_block"], 5, "first_block must not be after last_block"),
+        (["selection", "step"], 0, "greater than or equal to 1"),
+        (["selection", "blocks_sampled"], 0, "greater than or equal to 1"),
+        (["selection", "transactions_counted"], -1, "greater than or equal to 0"),
+        (["selection", "addresses"], 0, "greater than or equal to 1"),
+        (["selection", "addresses"], 49, "differ in how many addresses"),
+        (["selection", "skipped_without_code"], -1, "greater than or equal to 0"),
+        (["selection", "skipped_delegations"], -1, "greater than or equal to 0"),
+        (["scanned"], -1, "greater than or equal to 0"),
+        (["scanned"], 42, "status counts do not match the rows"),
+        (["not_verified"], -1, "greater than or equal to 0"),
+        (["not_verified"], 7, "status counts do not match the rows"),
+        (["not_usable"], -1, "greater than or equal to 0"),
+        (["not_usable"], 0, "status counts do not match the rows"),
+        (["sinks"], -1, "greater than or equal to 0"),
+        (["sinks"], 171, "sinks does not match the rows"),
+        (["signer_lines"], -1, "greater than or equal to 0"),
+        (["signer_lines"], 170, "signer_lines does not match the rows"),
+        (["unreached_lines"], -1, "greater than or equal to 0"),
+        (["unreached_lines"], 83, "unreached_lines does not match the rows"),
+        (["verdicts", 0, "addresses"], -1, "greater than or equal to 0"),
+        (["verdicts", 0, "addresses"], 5, "verdict counts do not match the rows"),
+        (["verdicts", 0, "verdict"], "MAYBE", "Input should be"),
+        (["verdicts", 0, "verdict"], "NOT_SCANNED", "each verdict once, in order"),
+        (["verdicts"], [], "each verdict once, in order"),
+        (["check", "seed"], -1, "greater than or equal to 0"),
+        (["check", "drawn_from"], 0, "greater than or equal to 1"),
+        (["check", "drawn_from"], 24, "more sinks labelled than the sample was drawn from"),
+        (["check", "drawn_from"], 140, "not drawn from the signer lines"),
+        (["check", "left_out"], -1, "greater than or equal to 0"),
+        (["check", "left_out"], 24, "not drawn from the signer lines"),
+        (["check", "labelled"], 0, "greater than or equal to 1"),
+        (["check", "labelled"], 26, "agreed and differences must add up to labelled"),
+        (["check", "agreed"], -1, "greater than or equal to 0"),
+        (["check", "agreed"], 25, "agreed and differences must add up to labelled"),
+        (["check", "interval_low_percent"], -1, "greater than or equal to 0"),
+        (["check", "interval_low_percent"], 101, "less than or equal to 100"),
+        (["check", "interval_low_percent"], 96, "interval_low_percent does not match the counts"),
+        (["check", "differences"], [], "agreed and differences must add up to labelled"),
+        (["check", "second_reader_agreed"], -1, "greater than or equal to 0"),
+        (["check", "second_reader_agreed"], 26, "agreed on more labels than there are"),
+        (["check", "differences", 0, "contract"], "", "at least 1 character"),
+        (["check", "differences", 0, "contract"], "c" * 52, "at most"),
+        (["check", "differences", 0, "line_ref"], "", "at least 1 character"),
+        (["check", "differences", 0, "line_ref"], "f" * 64, "at most"),
+        (["check", "differences", 0, "expected"], "MAYBE", "Input should be"),
+        (["check", "differences", 0, "found"], "KEY_ONLY", "two different answers"),
+        (["first_run", "labelled"], 0, "greater than or equal to 1"),
+        (["first_run", "labelled"], 22, "more labels agreed than were given"),
+        (["first_run", "agreed"], -1, "greater than or equal to 0"),
+        (["first_run", "agreed"], 26, "more labels agreed than were given"),
+        (["first_run", "agreed_after_fix"], -1, "greater than or equal to 0"),
+        (["first_run", "agreed_after_fix"], 26, "more labels agreed than were given"),
+        (["first_run", "verdicts"], [], "each verdict once, in order"),
+        (["first_run", "verdicts_changed"], -1, "greater than or equal to 0"),
+        (["rows"], [], "at least 1 item"),
+        (["rows", 0, "rank"], 0, "greater than or equal to 1"),
+        (["rows", 0, "rank"], 2, "ranked from 1 without a gap"),
+        (["rows", 0, "address"], "0x" + "AB" * 20, "String should match pattern"),
+        (["rows", 0, "address"], "0x" + "ab" * 19, "String should match pattern"),
+        (["rows", 0, "address"], "0x" + "ab" * 20 + "\n", "String should match pattern"),
+        (["rows", 0, "address"], "javascript:alert(1)", "String should match pattern"),
+        (["rows", 0, "transactions"], 0, "greater than or equal to 1"),
+        (["rows", 0, "name"], "n" * 52, "at most"),
+        (["rows", 0, "name"], None, "Input should be a valid string"),
+        (["rows", 0, "behind_proxy"], "perhaps", "Input should be a valid boolean"),
+        (["rows", 0, "unscanned_implementations"], -1, "greater than or equal to 0"),
+        (["rows", 0, "status"], "MAYBE", "Input should be"),
+        (["rows", 0, "status"], "NOT_VERIFIED", "only an address that was not scanned"),
+        (["rows", 0, "verdict"], "MAYBE", "Input should be"),
+        (["rows", 0, "verdict"], "NOT_SCANNED", "only an address that was not scanned"),
+        (["rows", 0, "checked"], -1, "greater than or equal to 0"),
+        (["rows", 0, "checked"], 1, "more sinks checked than the address has"),
+        (["rows", 0, "differing"], -1, "greater than or equal to 0"),
+        (["rows", 0, "differing"], 1, "more labels differ than were checked"),
+        (["rows", 1, "checked"], 2, "do not hold every labelled sink"),
+        (["rows", 1, "answers", 0, "lines"], 0, "greater than or equal to 1"),
+        (["rows", 1, "answers", 0, "answer"], "MAYBE", "Input should be"),
+        (["rows", 8, "name"], "Named", "has no name and no answers"),
+        (["rows", 8, "behind_proxy"], True, "has no name and no answers"),
+    ],
+)
+def test_file_that_breaks_a_rule_is_refused(
+    payload: dict[str, Any], path: list[Any], value: Any, message: str
+) -> None:
+    with pytest.raises(ValidationError, match=message):
+        WebsiteSurvey.model_validate(_changed(payload, path, value))
+
+
+def test_row_with_an_answer_counted_twice_is_refused(payload: dict[str, Any]) -> None:
+    answers = payload["rows"][1]["answers"]
+    with pytest.raises(ValidationError, match="an answer is counted twice"):
+        WebsiteSurvey.model_validate(_changed(payload, ["rows", 1, "answers"], answers * 2))
+
+
+def test_address_with_two_rows_is_refused(payload: dict[str, Any]) -> None:
+    with pytest.raises(ValidationError, match="an address has two rows"):
+        WebsiteSurvey.model_validate(
+            _changed(payload, ["rows", 1, "address"], payload["rows"][0]["address"])
+        )
+
+
+def test_row_that_was_not_scanned_is_the_ninth(payload: dict[str, Any]) -> None:
+    """The two cases above that use row 8 rely on it being an address without source."""
+    assert payload["rows"][8]["status"] == "NOT_VERIFIED"
+    assert payload["rows"][1]["answers"]
+    assert payload["rows"][0]["answers"] == []
+
+
+# --- Reading and writing the file -----------------------------------------------------------------
+
+
+def test_file_is_written_where_asked_and_read_back(
+    tmp_path: Path, published: WebsiteSurvey
+) -> None:
+    path = tmp_path / "nested" / "survey.json"
+    write_website_survey(published, path)
+    assert load_website_survey(path) == published
+    assert path.read_text(encoding="utf-8") == DEFAULT_OUTPUT.read_text(encoding="utf-8")
+
+
+def test_missing_file_is_reported(tmp_path: Path) -> None:
+    with pytest.raises(WebsiteSurveyError, match="website survey not found"):
+        load_website_survey(tmp_path / "survey.json")
+
+
+@pytest.mark.parametrize("text", ["", "{", "[]", "{}", '{"rows": []}', "null"])
+def test_file_that_is_not_a_survey_is_reported(tmp_path: Path, text: str) -> None:
+    path = tmp_path / "survey.json"
+    path.write_text(text, encoding="utf-8")
+    with pytest.raises(WebsiteSurveyError, match="invalid website survey"):
+        load_website_survey(path)
+
+
+def test_command_writes_the_file_and_says_what_it_holds(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], published: WebsiteSurvey
+) -> None:
+    path = tmp_path / "survey.json"
+    assert main(["--output", str(path)]) == 0
+    assert load_website_survey(path) == published
+    out = capsys.readouterr().out
+    assert f"Wrote {path}" in out
+    assert f"{len(published.rows)} addresses, {published.scanned} scanned" in out
+    assert f"check by reading: {published.check.agreed} of {published.check.labelled}" in out
+
+
+def test_default_output_is_the_site_data_directory() -> None:
+    assert DEFAULT_OUTPUT == WEBSITE / "data" / "survey.json"
+
+
+# --- The page -------------------------------------------------------------------------------------
+
+
+def _page() -> str:
+    return (WEBSITE / "survey.html").read_text(encoding="utf-8")
+
+
+def _script() -> str:
+    return (WEBSITE / "survey.js").read_text(encoding="utf-8")
+
+
+def _named_function(text: str, name: str) -> str:
+    start = text.index(f"function {name}(")
+    return text[start : text.index("\n}\n", start)]
+
+
+def _object_keys(text: str, name: str) -> list[str]:
+    """The keys of the object literal assigned to the constant ``name``."""
+    start = text.index(f"const {name} = {{")
+    body = text[start : text.index("\n};\n", start)]
+    return re.findall(r"^  ([A-Z_]+):", body, re.MULTILINE)
+
+
+def test_page_loads_its_script_after_the_shared_one() -> None:
+    page = _page()
+    scripts = re.findall(r'<script src="([^"]+)"></script>', page)
+    assert scripts == ["site.js", "survey.js"]
+    assert page.index("</main>") < page.index('<script src="site.js">')
+
+
+def test_page_has_the_places_the_script_fills() -> None:
+    page = _page()
+    for element_id in ("survey-status", "check-differences", "survey-table", "survey-rows"):
+        assert f'id="{element_id}"' in page
+        assert f'"#{element_id}"' in _script()
+    assert '<table class="survey-table" id="survey-table" role="table" hidden>' in page
+    assert 'id="survey-status" role="status"' in page
+
+
+def test_every_figure_on_the_page_is_one_the_script_gives() -> None:
+    wanted = set(re.findall(r'data-fill="([a-z0-9-]+)"', _page()))
+    body = _named_function(_script(), "figures")
+    given = set(re.findall(r'^    "?([a-z][a-z0-9-]*)"?:', body, re.MULTILINE))
+    assert wanted == given
+    assert len(wanted) >= 15
+    # A figure the script has no value for is shown as a dash, not as "undefined".
+    fill = _named_function(_script(), "fill")
+    assert 'target.textContent = Object.hasOwn(values, key) ? values[key] : "–";' in fill
+
+
+FIGURE_SOURCES = {
+    "addresses": "count(selection.addresses)",
+    "transactions-counted": "count(selection.transactions_counted)",
+    "scanned": "count(survey.scanned)",
+    "not-verified": "count(survey.not_verified)",
+    "not-usable": "count(survey.not_usable)",
+    "signer-lines": "count(survey.signer_lines)",
+    "unreached-lines": "count(survey.unreached_lines)",
+    "verdict-accepted": 'count(verdicts.get("CONTRACT_SIGNERS_ACCEPTED"))',
+    "verdict-key-only": 'count(verdicts.get("KEY_ONLY_PATH"))',
+    "verdict-none": 'count(verdicts.get("NO_SIGNATURE_CHECK"))',
+    "verdict-undetermined": 'count(verdicts.get("UNDETERMINED"))',
+    "verdict-not-scanned": 'count(verdicts.get("NOT_SCANNED"))',
+    "check-agreed": "count(check.agreed)",
+    "check-labelled": "count(check.labelled)",
+    "check-drawn-from": "count(check.drawn_from)",
+    "check-seed": 'Number.isInteger(check.seed) && check.seed >= 0 ? String(check.seed) : "–"',
+    "check-interval": "`${count(check.interval_low_percent)}%`",
+    "reader-agreed": "count(check.second_reader_agreed)",
+    "first-agreed": "outOf(first.agreed, first.labelled)",
+    "first-after-fix": "outOf(first.agreed_after_fix, first.labelled)",
+    "first-changed": "count(first.verdicts_changed)",
+}
+"""What the script reads for each figure on the page. No browser runs in the unit tests."""
+
+
+def test_each_figure_is_read_from_its_own_field(published: WebsiteSurvey) -> None:
+    body = _named_function(_script(), "figures")
+    read = dict(re.findall(r'^    "?([a-z][a-z0-9-]*)"?: (.+),$', body, re.MULTILINE))
+    assert read == FIGURE_SOURCES
+    assert "const verdicts = verdictCounts(survey.verdicts);" in body
+    assert "const selection = survey.selection || {};" in body
+    assert "const check = survey.check || {};" in body
+    assert "const first = survey.first_run || {};" in body
+    # Every field the script reads is one the file has.
+    stored = published.model_dump()
+    for source in FIGURE_SOURCES.values():
+        for holder, field in re.findall(r"\b(survey|selection|check|first)\.([a-z_]+)", source):
+            held = {"survey": stored, "first": stored["first_run"]}.get(holder) or stored[holder]
+            assert field in held, source
+    counts = _named_function(_script(), "verdictCounts")
+    assert "counts.set(entry.verdict, entry.addresses);" in counts
+
+
+def test_page_puts_each_figure_beside_its_own_words() -> None:
+    page = " ".join(_page().split())
+    for key, words in {
+        "verdict-accepted": "Accept a contract signer",
+        "verdict-key-only": "Have a key-only path",
+        "verdict-none": "Reach no signature check",
+        "check-agreed": "Lines the scanner got right",
+        "check-interval": "Lower end of a 95% interval",
+        "reader-agreed": "Lines a second reader matched",
+    }.items():
+        assert f'<strong data-fill="{key}">–</strong> <span>{words}</span>' in page
+    assert 'of <span data-fill="scanned">–</span> scanned.' in page
+    assert 'drawn from <span data-fill="check-drawn-from">–</span> with seed' in page
+    assert '<span data-fill="verdict-undetermined">–</span> more could not be settled' in page
+    assert '<span data-fill="not-verified">–</span> are not verified on Sourcify' in page
+    assert '<span data-fill="unreached-lines">–</span> of them are in library code' in page
+
+
+def test_script_shows_the_table_the_differences_and_the_notes() -> None:
+    script = _script()
+    show = _named_function(script, "showSurvey")
+    steps = [
+        "fill(figures(survey));",
+        "showDifferences(survey.check || {});",
+        "showRows(survey);",
+        "if (status) status.hidden = true;",
+    ]
+    assert [show.index(step) for step in steps] == sorted(show.index(step) for step in steps)
+    load = _named_function(script, "loadSurvey")
+    assert 'if (!response.ok) {\n    throw new Error("missing survey");' in load
+    rows = _named_function(script, "showRows")
+    assert "table.hidden = rows.length === 0;" in rows
+    cells = [
+        "numberCell(row.rank),",
+        "contractCell(row),",
+        'numberCell(row.transactions, "tx"),',
+        "verdictCell(row),",
+    ]
+    assert [rows.index(cell) for cell in cells] == sorted(rows.index(cell) for cell in cells)
+    headings = re.findall(r'role="columnheader"[^>]*>([^<]+)<', _page())
+    assert headings == ["Rank", "Contract", "Transactions", "Verdict"]
+    differences = _named_function(script, "showDifferences")
+    assert "const expected = labelFor(ANSWER_LABELS, difference.expected);" in differences
+    assert "const found = labelFor(ANSWER_LABELS, difference.found);" in differences
+    assert "`: the reader says ${expected}, the scanner says ${found}.`" in differences
+    contract = _named_function(script, "contractCell")
+    assert "row.behind_proxy === true ? `${row.name}, behind a proxy` : row.name;" in contract
+    answers = _named_function(script, "answersText")
+    assert "row.unscanned_implementations > 0) {" in answers
+    assert "`${count(entry.lines)} ${labelFor(ANSWER_LABELS, entry.answer)}`" in answers
+    verdict = _named_function(script, "verdictCell")
+    assert "if (Number.isInteger(row.checked) && row.checked > 0) {" in verdict
+    assert "if (differing > 0) {" in verdict
+    assert "`${lines} checked by reading, ${count(differing)} differing`" in verdict
+    assert "`${lines} checked by reading, none differing`" in verdict
+
+
+def test_every_figure_starts_as_a_dash_and_not_as_a_number() -> None:
+    for inner in re.findall(r"data-fill=\"[a-z0-9-]+\">([^<]*)<", _page()):
+        assert inner == "–"
+
+
+def test_script_has_a_label_for_every_verdict_answer_and_status() -> None:
+    script = _script()
+    assert _object_keys(script, "VERDICT_LABELS") == [verdict.value for verdict in Verdict]
+    assert sorted(_object_keys(script, "ANSWER_LABELS")) == sorted(
+        answer.value for answer in SignerSupport
+    )
+    assert sorted(_object_keys(script, "STATUS_LABELS")) == sorted(
+        status.value for status in Status if status != Status.SCANNED
+    )
+
+
+def test_script_shows_an_unknown_value_as_text_not_as_a_property() -> None:
+    label = _named_function(_script(), "labelFor")
+    assert 'if (typeof value !== "string") return "";' in label
+    assert "Object.hasOwn(labels, value) ? labels[value] : value" in label
+    verdict = _named_function(_script(), "verdictCell")
+    guard = 'typeof row.verdict === "string" && Object.hasOwn(VERDICT_LABELS, row.verdict)'
+    assert verdict.index(guard) < verdict.index("tag.dataset.verdict = row.verdict;")
+
+
+def test_script_reads_counts_as_numbers() -> None:
+    count = _named_function(_script(), "count")
+    assert "Number.isInteger(value) && value >= 0" in count
+    assert '"–"' in count
+
+
+def test_script_reads_only_the_survey_data_file() -> None:
+    script = _script()
+    assert re.findall(r"const [A-Z_]+_URL = \"([^\"]+)\";", script) == [
+        "data/survey.json",
+        "https://etherscan.io/address/",
+    ]
+    assert re.findall(r"fetch\(([^)]*)\)", script) == ["SURVEY_URL"]
+    assert (WEBSITE / "data" / "survey.json").is_file()
+
+
+def test_script_names_no_host_but_the_explorer() -> None:
+    script = _script()
+    assert re.findall(r"https?:(?://)([A-Za-z0-9.\-]+)", script) == ["etherscan.io"]
+    assert "http:" not in script
+
+
+def test_script_sets_a_link_only_for_a_checked_address() -> None:
+    script = _script()
+    assert "const ADDRESS = /^0x[0-9a-f]{40}$/;" in script
+    builder = _named_function(script, "addressNode")
+    check = builder.index('if (typeof address !== "string" || !ADDRESS.test(address)) {')
+    assert check < builder.index("link.href = `${EXPLORER_ADDRESS_URL}${address}`;")
+    assert 'link.target = "_blank";' in builder
+    assert 'link.rel = "noopener noreferrer";' in builder
+    assert "link.textContent = address;" in builder
+    assert script.count(".href") == 1
+    assert 'setAttribute("href"' not in script
+    assert "location" not in script
+    assert "window.open" not in script
+
+
+def test_script_writes_every_value_as_text() -> None:
+    script = _script()
+    assert "textContent" in script
+    for sink in ("innerHTML", "outerHTML", "insertAdjacentHTML", "document.write", "eval("):
+        assert sink not in script
+    # The only attribute given a value from the data is one checked against the known verdicts.
+    assert re.findall(r"setAttribute\(\"([a-z-]+)\"", script) == ["role", "role"]
+    assert script.count(".dataset.verdict = ") == 1
+    assert script.count('.dataset.differs = "true"') == 1
+
+
+def test_page_reports_a_survey_it_cannot_load() -> None:
+    show = _named_function(_script(), "showSurvey")
+    assert "catch (_error)" in show
+    assert "The stored survey could not be loaded." in show
+    assert "status.hidden = false;" in show
+
+
+def test_page_without_scripts_shows_the_rule_and_a_link_to_the_data(
+    published: WebsiteSurvey,
+) -> None:
+    page = " ".join(_page().split())
+    noscript = page[page.index("<noscript>") : page.index("</noscript>")]
+    assert '<a href="data/survey.json">the survey data file</a>' in noscript
+    assert "README.md#pilot-survey-of-deployed-contracts" in noscript
+    selection = published.selection
+    rule = (
+        f"the {selection.addresses} addresses with code that were sent the most transactions in "
+        f"{selection.blocks_sampled} blocks of Ethereum mainnet, every {selection.step}th block "
+        f"ending at block {selection.last_block:,}"
+    )
+    assert rule in page
+    assert rule in " ".join(README.read_text(encoding="utf-8").split())
+    assert "An account that delegates to a contract under EIP-7702 is passed over." in page
+    assert "under-represented" in page
+
+
+def test_what_the_page_says_in_words_holds_for_the_rows(published: WebsiteSurvey) -> None:
+    page = " ".join(_page().split())
+    assert f">The {len(published.rows)} addresses</h2>" in page
+    assert f"A pilot on {len(published.rows)} heavily used Ethereum contracts." in page
+    entry_points = [row for row in published.rows if row.name == "EntryPoint"]
+    assert "the three ERC-4337 EntryPoint contracts on the list" in page
+    assert len(entry_points) == 3
+    assert {row.verdict for row in entry_points} == {Verdict.NO_SIGNATURE_CHECK}
+    assert "The 1inch router is counted here" in page
+    (router,) = [row for row in published.rows if row.name == "AggregationRouterV6"]
+    assert router.verdict == Verdict.KEY_ONLY_PATH
+    assert "The survey was run twice." in page
+    assert "Nobody independent has checked them." in page
+    assert "Both readers are AI models" in page
+    # The limit the page blames for the differing lines is the one behind each of them.
+    assert "is read as accepting either" in page
+    assert {difference.found for difference in published.check.differences} == {
+        SignerSupport.KEY_OR_CONTRACT
+    }
+
+
+def test_page_links_to_the_related_work_the_readme_names() -> None:
+    page = _page()
+    readme = README.read_text(encoding="utf-8")
+    for link in ("https://defillama.com/quantum-readiness", "https://github.com/ZKNoxHQ/PQbeat"):
+        assert f'href="{link}"' in page
+        assert link in readme
+
+
+def test_table_keeps_its_meaning_when_a_narrow_screen_lays_it_out_as_blocks() -> None:
+    page = _page()
+    assert page.count('role="columnheader"') == 4
+    assert '<tbody id="survey-rows" role="rowgroup">' in page
+    script = _script()
+    assert 'td.setAttribute("role", "cell");' in _named_function(script, "cell")
+    assert 'line.setAttribute("role", "row");' in _named_function(script, "showRows")
+    css = (WEBSITE / "styles.css").read_text(encoding="utf-8")
+    narrow = css[css.index("@media (max-width: 700px)") :]
+    narrow = narrow[: narrow.index("\n}\n")]
+    assert ".survey-table tbody tr {\n    display: grid;" in narrow
+    # The headings are hidden from sight on a narrow screen, not removed.
+    assert "clip-path: inset(50%);" in narrow
+    assert "thead {\n    display: none" not in narrow

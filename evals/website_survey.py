@@ -1,0 +1,492 @@
+#!/usr/bin/env python3
+"""Write the pilot survey's figures and rows for the website's Survey page.
+
+The page reads ``website/data/survey.json`` instead of holding numbers in its
+HTML. This module builds that file from the committed survey: the selection,
+the results of both runs and the labels written by reading. Everything here is
+deterministic; there are no network or LLM calls.
+
+Names in the results come from a public registry, so they are text from a
+stranger. ``display_name`` cuts them and replaces every character that is not
+printable before they are stored; the page then writes them as text.
+"""
+
+from __future__ import annotations
+
+import argparse
+import math
+import sys
+from collections import Counter
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+if str(ROOT / "src") not in sys.path:
+    sys.path.insert(0, str(ROOT / "src"))
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+from pydantic import Field, ValidationError, model_validator  # noqa: E402
+
+from deployed.survey import Status, Survey, SurveyRecord, Verdict  # noqa: E402
+from evals.survey_check import (  # noqa: E402
+    FIRST_LABELS_PATH,
+    FIRST_RESULTS_PATH,
+    Agreement,
+    HandLabels,
+    compare,
+    eligible_positions,
+    load_labels,
+    load_survey,
+)
+from schemas.audit_schema import SignerSupport, StrictAuditModel  # noqa: E402
+
+DEFAULT_OUTPUT = ROOT / "website" / "data" / "survey.json"
+
+MAX_NAME_CHARS = 48
+"""The most characters of a contract's name the page shows."""
+
+_CUT = "..."
+_ADDRESS = r"^0x[0-9a-f]{40}\z"
+
+
+class WebsiteSurveyError(Exception):
+    """Raised when the published survey file is missing or invalid."""
+
+
+class SelectionFacts(StrictAuditModel):
+    """The selection rule's numbers, as the page states them."""
+
+    chain_id: int = Field(..., ge=1)
+    first_block: int = Field(..., ge=0)
+    last_block: int = Field(..., ge=0)
+    step: int = Field(..., ge=1)
+    blocks_sampled: int = Field(..., ge=1)
+    transactions_counted: int = Field(..., ge=0)
+    addresses: int = Field(..., ge=1)
+    skipped_without_code: int = Field(..., ge=0)
+    skipped_delegations: int = Field(..., ge=0)
+
+    @model_validator(mode="after")
+    def _blocks_are_in_order(self) -> SelectionFacts:
+        if self.first_block > self.last_block:
+            raise ValueError("first_block must not be after last_block")
+        return self
+
+
+class VerdictCount(StrictAuditModel):
+    """How many surveyed addresses have one verdict."""
+
+    verdict: Verdict
+    addresses: int = Field(..., ge=0)
+
+
+class AnswerCount(StrictAuditModel):
+    """How many sinks of one surveyed address have one signer answer."""
+
+    answer: SignerSupport
+    lines: int = Field(..., ge=1)
+
+
+class CheckDifference(StrictAuditModel):
+    """A label the scanner does not agree with.
+
+    Attributes:
+        contract: The contract's name, made safe to show.
+        line_ref: The file name without its folders, and the line.
+        expected: The answer found by reading.
+        found: The scanner's answer.
+    """
+
+    contract: str = Field(..., min_length=1, max_length=MAX_NAME_CHARS + len(_CUT))
+    line_ref: str = Field(..., min_length=1, max_length=MAX_NAME_CHARS + len(_CUT) + 12)
+    expected: SignerSupport
+    found: SignerSupport
+
+    @model_validator(mode="after")
+    def _answers_differ(self) -> CheckDifference:
+        if self.expected == self.found:
+            raise ValueError("a difference needs two different answers")
+        return self
+
+
+class ReadingCheck(StrictAuditModel):
+    """The check of the current run against labels written by reading.
+
+    Attributes:
+        seed: The seed the sample was drawn with.
+        drawn_from: How many sinks the sample was drawn from.
+        left_out: How many sinks were kept out because the first run labelled them.
+        labelled: How many sinks were labelled.
+        agreed: How many labels the scanner agrees with.
+        interval_low_percent: The lower end of an exact 95% interval for the
+            agreement, in whole percent.
+        differences: The labels the scanner does not agree with.
+        second_reader_agreed: How many labels a second reader gave alike, or
+            ``None`` when nobody else labelled the sample.
+    """
+
+    seed: int = Field(..., ge=0)
+    drawn_from: int = Field(..., ge=1)
+    left_out: int = Field(..., ge=0)
+    labelled: int = Field(..., ge=1)
+    agreed: int = Field(..., ge=0)
+    interval_low_percent: int = Field(..., ge=0, le=100)
+    differences: list[CheckDifference]
+    second_reader_agreed: int | None = Field(default=None, ge=0)
+
+    @model_validator(mode="after")
+    def _counts_fit_together(self) -> ReadingCheck:
+        if self.labelled > self.drawn_from:
+            raise ValueError("more sinks labelled than the sample was drawn from")
+        if self.agreed + len(self.differences) != self.labelled:
+            raise ValueError("agreed and differences must add up to labelled")
+        if self.second_reader_agreed is not None and self.second_reader_agreed > self.labelled:
+            raise ValueError("the second reader agreed on more labels than there are")
+        if self.interval_low_percent != interval_low_percent(self.agreed, self.labelled):
+            raise ValueError("interval_low_percent does not match the counts")
+        return self
+
+
+class FirstRun(StrictAuditModel):
+    """The first run, kept as history.
+
+    Attributes:
+        labelled: How many sinks were labelled for it.
+        agreed: How many labels the scanner agreed with then.
+        agreed_after_fix: How many of the same labels it agrees with now.
+        verdicts: The count of each verdict then.
+        verdicts_changed: How many addresses have another verdict now.
+    """
+
+    labelled: int = Field(..., ge=1)
+    agreed: int = Field(..., ge=0)
+    agreed_after_fix: int = Field(..., ge=0)
+    verdicts: list[VerdictCount]
+    verdicts_changed: int = Field(..., ge=0)
+
+    @model_validator(mode="after")
+    def _counts_fit_together(self) -> FirstRun:
+        if max(self.agreed, self.agreed_after_fix) > self.labelled:
+            raise ValueError("more labels agreed than were given")
+        _check_verdict_list(self.verdicts)
+        return self
+
+
+class SurveyRow(StrictAuditModel):
+    """One surveyed address, as the page's table shows it.
+
+    Attributes:
+        rank: Its place in the selection, from 1.
+        address: The address, in lowercase.
+        transactions: How many sampled transactions were sent to it.
+        name: The name of the contract behind the address, made safe to show:
+            the implementation's when the address is a proxy that was followed.
+            Empty when no source was scanned.
+        behind_proxy: Whether the name is an implementation's.
+        unscanned_implementations: How many implementations could not be scanned.
+        status: Whether its source was scanned.
+        verdict: The verdict.
+        answers: The count of each signer answer among its sinks.
+        checked: How many of its sinks were labelled by reading, in either run.
+        differing: How many of those labels the current run does not agree with.
+    """
+
+    rank: int = Field(..., ge=1)
+    address: str = Field(..., pattern=_ADDRESS)
+    transactions: int = Field(..., ge=1)
+    name: str = Field(..., max_length=MAX_NAME_CHARS + len(_CUT))
+    behind_proxy: bool
+    unscanned_implementations: int = Field(..., ge=0)
+    status: Status
+    verdict: Verdict
+    answers: list[AnswerCount]
+    checked: int = Field(..., ge=0)
+    differing: int = Field(..., ge=0)
+
+    @model_validator(mode="after")
+    def _row_fits_together(self) -> SurveyRow:
+        if self.differing > self.checked:
+            raise ValueError("more labels differ than were checked")
+        answers = [count.answer for count in self.answers]
+        if len(set(answers)) != len(answers):
+            raise ValueError("an answer is counted twice")
+        if self.checked > sum(count.lines for count in self.answers):
+            raise ValueError("more sinks checked than the address has")
+        if (self.status == Status.SCANNED) != (self.verdict != Verdict.NOT_SCANNED):
+            raise ValueError("only an address that was not scanned has the verdict NOT_SCANNED")
+        if self.status != Status.SCANNED and (self.name or self.answers or self.behind_proxy):
+            raise ValueError("an address that was not scanned has no name and no answers")
+        return self
+
+
+class WebsiteSurvey(StrictAuditModel):
+    """Everything the Survey page shows.
+
+    Attributes:
+        selection: The selection rule's numbers.
+        scanned: Addresses whose source was scanned.
+        not_verified: Addresses without verified source.
+        not_usable: Addresses whose verified source the scanner cannot use.
+        sinks: Sinks found.
+        signer_lines: Sinks on a line that checks a signer.
+        unreached_lines: Signer lines the deployed contract never reaches.
+        verdicts: The count of each verdict, in the order of ``Verdict``.
+        check: The check by reading.
+        first_run: The first run, kept as history.
+        rows: One row for each address, by rank.
+    """
+
+    selection: SelectionFacts
+    scanned: int = Field(..., ge=0)
+    not_verified: int = Field(..., ge=0)
+    not_usable: int = Field(..., ge=0)
+    sinks: int = Field(..., ge=0)
+    signer_lines: int = Field(..., ge=0)
+    unreached_lines: int = Field(..., ge=0)
+    verdicts: list[VerdictCount]
+    check: ReadingCheck
+    first_run: FirstRun
+    rows: list[SurveyRow] = Field(..., min_length=1)
+
+    @model_validator(mode="after")
+    def _figures_match_the_rows(self) -> WebsiteSurvey:
+        if [row.rank for row in self.rows] != list(range(1, len(self.rows) + 1)):
+            raise ValueError("rows must be ranked from 1 without a gap")
+        if len({row.address for row in self.rows}) != len(self.rows):
+            raise ValueError("an address has two rows")
+        if self.selection.addresses != len(self.rows):
+            raise ValueError("the selection and the rows differ in how many addresses they hold")
+        _check_verdict_list(self.verdicts)
+        counted = Counter(row.verdict for row in self.rows)
+        if any(count.addresses != counted[count.verdict] for count in self.verdicts):
+            raise ValueError("the verdict counts do not match the rows")
+        statuses = Counter(row.status for row in self.rows)
+        stated = (self.scanned, self.not_verified, self.not_usable)
+        if stated != (
+            statuses[Status.SCANNED],
+            statuses[Status.NOT_VERIFIED],
+            statuses[Status.NOT_USABLE],
+        ):
+            raise ValueError("the status counts do not match the rows")
+        lines = Counter[SignerSupport]()
+        for row in self.rows:
+            for count in row.answers:
+                lines[count.answer] += count.lines
+        if self.sinks != sum(lines.values()):
+            raise ValueError("sinks does not match the rows")
+        if self.signer_lines != self.sinks - lines[SignerSupport.NOT_APPLICABLE]:
+            raise ValueError("signer_lines does not match the rows")
+        if self.unreached_lines != lines[SignerSupport.NOT_REACHED]:
+            raise ValueError("unreached_lines does not match the rows")
+        if self.check.drawn_from + self.check.left_out != self.signer_lines:
+            raise ValueError("the sample was not drawn from the signer lines")
+        if sum(row.checked for row in self.rows) != self.check.labelled + self.first_run.labelled:
+            raise ValueError("the rows do not hold every labelled sink")
+        return self
+
+
+def _check_verdict_list(verdicts: list[VerdictCount]) -> None:
+    if [count.verdict for count in verdicts] != list(Verdict):
+        raise ValueError("verdicts must hold each verdict once, in order")
+
+
+def display_name(name: str) -> str:
+    """``name`` as the page may show it: printable characters only, and not too long."""
+    shown = " ".join(name.split())
+    shown = "".join(character if character.isprintable() else "�" for character in shown)
+    if len(shown) > MAX_NAME_CHARS:
+        return shown[:MAX_NAME_CHARS] + _CUT
+    return shown
+
+
+def interval_low_percent(agreed: int, total: int) -> int:
+    """The lower end of an exact 95% interval for ``agreed`` of ``total``, in whole percent.
+
+    The Clopper-Pearson bound: the rate at which seeing ``agreed`` or more of
+    ``total`` has a chance of one in forty.
+    """
+    if total < 1 or not 0 <= agreed <= total:
+        raise ValueError("agreed must be between 0 and total, and total at least 1")
+    if agreed == 0:
+        return 0
+
+    def chance_of_at_least(rate: float) -> float:
+        return sum(
+            math.comb(total, count) * rate**count * (1 - rate) ** (total - count)
+            for count in range(agreed, total + 1)
+        )
+
+    low, high = 0.0, 1.0
+    for _ in range(60):
+        middle = (low + high) / 2
+        if chance_of_at_least(middle) < 0.025:
+            low = middle
+        else:
+            high = middle
+    return round(low * 100)
+
+
+def _verdict_counts(survey: Survey) -> list[VerdictCount]:
+    return [
+        VerdictCount(verdict=verdict, addresses=survey.summary.verdicts.get(verdict, 0))
+        for verdict in Verdict
+    ]
+
+
+def _difference(agreement: Agreement) -> list[CheckDifference]:
+    return [
+        CheckDifference(
+            contract=display_name(difference.label.contract),
+            line_ref=(
+                f"{display_name(difference.label.source.rsplit('/', 1)[-1])}"
+                f":{difference.label.line}"
+            ),
+            expected=difference.label.expected,
+            found=difference.found,
+        )
+        for difference in agreement.differences
+    ]
+
+
+def _row(record: SurveyRecord, checked: int, differing: int) -> SurveyRow:
+    answers = Counter(
+        sink.signer_support for contract in record.contracts for sink in contract.sinks
+    )
+    return SurveyRow(
+        rank=record.rank,
+        address=record.address,
+        transactions=record.transactions,
+        name=display_name(record.contracts[-1].name) if record.contracts else "",
+        behind_proxy=len(record.contracts) > 1,
+        unscanned_implementations=len(record.unscanned),
+        status=record.status,
+        verdict=record.verdict,
+        answers=[
+            AnswerCount(answer=answer, lines=answers[answer])
+            for answer in SignerSupport
+            if answers[answer]
+        ],
+        checked=checked,
+        differing=differing,
+    )
+
+
+def build_website_survey(
+    survey: Survey, labels: HandLabels, first_survey: Survey, first_labels: HandLabels
+) -> WebsiteSurvey:
+    """The page's data, from both runs of the survey and their labels.
+
+    Raises:
+        SurveyCheckError: A label names a sink its survey does not hold.
+    """
+    agreement = compare(labels, survey)
+    first_now = compare(first_labels, survey)
+    checked = Counter[int]()
+    differing = Counter[int]()
+    for label in (*labels.labels, *first_labels.labels):
+        checked[label.rank] += 1
+    for difference in (*agreement.differences, *first_now.differences):
+        differing[difference.label.rank] += 1
+    selection = survey.selection
+    statuses = survey.summary.statuses
+    reader = labels.second_reader
+    return WebsiteSurvey(
+        selection=SelectionFacts(
+            chain_id=selection.chain_id,
+            first_block=selection.first_block,
+            last_block=selection.last_block,
+            step=selection.step,
+            blocks_sampled=selection.blocks_sampled,
+            transactions_counted=selection.transactions_counted,
+            addresses=len(selection.entries),
+            skipped_without_code=selection.skipped_without_code,
+            skipped_delegations=selection.skipped_delegations,
+        ),
+        scanned=statuses.get(Status.SCANNED, 0),
+        not_verified=statuses.get(Status.NOT_VERIFIED, 0),
+        not_usable=statuses.get(Status.NOT_USABLE, 0),
+        sinks=survey.summary.sinks,
+        signer_lines=len(eligible_positions(survey)),
+        unreached_lines=survey.summary.signer_answers.get(SignerSupport.NOT_REACHED, 0),
+        verdicts=_verdict_counts(survey),
+        check=ReadingCheck(
+            seed=labels.seed,
+            drawn_from=labels.eligible,
+            left_out=labels.left_out,
+            labelled=agreement.total,
+            agreed=agreement.agreed,
+            interval_low_percent=interval_low_percent(agreement.agreed, agreement.total),
+            differences=_difference(agreement),
+            second_reader_agreed=reader.agreed if reader is not None else None,
+        ),
+        first_run=FirstRun(
+            labelled=first_now.total,
+            agreed=compare(first_labels, first_survey).agreed,
+            agreed_after_fix=first_now.agreed,
+            verdicts=_verdict_counts(first_survey),
+            verdicts_changed=sum(
+                1
+                for before, after in zip(first_survey.records, survey.records, strict=True)
+                if before.verdict != after.verdict
+            ),
+        ),
+        rows=[
+            _row(record, checked[record.rank], differing[record.rank]) for record in survey.records
+        ],
+    )
+
+
+def build_committed_website_survey() -> WebsiteSurvey:
+    """The page's data, from the files committed under ``evals/survey/``."""
+    return build_website_survey(
+        load_survey(),
+        load_labels(),
+        load_survey(FIRST_RESULTS_PATH),
+        load_labels(FIRST_LABELS_PATH),
+    )
+
+
+def render_website_survey(survey: WebsiteSurvey) -> str:
+    """The data as the file holds it: indented JSON with a final newline."""
+    return survey.model_dump_json(indent=2) + "\n"
+
+
+def write_website_survey(survey: WebsiteSurvey, path: Path = DEFAULT_OUTPUT) -> None:
+    """Write the data to the website data directory."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(render_website_survey(survey), encoding="utf-8")
+
+
+def load_website_survey(path: Path = DEFAULT_OUTPUT) -> WebsiteSurvey:
+    """Load and validate the published data.
+
+    Raises:
+        WebsiteSurveyError: The file is missing or does not fit the schema.
+    """
+    if not path.is_file():
+        raise WebsiteSurveyError(f"website survey not found: {path}")
+    try:
+        return WebsiteSurvey.model_validate_json(path.read_text(encoding="utf-8"))
+    except ValidationError as exc:
+        raise WebsiteSurveyError(f"invalid website survey {path}: {exc}") from exc
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--output",
+        type=Path,
+        default=DEFAULT_OUTPUT,
+        help="Where to write the survey page's data",
+    )
+    args = parser.parse_args(argv)
+    survey = build_committed_website_survey()
+    write_website_survey(survey, args.output)
+    print(f"Wrote {args.output}")
+    print(f"  {len(survey.rows)} addresses, {survey.scanned} scanned")
+    print(f"  check by reading: {survey.check.agreed} of {survey.check.labelled}")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

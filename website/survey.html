@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; worker-src 'self'; connect-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Survey · PQC Auditor</title>
+    <meta name="description" content="A pilot survey of 50 heavily used Ethereum contracts: which accept a contract signer, with how often the scanner was right when checked by reading." />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="PQC Auditor" />
+    <meta property="og:title" content="Survey · PQC Auditor" />
+    <meta property="og:description" content="A pilot survey of 50 heavily used Ethereum contracts: which accept a contract signer, with how often the scanner was right when checked by reading." />
+    <meta property="og:url" content="https://skwaters.github.io/solidity-pqc-auditor/survey.html" />
+    <meta property="og:image" content="https://skwaters.github.io/solidity-pqc-auditor/og-image.png" />
+    <meta property="og:image:type" content="image/png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="PQC Auditor. Find signatures quantum computers can break. A sample finding marks ecrecover on line 148 of ECDSA.sol." />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="icon" href="favicon-32.png" type="image/png" sizes="32x32" />
+    <link rel="icon" href="favicon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="apple-touch-icon.png" />
+    <link rel="preload" href="fonts/figtree-latin.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="fonts/jetbrains-mono-latin.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <a class="skip" href="#content">Skip to content</a>
+    <header class="site-header">
+      <div class="wrap">
+        <a class="wordmark" href="index.html">PQC <span>Auditor</span></a>
+        <button class="btn btn-quiet nav-toggle" type="button" aria-expanded="false" aria-controls="site-nav">
+          Menu
+        </button>
+        <nav class="nav" id="site-nav" aria-label="Primary">
+          <a href="findings.html">Findings</a>
+          <a href="auditor.html">Auditor</a>
+          <a href="survey.html" aria-current="page">Survey</a>
+          <a href="method.html">Method</a>
+          <a href="docs.html">Docs</a>
+          <a class="btn btn-accent" href="auditor.html">Open auditor</a>
+        </nav>
+      </div>
+    </header>
+
+    <main id="content" class="wrap page-body">
+      <header class="page-head">
+        <h1>Do busy contracts accept a contract signer?</h1>
+        <p class="lede">
+          A pilot on 50 heavily used Ethereum contracts. Each figure is shown with how often the scanner was right when a reader checked it.
+        </p>
+      </header>
+
+      <p class="status page-status" id="survey-status" role="status">Loading the stored survey.</p>
+      <noscript>
+        <p class="note page-status">
+          This page fills in its figures and its table with a script. Without one, the selection rule and the method below still read as written, and the figures are in
+          <a href="data/survey.json">the survey data file</a> and in the
+          <a href="https://github.com/skwaters/solidity-pqc-auditor/blob/main/README.md#pilot-survey-of-deployed-contracts">README</a>.
+        </p>
+      </noscript>
+
+      <div class="bench">
+        <div class="bench-block split">
+          <div>
+            <h2 class="block-title">What the scan found</h2>
+            <p>
+              A contract account can verify any signature scheme, so its owner can move to a post-quantum scheme without waiting for a protocol change. That only helps where the contracts it uses ask the account for its answer through ERC-1271, and do not recover a secp256k1 key.
+            </p>
+          </div>
+          <div>
+            <div class="metrics">
+              <div>
+                <strong data-fill="verdict-accepted">–</strong>
+                <span>Accept a contract signer</span>
+                <span class="metric-count">of <span data-fill="scanned">–</span> scanned. Every check they reach accepts one.</span>
+              </div>
+              <div>
+                <strong data-fill="verdict-key-only">–</strong>
+                <span>Have a key-only path</span>
+                <span class="metric-count">At least one reached check that only a key holder can pass.</span>
+              </div>
+              <div>
+                <strong data-fill="verdict-none">–</strong>
+                <span>Reach no signature check</span>
+                <span class="metric-count">Tokens, routers and others that check no account's signature.</span>
+              </div>
+            </div>
+            <p>
+              <span data-fill="verdict-undetermined">–</span> more could not be settled, and <span data-fill="verdict-not-scanned">–</span> of the <span data-fill="addresses">–</span> were not scanned: <span data-fill="not-verified">–</span> are not verified on Sourcify and <span data-fill="not-usable">–</span> has source the scanner cannot use. The scan found <span data-fill="signer-lines">–</span> lines that check a signer. <span data-fill="unreached-lines">–</span> of them are in library code the deployed contract never calls.
+            </p>
+          </div>
+        </div>
+
+        <div class="bench-block split">
+          <div>
+            <h2 class="block-title">How far to trust it</h2>
+            <p>
+              A sample of the lines was drawn with a fixed seed and answered by reading each contract's verified source, with calls followed by hand. The answers were committed before the scanner's were looked at.
+            </p>
+          </div>
+          <div>
+            <div class="metrics">
+              <div>
+                <strong data-fill="check-agreed">–</strong>
+                <span>Lines the scanner got right</span>
+                <span class="metric-count">of <span data-fill="check-labelled">–</span> checked by reading, drawn from <span data-fill="check-drawn-from">–</span> with seed <span data-fill="check-seed">–</span>.</span>
+              </div>
+              <div>
+                <strong data-fill="check-interval">–</strong>
+                <span>Lower end of a 95% interval</span>
+                <span class="metric-count">The sample is small, so the true rate may be this low.</span>
+              </div>
+              <div>
+                <strong data-fill="reader-agreed">–</strong>
+                <span>Lines a second reader matched</span>
+                <span class="metric-count">of <span data-fill="check-labelled">–</span>, from the question and the sources alone.</span>
+              </div>
+            </div>
+            <p>Where the scanner and the reader differ:</p>
+            <ul class="plain-list" id="check-differences">
+              <li>Pending.</li>
+            </ul>
+            <p>
+              The check is of single lines. No verdict of a whole contract was checked by reading, and one wrong line can change a verdict. Both readers are AI models, and the labels, the question and the scanner come from the same author. Nobody independent has checked them.
+            </p>
+          </div>
+        </div>
+      </div>
+
+      <div class="rows">
+        <article class="row">
+          <h2>Accepts a contract signer</h2>
+          <p>
+            Signature checks are reached from the contract's own external and public functions, and every one of them accepts a contract signer: through ERC-1271, or through a checker that tries a key and then asks the contract.
+          </p>
+        </article>
+        <article class="row">
+          <h2>A key-only path</h2>
+          <p>
+            At least one reached check can only be passed by the holder of a secp256k1 key. It does not say a contract account is shut out. The 1inch router is counted here because <code>fillOrder</code> recovers the maker's key, and it has a separate entry point, <code>fillContractOrder</code>, for a maker that is a contract.
+          </p>
+        </article>
+        <article class="row">
+          <h2>No signature check reached</h2>
+          <p>
+            No check of an account's signature is reached. This includes the three ERC-4337 EntryPoint contracts on the list, which hand the check to the account itself.
+          </p>
+        </article>
+        <article class="row">
+          <h2>Undetermined</h2>
+          <p>
+            An answer the scanner could not settle: a signature passed on to another contract, such as a token's <code>permit</code>, or a proxy whose implementation could not be scanned.
+          </p>
+        </article>
+        <article class="row">
+          <h2>What the scanner cannot see</h2>
+          <p>
+            Calls are matched by name and by the number of arguments, not by type. A function that recovers one party's key and asks another party's contract is read as accepting either. That second limit is behind the lines marked as differing in the table.
+          </p>
+        </article>
+      </div>
+
+      <section class="panel survey-panel" aria-labelledby="survey-title">
+        <h2 id="survey-title">The 50 addresses</h2>
+        <p class="note">
+          In order of the transactions sent to each in the sampled blocks. An address opens on Etherscan in a new tab. Names come from each contract's verified source on Sourcify.
+        </p>
+        <div class="table-wrap">
+          <table class="survey-table" id="survey-table" role="table" hidden>
+            <caption>Each surveyed address, with its verdict and the signer answers found in its source.</caption>
+            <thead role="rowgroup">
+              <tr role="row">
+                <th class="num" scope="col" role="columnheader">Rank</th>
+                <th scope="col" role="columnheader">Contract</th>
+                <th class="num tx" scope="col" role="columnheader">Transactions</th>
+                <th scope="col" role="columnheader">Verdict</th>
+              </tr>
+            </thead>
+            <tbody id="survey-rows" role="rowgroup"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <div class="rows">
+        <article class="row">
+          <h2>How the list was chosen</h2>
+          <div>
+            <p>
+              The rule was written down before anything was scanned: the 50 addresses with code that were sent the most transactions in 500 blocks of Ethereum mainnet, every 100th block ending at block 26,616,000, which is about seven days. A contract creation is not counted, and neither is a call made inside a transaction. An account that delegates to a contract under EIP-7702 is passed over. Nothing was added or removed afterwards, so a contract that is not verified stays on the list.
+            </p>
+            <p class="muted">
+              <span data-fill="transactions-counted">–</span> transactions were counted. The rule favours contracts that are called directly, such as tokens, routers, bridges and bots. Contracts reached through other contracts, such as pools, shared libraries and account implementations, are under-represented.
+            </p>
+          </div>
+        </article>
+        <article class="row">
+          <h2>The first run</h2>
+          <div>
+            <p>
+              The survey was run twice. On the first run the scanner agreed with <span data-fill="first-agreed">–</span> lines checked by reading. Most of its misses were lines the deployed contract never reaches: it answered without asking that first, and it matched a call to every function of the same name.
+            </p>
+            <p class="muted">
+              Both defects were fixed, and the figures on this page are from the second run. On the first run's lines the scanner now agrees with <span data-fill="first-after-fix">–</span>. That is not a measurement, because the fix was written against those lines, so the second run was checked on lines the first had not used. The fix changed the verdict of <span data-fill="first-changed">–</span> addresses.
+            </p>
+          </div>
+        </article>
+        <article class="row">
+          <h2>Related work</h2>
+          <div>
+            <p>
+              DefiLlama's <a href="https://defillama.com/quantum-readiness">quantum readiness pages</a> rate chains. <a href="https://github.com/ZKNoxHQ/PQbeat">PQBeat</a> assigns stages to chains, wallets and a hand-picked list of protocols, with ERC-1271 support as one criterion for a protocol.
+            </p>
+            <p class="muted">
+              Neither reads deployed source for each signature check, publishes its selection rule, or states an error rate. That is what this pilot adds, on a much smaller list.
+            </p>
+            <a class="more" href="https://github.com/skwaters/solidity-pqc-auditor/blob/main/README.md#pilot-survey-of-deployed-contracts">Read the full method and rebuild the results</a>
+          </div>
+        </article>
+      </div>
+    </main>
+
+    <footer class="site-footer">
+      <div class="wrap">
+        <div class="footer-grid">
+          <div class="footer-brand">
+            <a class="wordmark" href="index.html">PQC <span>Auditor</span></a>
+            <p>
+              Finds the signature checks and precompile calls in Solidity that a quantum computer could break, and cites each one by file and line.
+            </p>
+          </div>
+          <nav class="footer-col" aria-label="Site">
+            <h2>Site</h2>
+            <ul>
+              <li><a href="findings.html">Findings</a></li>
+              <li><a href="auditor.html">Auditor</a></li>
+              <li><a href="survey.html">Survey</a></li>
+              <li><a href="method.html">Method</a></li>
+              <li><a href="docs.html">Docs</a></li>
+            </ul>
+          </nav>
+          <nav class="footer-col" aria-label="Project">
+            <h2>Project</h2>
+            <ul>
+              <li><a href="https://github.com/skwaters/solidity-pqc-auditor">Source on GitHub</a></li>
+              <li><a href="https://github.com/skwaters/solidity-pqc-auditor/blob/main/README.md">README</a></li>
+              <li><a href="https://github.com/skwaters/solidity-pqc-auditor/blob/main/CHANGELOG.md">Changelog</a></li>
+              <li><a href="https://github.com/skwaters/solidity-pqc-auditor/blob/main/LICENSE">MIT licence</a></li>
+            </ul>
+          </nav>
+        </div>
+        <p class="footer-base">
+          <span>solidity-pqc-auditor</span>
+          <span>Open source. Not a full security audit.</span>
+        </p>
+      </div>
+    </footer>
+    <script src="site.js"></script>
+    <script src="survey.js"></script>
+  </body>
+</html>

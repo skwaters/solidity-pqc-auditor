@@ -214,7 +214,7 @@ _HTML_SINKS = [
 ]
 
 
-@pytest.mark.parametrize("name", [*AUDITOR_SCRIPTS, "index.js"])
+@pytest.mark.parametrize("name", [*AUDITOR_SCRIPTS, "index.js", "survey.js"])
 @pytest.mark.parametrize("sink", _HTML_SINKS)
 def test_page_scripts_never_write_html_or_evaluate_text(name: str, sink: str) -> None:
     assert sink not in (WEBSITE / name).read_text(encoding="utf-8")
@@ -222,7 +222,7 @@ def test_page_scripts_never_write_html_or_evaluate_text(name: str, sink: str) ->
 
 def test_every_page_script_is_checked_for_html_sinks() -> None:
     scripts = {path.name for path in WEBSITE.iterdir() if path.suffix in {".js", ".mjs"}}
-    assert scripts == {*AUDITOR_SCRIPTS, "index.js"}
+    assert scripts == {*AUDITOR_SCRIPTS, "index.js", "survey.js"}
 
 
 @pytest.mark.parametrize("name", AUDITOR_SCRIPTS)
