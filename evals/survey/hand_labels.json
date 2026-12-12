@@ -1,0 +1,283 @@
+{
+  "question": "For the party whose signature this line checks, when the line is reached through the deployed contract's own external and public functions: can that party be a key holder only (KEY_ONLY), a contract only (CONTRACT_ONLY), or either (KEY_OR_CONTRACT), counting every check the same function applies to that same party? NOT_REACHED when none of those functions reaches the line. CALLEE_DECIDES when the line passes the signature to another contract whose code is not part of this contract's source. Calls are resolved by reading, overloads included, not by name.",
+  "eligible": 166,
+  "seed": 147,
+  "seen_before_labelling": "The count of each verdict over the 50 addresses, and the verdict of the address ranked 50 (CONTRACT_SIGNERS_ACCEPTED), were printed by the survey run before these labels were written. No answer for a single line was looked at.",
+  "labels": [
+    {
+      "rank": 8,
+      "address": "0x4cd00e387622c35bddb9b4c962c136462338bc31",
+      "role": "contract",
+      "contract": "RelayDepository",
+      "source": "lib/solady/src/tokens/ERC20.sol",
+      "line": 448,
+      "pattern": "0x01",
+      "expected": "NOT_REACHED",
+      "why": "In ERC20.permit. RelayDepository does not inherit ERC20: it only reads allowance from a token address."
+    },
+    {
+      "rank": 8,
+      "address": "0x4cd00e387622c35bddb9b4c962c136462338bc31",
+      "role": "contract",
+      "contract": "RelayDepository",
+      "source": "lib/solady/src/utils/SafeTransferLib.sol",
+      "line": 516,
+      "pattern": "permit",
+      "expected": "NOT_REACHED",
+      "why": "In SafeTransferLib.permit2. RelayDepository calls only safeTransferFrom."
+    },
+    {
+      "rank": 8,
+      "address": "0x4cd00e387622c35bddb9b4c962c136462338bc31",
+      "role": "contract",
+      "contract": "RelayDepository",
+      "source": "lib/solady/src/utils/SignatureCheckerLib.sol",
+      "line": 198,
+      "pattern": "isValidSignature",
+      "expected": "NOT_REACHED",
+      "why": "In the (v, r, s) form of isValidSignatureNow. execute calls the form that takes the signature as bytes."
+    },
+    {
+      "rank": 8,
+      "address": "0x4cd00e387622c35bddb9b4c962c136462338bc31",
+      "role": "contract",
+      "contract": "RelayDepository",
+      "source": "lib/solady/src/utils/SignatureCheckerLib.sol",
+      "line": 415,
+      "pattern": "isValidSignature",
+      "expected": "NOT_REACHED",
+      "why": "In isValidERC6492SignatureNow, which RelayDepository never calls."
+    },
+    {
+      "rank": 12,
+      "address": "0x7a250d5630b4cf539739df2c5dacb4c659f2488d",
+      "role": "contract",
+      "contract": "UniswapV2Router02",
+      "source": "UniswapV2Router02.sol",
+      "line": 368,
+      "pattern": "permit",
+      "expected": "CALLEE_DECIDES",
+      "why": "removeLiquidityWithPermit, an external function, passes v, r, s to the pair's permit. The pair's code is not part of this contract's source. A Uniswap V2 pair's permit recovers a key only."
+    },
+    {
+      "rank": 18,
+      "address": "0xda7afeed021eafc1c1af9c362de477dad0396b81",
+      "role": "contract",
+      "contract": "PrioUpdateRegistry",
+      "source": "lib/solady/src/utils/ECDSA.sol",
+      "line": 148,
+      "pattern": "0x01",
+      "expected": "NOT_REACHED",
+      "why": "In recover(hash, v, r, s). The contract calls only recoverCalldata."
+    },
+    {
+      "rank": 18,
+      "address": "0xda7afeed021eafc1c1af9c362de477dad0396b81",
+      "role": "contract",
+      "contract": "PrioUpdateRegistry",
+      "source": "lib/solady/src/utils/ECDSA.sol",
+      "line": 247,
+      "pattern": "0x01",
+      "expected": "NOT_REACHED",
+      "why": "In tryRecover(hash, r, vs). The contract calls only recoverCalldata."
+    },
+    {
+      "rank": 18,
+      "address": "0xda7afeed021eafc1c1af9c362de477dad0396b81",
+      "role": "contract",
+      "contract": "PrioUpdateRegistry",
+      "source": "lib/solady/src/utils/SignatureCheckerLib.sol",
+      "line": 56,
+      "pattern": "0x01",
+      "expected": "NOT_REACHED",
+      "why": "In isValidSignatureNow. The contract calls only isValidERC1271SignatureNowCalldata."
+    },
+    {
+      "rank": 18,
+      "address": "0xda7afeed021eafc1c1af9c362de477dad0396b81",
+      "role": "contract",
+      "contract": "PrioUpdateRegistry",
+      "source": "lib/solady/src/utils/SignatureCheckerLib.sol",
+      "line": 250,
+      "pattern": "isValidSignature",
+      "expected": "CONTRACT_ONLY",
+      "why": "In isValidERC1271SignatureNowCalldata, reached from batchUpdateStateWithSignature when the signer is the target itself. The target's signature is checked through ERC-1271 only. The key recovery in the same function checks another party, an authorised updater."
+    },
+    {
+      "rank": 25,
+      "address": "0xd206ac7fef53d83ed4563e770b28dba90d0d9ec8",
+      "role": "implementation",
+      "contract": "SingleOwnerMSCA",
+      "source": "node_modules/@openzeppelin/contracts/utils/cryptography/SignatureChecker.sol",
+      "line": 25,
+      "pattern": "ECDSA.",
+      "expected": "KEY_OR_CONTRACT",
+      "why": "In SignatureChecker.isValidSignatureNow, reached from isValidSignature and from validateUserOp. It recovers a key and, if that fails, asks the same owner through ERC-1271."
+    },
+    {
+      "rank": 30,
+      "address": "0xd206ac7fef53d83ed4563e770b28dba90d0d9ec8",
+      "role": "implementation",
+      "contract": "SingleOwnerMSCA",
+      "source": "node_modules/@openzeppelin/contracts/utils/cryptography/SignatureChecker.sol",
+      "line": 25,
+      "pattern": "ECDSA.",
+      "expected": "KEY_OR_CONTRACT",
+      "why": "The same implementation behind a second proxy: in SignatureChecker.isValidSignatureNow, which recovers a key and, if that fails, asks the same owner through ERC-1271."
+    },
+    {
+      "rank": 30,
+      "address": "0xd206ac7fef53d83ed4563e770b28dba90d0d9ec8",
+      "role": "implementation",
+      "contract": "SingleOwnerMSCA",
+      "source": "src/msca/6900/v0.7/account/semi/SingleOwnerMSCA.sol",
+      "line": 125,
+      "pattern": "isValidSignature",
+      "expected": "CONTRACT_ONLY",
+      "why": "In isValidSignature, an external function, on the branch taken when no owner is set: the installed plugin is asked through ERC-1271. The owner branch (line 133) checks another party."
+    },
+    {
+      "rank": 30,
+      "address": "0xd206ac7fef53d83ed4563e770b28dba90d0d9ec8",
+      "role": "implementation",
+      "contract": "SingleOwnerMSCA",
+      "source": "src/msca/6900/v0.7/account/semi/SingleOwnerMSCA.sol",
+      "line": 133,
+      "pattern": "SignatureChecker.",
+      "expected": "KEY_OR_CONTRACT",
+      "why": "In isValidSignature, an external function: the owner is checked with SignatureChecker.isValidSignatureNow, which accepts a key holder or a contract."
+    },
+    {
+      "rank": 30,
+      "address": "0xd206ac7fef53d83ed4563e770b28dba90d0d9ec8",
+      "role": "implementation",
+      "contract": "SingleOwnerMSCA",
+      "source": "src/msca/6900/v0.7/account/semi/SingleOwnerMSCA.sol",
+      "line": 243,
+      "pattern": "SignatureChecker.",
+      "expected": "KEY_OR_CONTRACT",
+      "why": "In _authenticateAndAuthorizeUserOp, reached from validateUserOp in BaseMSCA: the owner is checked with SignatureChecker.isValidSignatureNow."
+    },
+    {
+      "rank": 32,
+      "address": "0x5567954cd026cebfe486062cb75848e0f1c12e58",
+      "role": "contract",
+      "contract": "RelayApprovalProxy",
+      "source": "lib/solady/src/utils/SignatureCheckerLib.sol",
+      "line": 321,
+      "pattern": "isValidSignature",
+      "expected": "NOT_REACHED",
+      "why": "In the (v, r, s) form of isValidSignatureNow. The contract calls only isValidSignatureNowCalldata."
+    },
+    {
+      "rank": 32,
+      "address": "0x5567954cd026cebfe486062cb75848e0f1c12e58",
+      "role": "contract",
+      "contract": "RelayApprovalProxy",
+      "source": "lib/solady/src/utils/SignatureCheckerLib.sol",
+      "line": 578,
+      "pattern": "isValidSignature",
+      "expected": "NOT_REACHED",
+      "why": "In isValidERC6492SignatureNow, which the contract never calls."
+    },
+    {
+      "rank": 32,
+      "address": "0x5567954cd026cebfe486062cb75848e0f1c12e58",
+      "role": "contract",
+      "contract": "RelayApprovalProxy",
+      "source": "lib/trustlessPermit/TrustlessPermit.sol",
+      "line": 18,
+      "pattern": "permit",
+      "expected": "CALLEE_DECIDES",
+      "why": "In trustlessPermit, reached from permitTransferAndMulticall, an external function: v, r, s are passed to whatever token the caller names."
+    },
+    {
+      "rank": 34,
+      "address": "0x111111125421ca6dc452d289314280a0f8842a65",
+      "role": "contract",
+      "contract": "AggregationRouterV6",
+      "source": "contracts/networks/AggregationRouterV6.mainnet.sol",
+      "line": 1038,
+      "pattern": "0x01",
+      "expected": "NOT_REACHED",
+      "why": "In recover(hash, signature), called only by a form of recoverOrIsValidSignature that the contract never calls."
+    },
+    {
+      "rank": 34,
+      "address": "0x111111125421ca6dc452d289314280a0f8842a65",
+      "role": "contract",
+      "contract": "AggregationRouterV6",
+      "source": "contracts/networks/AggregationRouterV6.mainnet.sol",
+      "line": 1137,
+      "pattern": "isValidSignature",
+      "expected": "NOT_REACHED",
+      "why": "In isValidSignature(signer, hash, v, r, s), called only by a form of recoverOrIsValidSignature that the contract never calls."
+    },
+    {
+      "rank": 34,
+      "address": "0x111111125421ca6dc452d289314280a0f8842a65",
+      "role": "contract",
+      "contract": "AggregationRouterV6",
+      "source": "contracts/networks/AggregationRouterV6.mainnet.sol",
+      "line": 1186,
+      "pattern": "isValidSignature",
+      "expected": "NOT_REACHED",
+      "why": "In isValidSignature65, called only by recoverOrIsValidSignature65, which the contract never calls."
+    },
+    {
+      "rank": 34,
+      "address": "0x111111125421ca6dc452d289314280a0f8842a65",
+      "role": "contract",
+      "contract": "AggregationRouterV6",
+      "source": "contracts/networks/AggregationRouterV6.mainnet.sol",
+      "line": 3814,
+      "pattern": "ECDSA.",
+      "expected": "KEY_ONLY",
+      "why": "In _fillOrder, reached from fillOrder and fillOrderArgs: the maker must be the recovered key. A contract maker's orders go through fillContractOrder, a separate entry point."
+    },
+    {
+      "rank": 34,
+      "address": "0x111111125421ca6dc452d289314280a0f8842a65",
+      "role": "contract",
+      "contract": "AggregationRouterV6",
+      "source": "contracts/networks/AggregationRouterV6.mainnet.sol",
+      "line": 3875,
+      "pattern": "isValidSignature",
+      "expected": "CONTRACT_ONLY",
+      "why": "In _fillContractOrder, reached from fillContractOrder and fillContractOrderArgs: the maker is asked through ERC-1271 and no key is recovered."
+    },
+    {
+      "rank": 47,
+      "address": "0x0000000aa232009084bd71a5797d089aa4edfad4",
+      "role": "contract",
+      "contract": "Angstrom",
+      "source": "src/modules/PermitSubmitterHook.sol",
+      "line": 35,
+      "pattern": "permit",
+      "expected": "CALLEE_DECIDES",
+      "why": "In compose, an external function Angstrom inherits from PermitSubmitterHook: v, r, s are passed to whatever token the payload names."
+    },
+    {
+      "rank": 47,
+      "address": "0x0000000aa232009084bd71a5797d089aa4edfad4",
+      "role": "contract",
+      "contract": "Angstrom",
+      "source": "src/modules/TopLevelAuth.sol",
+      "line": 206,
+      "pattern": "SignatureCheckerLib.",
+      "expected": "KEY_OR_CONTRACT",
+      "why": "In unlockWithEmptyAttestation, a public function Angstrom inherits through TopLevelAuth: the node is checked with SignatureCheckerLib.isValidSignatureNowCalldata, which accepts a key holder or a contract."
+    },
+    {
+      "rank": 50,
+      "address": "0xcab2fa2eeab7065b45cbcf6e3936dde2506b4f6c",
+      "role": "contract",
+      "contract": "DSLOProtocol",
+      "source": "DSLOProtocol.sol",
+      "line": 1383,
+      "pattern": "SignatureChecker.",
+      "expected": "KEY_OR_CONTRACT",
+      "why": "In fillOrderTo, a public function: the operator's signer is checked with SignatureChecker.isValidSignatureNow, which accepts a key holder or a contract."
+    }
+  ]
+}
