@@ -313,6 +313,46 @@ A live run is metered and stays out of default CI. Print the estimate first. The
 PQC_LIVE_LLM_EVAL=1 python evals/run_live_eval.py --live
 ```
 
+### Pilot survey of deployed contracts
+
+A contract account can verify any signature scheme, so its owner can move to a post-quantum scheme without waiting for a protocol change. That only helps where the contracts the account uses ask it for its answer (ERC-1271) and do not recover a secp256k1 key. The pilot asks how often that holds for contracts in heavy use. It is a first run on a small sample. Its figures measure the scanner as much as the contracts, and the check by reading below shows they are not yet reliable.
+
+**Selection.** The rule was fixed in issue #147 before anything was scanned: the 50 addresses with code that were sent the most transactions in 500 blocks of Ethereum mainnet, every 100th block ending at block 26,616,000 (about seven days). A contract creation is not counted, and neither is a call made inside a transaction. An account that delegates to a contract under EIP-7702 is passed over. Nothing was added or removed afterwards, so a contract that is not verified stays on the list. `evals/survey/selection.json` holds the list. The rule favours contracts that are called directly, such as tokens, routers, bridges and bots. Contracts reached through other contracts, such as pools, shared libraries and account implementations, are under-represented.
+
+**First run.** Each address was fetched from Sourcify and scanned, a proxy's implementations included (`evals/survey/results.json`). 43 were scanned, 6 are not verified on Sourcify, and 1 has verified source the scanner cannot use. The scan found 170 sinks, 166 of them on a line that checks a signer.
+
+| Verdict | Addresses | Meaning |
+| :--- | ---: | :--- |
+| `KEY_ONLY_PATH` | 4 | At least one check, reached from the contract's own functions, that only a key holder can satisfy. |
+| `CONTRACT_SIGNERS_ACCEPTED` | 11 | Signature checks are reached, and every one accepts a contract signer. |
+| `NO_SIGNATURE_CHECK` | 18 | No check of an account's signature is reached. |
+| `UNDETERMINED` | 10 | An answer the scanner could not settle, such as a signature passed on to a token's `permit`, or an implementation that could not be scanned. |
+| `NOT_SCANNED` | 7 | Not verified, or not usable. |
+
+Two things to keep in mind when reading the table. `KEY_ONLY_PATH` does not say that a contract account is shut out: the 1inch router is counted there because `fillOrder` recovers the maker's key, and it has a separate entry point, `fillContractOrder`, for a maker that is a contract. `NO_SIGNATURE_CHECK` includes the three ERC-4337 EntryPoint contracts on the list, which hand the check to the account itself.
+
+**Check by reading.** 25 of the 166 lines were drawn with a fixed seed (147) and answered by reading each contract's verified source, with calls resolved by hand. The labels were committed before the scanner's answer for any of those lines was looked at (`evals/survey/hand_labels.json`, which also records what had been seen by then). The scanner agrees with 16 of the 25. The nine it gets wrong:
+
+| Cause | Lines |
+| :--- | :--- |
+| The deployed contract never reaches the line, and the scanner answers without asking that first (4) | RelayDepository `SafeTransferLib.sol:516` and `SignatureCheckerLib.sol:415`, PrioUpdateRegistry `SignatureCheckerLib.sol:56`, RelayApprovalProxy `SignatureCheckerLib.sol:321` |
+| The contract calls one overload, and the line is in another function of the same name (3) | RelayDepository `SignatureCheckerLib.sol:198`, AggregationRouterV6 `AggregationRouterV6.mainnet.sol:1038` and `AggregationRouterV6.mainnet.sol:1137` |
+| The function also recovers a key, but for another party (2) | PrioUpdateRegistry `SignatureCheckerLib.sol:250`, SingleOwnerMSCA `SingleOwnerMSCA.sol:125` |
+
+The last two causes are limits already listed under [Which signers a check accepts](#which-signers-a-check-accepts). The first is a defect this run found: when a function holds both kinds of check, or a line passes a signature on to `permit`, the scanner gives its answer whether or not the deployed contract reaches the line. It changes verdicts. RelayDepository is counted `UNDETERMINED` because of a forwarded `permit` in library code it never calls, and the one check it does reach accepts a contract signer.
+
+The labels, the definition and the scanner come from the same author, working with an AI assistant. Nobody independent has checked them.
+
+**Related work.** DefiLlama's [quantum readiness pages](https://defillama.com/quantum-readiness) rate chains. [PQBeat](https://github.com/ZKNoxHQ/PQbeat) assigns stages to chains, wallets and a hand-picked list of protocols, with ERC-1271 support as one criterion for a protocol. Neither reads deployed source for each signature check, publishes its selection rule, or states an error rate.
+
+To rebuild the list and the results, and to compare them with the labels (the first two commands use the network, and none makes a model call):
+
+```bash
+python -m deployed.selection --rpc-url https://<an Ethereum JSON-RPC endpoint> --last-block 26616000 --code-block <a recent block> --out selection.json
+python -m deployed.survey --selection evals/survey/selection.json --out results.json
+python evals/survey_check.py
+```
+
 ### Stored classifications
 
 The stored findings index is built by the scanner alone and is reproducible. What a model says about a finding is not, so it is kept in its own file, `website/data/classified_findings.json`, and the Findings page shows it beside each finding. Each classification names its finding by id and holds a SHA-256 of the source text the finding quotes. When the scanner or a source changes that text, the classification is out of date:
