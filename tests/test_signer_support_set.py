@@ -24,6 +24,7 @@ from scanner.functions import (
 from scanner.lexer import prepare_source_for_scan
 from scanner.limits import MAX_NOTE_NAME_CHARS
 from scanner.signer_support import (
+    CALLEE_DECIDES,
     CALLERS_UNKNOWN,
     CONTRACT_ONLY,
     KEY_ONLY,
@@ -515,6 +516,314 @@ def test_long_contract_name_is_cut_in_the_note() -> None:
     sources = {"Keys.sol": KEY_LIBRARY, "Token.sol": f"contract {name} {{}}\n"}
     (note,) = _notes(sources, name)
     assert f"function of {'T' * MAX_NOTE_NAME_CHARS}..., or of a contract" in note
+
+
+# --- Reach is asked before any other answer ----------------------------------------------------
+
+UNREACHED = "No external or public function of Token, or of a contract it inherits, reaches it."
+
+BOTH_LIBRARY = (
+    "library Both {\n"
+    "    function ok(address owner, bytes32 h, bytes memory sig) internal view {\n"
+    f"        {RECOVER}\n"
+    f"        {ASK}\n"
+    "    }\n"
+    "}\n"
+)
+EITHER_LIBRARY = (
+    "library Either {\n"
+    "    function check(address a, bytes32 h, bytes memory sig) internal view returns (bool) {\n"
+    "        return SignatureChecker.isValidSignatureNow(a, h, sig);\n"
+    "    }\n"
+    "}\n"
+)
+FORWARD_LIBRARY = (
+    "library Forward {\n"
+    "    function pull(IERC20Permit t, address o, uint8 v, bytes32 r, bytes32 s) internal {\n"
+    "        t.permit(o, address(this), 1, 2, v, r, s);\n"
+    "    }\n"
+    "}\n"
+)
+
+
+def _token(body: str = "") -> str:
+    return f"contract Token {{\n    function act(bytes32 h) external {{ {body} }}\n}}\n"
+
+
+def test_function_holding_both_kinds_that_no_entry_point_reaches_is_not_reached() -> None:
+    """Pilot survey: solady's checker library, compiled in and never called."""
+    sources = {"Both.sol": BOTH_LIBRARY, "Token.sol": _token()}
+    assert _answers(sources, "Token") == [
+        ("Both.sol", 3, NOT_REACHED),
+        ("Both.sol", 4, NOT_REACHED),
+    ]
+    assert _notes(sources, "Token") == [
+        f"Recovers the signer of a secp256k1 signature in library function ok. {UNREACHED}",
+        f"Asks the signer contract through ERC-1271 in library function ok. {UNREACHED}",
+    ]
+
+
+def test_function_holding_both_kinds_that_an_entry_point_reaches_accepts_either() -> None:
+    sources = {"Both.sol": BOTH_LIBRARY, "Token.sol": _token("Both.ok(a, h, sig);")}
+    assert _answers(sources, "Token") == [
+        ("Both.sol", 3, KEY_OR_CONTRACT),
+        ("Both.sol", 4, KEY_OR_CONTRACT),
+    ]
+    assert _notes(sources, "Token") == [
+        "Recovers the signer of a secp256k1 signature. Library function ok also holds an "
+        "ERC-1271 check (line 4).",
+        "Asks the signer contract through ERC-1271. Library function ok also holds a key "
+        "recovery (line 3).",
+    ]
+
+
+def test_call_to_a_checker_of_either_kind_that_no_entry_point_reaches_is_not_reached() -> None:
+    sources = {"Either.sol": EITHER_LIBRARY, "Token.sol": _token()}
+    assert _answers(sources, "Token") == [("Either.sol", 3, NOT_REACHED)]
+    assert _notes(sources, "Token") == [
+        "Calls a checker that accepts a key holder or a contract signer in library function "
+        f"check. {UNREACHED}"
+    ]
+
+
+def test_call_to_a_checker_of_either_kind_that_an_entry_point_reaches_accepts_either() -> None:
+    sources = {"Either.sol": EITHER_LIBRARY, "Token.sol": _token("Either.check(a, h, sig);")}
+    assert _answers(sources, "Token") == [("Either.sol", 3, KEY_OR_CONTRACT)]
+    assert _notes(sources, "Token") == [
+        "The called code accepts a secp256k1 signature from a key holder, or asks a contract "
+        "signer through ERC-1271."
+    ]
+
+
+def test_forwarded_signature_that_no_entry_point_reaches_is_not_reached() -> None:
+    """Pilot survey: a permit helper of a token library that the contract never uses."""
+    sources = {"Forward.sol": FORWARD_LIBRARY, "Token.sol": _token()}
+    assert _answers(sources, "Token") == [("Forward.sol", 3, NOT_REACHED)]
+    assert _notes(sources, "Token") == [
+        f"Passes v, r and s to another contract in library function pull. {UNREACHED}"
+    ]
+
+
+def test_forwarded_signature_that_an_entry_point_reaches_is_decided_by_the_callee() -> None:
+    sources = {"Forward.sol": FORWARD_LIBRARY, "Token.sol": _token("Forward.pull(t, o, v, r, s);")}
+    assert _answers(sources, "Token") == [("Forward.sol", 3, CALLEE_DECIDES)]
+    assert _notes(sources, "Token") == [
+        "Passes v, r and s to another contract, which decides how to check them. The three "
+        "values hold one 65-byte signature."
+    ]
+
+
+def test_line_reached_through_a_helper_of_the_contract_is_reached() -> None:
+    sources = {
+        "Either.sol": EITHER_LIBRARY,
+        "Token.sol": (
+            "contract Token {\n"
+            "    function act(bytes32 h) external { _check(h); }\n"
+            "    function _check(bytes32 h) internal { Either.check(a, h, sig); }\n"
+            "}\n"
+        ),
+    }
+    assert _answers(sources, "Token") == [("Either.sol", 3, KEY_OR_CONTRACT)]
+
+
+def test_line_reached_only_from_a_contract_that_is_not_inherited_is_not_reached() -> None:
+    sources = {
+        "Either.sol": EITHER_LIBRARY,
+        "Forward.sol": FORWARD_LIBRARY,
+        "Other.sol": (
+            "contract Other {\n"
+            "    function act(bytes32 h) external {\n"
+            "        Either.check(a, h, sig);\n"
+            "        Forward.pull(t, o, v, r, s);\n"
+            "    }\n"
+            "}\n"
+        ),
+        "Token.sol": _token(),
+    }
+    assert _answers(sources, "Token") == [
+        ("Either.sol", 3, NOT_REACHED),
+        ("Forward.sol", 3, NOT_REACHED),
+    ]
+    assert _answers(sources, "Other") == [
+        ("Either.sol", 3, KEY_OR_CONTRACT),
+        ("Forward.sol", 3, CALLEE_DECIDES),
+    ]
+
+
+def test_each_line_is_asked_about_reach_on_its_own() -> None:
+    sources = {
+        "Keys.sol": KEY_LIBRARY,
+        "Either.sol": EITHER_LIBRARY,
+        "Forward.sol": FORWARD_LIBRARY,
+        "Token.sol": _token("Either.check(a, h, sig);"),
+    }
+    assert _answers(sources, "Token") == [
+        ("Either.sol", 3, KEY_OR_CONTRACT),
+        ("Forward.sol", 3, NOT_REACHED),
+        ("Keys.sol", 3, NOT_REACHED),
+    ]
+
+
+def test_line_in_an_entry_point_itself_is_reached() -> None:
+    sources = {
+        "Token.sol": (
+            "contract Token {\n"
+            "    function act(address a, bytes32 h, bytes memory sig) external {\n"
+            "        SignatureChecker.isValidSignatureNow(a, h, sig);\n"
+            "    }\n"
+            "    function pull(IERC20Permit t, address o, uint8 v, bytes32 r, bytes32 s) public {\n"
+            "        t.permit(o, address(this), 1, 2, v, r, s);\n"
+            "    }\n"
+            "}\n"
+        )
+    }
+    assert _answers(sources, "Token") == [
+        ("Token.sol", 3, KEY_OR_CONTRACT),
+        ("Token.sol", 6, CALLEE_DECIDES),
+    ]
+
+
+def test_call_to_a_checker_outside_every_function_keeps_its_answer() -> None:
+    sources = {
+        "Token.sol": (
+            "contract Token {\n"
+            "    bool ok = SignatureChecker.isValidSignatureNow(a, h, sig);\n"
+            "    function act() external {}\n"
+            "}\n"
+        )
+    }
+    assert _answers(sources, "Token") == [("Token.sol", 2, KEY_OR_CONTRACT)]
+
+
+def test_set_whose_only_lines_ask_about_reach_needs_the_contract() -> None:
+    sources = {"Either.sol": EITHER_LIBRARY, "Forward.sol": FORWARD_LIBRARY}
+    scan = _scan({**sources, "Token.sol": _token()}, "Missing")
+    assert scan.contract_found is False
+    assert [item["signer_support"] for item in scan.findings] == [KEY_OR_CONTRACT, CALLEE_DECIDES]
+    assert scan.findings == scan_solidity_source_set({**sources, "Token.sol": _token()})
+
+
+def test_interface_of_the_deployed_name_reaches_no_forwarded_signature() -> None:
+    sources = {
+        "Forward.sol": FORWARD_LIBRARY,
+        "Token.sol": "interface Token { function act() external; }\n",
+    }
+    assert _answers(sources, "Token") == [("Forward.sol", 3, NOT_REACHED)]
+
+
+# --- Overloads in a set: a call reaches the function with its number of arguments ---------------
+
+RECOVER_OVERLOADS = (
+    "library Sigs {\n"
+    "    function recover(bytes32 h, uint8 v, bytes32 r, bytes32 s) internal view {\n"
+    f"        {RECOVER}\n"
+    "    }\n"
+    "    function recover(bytes32 h, bytes32 r, bytes32 vs) internal view {\n"
+    f"        {RECOVER}\n"
+    "    }\n"
+    "    function recover(bytes32 h, bytes calldata sig) internal view {\n"
+    f"        {RECOVER}\n"
+    "    }\n"
+    "    function isValid(address owner, bytes32 h, bytes calldata sig) internal view {\n"
+    f"        {ASK}\n"
+    "    }\n"
+    "    function isValid(address owner, bytes32 h, bytes32 r, bytes32 vs) internal view {\n"
+    f"        {ASK}\n"
+    "    }\n"
+    "}\n"
+)
+
+
+def _router(body: str) -> dict[str, str]:
+    return {"Sigs.sol": RECOVER_OVERLOADS, "Token.sol": _token(body)}
+
+
+def test_overload_that_is_not_the_one_called_is_not_reached() -> None:
+    """Pilot survey: a router calls one ``recover`` of three, and one ``isValid`` of two."""
+    sources = _router("Sigs.recover(h, r, vs); Sigs.isValid(maker, h, r, vs);")
+    assert _answers(sources, "Token") == [
+        ("Sigs.sol", 3, NOT_REACHED),
+        ("Sigs.sol", 6, KEY_OR_CONTRACT),
+        ("Sigs.sol", 9, NOT_REACHED),
+        ("Sigs.sol", 12, NOT_REACHED),
+        ("Sigs.sol", 15, KEY_OR_CONTRACT),
+    ]
+
+
+def test_each_overload_is_reached_by_a_call_with_its_number_of_arguments() -> None:
+    sources = _router("Sigs.isValid(maker, h, sig);")
+    assert _answers(sources, "Token") == [
+        ("Sigs.sol", 3, NOT_REACHED),
+        ("Sigs.sol", 6, NOT_REACHED),
+        ("Sigs.sol", 9, NOT_REACHED),
+        ("Sigs.sol", 12, CONTRACT_ONLY),
+        ("Sigs.sol", 15, NOT_REACHED),
+    ]
+    sources = _router("Sigs.recover(h, sig);")
+    assert _answers(sources, "Token") == [
+        ("Sigs.sol", 3, NOT_REACHED),
+        ("Sigs.sol", 6, NOT_REACHED),
+        ("Sigs.sol", 9, KEY_ONLY),
+        ("Sigs.sol", 12, NOT_REACHED),
+        ("Sigs.sol", 15, NOT_REACHED),
+    ]
+
+
+def test_overload_called_on_a_value_is_the_one_with_one_more_parameter() -> None:
+    """Pilot survey: ``signer.isValid(h, sig)`` through ``using`` has three parameters."""
+    sources = {
+        "Sigs.sol": RECOVER_OVERLOADS,
+        "Token.sol": (
+            "contract Token {\n"
+            "    using Sigs for address;\n"
+            "    function act(bytes32 h, bytes calldata sig) external { maker.isValid(h, sig); }\n"
+            "}\n"
+        ),
+    }
+    assert _answers(sources, "Token") == [
+        ("Sigs.sol", 3, NOT_REACHED),
+        ("Sigs.sol", 6, NOT_REACHED),
+        ("Sigs.sol", 9, NOT_REACHED),
+        ("Sigs.sol", 12, CONTRACT_ONLY),
+        ("Sigs.sol", 15, NOT_REACHED),
+    ]
+
+
+def test_inherited_overload_is_reached_only_by_a_call_with_its_number_of_arguments() -> None:
+    sources = {
+        "Base.sol": (
+            "contract Base {\n"
+            f"    function _check(bytes32 h) internal view {{ {RECOVER} }}\n"
+            f"    function _check(bytes32 h, bytes memory sig) internal view {{ {ASK} }}\n"
+            "}\n"
+        ),
+        "Token.sol": (
+            "contract Token is Base {\n"
+            "    function act(bytes32 h, bytes memory sig) external { _check(h, sig); }\n"
+            "}\n"
+        ),
+    }
+    assert _answers(sources, "Token") == [
+        ("Base.sol", 2, NOT_REACHED),
+        ("Base.sol", 3, CONTRACT_ONLY),
+    ]
+
+
+def test_overloads_with_the_same_number_of_parameters_are_all_reached() -> None:
+    """The types of the arguments are not read, so a call fits every overload of its count."""
+    sources = {
+        "Sigs.sol": (
+            "library Sigs {\n"
+            f"    function check(bytes32 h) internal view {{ {RECOVER} }}\n"
+            f"    function check(bytes memory sig) internal view {{ {ASK} }}\n"
+            "}\n"
+        ),
+        "Token.sol": _token("Sigs.check(h);"),
+    }
+    assert _answers(sources, "Token") == [
+        ("Sigs.sol", 2, KEY_OR_CONTRACT),
+        ("Sigs.sol", 3, KEY_OR_CONTRACT),
+    ]
 
 
 # --- The function itself -----------------------------------------------------------------------

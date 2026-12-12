@@ -21,6 +21,8 @@ from llm.classifier import (
 from llm.investigation import unclassified_finding
 from pipeline.audit import build_scan_only_report, run_source_audit, sink_to_scan_only_finding
 from pipeline.report_markdown import SIGNER_SUPPORT_TEXT, render_markdown_report
+from scanner import signer_support
+from scanner.brackets import bracket_map
 from scanner.lexer import prepare_source_for_scan
 from scanner.limits import MAX_NOTE_NAME_CHARS
 from scanner.signer_support import (
@@ -447,11 +449,241 @@ def test_name_that_is_not_called_is_not_a_call(mention: str) -> None:
     assert _supports(source) == [CALLERS_UNKNOWN]
 
 
-def test_every_overload_of_a_called_name_counts_as_called() -> None:
-    source = _contract(
+# --- Overloads: a call reaches the function with its number of arguments ------------------------
+
+
+def _overloads(call: str) -> str:
+    """Two overloads of ``check``, one per kind of check, and one call from an entry point."""
+    return _contract(
         f"function check(bytes32 h) internal view {{ {RECOVER} }}",
         f"function check(bytes32 h, bytes memory sig) internal view {{ {ASK} }}",
-        "function act(bytes32 h) external { check(h); }",
+        f"function act(bytes32 h, bytes memory sig) external {{ {call}; }}",
+    )
+
+
+@pytest.mark.parametrize(
+    "call",
+    [
+        "check(h)",
+        "check( h )",
+        "check(\n            h\n        )",
+        "check(keccak256(abi.encode(h, h)))",
+        "check((h))",
+        "check([h, h][0])",
+        "this.check(h)",
+        "super.check(h)",
+        "C.check(h)",
+    ],
+)
+def test_call_with_one_argument_reaches_only_the_overload_with_one_parameter(call: str) -> None:
+    assert _supports(_overloads(call)) == [KEY_ONLY, CALLERS_UNKNOWN]
+
+
+@pytest.mark.parametrize(
+    "call",
+    [
+        "check(h, sig)",
+        "check(h,sig)",
+        "check(h, abi.encode(h, h, h))",
+        "check((h), (sig))",
+        "check(h, new bytes(0))",
+        "this.check(h, sig)",
+        "C.check(h, sig)",
+    ],
+)
+def test_call_with_two_arguments_reaches_only_the_overload_with_two_parameters(call: str) -> None:
+    assert _supports(_overloads(call)) == [CALLERS_UNKNOWN, CONTRACT_ONLY]
+
+
+@pytest.mark.parametrize("call", ["check()", "check( )", "check(h, sig, h)", "C.check()"])
+def test_call_whose_argument_count_fits_no_overload_reaches_none(call: str) -> None:
+    assert _supports(_overloads(call)) == [CALLERS_UNKNOWN, CALLERS_UNKNOWN]
+
+
+@pytest.mark.parametrize(
+    ("call", "expected"),
+    [
+        ("check({h: h})", [KEY_ONLY, CALLERS_UNKNOWN]),
+        ("check( { h: h } )", [KEY_ONLY, CALLERS_UNKNOWN]),
+        ("check({h: keccak256(abi.encode(h, h))})", [KEY_ONLY, CALLERS_UNKNOWN]),
+        ("check({h: h, sig: sig})", [CALLERS_UNKNOWN, CONTRACT_ONLY]),
+        ("check({sig: abi.encode(h, h), h: h})", [CALLERS_UNKNOWN, CONTRACT_ONLY]),
+        ("check({})", [CALLERS_UNKNOWN, CALLERS_UNKNOWN]),
+        ("check({h: h, sig: sig, more: h})", [CALLERS_UNKNOWN, CALLERS_UNKNOWN]),
+    ],
+)
+def test_call_that_names_its_arguments_is_counted_by_its_names(
+    call: str, expected: list[str]
+) -> None:
+    assert _supports(_overloads(call)) == expected
+
+
+@pytest.mark.parametrize("call", ["check({h: h} more)", "check({h: h, sig: sig} [0])"])
+def test_call_whose_arguments_cannot_be_counted_reaches_every_overload(call: str) -> None:
+    assert _supports(_overloads(call)) == [KEY_OR_CONTRACT, KEY_OR_CONTRACT]
+
+
+@pytest.mark.parametrize(
+    ("call", "expected"),
+    [
+        ("this.check{gas: 1}(h)", [KEY_ONLY, CALLERS_UNKNOWN]),
+        ("this.check{gas: gasleft() - 1, value: 0}(h, sig)", [CALLERS_UNKNOWN, CONTRACT_ONLY]),
+        ("this . check { gas: 1 } (h)", [KEY_ONLY, CALLERS_UNKNOWN]),
+        ("this.check{gas: 1}()", [CALLERS_UNKNOWN, CALLERS_UNKNOWN]),
+    ],
+)
+def test_call_options_on_a_call_to_the_contract_itself_are_stepped_over(
+    call: str, expected: list[str]
+) -> None:
+    assert _supports(_overloads(call)) == expected
+
+
+@pytest.mark.parametrize(
+    "call", ["check{gas: 1}(h)", "C.check{gas: 1}(h)", "super.check{gas: 1}(h)"]
+)
+def test_call_options_on_any_other_call_are_not_followed(call: str) -> None:
+    """Options are written only on a call to a contract, which is not read into."""
+    assert _supports(_overloads(call)) == [CALLERS_UNKNOWN, CALLERS_UNKNOWN]
+
+
+def test_both_overloads_called_are_both_reached() -> None:
+    assert _supports(_overloads("check(h); check(h, sig)")) == [KEY_OR_CONTRACT] * 2
+
+
+def test_function_without_parameters_is_reached_by_a_call_without_arguments() -> None:
+    source = _contract(
+        f"function check() internal view {{ {RECOVER} }}",
+        f"function check(bytes32 h) internal view {{ {ASK} }}",
+        "function act() external { check(); }",
+    )
+    assert _supports(source) == [KEY_ONLY, CALLERS_UNKNOWN]
+
+
+LIBRARY_OVERLOADS = (
+    "library L {\n"
+    f"    function ok(address owner, bytes32 h) internal view {{ {RECOVER} }}\n"
+    f"    function ok(address owner, bytes32 h, bytes memory sig) internal view {{ {ASK} }}\n"
+    "}\n"
+)
+
+
+def _with_library(call: str) -> str:
+    return LIBRARY_OVERLOADS + _contract(
+        "using L for address;",
+        f"function act(address a, bytes32 h, bytes memory sig) external {{ {call}; }}",
+    )
+
+
+def test_call_on_a_value_also_reaches_the_library_function_with_one_more_parameter() -> None:
+    assert _supports(_with_library("a.ok(h)")) == [KEY_ONLY, CALLERS_UNKNOWN]
+    assert _supports(_with_library("owners[0].ok(h)")) == [KEY_ONLY, CALLERS_UNKNOWN]
+
+
+def test_call_on_a_value_reaches_both_the_same_count_and_one_more() -> None:
+    """``a.ok(a, h)`` may be an alias of the library called with every argument written out."""
+    assert _supports(_with_library("a.ok(a, h)")) == [KEY_OR_CONTRACT, KEY_OR_CONTRACT]
+    assert _supports(_with_library("a.ok(h, sig)")) == [KEY_OR_CONTRACT, KEY_OR_CONTRACT]
+
+
+def test_call_on_a_value_that_names_its_arguments_is_counted_by_its_names() -> None:
+    assert _supports(_with_library("a.ok({h: h})")) == [KEY_ONLY, CALLERS_UNKNOWN]
+    assert _supports(_with_library("a.ok({h: h, sig: sig})")) == [KEY_OR_CONTRACT] * 2
+
+
+def test_call_on_a_value_whose_arguments_cannot_be_counted_reaches_every_overload() -> None:
+    assert _supports(_with_library("a.ok({h: h} more)")) == [KEY_OR_CONTRACT, KEY_OR_CONTRACT]
+
+
+def test_call_options_on_a_value_are_a_call_to_another_contract() -> None:
+    assert _supports(_with_library("a.ok(h)")) == [KEY_ONLY, CALLERS_UNKNOWN]
+    assert _supports(_with_library("a.ok{value: 1}(h)")) == [CALLERS_UNKNOWN, CALLERS_UNKNOWN]
+
+
+def test_call_on_a_value_with_too_many_or_too_few_arguments_reaches_none() -> None:
+    assert _supports(_with_library("a.ok()")) == [CALLERS_UNKNOWN, CALLERS_UNKNOWN]
+    assert _supports(_with_library("a.ok(a, h, sig, h)")) == [CALLERS_UNKNOWN, CALLERS_UNKNOWN]
+
+
+def test_call_on_the_library_by_name_passes_every_argument_itself() -> None:
+    assert _supports(_with_library("L.ok(a, h)")) == [KEY_ONLY, CALLERS_UNKNOWN]
+    assert _supports(_with_library("L.ok(a, h, sig)")) == [CALLERS_UNKNOWN, CONTRACT_ONLY]
+    assert _supports(_with_library("L.ok(h)")) == [CALLERS_UNKNOWN, CALLERS_UNKNOWN]
+
+
+def test_call_inside_a_library_reaches_the_overload_of_its_count() -> None:
+    source = (
+        "library L {\n"
+        f"    function ok(bytes32 h) internal view {{ {RECOVER} }}\n"
+        f"    function ok(bytes32 h, bytes memory sig) internal view {{ {ASK} }}\n"
+        "    function both(bytes32 h) internal view { ok(h); }\n"
+        "}\n"
+    ) + _contract("function act(bytes32 h) external { L.both(h); }")
+    assert _supports(source) == [KEY_ONLY, CALLERS_UNKNOWN]
+
+
+def test_modifier_is_reached_whatever_arguments_it_is_given() -> None:
+    source = _contract(
+        f"modifier signed(bytes32 h, uint256 nonce) {{ {RECOVER} _; }}",
+        "function act(bytes32 h) external signed(h, 1) {}",
+        "function other(bytes32 h) external signed {}",
+    )
+    assert _supports(source) == [KEY_ONLY]
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        ("f()", 0),
+        ("f( )", 0),
+        ("f(\n)", 0),
+        ("f(a)", 1),
+        ("f( a )", 1),
+        ("f(g())", 1),
+        ("f(a, b)", 2),
+        ("f(g(a, b), h(c, d, e))", 2),
+        ("f([a, b], (c, d), {e: 1})", 3),
+        ("f(a,)", 2),
+        ("f({a: 1})", 1),
+        ("f( {a: 1, b: 2} )", 2),
+        ("f({a: g(1, 2), b: [1, 2], c: 3})", 3),
+        ("f({})", 0),
+        ("f({ })", 0),
+        ("f({a: 1}, b)", 2),
+        ("f({a: 1} + b)", signer_support.ANY_COUNT),
+        ("f({a: 1, b: 2}{c: 3})", signer_support.ANY_COUNT),
+        ("f(" + "{" * 5_000 + "}" * 5_000 + ")", 1),
+        ("f(a", signer_support.ANY_COUNT),
+        ("f((a)", signer_support.ANY_COUNT),
+    ],
+)
+def test_argument_count(text: str, expected: int) -> None:
+    count = signer_support._argument_count(text, bracket_map(text), text.index("("))
+    assert count == expected
+
+
+def test_either_kind_call_and_forwarded_permit_keep_their_answers_in_a_file_on_its_own() -> None:
+    """A file has no known entry points for a library, so these are not asked about reach."""
+    source = (
+        "library Helper {\n"
+        "    function check(address a, bytes32 h, bytes memory sig) internal view {\n"
+        "        SignatureChecker.isValidSignatureNow(a, h, sig);\n"
+        "    }\n"
+        "    function pull(IERC20Permit t, address o, uint8 v, bytes32 r, bytes32 s) internal {\n"
+        "        t.permit(o, address(this), 1, 2, v, r, s);\n"
+        "    }\n"
+        "}\n"
+    )
+    assert _supports(source) == [KEY_OR_CONTRACT, CALLEE_DECIDES]
+
+
+def test_function_holding_both_kinds_keeps_its_answer_in_a_file_on_its_own() -> None:
+    source = (
+        "library Checker {\n"
+        "    function ok(address owner, bytes32 h, bytes memory sig) internal view {\n"
+        f"        {RECOVER}\n"
+        f"        {ASK}\n"
+        "    }\n"
+        "}\n"
     )
     assert _supports(source) == [KEY_OR_CONTRACT, KEY_OR_CONTRACT]
 
@@ -1150,6 +1382,48 @@ SLOW_SOURCES: dict[str, str] = {
         * (SIZE // 1200)
         + "}\n"
     ),
+    "call-with-many-arguments": (
+        "contract C {\n"
+        f"function f(bytes32 h) internal {{ {RECOVER} }}\n"
+        "function go(bytes32 h) external { f(" + "h, " * (SIZE // 3) + "h); f(h); }\n}\n"
+    ),
+    "calls-inside-calls": (
+        "contract C {\n"
+        f"function f(bytes32 h) internal returns (bytes32) {{ {RECOVER} }}\n"
+        "function go(bytes32 h) external { "
+        + "f(" * (SIZE // 3)
+        + "h"
+        + ")" * (SIZE // 3)
+        + "; }\n}\n"
+    ),
+    "calls-with-many-arguments-inside-calls": (
+        "contract C {\n"
+        f"function f(bytes32 h) internal returns (bytes32) {{ {RECOVER} }}\n"
+        "function go(bytes32 h) external { "
+        + ("f(" + "h, " * 300) * (SIZE // 1000)
+        + "h"
+        + ")" * (SIZE // 1000)
+        + "; f(h); }\n}\n"
+    ),
+    "calls-that-never-close": (
+        "contract C {\n"
+        f"function f(bytes32 h) internal {{ {RECOVER} }}\n"
+        "function go(bytes32 h) external { " + "f(h, " * (SIZE // 5) + "}\n}\n"
+    ),
+    "options-that-never-close": ENTRY_SINK + "s{a " * (SIZE // 4),
+    "options-without-a-call": ENTRY_SINK + "s{a} " * (SIZE // 5),
+    "long-options-on-many-calls": (
+        "contract C {\n"
+        f"function f(bytes32 h) public {{ {RECOVER} }}\n"
+        "function go(bytes32 h) external { "
+        + ("this.f{gas: " + "1 + " * 200 + "1}(h); ") * (SIZE // 820)
+        + "}\n}\n"
+    ),
+    "named-arguments-in-deep-braces": (
+        "contract C {\n"
+        f"function f(bytes32 h) internal {{ {RECOVER} }}\n"
+        "function go(bytes32 h) external { f(" + "{" * (SIZE // 2) + "}" * (SIZE // 2) + "); }\n}\n"
+    ),
     "names-then-spaces": ENTRY_SINK + ("a" + " " * 200) * (SIZE // 201),
     "one-long-name": ENTRY_SINK + "function " + "a" * SIZE + "() public { }",
 }
@@ -1159,6 +1433,12 @@ EXPECTED_SLOW: dict[str, set[str]] = {
     "one-name-many-times": {CALLERS_UNKNOWN},
     "many-entries": {KEY_OR_CONTRACT},
     "many-modifiers-in-headers": {KEY_ONLY},
+    "call-with-many-arguments": {KEY_ONLY},
+    "calls-inside-calls": {KEY_ONLY},
+    "calls-with-many-arguments-inside-calls": {KEY_ONLY},
+    "calls-that-never-close": {CALLERS_UNKNOWN},
+    "long-options-on-many-calls": {KEY_ONLY},
+    "named-arguments-in-deep-braces": {KEY_ONLY},
 }
 
 
