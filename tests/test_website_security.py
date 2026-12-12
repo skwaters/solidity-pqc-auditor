@@ -25,8 +25,8 @@ EXPECTED_POLICY = {
     "script-src": ["'self'"],
     "worker-src": ["'self'"],
     "connect-src": ["'self'"],
-    "style-src": ["'self'", "https://fonts.googleapis.com"],
-    "font-src": ["https://fonts.gstatic.com"],
+    "style-src": ["'self'"],
+    "font-src": ["'self'"],
     "img-src": ["'self'", "data:"],
     "base-uri": ["'none'"],
     "form-action": ["'none'"],
@@ -113,6 +113,36 @@ def test_policy_allows_no_inline_or_evaluated_code() -> None:
     assert EXPECTED_POLICY["connect-src"] == ["'self'"]
 
 
+def test_policy_names_no_other_site() -> None:
+    """Regression: the pages once took their stylesheet and fonts from a font service."""
+    for directive, sources in EXPECTED_POLICY.items():
+        assert set(sources) <= {"'none'", "'self'", "data:"}, directive
+    assert EXPECTED_POLICY["style-src"] == ["'self'"]
+    assert EXPECTED_POLICY["font-src"] == ["'self'"]
+    assert EXPECTED_POLICY["img-src"] == ["'self'", "data:"]
+
+
+@pytest.mark.parametrize("name", PAGE_NAMES)
+def test_page_names_no_font_service(name: str) -> None:
+    text = (WEBSITE / name).read_text(encoding="utf-8")
+    for host in ("fonts.googleapis.com", "fonts.gstatic.com"):
+        assert host not in text
+    assert "preconnect" not in text
+    assert "dns-prefetch" not in text
+
+
+def test_stylesheet_loads_only_the_site_own_font_files() -> None:
+    css = (WEBSITE / "styles.css").read_text(encoding="utf-8")
+    assert "@import" not in css
+    assert "//" not in css
+    targets = re.findall(r"url\(([^)]*)\)", css)
+    assert len(targets) == 2
+    for target in targets:
+        match = re.fullmatch(r'"(fonts/[a-z0-9-]+\.woff2)"', target)
+        assert match is not None, target
+        assert (WEBSITE / match.group(1)).is_file()
+
+
 @pytest.mark.parametrize(
     ("policy", "expected"),
     [
@@ -162,10 +192,7 @@ def test_page_embeds_nothing_from_elsewhere(name: str) -> None:
         if attribute == "src":
             assert value is not None and "//" not in value and not value.startswith("/"), value
         if tag == "link" and attribute == "href":
-            assert value is not None
-            assert value.startswith(
-                ("https://fonts.googleapis.com", "https://fonts.gstatic.com")
-            ) or ("//" not in value), value
+            assert value is not None and "//" not in value and not value.startswith("/"), value
         if attribute in {"href", "src"} and value is not None:
             assert not value.strip().lower().startswith(("javascript:", "data:", "vbscript:"))
 

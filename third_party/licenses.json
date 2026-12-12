@@ -595,5 +595,27 @@
         }
       ]
     }
+  ],
+  "fonts": [
+    {
+      "family": "Figtree",
+      "path": "figtree-latin.woff2",
+      "sha256": "8330490a01c60c196eae00b823de8102275aaa5862e7b76a7af21b8745338928",
+      "source": "https://fonts.gstatic.com/s/figtree/v9/_Xms-HUzqDCFdgfMm4S9DaRvzig.woff2",
+      "licence": "OFL-1.1",
+      "licence_path": "figtree-OFL.txt",
+      "licence_sha256": "140d37233e7f3ce7313798befa9600893bcceaf41a55fa0fa5ad52f7f657a268",
+      "licence_source": "https://raw.githubusercontent.com/google/fonts/97b86ff6f36da243cc5de16185f9e82eebec2970/ofl/figtree/OFL.txt"
+    },
+    {
+      "family": "JetBrains Mono",
+      "path": "jetbrains-mono-latin.woff2",
+      "sha256": "1e06740a02a443fb7f3eeda8fcaa685a0f6c620e3f01e6666e847295469ce3ad",
+      "source": "https://fonts.gstatic.com/s/jetbrainsmono/v24/tDbV2o-flEEny0FZhsfKu5WU4xD7OwGtT0rU.woff2",
+      "licence": "OFL-1.1",
+      "licence_path": "jetbrains-mono-OFL.txt",
+      "licence_sha256": "b2fe5e8987594e9ffd1d2ca52a2f5d73eb8335243893c5d6254b5ad69269591d",
+      "licence_source": "https://raw.githubusercontent.com/google/fonts/97b86ff6f36da243cc5de16185f9e82eebec2970/ofl/jetbrainsmono/OFL.txt"
+    }
   ]
 }

@@ -1,4 +1,4 @@
-"""Write ``THIRD_PARTY_NOTICES.md`` for the Solidity files copied from other projects.
+"""Write ``THIRD_PARTY_NOTICES.md`` for the files copied from other projects.
 
 The repository vendors upstream Solidity files as scanner inputs: the tracked
 corpus, the held-out benchmark, the untouched benchmark split, and the golden
@@ -6,14 +6,17 @@ fixtures and website samples that are copies of corpus files. Each keeps its own
 licence. This module lists every such file with its upstream repository, pinned
 commit and licence, and checks that the licence texts are in the repository.
 
+The website also serves font files from ``website/fonts``. Each is recorded with its
+digest, where it was fetched from, and the licence text served beside it.
+
 Inputs, all committed:
 
 * ``corpus/tracked_manifest.json`` and ``corpus/upstream_pins.json``
 * ``evals/heldout_dataset/manifest.json`` and ``evals/untouched_dataset/manifest.json``
 * ``third_party/licenses.json``, which records the licence files copied from each
-  upstream at its pinned commit, and the standard licence texts
+  upstream at its pinned commit, the standard licence texts, and the website's fonts
 
-Regenerate the notices after adding or removing a vendored file:
+Regenerate the notices after adding or removing a vendored file or a font:
 
     python -m pipeline.third_party_notices
 
@@ -28,6 +31,7 @@ import json
 import re
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
+from typing import Literal
 
 from pydantic import Field, ValidationError, field_validator, model_validator
 
@@ -42,6 +46,8 @@ UNTOUCHED_DIR = PurePosixPath("evals/untouched_dataset")
 # Benchmark directories; each has a ``manifest.json`` and a ``sources`` directory.
 BENCHMARK_DIRS = (HELDOUT_DIR, UNTOUCHED_DIR)
 CORPUS_DIR = PurePosixPath("corpus")
+# Font files the website serves, each beside the text of its licence.
+FONT_DIR = PurePosixPath("website/fonts")
 # Directories whose files may be copies of a corpus source or written for the project.
 FIXTURE_DIRS = (PurePosixPath("evals/golden_dataset"), PurePosixPath("website/samples"))
 # Every directory that holds Solidity files; each file in them must be accounted for.
@@ -54,6 +60,12 @@ VENDORED_DIRS = (
 _SHA256 = re.compile(r"[0-9a-f]{64}")
 _COMMIT = re.compile(r"[0-9a-f]{40}")
 _REPOSITORY = re.compile(r"github\.com/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+")
+_FONT_FILE = re.compile(r"[a-z0-9][a-z0-9-]*\.woff2")
+_FONT_LICENCE_FILE = re.compile(r"[a-z0-9][a-z0-9-]*-OFL\.txt")
+_FONT_SOURCE = re.compile(r"https://fonts\.gstatic\.com/s/[a-z0-9]+/v[0-9]+/[A-Za-z0-9_-]+\.woff2")
+_FONT_LICENCE_SOURCE = re.compile(
+    r"https://raw\.githubusercontent\.com/google/fonts/[0-9a-f]{40}/ofl/[a-z0-9]+/OFL\.txt"
+)
 _SPDX_LINE = re.compile(r"SPDX-License-Identifier:[ \t]*([^\r\n*]+)")
 
 # Licence names as upstream headers and manifests spell them, mapped to SPDX ids.
@@ -166,12 +178,85 @@ class StandardLicence(StrictAuditModel):
         return value
 
 
+class WebFont(StrictAuditModel):
+    """One font file the website serves, and the licence text served beside it.
+
+    Attributes:
+        family: The family name the stylesheet uses for the file.
+        path: The font's file name under ``website/fonts``.
+        sha256: The digest of the font file.
+        source: The address the font file was fetched from.
+        licence: The font's licence, as an SPDX identifier.
+        licence_path: The licence text's file name under ``website/fonts``.
+        licence_sha256: The digest of the licence text.
+        licence_source: The address the licence text was fetched from, at a pinned commit.
+    """
+
+    family: str = Field(..., min_length=1)
+    path: str
+    sha256: str
+    source: str
+    licence: Literal["OFL-1.1"]
+    licence_path: str
+    licence_sha256: str
+    licence_source: str
+
+    _sha256 = field_validator("sha256", "licence_sha256")(_validate_sha256)
+
+    @field_validator("family")
+    @classmethod
+    def _family_is_a_plain_name(cls, value: str) -> str:
+        if re.fullmatch(r"[A-Za-z0-9]+( [A-Za-z0-9]+)*", value) is None:
+            raise ValueError("family must be words of letters and digits, single-spaced")
+        return value
+
+    @field_validator("path")
+    @classmethod
+    def _path_is_a_font_file_name(cls, value: str) -> str:
+        if _FONT_FILE.fullmatch(value) is None:
+            raise ValueError("path must be a lowercase .woff2 file name with no directory")
+        return value
+
+    @field_validator("licence_path")
+    @classmethod
+    def _licence_path_is_a_text_file_name(cls, value: str) -> str:
+        if _FONT_LICENCE_FILE.fullmatch(value) is None:
+            raise ValueError("licence_path must be a file name ending -OFL.txt, no directory")
+        return value
+
+    @field_validator("source")
+    @classmethod
+    def _source_is_a_google_fonts_file(cls, value: str) -> str:
+        if _FONT_SOURCE.fullmatch(value) is None:
+            raise ValueError("source must be a .woff2 address on https://fonts.gstatic.com/s/")
+        return value
+
+    @field_validator("licence_source")
+    @classmethod
+    def _licence_source_is_pinned(cls, value: str) -> str:
+        if _FONT_LICENCE_SOURCE.fullmatch(value) is None:
+            raise ValueError("licence_source must be an OFL.txt in google/fonts at a full commit")
+        return value
+
+
 class LicenceManifest(StrictAuditModel):
-    """Every licence text kept under ``third_party/licenses``."""
+    """Every licence text kept under ``third_party/licenses``, and the website's fonts."""
 
     spdx_list_version: str = Field(..., min_length=1)
     standard: list[StandardLicence] = Field(..., min_length=1)
     upstreams: list[UpstreamLicences] = Field(..., min_length=1)
+    fonts: list[WebFont] = Field(default_factory=list)
+
+    @model_validator(mode="after")
+    def _fonts_are_distinct(self) -> LicenceManifest:
+        for label, values in (
+            ("family", [item.family.lower() for item in self.fonts]),
+            ("file", [item.path for item in self.fonts]),
+            ("licence text", [item.licence_path for item in self.fonts]),
+        ):
+            if len(set(values)) != len(values):
+                raise ValueError(f"a font {label} is listed twice")
+        return self
 
     @model_validator(mode="after")
     def _entries_are_distinct(self) -> LicenceManifest:
@@ -427,8 +512,57 @@ def check_licence_texts(inventory: Inventory, manifest: LicenceManifest, root: P
         raise ThirdPartyError(f"licence file is not recorded: {sorted(unlisted)[0]}")
 
 
+def check_fonts(manifest: LicenceManifest, root: Path = ROOT) -> None:
+    """Raise unless every served font and its licence text is recorded and unchanged."""
+    entries: list[tuple[str, str, str]] = []
+    for font in manifest.fonts:
+        entries.append((font.path, font.sha256, "font file"))
+        entries.append((font.licence_path, font.licence_sha256, "font licence text"))
+    for name, expected, kind in entries:
+        path = root / FONT_DIR / name
+        if not path.is_file():
+            raise ThirdPartyError(f"{kind} is missing: {FONT_DIR / name}")
+        if _digest(path) != expected:
+            raise ThirdPartyError(f"sha256 mismatch for {FONT_DIR / name}")
+    directory = root / FONT_DIR
+    on_disk = {
+        path.relative_to(directory).as_posix() for path in directory.rglob("*") if path.is_file()
+    }
+    unlisted = on_disk - {name for name, _, _ in entries}
+    if unlisted:
+        raise ThirdPartyError(f"font file is not recorded: {FONT_DIR / sorted(unlisted)[0]}")
+
+
 def _link(path: PurePosixPath | str) -> str:
     return f"[`{path}`]({path})"
+
+
+def _font_lines(manifest: LicenceManifest) -> list[str]:
+    """The section on the fonts the website serves."""
+    if not manifest.fonts:
+        return ["None."]
+    lines = [
+        f"The website serves {len(manifest.fonts)} font files from "
+        f"[`{FONT_DIR}`]({FONT_DIR}), so that a page asks no other site for anything. "
+        "Each file is the Latin subset as Google Fonts serves it, fetched from the address "
+        "shown and not changed. The fonts are under the SIL Open Font License 1.1 and the "
+        "project's MIT licence does not apply to them. Each licence text carries the font's "
+        "copyright notice and is served beside the font.",
+        "",
+        "| Family | Font file | Licence | Licence text | Fetched from |",
+        "| :--- | :--- | :--- | :--- | :--- |",
+    ]
+    for font in sorted(manifest.fonts, key=lambda item: item.path):
+        lines.append(
+            f"| {font.family} | {_link(FONT_DIR / font.path)} | {font.licence} "
+            f"| {_link(FONT_DIR / font.licence_path)} | <{font.source}> |"
+        )
+    lines += ["", "The licence texts were fetched from:", ""]
+    lines += [
+        f"- {font.family}: <{font.licence_source}>"
+        for font in sorted(manifest.fonts, key=lambda item: item.path)
+    ]
+    return lines
 
 
 def _licence_label(item: VendoredFile) -> str:
@@ -575,6 +709,10 @@ def render_notices(inventory: Inventory, manifest: LicenceManifest) -> str:
         "",
         *[f"- `{path}`" for path in inventory.project_written],
         "",
+        "## Fonts the website serves",
+        "",
+        *_font_lines(manifest),
+        "",
     ]
     return "\n".join(lines)
 
@@ -584,6 +722,7 @@ def build_notices(root: Path = ROOT) -> str:
     inventory = build_inventory(root)
     manifest = load_licence_manifest(root)
     check_licence_texts(inventory, manifest, root)
+    check_fonts(manifest, root)
     return render_notices(inventory, manifest)
 
 
@@ -595,10 +734,12 @@ def main(argv: list[str] | None = None) -> int:
     inventory = build_inventory()
     manifest = load_licence_manifest()
     check_licence_texts(inventory, manifest)
+    check_fonts(manifest)
     args.output.write_text(render_notices(inventory, manifest), encoding="utf-8")
     print(f"Wrote {args.output}")
     print(f"  {len(inventory.vendored)} copied files, {len(manifest.upstreams)} upstream revisions")
     print(f"  {len(inventory.project_written)} fixtures written for this project")
+    print(f"  {len(manifest.fonts)} font files served by the website")
     return 0
 
 

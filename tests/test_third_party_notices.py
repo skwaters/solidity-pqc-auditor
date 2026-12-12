@@ -1,9 +1,10 @@
-"""Every copied Solidity file is attributed, and its licence text is in the repository."""
+"""Every copied Solidity file and served font is attributed, with its licence text kept."""
 
 from __future__ import annotations
 
 import hashlib
 import json
+import re
 from pathlib import Path
 from typing import Any
 
@@ -15,6 +16,7 @@ from pipeline.third_party_notices import (
     BENCHMARK_DIRS,
     COPYLEFT_IDS,
     DEFAULT_OUTPUT,
+    FONT_DIR,
     HELDOUT_DIR,
     LICENCE_DIR,
     ROOT,
@@ -27,9 +29,11 @@ from pipeline.third_party_notices import (
     ThirdPartyError,
     UpstreamLicences,
     VendoredFile,
+    WebFont,
     benchmark_files,
     build_inventory,
     build_notices,
+    check_fonts,
     check_licence_texts,
     corpus_files,
     header_licence,
@@ -934,3 +938,315 @@ def test_notices_module_makes_no_network_or_model_call() -> None:
         assert f"import {name}" not in source
         assert f"from {name}" not in source
     assert "from llm" not in source
+
+
+# --- Fonts the website serves: the record ----------------------------------------------------
+
+FONT_BYTES = b"wOF2" + b"\x00" * 60
+FONT_LICENCE_TEXT = (
+    "Copyright 2022 The Sample Project Authors\n\nSIL OPEN FONT LICENSE Version 1.1\n"
+)
+FONT_SOURCE = "https://fonts.gstatic.com/s/sample/v9/_Xms-HUzqDCFdgfMm4S9DaRvzig.woff2"
+FONT_LICENCE_SOURCE = f"https://raw.githubusercontent.com/google/fonts/{COMMIT}/ofl/sample/OFL.txt"
+
+
+def _font_payload(**overrides: Any) -> dict[str, Any]:
+    payload: dict[str, Any] = {
+        "family": "Sample Sans",
+        "path": "sample-latin.woff2",
+        "sha256": hashlib.sha256(FONT_BYTES).hexdigest(),
+        "source": FONT_SOURCE,
+        "licence": "OFL-1.1",
+        "licence_path": "sample-OFL.txt",
+        "licence_sha256": _digest(FONT_LICENCE_TEXT),
+        "licence_source": FONT_LICENCE_SOURCE,
+    }
+    payload.update(overrides)
+    return payload
+
+
+FONT_FIELDS = sorted(_font_payload())
+
+
+def test_font_record_accepts_a_complete_entry() -> None:
+    font = WebFont.model_validate(_font_payload())
+    assert font.family == "Sample Sans"
+    assert font.path == "sample-latin.woff2"
+    assert font.licence == "OFL-1.1"
+    assert font.licence_path == "sample-OFL.txt"
+    assert WebFont.model_validate_json(font.model_dump_json()) == font
+
+
+@pytest.mark.parametrize(
+    "overrides",
+    [
+        {"family": ""},
+        {"family": " "},
+        {"family": "Sample  Sans"},
+        {"family": " Sample"},
+        {"family": "Sample/Sans"},
+        {"family": 'Sample"; src: url(x)'},
+        {"family": None},
+        {"path": ""},
+        {"path": "fonts/sample-latin.woff2"},
+        {"path": "../sample-latin.woff2"},
+        {"path": "/sample-latin.woff2"},
+        {"path": "sample-latin.ttf"},
+        {"path": "sample-latin.woff"},
+        {"path": "Sample-Latin.woff2"},
+        {"path": ".woff2"},
+        {"path": "sample latin.woff2"},
+        {"path": None},
+        {"sha256": ""},
+        {"sha256": "c" * 63},
+        {"sha256": "C" * 64},
+        {"sha256": "g" * 64},
+        {"sha256": None},
+        {"source": ""},
+        {"source": FONT_SOURCE.replace("https://", "http://")},
+        {"source": FONT_SOURCE.replace("fonts.gstatic.com", "fonts.gstatic.com.example.org")},
+        {"source": FONT_SOURCE.replace("fonts.gstatic.com", "example.org")},
+        {"source": FONT_SOURCE.removesuffix(".woff2") + ".ttf"},
+        {"source": FONT_SOURCE + "?x=1"},
+        {"source": "https://fonts.gstatic.com/s/sample/../v9/a.woff2"},
+        {"source": None},
+        {"licence": ""},
+        {"licence": "MIT"},
+        {"licence": "ofl-1.1"},
+        {"licence": None},
+        {"licence_path": ""},
+        {"licence_path": "OFL.txt"},
+        {"licence_path": "sample-OFL.md"},
+        {"licence_path": "licences/sample-OFL.txt"},
+        {"licence_path": "../sample-OFL.txt"},
+        {"licence_path": None},
+        {"licence_sha256": ""},
+        {"licence_sha256": "c" * 65},
+        {"licence_sha256": None},
+        {"licence_source": ""},
+        {"licence_source": FONT_LICENCE_SOURCE.replace(COMMIT, "main")},
+        {"licence_source": FONT_LICENCE_SOURCE.replace(COMMIT, COMMIT[:39])},
+        {"licence_source": FONT_LICENCE_SOURCE.replace("google/fonts", "other/fonts")},
+        {"licence_source": FONT_LICENCE_SOURCE.replace("https://", "http://")},
+        {"licence_source": FONT_LICENCE_SOURCE.replace("/ofl/", "/apache/")},
+        {"licence_source": FONT_LICENCE_SOURCE.replace("OFL.txt", "METADATA.pb")},
+        {"licence_source": None},
+    ],
+)
+def test_font_record_rejects_invalid_values(overrides: dict[str, Any]) -> None:
+    with pytest.raises(ValidationError):
+        WebFont.model_validate(_font_payload(**overrides))
+
+
+@pytest.mark.parametrize("field_name", FONT_FIELDS)
+def test_font_record_requires_every_field(field_name: str) -> None:
+    payload = _font_payload()
+    del payload[field_name]
+    with pytest.raises(ValidationError):
+        WebFont.model_validate(payload)
+
+
+def test_font_record_has_the_eight_fields_and_forbids_others() -> None:
+    assert sorted(WebFont.model_fields) == FONT_FIELDS
+    assert len(FONT_FIELDS) == 8
+    with pytest.raises(ValidationError):
+        WebFont.model_validate(_font_payload(weight="400"))
+
+
+def test_manifest_without_fonts_has_none() -> None:
+    manifest = LicenceManifest.model_validate(_manifest_payload())
+    assert manifest.fonts == []
+    assert LicenceManifest.model_validate_json(manifest.model_dump_json()) == manifest
+
+
+def test_manifest_with_fonts_round_trips_through_json() -> None:
+    second = _font_payload(
+        family="Sample Mono", path="sample-mono-latin.woff2", licence_path="sample-mono-OFL.txt"
+    )
+    manifest = LicenceManifest.model_validate(_manifest_payload(fonts=[_font_payload(), second]))
+    assert [font.family for font in manifest.fonts] == ["Sample Sans", "Sample Mono"]
+    assert LicenceManifest.model_validate_json(manifest.model_dump_json()) == manifest
+
+
+@pytest.mark.parametrize(
+    "second",
+    [
+        {},
+        {"path": "other-latin.woff2", "licence_path": "other-OFL.txt"},
+        {"family": "sample sans", "path": "other-latin.woff2", "licence_path": "other-OFL.txt"},
+        {"family": "Other", "licence_path": "other-OFL.txt"},
+        {"family": "Other", "path": "other-latin.woff2"},
+    ],
+)
+def test_manifest_rejects_a_font_listed_twice(second: dict[str, Any]) -> None:
+    with pytest.raises(ValidationError):
+        LicenceManifest.model_validate(
+            _manifest_payload(fonts=[_font_payload(), _font_payload(**second)])
+        )
+
+
+@pytest.mark.parametrize("fonts", [None, "sample-latin.woff2", [None], [{"family": "Sample"}]])
+def test_manifest_rejects_a_malformed_font_list(fonts: Any) -> None:
+    with pytest.raises(ValidationError):
+        LicenceManifest.model_validate(_manifest_payload(fonts=fonts))
+
+
+# --- Fonts the website serves: the files -----------------------------------------------------
+
+
+def _add_font(root: Path) -> None:
+    """Give the small repository one served font, its licence text and its record."""
+    directory = root / FONT_DIR
+    directory.mkdir(parents=True)
+    (directory / "sample-latin.woff2").write_bytes(FONT_BYTES)
+    (directory / "sample-OFL.txt").write_text(FONT_LICENCE_TEXT, encoding="utf-8")
+    _edit_json(root, "third_party/licenses.json", lambda data: data.update(fonts=[_font_payload()]))
+
+
+@pytest.fixture
+def font_repo(repo: Path) -> Path:
+    _add_font(repo)
+    return repo
+
+
+def test_repository_without_fonts_passes_the_font_check(repo: Path) -> None:
+    assert not (repo / FONT_DIR).exists()
+    check_fonts(load_licence_manifest(repo), repo)
+    section = build_notices(repo).split("## Fonts the website serves")[1]
+    assert section.strip() == "None."
+
+
+def test_recorded_font_passes_the_font_check(font_repo: Path) -> None:
+    manifest = load_licence_manifest(font_repo)
+    assert len(manifest.fonts) == 1
+    check_fonts(manifest, font_repo)
+
+
+@pytest.mark.parametrize(
+    ("name", "message"),
+    [
+        ("sample-latin.woff2", "font file is missing: website/fonts/sample-latin.woff2"),
+        ("sample-OFL.txt", "font licence text is missing: website/fonts/sample-OFL.txt"),
+    ],
+)
+def test_missing_font_or_licence_text_is_rejected(font_repo: Path, name: str, message: str) -> None:
+    (font_repo / FONT_DIR / name).unlink()
+    with pytest.raises(ThirdPartyError, match=message):
+        check_fonts(load_licence_manifest(font_repo), font_repo)
+    with pytest.raises(ThirdPartyError, match=message):
+        build_notices(font_repo)
+
+
+@pytest.mark.parametrize("name", ["sample-latin.woff2", "sample-OFL.txt"])
+def test_changed_font_or_licence_text_is_rejected(font_repo: Path, name: str) -> None:
+    path = font_repo / FONT_DIR / name
+    path.write_bytes(path.read_bytes() + b"\n")
+    with pytest.raises(ThirdPartyError, match=f"sha256 mismatch for website/fonts/{name}"):
+        check_fonts(load_licence_manifest(font_repo), font_repo)
+    with pytest.raises(ThirdPartyError, match="sha256 mismatch"):
+        build_notices(font_repo)
+
+
+@pytest.mark.parametrize(
+    "name", ["extra-latin.woff2", "notes.txt", "nested/extra.woff2", ".hidden"]
+)
+def test_unrecorded_file_beside_the_fonts_is_rejected(font_repo: Path, name: str) -> None:
+    path = font_repo / FONT_DIR / name
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(FONT_BYTES)
+    with pytest.raises(ThirdPartyError, match="font file is not recorded: website/fonts/"):
+        check_fonts(load_licence_manifest(font_repo), font_repo)
+    with pytest.raises(ThirdPartyError, match="font file is not recorded"):
+        build_notices(font_repo)
+
+
+def test_font_file_with_no_record_at_all_is_rejected(repo: Path) -> None:
+    (repo / FONT_DIR).mkdir(parents=True)
+    (repo / FONT_DIR / "sample-latin.woff2").write_bytes(FONT_BYTES)
+    with pytest.raises(ThirdPartyError, match="font file is not recorded"):
+        check_fonts(load_licence_manifest(repo), repo)
+
+
+def test_invalid_font_record_makes_the_manifest_unreadable(font_repo: Path) -> None:
+    _edit_json(
+        font_repo,
+        "third_party/licenses.json",
+        lambda data: data["fonts"][0].update(source="https://example.org/sample.woff2"),
+    )
+    with pytest.raises(ThirdPartyError, match="invalid licence manifest"):
+        load_licence_manifest(font_repo)
+
+
+def test_notices_list_each_font_with_its_licence_text_and_source(font_repo: Path) -> None:
+    notices = build_notices(font_repo)
+    section = notices.split("## Fonts the website serves")[1]
+    assert "The website serves 1 font files from [`website/fonts`](website/fonts)" in section
+    assert "SIL Open Font License 1.1" in section
+    assert "MIT licence does not apply to them" in section
+    assert (
+        "| Sample Sans | [`website/fonts/sample-latin.woff2`](website/fonts/sample-latin.woff2) "
+        "| OFL-1.1 | [`website/fonts/sample-OFL.txt`](website/fonts/sample-OFL.txt) "
+        f"| <{FONT_SOURCE}> |"
+    ) in section
+    assert f"- Sample Sans: <{FONT_LICENCE_SOURCE}>" in section
+    assert notices.index("## Fixtures written for this project") < notices.index(
+        "## Fonts the website serves"
+    )
+    assert build_notices(font_repo) == notices
+
+
+def test_notices_list_fonts_in_file_name_order(font_repo: Path) -> None:
+    (font_repo / FONT_DIR / "a-mono-latin.woff2").write_bytes(FONT_BYTES)
+    (font_repo / FONT_DIR / "a-mono-OFL.txt").write_text(FONT_LICENCE_TEXT, encoding="utf-8")
+    second = _font_payload(
+        family="Zed Mono", path="a-mono-latin.woff2", licence_path="a-mono-OFL.txt"
+    )
+    _edit_json(font_repo, "third_party/licenses.json", lambda data: data["fonts"].append(second))
+    section = build_notices(font_repo).split("## Fonts the website serves")[1]
+    assert "The website serves 2 font files" in section
+    assert section.index("| Zed Mono |") < section.index("| Sample Sans |")
+    assert section.index("- Zed Mono:") < section.index("- Sample Sans:")
+
+
+# --- Fonts the website serves: the committed files -------------------------------------------
+
+
+def test_committed_fonts_are_recorded_and_unchanged() -> None:
+    manifest = load_licence_manifest()
+    check_fonts(manifest)
+    assert {font.family for font in manifest.fonts} == {"Figtree", "JetBrains Mono"}
+    on_disk = {path.name for path in (ROOT / FONT_DIR).iterdir()}
+    assert on_disk == {name for font in manifest.fonts for name in (font.path, font.licence_path)}
+
+
+def test_committed_font_files_are_woff2_and_their_licence_is_the_open_font_licence() -> None:
+    for font in load_licence_manifest().fonts:
+        assert (ROOT / FONT_DIR / font.path).read_bytes()[:4] == b"wOF2", font.path
+        text = (ROOT / FONT_DIR / font.licence_path).read_text(encoding="utf-8")
+        assert text.startswith("Copyright 20"), font.licence_path
+        assert f"The {font.family} Project Authors" in text
+        assert "SIL OPEN FONT LICENSE Version 1.1" in text
+        assert "Reserved Font Name" in text
+        assert "with Reserved Font Name" not in text
+
+
+def test_stylesheet_uses_exactly_the_recorded_fonts() -> None:
+    css = (ROOT / "website" / "styles.css").read_text(encoding="utf-8")
+    manifest = load_licence_manifest()
+    used = set(re.findall(r'url\("fonts/([^"]+)"\)', css))
+    assert used == {font.path for font in manifest.fonts}
+    for font in manifest.fonts:
+        assert f'font-family: "{font.family}";' in css
+
+
+def test_committed_notices_and_readme_name_the_fonts() -> None:
+    notices = DEFAULT_OUTPUT.read_text(encoding="utf-8")
+    section = notices.split("## Fonts the website serves")[1]
+    for font in load_licence_manifest().fonts:
+        assert f"| {font.family} |" in section
+        assert font.source in section
+        assert font.licence_source in section
+    readme = (ROOT / "README.md").read_text(encoding="utf-8")
+    licence = readme[readme.index("## License") :]
+    assert "`website/fonts/`" in licence
+    assert "SIL Open Font License 1.1" in licence

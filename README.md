@@ -327,6 +327,8 @@ This project is licensed under the MIT License. The licence in `LICENSE` covers 
 
 The repository also holds unmodified copies of Solidity files from other projects, kept as inputs for the scanner. Each one stays under its own licence, which its header names. Most are MIT, some are Apache-2.0 or BSD-3-Clause, and `Safe.sol` is LGPL-3.0. [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md) lists every copied file with its upstream repository, pinned commit and licence, and `third_party/licenses/` holds the licence texts.
 
+The website serves two font files, Figtree and JetBrains Mono, from `website/fonts/`, so a page asks no other site for anything. They are under the SIL Open Font License 1.1. The licence text of each is served beside it, and the notices record where each file came from.
+
 After adding or removing a copied file, put the upstream's licence files at the pinned commit under `third_party/licenses/`, record them in `third_party/licenses.json`, and regenerate the notices:
 
 ```bash
