@@ -1,12 +1,12 @@
 {
-  "generated_on": "2026-12-11",
+  "generated_on": "2026-12-12",
   "usage": [
     {
       "model": "gpt-4o",
-      "calls": 45,
-      "prompt_tokens": 36919,
-      "completion_tokens": 3126,
-      "cost_usd": 0.123558
+      "calls": 47,
+      "prompt_tokens": 38010,
+      "completion_tokens": 3221,
+      "cost_usd": 0.127236
     },
     {
       "model": "gpt-4o-mini",
@@ -16,7 +16,7 @@
       "cost_usd": 0.004847
     }
   ],
-  "cost_usd": 0.128405,
+  "cost_usd": 0.132083,
   "classifications": [
     {
       "finding_id": "openzeppelin-ecdsa:69c8def5f222ff96f2b5beff05dfba996368aa79:ECDSA.sol:148:ecrecover",
@@ -116,6 +116,15 @@
       "rationale": "This code uses ECDSA for signature verification in the function isValidSignatureNow, which checks if a signature is valid for a given signer and data hash.",
       "migration_guidance": "To migrate to a post-quantum scheme, replace ECDSA with a quantum-resistant signature algorithm and ensure compatibility with the existing contract signature verification logic.",
       "model": "gpt-4o-mini"
+    },
+    {
+      "finding_id": "openzeppelin-signature-checker:69c8def5f222ff96f2b5beff05dfba996368aa79:SignatureChecker.sol:43:isValidSignature",
+      "context_sha256": "eef8156c001ffa359cada4b8c6ed30ebdd3b39af6a04a2cf8c495581f6c7893a",
+      "usage_category": "AUTH_SIGNER_CHECK",
+      "migration_difficulty": "MEDIUM",
+      "rationale": "This code uses the isValidERC1271SignatureNow function to verify signatures against a signer smart contract.",
+      "migration_guidance": "To migrate to a post-quantum scheme, replace the signature verification logic with a post-quantum signature algorithm that is compatible with smart contracts.",
+      "model": "gpt-4o"
     },
     {
       "finding_id": "groth16-pairing-verifier:eval-fixture-v1:Groth16Verifier.sol:6:0x06",
