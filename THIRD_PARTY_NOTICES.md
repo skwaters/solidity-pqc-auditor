@@ -233,3 +233,17 @@ These Solidity files were written for this project and are covered by [`LICENSE`
 - `website/samples/Modexp.sol`
 - `website/samples/RSA.sol`
 - `website/samples/SignatureChecker.sol`
+
+## Fonts the website serves
+
+The website serves 2 font files from [`website/fonts`](website/fonts), so that a page asks no other site for anything. Each file is the Latin subset as Google Fonts serves it, fetched from the address shown and not changed. The fonts are under the SIL Open Font License 1.1 and the project's MIT licence does not apply to them. Each licence text carries the font's copyright notice and is served beside the font.
+
+| Family | Font file | Licence | Licence text | Fetched from |
+| :--- | :--- | :--- | :--- | :--- |
+| Figtree | [`website/fonts/figtree-latin.woff2`](website/fonts/figtree-latin.woff2) | OFL-1.1 | [`website/fonts/figtree-OFL.txt`](website/fonts/figtree-OFL.txt) | <https://fonts.gstatic.com/s/figtree/v9/_Xms-HUzqDCFdgfMm4S9DaRvzig.woff2> |
+| JetBrains Mono | [`website/fonts/jetbrains-mono-latin.woff2`](website/fonts/jetbrains-mono-latin.woff2) | OFL-1.1 | [`website/fonts/jetbrains-mono-OFL.txt`](website/fonts/jetbrains-mono-OFL.txt) | <https://fonts.gstatic.com/s/jetbrainsmono/v24/tDbV2o-flEEny0FZhsfKu5WU4xD7OwGtT0rU.woff2> |
+
+The licence texts were fetched from:
+
+- Figtree: <https://raw.githubusercontent.com/google/fonts/97b86ff6f36da243cc5de16185f9e82eebec2970/ofl/figtree/OFL.txt>
+- JetBrains Mono: <https://raw.githubusercontent.com/google/fonts/97b86ff6f36da243cc5de16185f9e82eebec2970/ofl/jetbrainsmono/OFL.txt>

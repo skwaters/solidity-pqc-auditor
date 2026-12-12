@@ -23,7 +23,8 @@ marketing decoration.
 
 - **Type:** Figtree at weight 900 with tight tracking for headlines, 400 for body
   text. JetBrains Mono, uppercase and tracked, for navigation, controls, table heads
-  and field names. Each page loads exactly the weights the stylesheet uses.
+  and field names. Both are variable fonts served from `website/fonts/`, so a page
+  asks no other site for anything.
 - **Grid:** a 1200px column. A section sets its heading on the left and its content
   on the right, and stacks below 900px.
 - **Controls:** square, with a cream hairline border. The one filled accent control

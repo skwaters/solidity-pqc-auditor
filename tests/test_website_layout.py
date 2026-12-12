@@ -20,7 +20,7 @@ WEBSITE = REPO_ROOT / "website"
 PAGE_NAMES = sorted(path.name for path in WEBSITE.glob("*.html"))
 REPOSITORY = "https://github.com/skwaters/solidity-pqc-auditor"
 NAV_PAGES = ["findings.html", "auditor.html", "method.html", "docs.html"]
-FONT_LINK = re.compile(r'href="(https://fonts\.googleapis\.com/css2\?[^"]+)"')
+FONT_FACE = re.compile(r"@font-face\s*\{([^{}]*)\}")
 
 _COMMENT = re.compile(r"/\*.*?\*/", re.DOTALL)
 _RULE = re.compile(r"([^{}]+)\{([^{}]*)\}")
@@ -180,57 +180,144 @@ def test_element_ids_are_unique(name: str) -> None:
 # --- Fonts -------------------------------------------------------------------------------------
 
 
-def _loaded_weights(link: str) -> dict[str, set[int]]:
-    families: dict[str, set[int]] = {}
-    for family, weights in re.findall(r"family=([A-Za-z+]+):wght@([0-9;]+)", link):
-        families[family.replace("+", " ")] = {int(weight) for weight in weights.split(";")}
-    return families
+def _font_faces(css: str) -> dict[str, dict[str, str]]:
+    """Each ``@font-face`` block of a stylesheet, by the family it declares."""
+    faces: dict[str, dict[str, str]] = {}
+    for body in FONT_FACE.findall(_COMMENT.sub("", css)):
+        declarations: dict[str, str] = {}
+        for declaration in body.split(";"):
+            name, colon, value = declaration.partition(":")
+            if colon:
+                declarations[name.strip()] = " ".join(value.split())
+        faces[declarations["font-family"].strip('"')] = declarations
+    return faces
 
 
-def test_every_page_loads_the_same_fonts() -> None:
-    links = {name: FONT_LINK.findall(_page(name)) for name in PAGE_NAMES}
-    assert all(len(found) == 1 for found in links.values())
-    assert len({found[0] for found in links.values()}) == 1
+def _weights(value: str) -> range:
+    """The weights a ``font-weight`` descriptor covers: one number, or a low and a high."""
+    numbers = [int(part) for part in value.split()]
+    if len(numbers) not in (1, 2) or numbers[0] > numbers[-1]:
+        raise ValueError(f"not a font-weight descriptor: {value!r}")
+    return range(numbers[0], numbers[-1] + 1)
 
 
-def test_pages_load_every_font_weight_the_styles_use() -> None:
+def _font_file(face: dict[str, str]) -> str:
+    match = re.fullmatch(r'url\("(fonts/[a-z0-9-]+\.woff2)"\) format\("woff2"\)', face["src"])
+    assert match is not None, face["src"]
+    return match.group(1)
+
+
+def test_stylesheet_declares_both_families_from_the_site_own_files() -> None:
+    faces = _font_faces(_css())
+    assert set(faces) == {"Figtree", "JetBrains Mono"}
+    assert len(FONT_FACE.findall(_css())) == 2
+    for family, face in faces.items():
+        data = (WEBSITE / _font_file(face)).read_bytes()
+        assert data[:4] == b"wOF2", family
+        assert 10_000 < len(data) < 100_000, family
+        assert face["font-style"] == "normal"
+        assert face["font-display"] == "swap"
+        assert face["unicode-range"].startswith("U+0000-00FF")
+    root = _declarations(_css(), ":root")
+    assert root["--font-sans"].startswith('"Figtree",')
+    assert root["--font-mono"].startswith('"JetBrains Mono",')
+
+
+@pytest.mark.parametrize("name", PAGE_NAMES)
+def test_page_preloads_exactly_the_fonts_the_stylesheet_names(name: str) -> None:
+    preloads = [attrs for tag, attrs in _tags(_page(name)) if attrs.get("rel") == "preload"]
+    assert {attrs["href"] for attrs in preloads} == {
+        _font_file(face) for face in _font_faces(_css()).values()
+    }
+    assert len(preloads) == 2
+    for attrs in preloads:
+        assert attrs["as"] == "font"
+        assert attrs["type"] == "font/woff2"
+        # Without this attribute a browser fetches the font twice.
+        assert "crossorigin" in attrs
+
+
+def test_every_page_has_the_same_head_links() -> None:
+    links = {
+        name: [attrs for tag, attrs in _tags(_page(name)) if tag == "link"] for name in PAGE_NAMES
+    }
+    assert all(found == links["index.html"] for found in links.values())
+    assert [attrs["href"] for attrs in links["index.html"] if attrs.get("rel") == "stylesheet"] == [
+        "styles.css"
+    ]
+
+
+def test_styles_use_only_weights_the_fonts_have() -> None:
     """Regression: headings asked for a weight the pages did not load, and looked thin."""
-    loaded = _loaded_weights(FONT_LINK.findall(_page("index.html"))[0])
-    assert set(loaded) == {"Figtree", "JetBrains Mono"}
     css = _css()
-    used = {int(weight) for weight in re.findall(r"font-weight:\s*([0-9]+)", css)}
-    assert used
-    assert used <= loaded["Figtree"] | loaded["JetBrains Mono"]
+    faces = _font_faces(css)
+    sans = _weights(faces["Figtree"]["font-weight"])
+    mono = _weights(faces["JetBrains Mono"]["font-weight"])
+    checked = 0
     for selectors, declarations in _top_level_rules(css):
         weight = declarations.get("font-weight")
         if weight is None:
             continue
+        assert int(weight) in sans or int(weight) in mono, selectors
         family = declarations.get("font-family", "")
         if "var(--font-mono)" in family:
-            assert int(weight) in loaded["JetBrains Mono"], selectors
+            assert int(weight) in mono, selectors
+            checked += 1
         if "var(--font-sans)" in family:
-            assert int(weight) in loaded["Figtree"], selectors
+            assert int(weight) in sans, selectors
+            checked += 1
+    assert checked >= 5
     assert _declarations(css, "h1")["font-weight"] == "900"
-    assert 900 in loaded["Figtree"]
+    assert 900 in sans
+    assert 900 not in mono
     assert _declarations(css, "body")["font-weight"] == "400"
-    assert 400 in loaded["Figtree"]
+    assert 400 in sans
 
 
 @pytest.mark.parametrize(
-    ("link", "expected"),
+    ("value", "low", "high"),
+    [("300 900", 300, 900), ("100 800", 100, 800), ("400", 400, 400), (" 400  700 ", 400, 700)],
+)
+def test_weight_descriptor_is_read_as_a_range(value: str, low: int, high: int) -> None:
+    weights = _weights(value)
+    assert (weights[0], weights[-1]) == (low, high)
+    assert low - 1 not in weights
+    assert high + 1 not in weights
+
+
+@pytest.mark.parametrize("value", ["", "900 300", "100 400 900", "bold", "normal"])
+def test_weight_descriptor_that_is_not_a_range_is_rejected(value: str) -> None:
+    with pytest.raises(ValueError):
+        _weights(value)
+
+
+def test_font_faces_are_read_from_a_stylesheet() -> None:
+    css = (
+        '/* note */ @font-face { font-family: "A B"; font-weight: 100 800;\n'
+        '  src: url("fonts/a.woff2") format("woff2"); }\n'
+        "@font-face { font-family: C; font-weight: 400; }\nbody { font-weight: 400; }"
+    )
+    faces = _font_faces(css)
+    assert set(faces) == {"A B", "C"}
+    assert faces["A B"]["font-weight"] == "100 800"
+    assert _font_file(faces["A B"]) == "fonts/a.woff2"
+    assert _font_faces("body { color: red; }") == {}
+
+
+@pytest.mark.parametrize(
+    "source",
     [
-        ("css2?family=Figtree:wght@400;900&display=swap", {"Figtree": {400, 900}}),
-        (
-            "css2?family=Figtree:wght@400&family=JetBrains+Mono:wght@500;600",
-            {"Figtree": {400}, "JetBrains Mono": {500, 600}},
-        ),
-        ("css2?display=swap", {}),
+        'url("https://fonts.gstatic.com/s/a.woff2") format("woff2")',
+        'url("//example.org/fonts/a.woff2") format("woff2")',
+        'url("../fonts/a.woff2") format("woff2")',
+        'url("fonts/a.ttf") format("truetype")',
+        'url(fonts/a.woff2) format("woff2")',
+        'local("Figtree"), url("fonts/a.woff2") format("woff2")',
     ],
 )
-def test_loaded_weights_are_read_from_the_font_link(
-    link: str, expected: dict[str, set[int]]
-) -> None:
-    assert _loaded_weights(link) == expected
+def test_font_source_outside_the_site_fonts_directory_is_refused(source: str) -> None:
+    with pytest.raises(AssertionError):
+        _font_file({"src": source})
 
 
 # --- Layout rules that were broken once --------------------------------------------------------
