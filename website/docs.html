@@ -89,6 +89,14 @@ pip install -e ".[dev]"</code></pre>
 
         <section class="row">
           <div>
+            <h2>Scan a deployed contract</h2>
+            <p>Give an address in place of a path. The contract's verified source is fetched from Sourcify and scanned in memory, together with the implementations of a proxy. Nothing fetched is written to disk.</p>
+          </div>
+          <pre><code>pqc-audit --address 0x000000000022D473030F116dDEE9F6B43aC78BA3</code></pre>
+        </section>
+
+        <section class="row">
+          <div>
             <h2>Classify with guardrails</h2>
             <p>Full mode scans, asks a model to classify each finding, then checks every citation. It needs an API key in LLM_API_KEY.</p>
           </div>

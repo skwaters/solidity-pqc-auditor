@@ -20,10 +20,12 @@ from scanner.limits import (
 )
 from scanner.sink_scanner import scan_solidity_file, scan_solidity_source
 from scanner.source_set import (
+    Reach,
     Remapping,
     check_untrusted_source_set,
     parse_remapping,
     parse_remappings,
+    reachable_sources,
     remap_import,
     resolve_set_import,
     scan_solidity_source_set,
@@ -326,6 +328,101 @@ def test_import_path_as_written_is_tried_when_the_remapped_name_is_missing() -> 
 def test_relative_import_is_not_remapped() -> None:
     sources = {"src/A.sol": CALLER, "lib/Constants.sol": CONSTANTS}
     assert scan_solidity_source_set(sources, remappings=["./=lib/", "src/=lib/"]) == []
+
+
+# --- The sources one source brings in -------------------------------------------------------------
+
+
+def test_reach_is_the_start_and_everything_it_imports() -> None:
+    sources = {
+        "src/A.sol": 'import "./B.sol";\nimport {X} from "../lib/C.sol";\n',
+        "src/B.sol": 'import * as D from "./deep/D.sol";\n',
+        "src/deep/D.sol": 'import "../A.sol";\nimport "./E.sol" as E;\n',
+        "src/deep/E.sol": "",
+        "lib/C.sol": "",
+        "lib/Unused.sol": 'import "./C.sol";\n',
+        "copy/src/B.sol": "",
+    }
+    reach = reachable_sources(sources, "src/A.sol")
+    assert reach.names == {
+        "src/A.sol",
+        "src/B.sol",
+        "src/deep/D.sol",
+        "src/deep/E.sol",
+        "lib/C.sol",
+    }
+    assert reach.unresolved == 0
+
+
+def test_reach_of_a_source_without_imports_is_itself() -> None:
+    assert reachable_sources({"A.sol": ECRECOVER, "B.sol": ECRECOVER}, "A.sol") == Reach(
+        names=frozenset({"A.sol"}), unresolved=0
+    )
+
+
+def test_reach_counts_each_import_that_names_no_source_in_the_set() -> None:
+    sources = {
+        "A.sol": 'import "./B.sol";\nimport "./Missing.sol";\nimport "pkg/Missing.sol";\n',
+        "B.sol": 'import "./Missing.sol";\nimport "./notes.txt";\n',
+        "notes.txt": "",
+    }
+    reach = reachable_sources(sources, "A.sol")
+    assert reach.names == {"A.sol", "B.sol"}
+    assert reach.unresolved == 4
+
+
+def test_reach_follows_remapped_imports() -> None:
+    sources = {"src/A.sol": 'import "pkg/C.sol";\n', "lib/pkg/C.sol": "", "pkg/C.sol": ""}
+    assert reachable_sources(sources, "src/A.sol", ["pkg/=lib/pkg/"]).names == {
+        "src/A.sol",
+        "lib/pkg/C.sol",
+    }
+    assert reachable_sources(sources, "src/A.sol").names == {"src/A.sol", "pkg/C.sol"}
+
+
+def test_reach_goes_past_the_depth_and_file_limits_of_constant_lookup() -> None:
+    """Which sources a contract uses must not be cut short, or sinks would be missed."""
+    length = 3 * max(MAX_IMPORT_DEPTH, imports_module.MAX_IMPORTED_FILES)
+    sources = {f"S{index}.sol": f'import "./S{index + 1}.sol";\n' for index in range(length)}
+    sources[f"S{length}.sol"] = ""
+    reach = reachable_sources(sources, "S0.sol")
+    assert len(reach.names) == length + 1
+    assert reach.unresolved == 0
+
+
+def test_reach_ignores_an_import_in_a_comment_or_a_string() -> None:
+    sources = {
+        "A.sol": (
+            '// import "./B.sol";\n'
+            '/* import "./B.sol"; */\n'
+            "string constant S = \"import './B.sol';\";\n"
+        ),
+        "B.sol": "",
+    }
+    assert reachable_sources(sources, "A.sol").names == {"A.sol"}
+
+
+@pytest.mark.parametrize("line_end", ["\r\n", "\r"])
+def test_reach_reads_other_line_ends(line_end: str) -> None:
+    text = "// a comment\nimport './B.sol';\n".replace("\n", line_end)
+    assert reachable_sources({"A.sol": text, "B.sol": ""}, "A.sol").names == {"A.sol", "B.sol"}
+
+
+@pytest.mark.parametrize("start", ["Missing.sol", "", "notes.txt", "A.vy"])
+def test_reach_needs_a_solidity_source_of_the_set_to_start_from(start: str) -> None:
+    sources = {"A.sol": "", "notes.txt": "", "A.vy": ""}
+    with pytest.raises(ValueError, match="not a Solidity source in the set"):
+        reachable_sources(sources, start)
+
+
+def test_reach_of_a_large_tangled_set_is_found_in_time() -> None:
+    count = 400
+    everything = "".join(f'import "./S{index}.sol";\n' for index in range(count))
+    sources = {f"S{index}.sol": everything for index in range(count)}
+    started = time.perf_counter()
+    reach = reachable_sources(sources, "S0.sol")
+    assert len(reach.names) == count
+    assert time.perf_counter() - started < TIME_BUDGET_SECONDS
 
 
 # --- What is scanned and how it is reported -------------------------------------------------------

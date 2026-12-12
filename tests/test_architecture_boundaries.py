@@ -26,7 +26,7 @@ FORBIDDEN_LLM_PACKAGES = frozenset(
     }
 )
 
-PROTECTED_PACKAGES = ("scanner", "schemas", "corpus")
+PROTECTED_PACKAGES = ("scanner", "schemas", "corpus", "deployed")
 
 
 def _iter_python_files(package_dir: Path) -> list[Path]:
