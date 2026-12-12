@@ -666,6 +666,20 @@ a[target="_blank"]::after {
   font-family: var(--font-sans);
 }
 
+.detail pre {
+  max-width: 100%;
+  margin: 0;
+  padding: var(--space-md);
+  overflow-x: auto;
+  border: 1px solid var(--line);
+  background: var(--bg-well);
+  color: var(--ink);
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  line-height: 1.55;
+  tab-size: 4;
+}
+
 .status {
   min-height: 1.5rem;
   padding: 0 var(--space-md) var(--space-md);
