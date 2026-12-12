@@ -187,6 +187,92 @@ def test_map_is_built_once_per_text() -> None:
     assert bracket_map(text) is bracket_map(text)
 
 
+def _long_text(mark: int) -> str:
+    """A long text built at run time, so that two calls give two string objects."""
+    return "".join(["(", "a" * 2_000, str(mark), ")"])
+
+
+def test_equal_text_in_another_string_object_gets_a_correct_map() -> None:
+    first, second = _long_text(1), _long_text(1)
+    assert first == second and first is not second
+    assert bracket_map(first).close_of(0) == len(first) - 1
+    assert bracket_map(second).close_of(0) == len(second) - 1
+    assert bracket_map(second).open_of(len(second) - 1) == 0
+
+
+def test_text_is_compared_once_and_then_found_by_identity(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Regression: every lookup of an equal text used to compare the whole text."""
+    compared: list[str] = []
+    real = brackets._map_of_equal_text
+
+    def counting(text: str) -> BracketMap:
+        compared.append(text)
+        return real(text)
+
+    monkeypatch.setattr(brackets, "_map_of_equal_text", counting)
+    first, second = _long_text(2), _long_text(2)
+    for _ in range(50):
+        bracket_map(first)
+    assert len(compared) == 1
+    for _ in range(50):
+        bracket_map(second)
+    assert len(compared) == 2
+    assert bracket_map(first) is bracket_map(second)
+    assert len(compared) == 2
+
+
+def test_helpers_find_a_kept_map_by_identity(monkeypatch: pytest.MonkeyPatch) -> None:
+    compared: list[str] = []
+    real = brackets._map_of_equal_text
+
+    def counting(text: str) -> BracketMap:
+        compared.append(text)
+        return real(text)
+
+    monkeypatch.setattr(brackets, "_map_of_equal_text", counting)
+    text = "f(" + ", ".join(f"g({index})" for index in range(400)) + ")"
+    for _ in range(20):
+        assert matching_close(text, 1) == len(text) - 1
+        assert matching_open(text, len(text) - 1) == 1
+        assert argument_count(text, 1) == 400
+        arguments = split_arguments(text, 1)
+        assert arguments is not None and len(arguments) == 400
+    assert len(compared) == 1
+
+
+def test_only_a_few_maps_are_kept() -> None:
+    texts = [_long_text(100 + index) for index in range(brackets.KEPT_MAPS + 3)]
+    maps = [bracket_map(text) for text in texts]
+    assert len(brackets._recent) == brackets.KEPT_MAPS
+    assert brackets._map_of_equal_text.cache_info().maxsize == brackets.KEPT_MAPS
+    kept = [kept_text for kept_text, _kept_map in brackets._recent]
+    assert all(
+        any(kept_text is text for kept_text in kept) for text in texts[-brackets.KEPT_MAPS :]
+    )
+    assert not any(kept_text is texts[0] for kept_text in kept)
+    # A text that is no longer kept gets a new and equally correct map.
+    again = bracket_map(texts[0])
+    assert again is not maps[0]
+    assert again.close_of(0) == len(texts[0]) - 1
+
+
+def test_newest_text_is_looked_for_first() -> None:
+    older, newer = _long_text(200), _long_text(201)
+    bracket_map(older)
+    bracket_map(newer)
+    assert brackets._recent[0][0] is newer
+    assert brackets._recent[1][0] is older
+
+
+def test_a_kept_map_keeps_its_text_alive() -> None:
+    """A text found by identity must not be freed while kept, or its id could be reused."""
+    bracket_map(_long_text(300))
+    kept_text, kept_map = brackets._recent[0]
+    assert kept_map.close_of(0) == len(kept_text) - 1
+
+
 def test_deep_nesting_does_not_exhaust_the_stack() -> None:
     depth = 200_000
     text = "(" * depth + ")" * depth

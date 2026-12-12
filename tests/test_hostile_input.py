@@ -256,6 +256,31 @@ def test_time_to_find_low_level_calls_grows_in_proportion_to_the_input(shape: st
     assert large < max(small, 0.01) * 15
 
 
+@pytest.mark.parametrize(
+    "build",
+    [
+        lambda size: "token.permit(" * (size // 13),
+        lambda size: "token.permit(a, " * (size // 18) + "b" + ")" * (size // 18),
+    ],
+    ids=["unclosed-permit-calls", "nested-permit-calls"],
+)
+def test_second_scan_of_an_equal_text_costs_no_more_than_the_first(
+    build: Callable[[int], str],
+) -> None:
+    """Regression: an equal text in a new string object took eight times as long to scan."""
+
+    def seconds() -> float:
+        source = build(limits.MAX_SOURCE_CHARS - 1)  # a new string object each time
+        assert len(source) <= limits.MAX_SOURCE_CHARS
+        started = time.perf_counter()
+        scan_solidity_source(source)
+        return time.perf_counter() - started
+
+    first = seconds()
+    repeat = min(seconds(), seconds())
+    assert repeat < max(first, 0.05) * 3, f"first {first:.2f}s, repeat {repeat:.2f}s"
+
+
 # --- Assembly blocks ------------------------------------------------------------------
 
 
