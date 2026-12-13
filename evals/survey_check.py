@@ -11,8 +11,11 @@ and compares the two.
   earlier run can be left out, so that a later sample is new to the scanner.
 * ``compare`` counts the labels the survey agrees with and lists the rest.
 
-The command prints the comparison for the committed pilot survey: its current
-run, its first run, and the first run's labels against the current results.
+The pilot survey was run three times. Each of the first two runs has a sample
+of its own, labelled before that run's answers were looked at, and each was
+followed by a fix to the scanner. The command prints the comparison of each run
+with its own sample, and of each later run with the samples it was not labelled
+for. Only a run against its own sample is a measurement.
 """
 
 from __future__ import annotations
@@ -35,6 +38,9 @@ RESULTS_PATH = SURVEY_DIR / "results.json"
 FIRST_RUN_DIR = SURVEY_DIR / "first_run"
 FIRST_LABELS_PATH = FIRST_RUN_DIR / "hand_labels.json"
 FIRST_RESULTS_PATH = FIRST_RUN_DIR / "results.json"
+SECOND_RUN_DIR = SURVEY_DIR / "second_run"
+SECOND_RESULTS_PATH = SECOND_RUN_DIR / "results.json"
+"""The run ``LABELS_PATH`` was drawn for. ``RESULTS_PATH`` is the run made after it."""
 
 SAMPLE_SIZE = 25
 """Sinks labelled by hand. Every eligible sink is labelled when there are no more than this."""
@@ -290,12 +296,14 @@ def format_agreement(agreement: Agreement) -> str:
 def main(argv: Sequence[str] | None = None) -> int:
     """Print the comparisons for the committed pilot survey. Returns the exit code."""
     del argv
-    first_labels = load_labels(FIRST_LABELS_PATH)
-    current = load_survey()
+    labels, first_labels = load_labels(), load_labels(FIRST_LABELS_PATH)
+    second, current = load_survey(SECOND_RESULTS_PATH), load_survey()
     parts = (
-        ("Current run, fresh sample", compare(load_labels(), current)),
-        ("First run", compare(first_labels, load_survey(FIRST_RESULTS_PATH))),
-        ("First run's labels against the current results", compare(first_labels, current)),
+        ("First run, its own sample", compare(first_labels, load_survey(FIRST_RESULTS_PATH))),
+        ("Second run, a fresh sample", compare(labels, second)),
+        ("Second run, the first run's sample", compare(first_labels, second)),
+        ("Current run, the second run's sample", compare(labels, current)),
+        ("Current run, the first run's sample", compare(first_labels, current)),
     )
     print("\n".join(f"{title}\n{format_agreement(agreement)}" for title, agreement in parts))
     return 0

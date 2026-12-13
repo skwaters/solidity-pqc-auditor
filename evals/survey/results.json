@@ -936,7 +936,7 @@
       "address": "0xda7afeed021eafc1c1af9c362de477dad0396b81",
       "transactions": 329,
       "status": "SCANNED",
-      "verdict": "CONTRACT_SIGNERS_ACCEPTED",
+      "verdict": "KEY_ONLY_PATH",
       "contracts": [
         {
           "address": "0xda7afeed021eafc1c1af9c362de477dad0396b81",
@@ -959,8 +959,8 @@
               "source": "lib/solady/src/utils/ECDSA.sol",
               "line": 104,
               "pattern": "0x01",
-              "signer_support": "KEY_OR_CONTRACT",
-              "note": "Recovers the signer of a secp256k1 signature. Every external or public function of PrioUpdateRegistry that reaches this line also reaches an ERC-1271 check."
+              "signer_support": "KEY_ONLY",
+              "note": "Recovers the signer of a secp256k1 signature. Function batchUpdateStateWithSignature reaches this line for u.signer and an ERC-1271 check for u.target, so the two are about different signers: a contract account cannot be the signer this line recovers."
             },
             {
               "source": "lib/solady/src/utils/ECDSA.sol",
@@ -1071,8 +1071,8 @@
               "source": "lib/solady/src/utils/SignatureCheckerLib.sol",
               "line": 250,
               "pattern": "isValidSignature",
-              "signer_support": "KEY_OR_CONTRACT",
-              "note": "Asks the signer contract through ERC-1271. Every external or public function of PrioUpdateRegistry that reaches this line also reaches a key recovery."
+              "signer_support": "CONTRACT_ONLY",
+              "note": "Asks the signer contract through ERC-1271. Function batchUpdateStateWithSignature reaches this line for u.target and a key recovery for u.signer, so the two are about different signers: only a contract signer can pass this line."
             },
             {
               "source": "lib/solady/src/utils/SignatureCheckerLib.sol",
@@ -1120,15 +1120,15 @@
               "source": "src/PrioUpdateRegistry.sol",
               "line": 251,
               "pattern": "SignatureCheckerLib.",
-              "signer_support": "KEY_OR_CONTRACT",
-              "note": "Asks the signer contract through ERC-1271. Function batchUpdateStateWithSignature also holds a key recovery (line 256)."
+              "signer_support": "CONTRACT_ONLY",
+              "note": "Asks the signer contract through ERC-1271. Function batchUpdateStateWithSignature has this check for u.target and a key recovery for u.signer, so the two are about different signers: only a contract signer can pass this line."
             },
             {
               "source": "src/PrioUpdateRegistry.sol",
               "line": 256,
               "pattern": "ECDSA.",
-              "signer_support": "KEY_OR_CONTRACT",
-              "note": "Recovers the signer of a secp256k1 signature. Function batchUpdateStateWithSignature also holds an ERC-1271 check (line 251)."
+              "signer_support": "KEY_ONLY",
+              "note": "Recovers the signer of a secp256k1 signature. Function batchUpdateStateWithSignature has this check for u.signer and an ERC-1271 check for u.target, so the two are about different signers: a contract account cannot be the signer this line recovers."
             }
           ]
         }
@@ -1397,8 +1397,8 @@
               "source": "src/msca/6900/v0.7/account/semi/SingleOwnerMSCA.sol",
               "line": 125,
               "pattern": "isValidSignature",
-              "signer_support": "KEY_OR_CONTRACT",
-              "note": "Asks the signer contract through ERC-1271. Function isValidSignature also reaches a key recovery in another source."
+              "signer_support": "CONTRACT_ONLY",
+              "note": "Asks the signer contract through ERC-1271. Function isValidSignature has this check for executionDetail.plugin and a key recovery for owner, so the two are about different signers: only a contract signer can pass this line."
             },
             {
               "source": "src/msca/6900/v0.7/account/semi/SingleOwnerMSCA.sol",
@@ -1569,8 +1569,8 @@
               "source": "src/msca/6900/v0.7/account/semi/SingleOwnerMSCA.sol",
               "line": 125,
               "pattern": "isValidSignature",
-              "signer_support": "KEY_OR_CONTRACT",
-              "note": "Asks the signer contract through ERC-1271. Function isValidSignature also reaches a key recovery in another source."
+              "signer_support": "CONTRACT_ONLY",
+              "note": "Asks the signer contract through ERC-1271. Function isValidSignature has this check for executionDetail.plugin and a key recovery for owner, so the two are about different signers: only a contract signer can pass this line."
             },
             {
               "source": "src/msca/6900/v0.7/account/semi/SingleOwnerMSCA.sol",
@@ -2528,17 +2528,17 @@
       "NOT_USABLE": 1
     },
     "verdicts": {
-      "KEY_ONLY_PATH": 4,
-      "CONTRACT_SIGNERS_ACCEPTED": 13,
+      "KEY_ONLY_PATH": 5,
+      "CONTRACT_SIGNERS_ACCEPTED": 12,
       "NO_SIGNATURE_CHECK": 20,
       "UNDETERMINED": 6,
       "NOT_SCANNED": 7
     },
     "sinks": 170,
     "signer_answers": {
-      "KEY_ONLY": 9,
-      "CONTRACT_ONLY": 2,
-      "KEY_OR_CONTRACT": 62,
+      "KEY_ONLY": 11,
+      "CONTRACT_ONLY": 6,
+      "KEY_OR_CONTRACT": 56,
       "CALLERS_UNKNOWN": 0,
       "NOT_REACHED": 84,
       "CALLEE_DECIDES": 9,

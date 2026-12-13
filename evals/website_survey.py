@@ -3,8 +3,13 @@
 
 The page reads ``website/data/survey.json`` instead of holding numbers in its
 HTML. This module builds that file from the committed survey: the selection,
-the results of both runs and the labels written by reading. Everything here is
-deterministic; there are no network or LLM calls.
+the results of all three runs and the labels written by reading. Everything here
+is deterministic; there are no network or LLM calls.
+
+The verdicts and the rows are those of the current run. The checks by reading
+were made on the second run, and the scanner was changed afterwards with their
+result known. So the file keeps what each check found on the run it was made
+on, beside what the current run gives for the same labels.
 
 Names in the results come from a public registry, so they are text from a
 stranger. ``display_name`` cuts them and replaces every character that is not
@@ -31,8 +36,10 @@ from deployed.survey import Status, Survey, SurveyRecord, Verdict  # noqa: E402
 from evals.survey_check import (  # noqa: E402
     FIRST_LABELS_PATH,
     FIRST_RESULTS_PATH,
+    SECOND_RESULTS_PATH,
     Agreement,
     HandLabels,
+    SurveyCheckError,
     compare,
     eligible_positions,
     load_labels,
@@ -118,17 +125,22 @@ class CheckDifference(StrictAuditModel):
 
 
 class ReadingCheck(StrictAuditModel):
-    """The check of the current run against labels written by reading.
+    """The check of single lines against labels written by reading.
+
+    It was made on the second run, which the sample was drawn for. ``agreed``,
+    the interval and ``differences`` are what it found then.
 
     Attributes:
         seed: The seed the sample was drawn with.
         drawn_from: How many sinks the sample was drawn from.
         left_out: How many sinks were kept out because the first run labelled them.
         labelled: How many sinks were labelled.
-        agreed: How many labels the scanner agrees with.
+        agreed: How many labels the scanner agreed with on that run.
+        agreed_now: How many of the same labels the current run agrees with.
+            Not a measurement: the scanner was changed with the labels known.
         interval_low_percent: The lower end of an exact 95% interval for the
             agreement, in whole percent.
-        differences: The labels the scanner does not agree with.
+        differences: The labels the scanner did not agree with on that run.
         second_reader_agreed: How many labels a second reader gave alike, or
             ``None`` when nobody else labelled the sample.
     """
@@ -138,6 +150,7 @@ class ReadingCheck(StrictAuditModel):
     left_out: int = Field(..., ge=0)
     labelled: int = Field(..., ge=1)
     agreed: int = Field(..., ge=0)
+    agreed_now: int = Field(..., ge=0)
     interval_low_percent: int = Field(..., ge=0, le=100)
     differences: list[CheckDifference]
     second_reader_agreed: int | None = Field(default=None, ge=0)
@@ -148,6 +161,8 @@ class ReadingCheck(StrictAuditModel):
             raise ValueError("more sinks labelled than the sample was drawn from")
         if self.agreed + len(self.differences) != self.labelled:
             raise ValueError("agreed and differences must add up to labelled")
+        if self.agreed_now > self.labelled:
+            raise ValueError("the current run agrees with more labels than there are")
         if self.second_reader_agreed is not None and self.second_reader_agreed > self.labelled:
             raise ValueError("the second reader agreed on more labels than there are")
         if self.interval_low_percent != interval_low_percent(self.agreed, self.labelled):
@@ -177,8 +192,31 @@ class VerdictDifferenceRow(StrictAuditModel):
         return self
 
 
+class VerdictTally(StrictAuditModel):
+    """How the verdicts of one run compare with the reading.
+
+    Attributes:
+        agreed: How many verdicts agree with the reading.
+        answered: How many addresses the scanner gave a verdict other than
+            ``UNDETERMINED``.
+        answered_agreed: How many of those verdicts agree with the reading.
+    """
+
+    agreed: int = Field(..., ge=0)
+    answered: int = Field(..., ge=0)
+    answered_agreed: int = Field(..., ge=0)
+
+    @model_validator(mode="after")
+    def _counts_fit_together(self) -> VerdictTally:
+        if not self.answered_agreed <= min(self.answered, self.agreed):
+            raise ValueError("answered_agreed must not be more than answered or agreed")
+        return self
+
+
 class VerdictCheck(StrictAuditModel):
     """The check of every verdict against a reading of the whole contract.
+
+    The counts and ``differences`` are those of the current run.
 
     Attributes:
         labelled: How many addresses were read.
@@ -187,6 +225,9 @@ class VerdictCheck(StrictAuditModel):
             ``UNDETERMINED``.
         answered_agreed: How many of those verdicts agree with the reading.
         readers_agreed: How many addresses the two readers answered alike.
+        when_made: The same counts for the second run, which the labels were
+            first compared with. The scanner was changed after that with the
+            result known.
         differences: The addresses whose verdict does not agree, by rank.
     """
 
@@ -195,6 +236,7 @@ class VerdictCheck(StrictAuditModel):
     answered: int = Field(..., ge=0)
     answered_agreed: int = Field(..., ge=0)
     readers_agreed: int = Field(..., ge=0)
+    when_made: VerdictTally
     differences: list[VerdictDifferenceRow]
 
     @model_validator(mode="after")
@@ -205,6 +247,9 @@ class VerdictCheck(StrictAuditModel):
             raise ValueError("answered_agreed, answered and labelled must not fall in size")
         if self.readers_agreed > self.labelled:
             raise ValueError("the readers agreed on more addresses than were read")
+        made = self.when_made
+        if made.agreed - made.answered_agreed > self.labelled - made.answered:
+            raise ValueError("when_made counts more addresses than were read")
         ranks = [difference.rank for difference in self.differences]
         if ranks != sorted(set(ranks)):
             raise ValueError("differences must be in rank order, each rank once")
@@ -217,21 +262,41 @@ class FirstRun(StrictAuditModel):
     Attributes:
         labelled: How many sinks were labelled for it.
         agreed: How many labels the scanner agreed with then.
-        agreed_after_fix: How many of the same labels it agrees with now.
+        agreed_after_fix: How many of the same labels the second run agreed
+            with, after the fix that followed the first.
+        agreed_now: How many of the same labels the current run agrees with.
         verdicts: The count of each verdict then.
-        verdicts_changed: How many addresses have another verdict now.
+        verdicts_changed: How many addresses had another verdict in the second run.
     """
 
     labelled: int = Field(..., ge=1)
     agreed: int = Field(..., ge=0)
     agreed_after_fix: int = Field(..., ge=0)
+    agreed_now: int = Field(..., ge=0)
     verdicts: list[VerdictCount]
     verdicts_changed: int = Field(..., ge=0)
 
     @model_validator(mode="after")
     def _counts_fit_together(self) -> FirstRun:
-        if max(self.agreed, self.agreed_after_fix) > self.labelled:
+        if max(self.agreed, self.agreed_after_fix, self.agreed_now) > self.labelled:
             raise ValueError("more labels agreed than were given")
+        _check_verdict_list(self.verdicts)
+        return self
+
+
+class SecondRun(StrictAuditModel):
+    """The second run, kept as history. Both checks by reading were made on it.
+
+    Attributes:
+        verdicts: The count of each verdict then.
+        verdicts_changed: How many addresses have another verdict in the current run.
+    """
+
+    verdicts: list[VerdictCount]
+    verdicts_changed: int = Field(..., ge=0)
+
+    @model_validator(mode="after")
+    def _verdicts_are_listed_once(self) -> SecondRun:
         _check_verdict_list(self.verdicts)
         return self
 
@@ -251,7 +316,7 @@ class SurveyRow(StrictAuditModel):
         status: Whether its source was scanned.
         verdict: The verdict.
         answers: The count of each signer answer among its sinks.
-        checked: How many of its sinks were labelled by reading, in either run.
+        checked: How many of its sinks were labelled by reading, for either sample.
         differing: How many of those labels the current run does not agree with.
         read: What the readers of the whole contract answered, or ``None`` for
             an address that was not scanned.
@@ -306,10 +371,11 @@ class WebsiteSurvey(StrictAuditModel):
         signer_lines: Sinks on a line that checks a signer.
         unreached_lines: Signer lines the deployed contract never reaches.
         verdicts: The count of each verdict, in the order of ``Verdict``.
-        check: The check of single lines by reading.
+        check: The check of single lines by reading, made on the second run.
         verdict_check: The check of every verdict by reading the whole contract.
         first_run: The first run, kept as history.
-        rows: One row for each address, by rank.
+        second_run: The second run, kept as history.
+        rows: One row for each address, by rank, from the current run.
     """
 
     selection: SelectionFacts
@@ -323,6 +389,7 @@ class WebsiteSurvey(StrictAuditModel):
     check: ReadingCheck
     verdict_check: VerdictCheck
     first_run: FirstRun
+    second_run: SecondRun
     rows: list[SurveyRow] = Field(..., min_length=1)
 
     @model_validator(mode="after")
@@ -359,6 +426,11 @@ class WebsiteSurvey(StrictAuditModel):
             raise ValueError("the sample was not drawn from the signer lines")
         if sum(row.checked for row in self.rows) != self.check.labelled + self.first_run.labelled:
             raise ValueError("the rows do not hold every labelled sink")
+        differing_now = (self.check.labelled - self.check.agreed_now) + (
+            self.first_run.labelled - self.first_run.agreed_now
+        )
+        if sum(row.differing for row in self.rows) != differing_now:
+            raise ValueError("the rows do not hold every label the current run differs from")
         read = [row for row in self.rows if row.read is not None]
         answered = [row for row in read if row.verdict != Verdict.UNDETERMINED]
         verdicts = self.verdict_check
@@ -416,6 +488,15 @@ def interval_low_percent(agreed: int, total: int) -> int:
     return round(low * 100)
 
 
+def _verdicts_changed(before: Survey, after: Survey) -> int:
+    """How many addresses have one verdict in ``before`` and another in ``after``."""
+    return sum(
+        1
+        for earlier, later in zip(before.records, after.records, strict=True)
+        if earlier.verdict != later.verdict
+    )
+
+
 def _verdict_counts(survey: Survey) -> list[VerdictCount]:
     return [
         VerdictCount(verdict=verdict, addresses=survey.summary.verdicts.get(verdict, 0))
@@ -466,25 +547,41 @@ def _row(record: SurveyRecord, checked: int, differing: int, read: ReaderLabel |
 def build_website_survey(
     survey: Survey,
     labels: HandLabels,
+    second_survey: Survey,
     first_survey: Survey,
     first_labels: HandLabels,
     verdict_labels: VerdictLabels,
 ) -> WebsiteSurvey:
-    """The page's data, from both runs of the survey and the labels written by reading.
+    """The page's data, from the three runs of the survey and the labels written by reading.
+
+    Args:
+        survey: The current run.
+        labels: The labels of the sample drawn for the second run.
+        second_survey: The second run, which both checks by reading were made on.
+        first_survey: The first run.
+        first_labels: The labels of the sample drawn for the first run.
+        verdict_labels: The labels of every scanned address.
 
     Raises:
-        SurveyCheckError: A label names a sink its survey does not hold, or the
-            verdict labels are not for the survey's scanned addresses.
+        SurveyCheckError: The runs are not of the same addresses, a label names
+            a sink a survey does not hold, or the verdict labels are not for a
+            survey's scanned addresses.
     """
+    addresses = [record.address for record in survey.records]
+    for earlier in (second_survey, first_survey):
+        if [record.address for record in earlier.records] != addresses:
+            raise SurveyCheckError("the runs are not of the same addresses")
     verdicts = compare_verdicts(verdict_labels, survey)
+    verdicts_made = compare_verdicts(verdict_labels, second_survey)
     read = {label.rank: label.expected for label in verdict_labels.labels}
-    agreement = compare(labels, survey)
+    agreement = compare(labels, second_survey)
+    now = compare(labels, survey)
     first_now = compare(first_labels, survey)
     checked = Counter[int]()
     differing = Counter[int]()
     for label in (*labels.labels, *first_labels.labels):
         checked[label.rank] += 1
-    for difference in (*agreement.differences, *first_now.differences):
+    for difference in (*now.differences, *first_now.differences):
         differing[difference.label.rank] += 1
     selection = survey.selection
     statuses = survey.summary.statuses
@@ -514,6 +611,7 @@ def build_website_survey(
             left_out=labels.left_out,
             labelled=agreement.total,
             agreed=agreement.agreed,
+            agreed_now=now.agreed,
             interval_low_percent=interval_low_percent(agreement.agreed, agreement.total),
             differences=_difference(agreement),
             second_reader_agreed=reader.agreed if reader is not None else None,
@@ -524,6 +622,11 @@ def build_website_survey(
             answered=verdicts.answered,
             answered_agreed=verdicts.answered_agreed,
             readers_agreed=verdict_labels.readers_agreed,
+            when_made=VerdictTally(
+                agreed=verdicts_made.agreed,
+                answered=verdicts_made.answered,
+                answered_agreed=verdicts_made.answered_agreed,
+            ),
             differences=[
                 VerdictDifferenceRow(
                     rank=difference.label.rank,
@@ -537,13 +640,14 @@ def build_website_survey(
         first_run=FirstRun(
             labelled=first_now.total,
             agreed=compare(first_labels, first_survey).agreed,
-            agreed_after_fix=first_now.agreed,
+            agreed_after_fix=compare(first_labels, second_survey).agreed,
+            agreed_now=first_now.agreed,
             verdicts=_verdict_counts(first_survey),
-            verdicts_changed=sum(
-                1
-                for before, after in zip(first_survey.records, survey.records, strict=True)
-                if before.verdict != after.verdict
-            ),
+            verdicts_changed=_verdicts_changed(first_survey, second_survey),
+        ),
+        second_run=SecondRun(
+            verdicts=_verdict_counts(second_survey),
+            verdicts_changed=_verdicts_changed(second_survey, survey),
         ),
         rows=[
             _row(record, checked[record.rank], differing[record.rank], read.get(record.rank))
@@ -557,6 +661,7 @@ def build_committed_website_survey() -> WebsiteSurvey:
     return build_website_survey(
         load_survey(),
         load_labels(),
+        load_survey(SECOND_RESULTS_PATH),
         load_survey(FIRST_RESULTS_PATH),
         load_labels(FIRST_LABELS_PATH),
         load_verdict_labels(VERDICT_LABELS_PATH),
@@ -601,9 +706,15 @@ def main(argv: list[str] | None = None) -> int:
     write_website_survey(survey, args.output)
     print(f"Wrote {args.output}")
     print(f"  {len(survey.rows)} addresses, {survey.scanned} scanned")
-    print(f"  check by reading: {survey.check.agreed} of {survey.check.labelled}")
-    verdicts = survey.verdict_check
-    print(f"  verdicts that agree with a reading: {verdicts.agreed} of {verdicts.labelled}")
+    check, verdicts = survey.check, survey.verdict_check
+    print(
+        f"  check by reading: {check.agreed} of {check.labelled} when made, "
+        f"{check.agreed_now} of {check.labelled} now"
+    )
+    print(
+        f"  verdicts that agree with a reading: {verdicts.when_made.agreed} of "
+        f"{verdicts.labelled} when made, {verdicts.agreed} of {verdicts.labelled} now"
+    )
     return 0
 
 
