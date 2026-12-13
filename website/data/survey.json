@@ -19,11 +19,11 @@
   "verdicts": [
     {
       "verdict": "KEY_ONLY_PATH",
-      "addresses": 4
+      "addresses": 5
     },
     {
       "verdict": "CONTRACT_SIGNERS_ACCEPTED",
-      "addresses": 13
+      "addresses": 12
     },
     {
       "verdict": "NO_SIGNATURE_CHECK",
@@ -44,6 +44,7 @@
     "left_out": 25,
     "labelled": 25,
     "agreed": 24,
+    "agreed_now": 25,
     "interval_low_percent": 80,
     "differences": [
       {
@@ -57,10 +58,15 @@
   },
   "verdict_check": {
     "labelled": 43,
-    "agreed": 33,
+    "agreed": 34,
     "answered": 37,
-    "answered_agreed": 28,
+    "answered_agreed": 29,
     "readers_agreed": 41,
+    "when_made": {
+      "agreed": 33,
+      "answered": 37,
+      "answered_agreed": 28
+    },
     "differences": [
       {
         "rank": 3,
@@ -93,12 +99,6 @@
         "found": "NO_SIGNATURE_CHECK"
       },
       {
-        "rank": 18,
-        "contract": "PrioUpdateRegistry",
-        "read": "KEY_ONLY_PATH",
-        "found": "CONTRACT_SIGNERS_ACCEPTED"
-      },
-      {
         "rank": 25,
         "contract": "SingleOwnerMSCA",
         "read": "FORWARDED_ONLY",
@@ -128,6 +128,7 @@
     "labelled": 25,
     "agreed": 16,
     "agreed_after_fix": 23,
+    "agreed_now": 25,
     "verdicts": [
       {
         "verdict": "KEY_ONLY_PATH",
@@ -151,6 +152,31 @@
       }
     ],
     "verdicts_changed": 4
+  },
+  "second_run": {
+    "verdicts": [
+      {
+        "verdict": "KEY_ONLY_PATH",
+        "addresses": 4
+      },
+      {
+        "verdict": "CONTRACT_SIGNERS_ACCEPTED",
+        "addresses": 13
+      },
+      {
+        "verdict": "NO_SIGNATURE_CHECK",
+        "addresses": 20
+      },
+      {
+        "verdict": "UNDETERMINED",
+        "addresses": 6
+      },
+      {
+        "verdict": "NOT_SCANNED",
+        "addresses": 7
+      }
+    ],
+    "verdicts_changed": 1
   },
   "rows": [
     {
@@ -481,11 +507,15 @@
       "behind_proxy": false,
       "unscanned_implementations": 0,
       "status": "SCANNED",
-      "verdict": "CONTRACT_SIGNERS_ACCEPTED",
+      "verdict": "KEY_ONLY_PATH",
       "answers": [
         {
-          "answer": "KEY_OR_CONTRACT",
-          "lines": 4
+          "answer": "KEY_ONLY",
+          "lines": 2
+        },
+        {
+          "answer": "CONTRACT_ONLY",
+          "lines": 2
         },
         {
           "answer": "NOT_REACHED",
@@ -493,9 +523,9 @@
         }
       ],
       "checked": 9,
-      "differing": 2,
+      "differing": 0,
       "read": "KEY_ONLY_PATH",
-      "reading_agrees": false
+      "reading_agrees": true
     },
     {
       "rank": 19,
@@ -612,8 +642,12 @@
       "verdict": "CONTRACT_SIGNERS_ACCEPTED",
       "answers": [
         {
+          "answer": "CONTRACT_ONLY",
+          "lines": 1
+        },
+        {
           "answer": "KEY_OR_CONTRACT",
-          "lines": 6
+          "lines": 5
         }
       ],
       "checked": 2,
@@ -697,12 +731,16 @@
       "verdict": "CONTRACT_SIGNERS_ACCEPTED",
       "answers": [
         {
+          "answer": "CONTRACT_ONLY",
+          "lines": 1
+        },
+        {
           "answer": "KEY_OR_CONTRACT",
-          "lines": 6
+          "lines": 5
         }
       ],
       "checked": 5,
-      "differing": 1,
+      "differing": 0,
       "read": "FORWARDED_ONLY",
       "reading_agrees": false
     },

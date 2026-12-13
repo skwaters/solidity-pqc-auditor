@@ -10,7 +10,10 @@ contract hands the signature to another contract) and ``SOURCE_MISSING`` (a
 proxy whose implementation has no source) both correspond to the scanner's
 ``UNDETERMINED``: the scanner is right to say it cannot tell.
 
-The command prints the comparison for the committed pilot survey.
+The labels were first compared with the pilot survey's second run. The scanner
+was changed after that with the result known, so only that comparison is of
+verdicts given before the labels were seen. The command prints it, and then the
+comparison with the current run.
 """
 
 from __future__ import annotations
@@ -31,7 +34,12 @@ if str(ROOT) not in sys.path:
 from pydantic import Field, ValidationError, field_validator, model_validator  # noqa: E402
 
 from deployed.survey import Status, Survey, Verdict  # noqa: E402
-from evals.survey_check import SURVEY_DIR, SurveyCheckError, load_survey  # noqa: E402
+from evals.survey_check import (  # noqa: E402
+    SECOND_RESULTS_PATH,
+    SURVEY_DIR,
+    SurveyCheckError,
+    load_survey,
+)
 from schemas.audit_schema import StrictAuditModel  # noqa: E402
 
 VERDICT_LABELS_PATH = SURVEY_DIR / "verdict_labels.json"
@@ -294,10 +302,16 @@ def format_verdict_agreement(labels: VerdictLabels, agreement: VerdictAgreement)
 
 
 def main(argv: Sequence[str] | None = None) -> int:
-    """Print how the committed survey's verdicts compare with the labels."""
+    """Print how the verdicts of the second run and of the current run compare with the labels."""
     del argv
     labels = load_verdict_labels()
-    print(format_verdict_agreement(labels, compare_verdicts(labels, load_survey())))
+    runs = (
+        ("Second run, the run the labels were first compared with", SECOND_RESULTS_PATH),
+        ("Current run", None),
+    )
+    for title, path in runs:
+        survey = load_survey() if path is None else load_survey(path)
+        print(f"{title}\n{format_verdict_agreement(labels, compare_verdicts(labels, survey))}")
     return 0
 
 

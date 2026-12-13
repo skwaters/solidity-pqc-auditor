@@ -96,7 +96,7 @@
           <div>
             <h2 class="block-title">How far to trust it</h2>
             <p>
-              A sample of the lines was drawn with a fixed seed and answered by reading each contract's verified source, with calls followed by hand. The answers were committed before the scanner's were looked at.
+              A sample of the lines was drawn with a fixed seed and answered by reading each contract's verified source, with calls followed by hand. The answers were committed before the scanner's were looked at. This check was made on the second of three runs, and its figures are from that run.
             </p>
           </div>
           <div>
@@ -117,10 +117,13 @@
                 <span class="metric-count">of <span data-fill="check-labelled">–</span>, from the question and the sources alone.</span>
               </div>
             </div>
-            <p>Where the scanner and the reader differ:</p>
+            <p>Where the scanner and the reader differed:</p>
             <ul class="plain-list" id="check-differences">
               <li>Pending.</li>
             </ul>
+            <p>
+              The scanner was changed after this check, and the third run agrees with <span data-fill="check-now">–</span> of the same lines. That is not a measurement, because the change was written with these answers known.
+            </p>
             <p>
               This check is of single lines, and one wrong line can change a verdict. Whole verdicts are checked below. Both readers are AI models, and the labels, the question and the scanner come from the same author. Nobody independent has checked them.
             </p>
@@ -151,6 +154,9 @@
                 <span class="metric-count">of <span data-fill="read-labelled">–</span>. The others were settled by the rules as written.</span>
               </div>
             </div>
+            <p>
+              These are the third run's verdicts. When the answers were first set beside the verdicts, on the second run, <span data-fill="read-made-agreed">–</span> agreed, and <span data-fill="read-made-answered">–</span> where the scanner gave a verdict. The one that has moved since is PrioUpdateRegistry. The scanner was changed because of it, so that gain is not a measurement.
+            </p>
             <p>Where the reading and the verdict differ:</p>
             <ul class="plain-list" id="verdict-differences">
               <li>Pending.</li>
@@ -190,7 +196,7 @@
         <article class="row">
           <h2>What the scanner cannot see</h2>
           <p>
-            Calls are matched by name and by the number of arguments, not by type. In this run, a function that recovers one party's key and asks another party's contract was read as accepting either, which is behind the lines marked as differing in the table. The scanner now tells the two apart when each check names its signer, and the figures on this page are from before that change. The scanner also has no pattern for an ERC-4337 account being asked through <code>validateUserOp</code>, for a <code>permit</code> passed on as raw calldata, or for a proxy that keeps its implementation in a storage slot of its own. And where a signer picks a key or a contract with a flag, it reports that both are accepted, while the readers' rules count the key branch as a key-only path.
+            Calls are matched by name and by the number of arguments, not by type. A function that recovers one party's key and asks another party's contract is told apart from one that accepts either only by the names of the two signers, so one account under two names is read as two parties. The scanner also has no pattern for an ERC-4337 account being asked through <code>validateUserOp</code>, for a <code>permit</code> passed on as raw calldata, or for a proxy that keeps its implementation in a storage slot of its own. And where a signer picks a key or a contract with a flag, it reports that both are accepted, while the readers' rules count the key branch as a key-only path.
           </p>
         </article>
       </div>
@@ -229,13 +235,16 @@
           </div>
         </article>
         <article class="row">
-          <h2>The first run</h2>
+          <h2>The earlier runs</h2>
           <div>
             <p>
-              The survey was run twice. On the first run the scanner agreed with <span data-fill="first-agreed">–</span> lines checked by reading. Most of its misses were lines the deployed contract never reaches: it answered without asking that first, and it matched a call to every function of the same name.
+              The survey was run three times, and the verdicts on this page are from the third run. On the first run the scanner agreed with <span data-fill="first-agreed">–</span> lines checked by reading. Most of its misses were lines the deployed contract never reaches: it answered without asking that first, and it matched a call to every function of the same name.
             </p>
             <p class="muted">
-              Both defects were fixed, and the figures on this page are from the second run. On the first run's lines the scanner now agrees with <span data-fill="first-after-fix">–</span>. That is not a measurement, because the fix was written against those lines, so the second run was checked on lines the first had not used. The fix changed the verdict of <span data-fill="first-changed">–</span> addresses.
+              Both defects were fixed before the second run, which changed the verdict of <span data-fill="first-changed">–</span> addresses. On the first run's lines the second run agreed with <span data-fill="first-after-fix">–</span>. That is not a measurement, because the fix was written against those lines, so the second run was checked on lines the first had not used.
+            </p>
+            <p class="muted">
+              The second run counted <span data-fill="second-accepted">–</span> addresses that accept a contract signer and <span data-fill="second-key-only">–</span> with a key-only path. Its checks found a function that recovers one party's key and asks another party's contract, which the scanner read as accepting either. That was fixed before the third run, which changed the verdict of <span data-fill="second-changed">–</span> address, PrioUpdateRegistry, and the answers of six lines. All three runs found the same lines in the same sources. On the first run's lines the third run agrees with <span data-fill="first-now">–</span>, which is not a measurement either.
             </p>
           </div>
         </article>

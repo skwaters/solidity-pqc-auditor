@@ -8,7 +8,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from evals.survey_check import SurveyCheckError, load_survey
+from evals.survey_check import SECOND_RESULTS_PATH, SurveyCheckError, load_survey
 from evals.verdict_check import (
     CORRESPONDING_VERDICT,
     MAX_LINES,
@@ -39,6 +39,13 @@ def labels() -> VerdictLabels:
 
 @pytest.fixture(scope="module")
 def survey() -> Survey:
+    """The second run: the one the labels were first compared with."""
+    return load_survey(SECOND_RESULTS_PATH)
+
+
+@pytest.fixture(scope="module")
+def current() -> Survey:
+    """The current run, made after the scanner was changed with the comparison known."""
     return load_survey()
 
 
@@ -73,13 +80,16 @@ def _index(payload: dict[str, Any], rank: int) -> int:
 # --- The committed labels -------------------------------------------------------------------------
 
 
-def test_every_scanned_address_has_one_label(labels: VerdictLabels, survey: Survey) -> None:
-    scanned = {r.rank: r.address for r in survey.records if r.status == Status.SCANNED}
-    assert {label.rank: label.address for label in labels.labels} == scanned
+def test_every_scanned_address_has_one_label(
+    labels: VerdictLabels, survey: Survey, current: Survey
+) -> None:
     assert len(labels.labels) == 43
-    for label in labels.labels:
-        record = survey.records[label.rank - 1]
-        assert label.contract == record.contracts[-1].name
+    for run in (survey, current):
+        scanned = {r.rank: r.address for r in run.records if r.status == Status.SCANNED}
+        assert {label.rank: label.address for label in labels.labels} == scanned
+        for label in labels.labels:
+            record = run.records[label.rank - 1]
+            assert label.contract == record.contracts[-1].name
 
 
 def test_label_counts(labels: VerdictLabels) -> None:
@@ -145,7 +155,9 @@ def test_line_a_label_rests_on_that_the_scanner_also_reports_has_its_source_name
 # --- The comparison -------------------------------------------------------------------------------
 
 
-def test_comparison_of_the_committed_survey(labels: VerdictLabels, survey: Survey) -> None:
+def test_comparison_of_the_run_the_labels_were_first_compared_with(
+    labels: VerdictLabels, survey: Survey
+) -> None:
     agreement = compare_verdicts(labels, survey)
     assert (agreement.total, agreement.agreed) == (43, 33)
     assert (agreement.answered, agreement.answered_agreed) == (37, 28)
@@ -161,6 +173,28 @@ def test_comparison_of_the_committed_survey(labels: VerdictLabels, survey: Surve
         (30, ReaderLabel.FORWARDED_ONLY, Verdict.CONTRACT_SIGNERS_ACCEPTED),
         (47, ReaderLabel.KEY_ONLY_PATH, Verdict.UNDETERMINED),
     ]
+
+
+def test_current_run_differs_from_that_comparison_at_one_address(
+    labels: VerdictLabels, survey: Survey, current: Survey
+) -> None:
+    """The scanner was changed for rank 18 after the comparison. Nothing else moved."""
+    before, after = compare_verdicts(labels, survey), compare_verdicts(labels, current)
+    assert (after.total, after.agreed) == (43, 34)
+    assert (after.answered, after.answered_agreed) == (37, 29)
+    then = [(d.label.rank, d.label.contract, d.found) for d in before.differences]
+    now = [(d.label.rank, d.label.contract, d.found) for d in after.differences]
+    assert [difference for difference in then if difference not in now] == [
+        (18, "PrioUpdateRegistry", Verdict.CONTRACT_SIGNERS_ACCEPTED)
+    ]
+    assert [difference for difference in now if difference not in then] == []
+    assert current.records[17].verdict == Verdict.KEY_ONLY_PATH
+    moved = [
+        earlier.rank
+        for earlier, later in zip(survey.records, current.records, strict=True)
+        if earlier.verdict != later.verdict
+    ]
+    assert moved == [18]
 
 
 def test_every_label_has_one_corresponding_verdict() -> None:
@@ -232,7 +266,7 @@ def test_labels_for_other_addresses_cannot_be_compared(
 
 
 def test_comparison_is_printed_with_every_difference(
-    labels: VerdictLabels, survey: Survey, capsys: pytest.CaptureFixture[str]
+    labels: VerdictLabels, survey: Survey, current: Survey, capsys: pytest.CaptureFixture[str]
 ) -> None:
     text = format_verdict_agreement(labels, compare_verdicts(labels, survey))
     lines = text.splitlines()
@@ -243,8 +277,16 @@ def test_comparison_is_printed_with_every_difference(
     ]
     assert len(lines) == 13
     assert "  rank 5 OwnedProxy: read SOURCE_MISSING, scanner NO_SIGNATURE_CHECK" in lines
+    now = format_verdict_agreement(labels, compare_verdicts(labels, current))
+    assert now.splitlines()[:2] == [
+        "Verdicts checked by reading: 34 of 43 agree",
+        "  where the scanner gave a verdict: 29 of 37",
+    ]
+    assert len(now.splitlines()) == 12
     assert main([]) == 0
-    assert capsys.readouterr().out == text + "\n"
+    assert capsys.readouterr().out == (
+        f"Second run, the run the labels were first compared with\n{text}\nCurrent run\n{now}\n"
+    )
 
 
 # --- The schema of the labels file ----------------------------------------------------------------

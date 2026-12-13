@@ -1,4 +1,7 @@
-"""The Survey page: its data file, the schema of that file, and the page that reads it (#148)."""
+"""The Survey page: its data file, the schema of that file, and the page that reads it.
+
+The page shows the third run (#161). Both checks by reading were made on the second run.
+"""
 
 from __future__ import annotations
 
@@ -13,7 +16,9 @@ from evals.survey_check import (
     FIRST_RESULTS_PATH,
     LABELS_PATH,
     RESULTS_PATH,
+    SECOND_RESULTS_PATH,
     HandLabels,
+    SurveyCheckError,
     compare,
     eligible_positions,
     load_labels,
@@ -34,11 +39,13 @@ from evals.website_survey import (
     CheckDifference,
     FirstRun,
     ReadingCheck,
+    SecondRun,
     SelectionFacts,
     SurveyRow,
     VerdictCheck,
     VerdictCount,
     VerdictDifferenceRow,
+    VerdictTally,
     WebsiteSurvey,
     WebsiteSurveyError,
     _row,
@@ -110,6 +117,7 @@ def test_published_file_is_out_of_step_when_the_results_change() -> None:
     changed = build_website_survey(
         Survey.model_validate(results),
         load_labels(),
+        load_survey(SECOND_RESULTS_PATH),
         load_survey(FIRST_RESULTS_PATH),
         load_labels(FIRST_LABELS_PATH),
         load_verdict_labels(),
@@ -119,6 +127,7 @@ def test_published_file_is_out_of_step_when_the_results_change() -> None:
 
 def test_figures_are_those_of_the_committed_results(published: WebsiteSurvey) -> None:
     survey, labels = load_survey(), load_labels()
+    second = load_survey(SECOND_RESULTS_PATH)
     first_survey, first_labels = load_survey(FIRST_RESULTS_PATH), load_labels(FIRST_LABELS_PATH)
     summary = survey.summary
     assert published.scanned == summary.statuses[Status.SCANNED]
@@ -128,9 +137,10 @@ def test_figures_are_those_of_the_committed_results(published: WebsiteSurvey) ->
     assert published.signer_lines == len(eligible_positions(survey))
     assert published.unreached_lines == summary.signer_answers[SignerSupport.NOT_REACHED]
     assert {count.verdict: count.addresses for count in published.verdicts} == summary.verdicts
-    agreement = compare(labels, survey)
+    agreement = compare(labels, second)
     check = published.check
-    assert (check.labelled, check.agreed) == (agreement.total, agreement.agreed)
+    assert (check.labelled, check.agreed) == (agreement.total, agreement.agreed) == (25, 24)
+    assert check.agreed_now == compare(labels, survey).agreed == 25
     assert (check.seed, check.drawn_from, check.left_out) == (
         labels.seed,
         labels.eligible,
@@ -149,12 +159,66 @@ def test_figures_are_those_of_the_committed_results(published: WebsiteSurvey) ->
     ]
     first = published.first_run
     assert first.agreed == compare(first_labels, first_survey).agreed
-    assert first.agreed_after_fix == compare(first_labels, survey).agreed
+    assert first.agreed_after_fix == compare(first_labels, second).agreed == 23
+    assert first.agreed_now == compare(first_labels, survey).agreed == 25
     assert first.labelled == len(first_labels.labels)
     assert {count.verdict: count.addresses for count in first.verdicts} == (
         first_survey.summary.verdicts
     )
     assert first.verdicts_changed == 4
+    earlier = published.second_run
+    assert {count.verdict: count.addresses for count in earlier.verdicts} == second.summary.verdicts
+    assert earlier.verdicts_changed == 1
+    assert {count.verdict: count.addresses for count in published.verdicts} != (
+        second.summary.verdicts
+    )
+
+
+def test_file_built_with_the_second_run_as_the_current_one_holds_what_was_found_then() -> None:
+    """What the page showed before the third run: the same builder, given the second run twice."""
+    second = load_survey(SECOND_RESULTS_PATH)
+    built = build_website_survey(
+        second,
+        load_labels(),
+        second,
+        load_survey(FIRST_RESULTS_PATH),
+        load_labels(FIRST_LABELS_PATH),
+        load_verdict_labels(),
+    )
+    published = load_website_survey()
+    assert built.check.model_dump(exclude={"agreed_now"}) == published.check.model_dump(
+        exclude={"agreed_now"}
+    )
+    assert (built.check.agreed_now, built.check.agreed) == (24, 24)
+    assert built.first_run.agreed_now == built.first_run.agreed_after_fix == 23
+    assert built.second_run.verdicts_changed == 0
+    assert built.second_run == published.second_run.model_copy(update={"verdicts_changed": 0})
+    made = built.verdict_check
+    assert built.verdict_check.when_made == published.verdict_check.when_made
+    assert made.when_made == VerdictTally(
+        agreed=made.agreed, answered=made.answered, answered_agreed=made.answered_agreed
+    )
+    assert sum(row.differing for row in built.rows) == 3
+    assert {row.rank: row.differing for row in built.rows if row.differing} == {18: 2, 30: 1}
+    assert len(made.differences) == len(published.verdict_check.differences) + 1
+
+
+@pytest.mark.parametrize("which", ["second", "first"])
+@pytest.mark.parametrize("change", ["shorter", "reordered"])
+def test_runs_of_other_addresses_are_refused(which: str, change: str) -> None:
+    runs = {"second": load_survey(SECOND_RESULTS_PATH), "first": load_survey(FIRST_RESULTS_PATH)}
+    records = runs[which].records
+    changed = records[:-1] if change == "shorter" else [records[1], records[0], *records[2:]]
+    runs[which] = runs[which].model_copy(update={"records": changed})
+    with pytest.raises(SurveyCheckError, match="the runs are not of the same addresses"):
+        build_website_survey(
+            load_survey(),
+            load_labels(),
+            runs["second"],
+            runs["first"],
+            load_labels(FIRST_LABELS_PATH),
+            load_verdict_labels(),
+        )
 
 
 def test_each_row_is_its_record(published: WebsiteSurvey) -> None:
@@ -212,7 +276,7 @@ def test_rows_count_the_lines_checked_by_reading_in_both_runs(published: Website
         ]
         assert checked[rank] == (len(both), len(differing))
     assert sum(count for count, _differing in checked.values()) == 50
-    assert sum(differing for _count, differing in checked.values()) == 3
+    assert sum(differing for _count, differing in checked.values()) == 0
 
 
 def test_verdict_check_is_the_comparison_of_the_committed_labels(
@@ -227,9 +291,17 @@ def test_verdict_check_is_the_comparison_of_the_committed_labels(
         agreement.answered_agreed,
     )
     assert check.readers_agreed == labels.readers_agreed
+    assert (check.agreed, check.answered, check.answered_agreed) == (34, 37, 29)
+    made = compare_verdicts(labels, load_survey(SECOND_RESULTS_PATH))
+    assert check.when_made == VerdictTally(
+        agreed=made.agreed, answered=made.answered, answered_agreed=made.answered_agreed
+    )
+    assert check.when_made == VerdictTally(agreed=33, answered=37, answered_agreed=28)
     assert [(d.rank, d.contract, d.read, d.found) for d in check.differences] == [
         (d.label.rank, d.label.contract, d.label.expected, d.found) for d in agreement.differences
     ]
+    assert len(check.differences) == 9
+    assert "PrioUpdateRegistry" not in {d.contract for d in check.differences}
     read = {label.rank: label.expected for label in labels.labels}
     for row in published.rows:
         assert row.read == read.get(row.rank)
@@ -248,12 +320,14 @@ def test_published_file_is_out_of_step_when_a_verdict_label_changes() -> None:
     changed = build_website_survey(
         load_survey(),
         load_labels(),
+        load_survey(SECOND_RESULTS_PATH),
         load_survey(FIRST_RESULTS_PATH),
         load_labels(FIRST_LABELS_PATH),
         VerdictLabels.model_validate(labels),
     )
     assert changed != load_website_survey()
     assert changed.verdict_check.agreed == load_website_survey().verdict_check.agreed - 1
+    assert changed.verdict_check.when_made.agreed == 32
     assert changed.verdict_check.differences[0].rank == 1
 
 
@@ -294,7 +368,13 @@ def _readme_current_part() -> str:
 def _readme_verdict_part() -> str:
     readme = README.read_text(encoding="utf-8")
     start = readme.index("**Check of verdicts.**")
-    return readme[start : readme.index("**First run.**", start)]
+    return readme[start : readme.index("**Earlier runs.**", start)]
+
+
+def _readme_earlier_part() -> str:
+    readme = README.read_text(encoding="utf-8")
+    start = readme.index("**Earlier runs.**")
+    return readme[start : readme.index("**Related work.**", start)]
 
 
 def test_page_figures_equal_the_readme(published: WebsiteSurvey) -> None:
@@ -305,7 +385,8 @@ def test_page_figures_equal_the_readme(published: WebsiteSurvey) -> None:
     }
     assert stated == {count.verdict.value: count.addresses for count in published.verdicts}
     check = published.check
-    assert f"The scanner agrees with {check.agreed} of the {check.labelled}." in part
+    assert f"The scanner agreed with {check.agreed} of the {check.labelled}." in part
+    assert f"The third run agrees with {check.agreed_now} of the same {check.labelled}." in part
     assert f"{check.labelled} of the {check.drawn_from} lines the first run had not" in part
     assert f"runs from {check.interval_low_percent}% to nearly 100%" in part
     assert f"{published.scanned} were scanned" in part
@@ -321,15 +402,32 @@ def test_page_figures_for_the_verdicts_equal_the_readme(published: WebsiteSurvey
     part = _readme_verdict_part()
     check = published.verdict_check
     assert f"each of the {check.labelled} scanned addresses" in part
-    assert f"agrees with the reading for {check.agreed} of the {check.labelled} addresses" in part
+    now = f"In the third run the verdict agrees with the reading for {check.agreed} of the"
+    assert f"{now} {check.labelled} addresses" in part
     assert f"Of the {check.answered} where the scanner gave a verdict" in part
     assert f"`UNDETERMINED`, {check.answered_agreed} agree." in part
     assert f"The {len(check.differences)} that differ:" in part
+    assert len(check.differences) == 9
+    assert "And nine verdicts do not agree with a reading of the contract" in _readme_current_part()
+    made = check.when_made
+    assert "The labels were first compared with the second run." in part
+    then = f"agreed with the reading for {made.agreed} of the {check.labelled} addresses"
+    assert f"{then}, and for {made.answered_agreed} of the {made.answered} where" in part
+    assert "One of the ten differences was PrioUpdateRegistry" in part
+    assert check.labelled - made.agreed == 10
+    assert "That gain is not a measurement, because the fix was made for that contract." in part
     stated = [int(count) for count in re.findall(r"\((\d+)\) \|", part)]
     assert sum(stated) == len(check.differences)
     table = part[part.index("| Cause |") : part.index("The readers agreed with each other")]
     for difference in check.differences:
         assert difference.contract in table
+    # The table names no contract whose verdict agrees, such as one fixed since.
+    named = {
+        name
+        for cell in re.findall(r"^\|[^|]+\(\d+\) \| ([^|]+) \|$", table, re.MULTILINE)
+        for name in re.findall(r"\b[A-Z][A-Za-z0-9]*[a-z][A-Za-z0-9]*\b", cell)
+    }
+    assert named == {difference.contract for difference in check.differences}
     for rank in re.findall(r"ranks? ([\d, and]+)", table):
         for number in re.findall(r"\d+", rank):
             assert int(number) in {difference.rank for difference in check.differences}
@@ -340,6 +438,24 @@ def test_page_figures_for_the_verdicts_equal_the_readme(published: WebsiteSurvey
     assert "Whole verdicts are checked under **Check of verdicts** below." in _readme_current_part()
     for text in (README.read_text(encoding="utf-8"), _page()):
         assert "No verdict of a whole contract was checked" not in text
+
+
+def test_page_figures_for_the_earlier_runs_equal_the_readme(published: WebsiteSurvey) -> None:
+    part = _readme_earlier_part()
+    first, second = published.first_run, published.second_run
+    for run, opening in (
+        (first, "The first run (`evals/survey/first_run/`) counted "),
+        (second, "The second run (`evals/survey/second_run/`) counted "),
+    ):
+        counts = [f"`{count.verdict.value}` {count.addresses}" for count in run.verdicts]
+        assert f"{opening}{', '.join(counts[:-1])} and {counts[-1]}." in part
+    assert f"the scanner agreed with {first.agreed} of the {first.labelled}." in part
+    assert f"the second run agreed with {first.agreed_after_fix} of the same" in part
+    assert f"The third run agrees with {first.agreed_now} of the first run's" in part
+    assert first.verdicts_changed == 4
+    assert "The fix moved four verdicts" in part
+    assert second.verdicts_changed == 1
+    assert "and one verdict moved: PrioUpdateRegistry" in part
 
 
 def test_readme_says_how_to_rebuild_the_page_data() -> None:
@@ -382,6 +498,7 @@ def test_long_contract_name_reaches_the_file_cut() -> None:
     built = build_website_survey(
         Survey.model_validate(results),
         load_labels(),
+        load_survey(SECOND_RESULTS_PATH),
         load_survey(FIRST_RESULTS_PATH),
         load_labels(FIRST_LABELS_PATH),
         load_verdict_labels(),
@@ -411,6 +528,7 @@ def test_hostile_name_in_a_hand_label_reaches_the_file_cleaned() -> None:
     built = build_website_survey(
         load_survey(),
         HandLabels.model_validate(labels),
+        load_survey(SECOND_RESULTS_PATH),
         load_survey(FIRST_RESULTS_PATH),
         load_labels(FIRST_LABELS_PATH),
         load_verdict_labels(),
@@ -459,7 +577,10 @@ def test_file_round_trips_through_json(published: WebsiteSurvey) -> None:
         ["check", "extra"],
         ["check", "differences", 0, "extra"],
         ["first_run", "extra"],
+        ["second_run", "extra"],
+        ["second_run", "verdicts", 0, "extra"],
         ["verdict_check", "extra"],
+        ["verdict_check", "when_made", "extra"],
         ["verdict_check", "differences", 0, "extra"],
         ["rows", 0, "extra"],
         ["rows", 1, "answers", 0, "extra"],
@@ -483,7 +604,9 @@ def test_unknown_field_is_refused(payload: dict[str, Any], path: list[Any]) -> N
         ],
         *[["check", "differences", 0, field] for field in sorted(CheckDifference.model_fields)],
         *[["first_run", field] for field in sorted(FirstRun.model_fields)],
+        *[["second_run", field] for field in sorted(SecondRun.model_fields)],
         *[["verdict_check", field] for field in sorted(VerdictCheck.model_fields)],
+        *[["verdict_check", "when_made", field] for field in sorted(VerdictTally.model_fields)],
         *[
             ["verdict_check", "differences", 0, field]
             for field in sorted(VerdictDifferenceRow.model_fields)
@@ -530,7 +653,7 @@ def test_second_reader_can_be_left_out(payload: dict[str, Any]) -> None:
         (["unreached_lines"], -1, "greater than or equal to 0"),
         (["unreached_lines"], 83, "unreached_lines does not match the rows"),
         (["verdicts", 0, "addresses"], -1, "greater than or equal to 0"),
-        (["verdicts", 0, "addresses"], 5, "verdict counts do not match the rows"),
+        (["verdicts", 0, "addresses"], 4, "verdict counts do not match the rows"),
         (["verdicts", 0, "verdict"], "MAYBE", "Input should be"),
         (["verdicts", 0, "verdict"], "NOT_SCANNED", "each verdict once, in order"),
         (["verdicts"], [], "each verdict once, in order"),
@@ -544,6 +667,9 @@ def test_second_reader_can_be_left_out(payload: dict[str, Any]) -> None:
         (["check", "labelled"], 26, "agreed and differences must add up to labelled"),
         (["check", "agreed"], -1, "greater than or equal to 0"),
         (["check", "agreed"], 25, "agreed and differences must add up to labelled"),
+        (["check", "agreed_now"], -1, "greater than or equal to 0"),
+        (["check", "agreed_now"], 26, "the current run agrees with more labels than there are"),
+        (["check", "agreed_now"], 24, "every label the current run differs from"),
         (["check", "interval_low_percent"], -1, "greater than or equal to 0"),
         (["check", "interval_low_percent"], 101, "less than or equal to 100"),
         (["check", "interval_low_percent"], 96, "interval_low_percent does not match the counts"),
@@ -562,8 +688,17 @@ def test_second_reader_can_be_left_out(payload: dict[str, Any]) -> None:
         (["first_run", "agreed"], 26, "more labels agreed than were given"),
         (["first_run", "agreed_after_fix"], -1, "greater than or equal to 0"),
         (["first_run", "agreed_after_fix"], 26, "more labels agreed than were given"),
+        (["first_run", "agreed_now"], -1, "greater than or equal to 0"),
+        (["first_run", "agreed_now"], 26, "more labels agreed than were given"),
+        (["first_run", "agreed_now"], 24, "every label the current run differs from"),
         (["first_run", "verdicts"], [], "each verdict once, in order"),
         (["first_run", "verdicts_changed"], -1, "greater than or equal to 0"),
+        (["second_run", "verdicts"], [], "each verdict once, in order"),
+        (["second_run", "verdicts", 0, "verdict"], "NOT_SCANNED", "each verdict once, in order"),
+        (["second_run", "verdicts", 0, "verdict"], "MAYBE", "Input should be"),
+        (["second_run", "verdicts", 0, "addresses"], -1, "greater than or equal to 0"),
+        (["second_run", "verdicts_changed"], -1, "greater than or equal to 0"),
+        (["second_run", "verdicts_changed"], "one", "Input should be a valid integer"),
         (["rows"], [], "at least 1 item"),
         (["rows", 0, "rank"], 0, "greater than or equal to 1"),
         (["rows", 0, "rank"], 2, "ranked from 1 without a gap"),
@@ -600,15 +735,33 @@ def test_second_reader_can_be_left_out(payload: dict[str, Any]) -> None:
         (["verdict_check", "labelled"], 0, "greater than or equal to 1"),
         (["verdict_check", "labelled"], 44, "agreed and differences must add up to labelled"),
         (["verdict_check", "agreed"], -1, "greater than or equal to 0"),
-        (["verdict_check", "agreed"], 34, "agreed and differences must add up to labelled"),
+        (["verdict_check", "agreed"], 33, "agreed and differences must add up to labelled"),
         (["verdict_check", "answered"], -1, "greater than or equal to 0"),
         (["verdict_check", "answered"], 44, "must not fall in size"),
         (["verdict_check", "answered"], 36, "the verdict check's counts do not match the rows"),
         (["verdict_check", "answered_agreed"], -1, "greater than or equal to 0"),
         (["verdict_check", "answered_agreed"], 38, "must not fall in size"),
-        (["verdict_check", "answered_agreed"], 27, "the verdict check's counts do not match"),
+        (["verdict_check", "answered_agreed"], 28, "the verdict check's counts do not match"),
         (["verdict_check", "readers_agreed"], -1, "greater than or equal to 0"),
         (["verdict_check", "readers_agreed"], 44, "the readers agreed on more addresses"),
+        (["verdict_check", "when_made"], None, "Input should be a valid dictionary"),
+        (["verdict_check", "when_made", "agreed"], -1, "greater than or equal to 0"),
+        (["verdict_check", "when_made", "agreed"], 27, "must not be more than answered or agreed"),
+        (["verdict_check", "when_made", "agreed"], 35, "when_made counts more addresses"),
+        (["verdict_check", "when_made", "answered"], -1, "greater than or equal to 0"),
+        (
+            ["verdict_check", "when_made", "answered"],
+            27,
+            "must not be more than answered or agreed",
+        ),
+        (["verdict_check", "when_made", "answered"], 39, "when_made counts more addresses"),
+        (["verdict_check", "when_made", "answered_agreed"], -1, "greater than or equal to 0"),
+        (
+            ["verdict_check", "when_made", "answered_agreed"],
+            34,
+            "must not be more than answered or agreed",
+        ),
+        (["verdict_check", "when_made", "answered_agreed"], 26, "when_made counts more addresses"),
         (["verdict_check", "differences"], [], "agreed and differences must add up to labelled"),
         (["verdict_check", "differences", 0, "rank"], 0, "greater than or equal to 1"),
         (["verdict_check", "differences", 0, "rank"], 2, "differences do not match the rows"),
@@ -713,7 +866,8 @@ def test_command_writes_the_file_and_says_what_it_holds(
     out = capsys.readouterr().out
     assert f"Wrote {path}" in out
     assert f"{len(published.rows)} addresses, {published.scanned} scanned" in out
-    assert f"check by reading: {published.check.agreed} of {published.check.labelled}" in out
+    assert "  check by reading: 24 of 25 when made, 25 of 25 now\n" in out
+    assert "  verdicts that agree with a reading: 33 of 43 when made, 34 of 43 now\n" in out
 
 
 def test_default_output_is_the_site_data_directory() -> None:
@@ -791,6 +945,7 @@ FIGURE_SOURCES = {
     "verdict-not-scanned": 'count(verdicts.get("NOT_SCANNED"))',
     "check-agreed": "count(check.agreed)",
     "check-labelled": "count(check.labelled)",
+    "check-now": "outOf(check.agreed_now, check.labelled)",
     "check-drawn-from": "count(check.drawn_from)",
     "check-seed": 'Number.isInteger(check.seed) && check.seed >= 0 ? String(check.seed) : "–"',
     "check-interval": "`${count(check.interval_low_percent)}%`",
@@ -800,9 +955,15 @@ FIGURE_SOURCES = {
     "read-answered-agreed": "count(read.answered_agreed)",
     "read-answered": "count(read.answered)",
     "read-readers-agreed": "count(read.readers_agreed)",
+    "read-made-agreed": "outOf(made.agreed, read.labelled)",
+    "read-made-answered": "outOf(made.answered_agreed, made.answered)",
     "first-agreed": "outOf(first.agreed, first.labelled)",
     "first-after-fix": "outOf(first.agreed_after_fix, first.labelled)",
+    "first-now": "outOf(first.agreed_now, first.labelled)",
     "first-changed": "count(first.verdicts_changed)",
+    "second-accepted": 'count(earlier.get("CONTRACT_SIGNERS_ACCEPTED"))',
+    "second-key-only": 'count(earlier.get("KEY_ONLY_PATH"))',
+    "second-changed": "count(second.verdicts_changed)",
 }
 """What the script reads for each figure on the page. No browser runs in the unit tests."""
 
@@ -815,19 +976,29 @@ def test_each_figure_is_read_from_its_own_field(published: WebsiteSurvey) -> Non
     assert "const selection = survey.selection || {};" in body
     assert "const check = survey.check || {};" in body
     assert "const first = survey.first_run || {};" in body
+    assert "const second = survey.second_run || {};" in body
+    assert "const earlier = verdictCounts(second.verdicts);" in body
     assert "const read = survey.verdict_check || {};" in body
+    assert "const made = read.when_made || {};" in body
     # Every field the script reads is one the file has.
     stored = published.model_dump()
-    for source in FIGURE_SOURCES.values():
+    holders = {
+        "survey": stored,
+        "selection": stored["selection"],
+        "check": stored["check"],
+        "first": stored["first_run"],
+        "second": stored["second_run"],
+        "read": stored["verdict_check"],
+        "made": stored["verdict_check"]["when_made"],
+    }
+    seen = set()
+    for source in (*FIGURE_SOURCES.values(), "second.verdicts", "read.when_made"):
         for holder, field in re.findall(
-            r"\b(survey|selection|check|first|read)\.([a-z_]+)", source
+            r"\b(survey|selection|check|first|second|read|made)\.([a-z_]+)", source
         ):
-            held = {
-                "survey": stored,
-                "first": stored["first_run"],
-                "read": stored["verdict_check"],
-            }.get(holder) or stored[holder]
-            assert field in held, source
+            assert field in holders[holder], source
+            seen.add(holder)
+    assert seen == set(holders)
     counts = _named_function(_script(), "verdictCounts")
     assert "counts.set(entry.verdict, entry.addresses);" in counts
 
@@ -853,6 +1024,21 @@ def test_page_puts_each_figure_beside_its_own_words() -> None:
     assert '<span data-fill="unreached-lines">–</span> of them are in library code' in page
     assert 'of <span data-fill="read-labelled">–</span> scanned addresses.' in page
     assert 'of <span data-fill="read-answered">–</span>. The rest it left undetermined.' in page
+    # Each figure of another run stands in a sentence that names the run.
+    assert (
+        'the third run agrees with <span data-fill="check-now">–</span> of the same lines' in page
+    )
+    made = 'on the second run, <span data-fill="read-made-agreed">–</span> agreed, and '
+    assert f'{made}<span data-fill="read-made-answered">–</span> where the scanner gave' in page
+    assert 'the scanner agreed with <span data-fill="first-agreed">–</span> lines' in page
+    assert 'the verdict of <span data-fill="first-changed">–</span> addresses.' in page
+    assert 'the second run agreed with <span data-fill="first-after-fix">–</span>.' in page
+    counted = 'The second run counted <span data-fill="second-accepted">–</span> addresses that '
+    assert (
+        f'{counted}accept a contract signer and <span data-fill="second-key-only">–</span>' in page
+    )
+    assert 'the verdict of <span data-fill="second-changed">–</span> address, Prio' in page
+    assert 'the third run agrees with <span data-fill="first-now">–</span>, which is not' in page
 
 
 def test_script_shows_the_table_the_differences_and_the_notes() -> None:
@@ -882,7 +1068,7 @@ def test_script_shows_the_table_the_differences_and_the_notes() -> None:
     differences = _named_function(script, "showDifferences")
     assert "const expected = labelFor(ANSWER_LABELS, difference.expected);" in differences
     assert "const found = labelFor(ANSWER_LABELS, difference.found);" in differences
-    assert "`: the reader says ${expected}, the scanner says ${found}.`" in differences
+    assert "`: the reader says ${expected}, the scanner said ${found}.`" in differences
     read = _named_function(script, "showVerdictDifferences")
     assert "const reading = labelFor(READ_LABELS, difference.read);" in read
     assert "const found = labelFor(VERDICT_LABELS, difference.found);" in read
@@ -1015,7 +1201,10 @@ def test_what_the_page_says_in_words_holds_for_the_rows(published: WebsiteSurvey
     assert "The 1inch router is counted here" in page
     (router,) = [row for row in published.rows if row.name == "AggregationRouterV6"]
     assert router.verdict == Verdict.KEY_ONLY_PATH
-    assert "The survey was run twice." in page
+    assert (
+        "The survey was run three times, and the verdicts on this page are from the third" in page
+    )
+    assert "The survey was run twice." not in page
     assert "Nobody independent has checked them." in page
     assert "Whole verdicts are checked below." in page
     assert "These readers are AI models too" in page
@@ -1035,12 +1224,44 @@ def test_what_the_page_says_in_words_holds_for_the_rows(published: WebsiteSurvey
     assert "the readers' rules count the key branch as a key-only path" in page
     assert ("GPv2Settlement", ReaderLabel.KEY_ONLY_PATH) in differing
     assert "Both readers are AI models" in page
-    # The limit the page blames for the differing lines is the one behind each of them.
-    assert "was read as accepting either" in page
-    assert "the figures on this page are from before that change" in page
+    # The limit the page says the second run's checks found is behind what they differed on.
+    assert "which the scanner read as accepting either" in page
+    assert "the figures on this page are from before that change" not in page
+    assert "This check was made on the second of three runs" in page
+    assert "<p>Where the scanner and the reader differed:</p>" in page
     assert {difference.found for difference in published.check.differences} == {
         SignerSupport.KEY_OR_CONTRACT
     }
+    assert [difference.contract for difference in published.check.differences] == [
+        "PrioUpdateRegistry"
+    ]
+    # The address the page names as moved is the one that moved, and it now agrees.
+    assert published.second_run.verdicts_changed == 1
+    (moved,) = [row for row in published.rows if row.name == "PrioUpdateRegistry"]
+    assert (moved.verdict, moved.reading_agrees) == (Verdict.KEY_ONLY_PATH, True)
+    assert "The one that has moved since is PrioUpdateRegistry." in page
+    assert "<p>Where the reading and the verdict differ:</p>" in page
+    assert "PrioUpdateRegistry" not in {d.contract for d in published.verdict_check.differences}
+    second = load_survey(SECOND_RESULTS_PATH)
+    assert second.records[moved.rank - 1].verdict == Verdict.CONTRACT_SIGNERS_ACCEPTED
+    changed = sum(
+        1
+        for then, now in zip(second.records, load_survey().records, strict=True)
+        for before, after in zip(
+            (sink for contract in then.contracts for sink in contract.sinks),
+            (sink for contract in now.contracts for sink in contract.sinks),
+            strict=True,
+        )
+        if before.signer_support != after.signer_support
+    )
+    assert changed == 6
+    assert "and the answers of six lines" in page
+    assert "All three runs found the same lines in the same sources." in page
+    # No row is marked as differing from a line label, and the page no longer says one is.
+    assert sum(row.differing for row in published.rows) == 0
+    assert "marked as differing in the table" not in page
+    assert "only by the names of the two signers" in page
+    assert page.count("not a measurement") == 4
 
 
 def test_page_links_to_the_related_work_the_readme_names() -> None:

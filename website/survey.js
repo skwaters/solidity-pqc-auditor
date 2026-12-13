@@ -70,7 +70,10 @@ function figures(survey) {
   const selection = survey.selection || {};
   const check = survey.check || {};
   const first = survey.first_run || {};
+  const second = survey.second_run || {};
+  const earlier = verdictCounts(second.verdicts);
   const read = survey.verdict_check || {};
+  const made = read.when_made || {};
   return {
     addresses: count(selection.addresses),
     "transactions-counted": count(selection.transactions_counted),
@@ -86,6 +89,7 @@ function figures(survey) {
     "verdict-not-scanned": count(verdicts.get("NOT_SCANNED")),
     "check-agreed": count(check.agreed),
     "check-labelled": count(check.labelled),
+    "check-now": outOf(check.agreed_now, check.labelled),
     "check-drawn-from": count(check.drawn_from),
     "check-seed": Number.isInteger(check.seed) && check.seed >= 0 ? String(check.seed) : "–",
     "check-interval": `${count(check.interval_low_percent)}%`,
@@ -95,9 +99,15 @@ function figures(survey) {
     "read-answered-agreed": count(read.answered_agreed),
     "read-answered": count(read.answered),
     "read-readers-agreed": count(read.readers_agreed),
+    "read-made-agreed": outOf(made.agreed, read.labelled),
+    "read-made-answered": outOf(made.answered_agreed, made.answered),
     "first-agreed": outOf(first.agreed, first.labelled),
     "first-after-fix": outOf(first.agreed_after_fix, first.labelled),
+    "first-now": outOf(first.agreed_now, first.labelled),
     "first-changed": count(first.verdicts_changed),
+    "second-accepted": count(earlier.get("CONTRACT_SIGNERS_ACCEPTED")),
+    "second-key-only": count(earlier.get("KEY_ONLY_PATH")),
+    "second-changed": count(second.verdicts_changed),
   };
 }
 
@@ -118,7 +128,7 @@ function showDifferences(check) {
     where.textContent = `${String(difference.contract)}, ${String(difference.line_ref)}`;
     const expected = labelFor(ANSWER_LABELS, difference.expected);
     const found = labelFor(ANSWER_LABELS, difference.found);
-    item.append(where, `: the reader says ${expected}, the scanner says ${found}.`);
+    item.append(where, `: the reader says ${expected}, the scanner said ${found}.`);
     return item;
   });
   if (items.length === 0) {
