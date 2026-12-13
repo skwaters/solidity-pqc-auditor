@@ -14,7 +14,9 @@
         "migration_guidance": "",
         "reference_note_ids": [],
         "notes_attached": false,
-        "similar_finding_ids": []
+        "similar_finding_ids": [],
+        "signer_support": "NOT_APPLICABLE",
+        "signer_note": "Works on a key, a proof or a number passed to it. No account is recovered or asked."
       },
       {
         "file_path": "website/samples/BLS12Verifier.sol",
@@ -29,7 +31,9 @@
         "migration_guidance": "",
         "reference_note_ids": [],
         "notes_attached": false,
-        "similar_finding_ids": []
+        "similar_finding_ids": [],
+        "signer_support": "NOT_APPLICABLE",
+        "signer_note": "Works on a key, a proof or a number passed to it. No account is recovered or asked."
       }
     ],
     "summary": "scan-only: 2 cryptographic sink(s); semantic fields unset (OTHER / UNKNOWN)"
@@ -49,7 +53,9 @@
         "migration_guidance": "",
         "reference_note_ids": [],
         "notes_attached": false,
-        "similar_finding_ids": []
+        "similar_finding_ids": [],
+        "signer_support": "KEY_ONLY",
+        "signer_note": "Recovers the signer of a secp256k1 signature. Function isValidSignature reaches this line and no ERC-1271 check: a contract account cannot be the signer this line recovers."
       }
     ],
     "summary": "scan-only: 1 cryptographic sink(s); semantic fields unset (OTHER / UNKNOWN)"
@@ -69,7 +75,9 @@
         "migration_guidance": "",
         "reference_note_ids": [],
         "notes_attached": false,
-        "similar_finding_ids": []
+        "similar_finding_ids": [],
+        "signer_support": "CALLERS_UNKNOWN",
+        "signer_note": "Recovers the signer of a secp256k1 signature in library function tryRecover. No external or public function of a contract in this file reaches it, so what its callers accept is not known."
       }
     ],
     "summary": "scan-only: 1 cryptographic sink(s); semantic fields unset (OTHER / UNKNOWN)"
@@ -93,7 +101,9 @@
         "migration_guidance": "",
         "reference_note_ids": [],
         "notes_attached": false,
-        "similar_finding_ids": []
+        "similar_finding_ids": [],
+        "signer_support": "KEY_ONLY",
+        "signer_note": "Recovers the signer of a secp256k1 signature. Function permit reaches this line and no ERC-1271 check: a contract account cannot be the signer this line recovers."
       }
     ],
     "summary": "scan-only: 1 cryptographic sink(s); semantic fields unset (OTHER / UNKNOWN)"
@@ -113,7 +123,9 @@
         "migration_guidance": "",
         "reference_note_ids": [],
         "notes_attached": false,
-        "similar_finding_ids": []
+        "similar_finding_ids": [],
+        "signer_support": "NOT_APPLICABLE",
+        "signer_note": "Works on a key, a proof or a number passed to it. No account is recovered or asked."
       },
       {
         "file_path": "website/samples/Groth16Verifier.sol",
@@ -128,7 +140,9 @@
         "migration_guidance": "",
         "reference_note_ids": [],
         "notes_attached": false,
-        "similar_finding_ids": []
+        "similar_finding_ids": [],
+        "signer_support": "NOT_APPLICABLE",
+        "signer_note": "Works on a key, a proof or a number passed to it. No account is recovered or asked."
       },
       {
         "file_path": "website/samples/Groth16Verifier.sol",
@@ -143,7 +157,9 @@
         "migration_guidance": "",
         "reference_note_ids": [],
         "notes_attached": false,
-        "similar_finding_ids": []
+        "similar_finding_ids": [],
+        "signer_support": "NOT_APPLICABLE",
+        "signer_note": "Works on a key, a proof or a number passed to it. No account is recovered or asked."
       }
     ],
     "summary": "scan-only: 3 cryptographic sink(s); semantic fields unset (OTHER / UNKNOWN)"
@@ -163,7 +179,9 @@
         "migration_guidance": "",
         "reference_note_ids": [],
         "notes_attached": false,
-        "similar_finding_ids": []
+        "similar_finding_ids": [],
+        "signer_support": "NOT_APPLICABLE",
+        "signer_note": "Works on a key, a proof or a number passed to it. No account is recovered or asked."
       }
     ],
     "summary": "scan-only: 1 cryptographic sink(s); semantic fields unset (OTHER / UNKNOWN)"
@@ -183,7 +201,9 @@
         "migration_guidance": "",
         "reference_note_ids": [],
         "notes_attached": false,
-        "similar_finding_ids": []
+        "similar_finding_ids": [],
+        "signer_support": "NOT_APPLICABLE",
+        "signer_note": "Works on a key, a proof or a number passed to it. No account is recovered or asked."
       },
       {
         "file_path": "website/samples/P256.sol",
@@ -198,7 +218,9 @@
         "migration_guidance": "",
         "reference_note_ids": [],
         "notes_attached": false,
-        "similar_finding_ids": []
+        "similar_finding_ids": [],
+        "signer_support": "NOT_APPLICABLE",
+        "signer_note": "Works on a key, a proof or a number passed to it. No account is recovered or asked."
       },
       {
         "file_path": "website/samples/P256.sol",
@@ -213,7 +235,9 @@
         "migration_guidance": "",
         "reference_note_ids": [],
         "notes_attached": false,
-        "similar_finding_ids": []
+        "similar_finding_ids": [],
+        "signer_support": "NOT_APPLICABLE",
+        "signer_note": "Works on a key, a proof or a number passed to it. No account is recovered or asked."
       },
       {
         "file_path": "website/samples/P256.sol",
@@ -228,7 +252,9 @@
         "migration_guidance": "",
         "reference_note_ids": [],
         "notes_attached": false,
-        "similar_finding_ids": []
+        "similar_finding_ids": [],
+        "signer_support": "NOT_APPLICABLE",
+        "signer_note": "Works on a key, a proof or a number passed to it. No account is recovered or asked."
       },
       {
         "file_path": "website/samples/P256.sol",
@@ -243,7 +269,9 @@
         "migration_guidance": "",
         "reference_note_ids": [],
         "notes_attached": false,
-        "similar_finding_ids": []
+        "similar_finding_ids": [],
+        "signer_support": "NOT_APPLICABLE",
+        "signer_note": "Works on a key, a proof or a number passed to it. No account is recovered or asked."
       },
       {
         "file_path": "website/samples/P256.sol",
@@ -258,7 +286,9 @@
         "migration_guidance": "",
         "reference_note_ids": [],
         "notes_attached": false,
-        "similar_finding_ids": []
+        "similar_finding_ids": [],
+        "signer_support": "NOT_APPLICABLE",
+        "signer_note": "Works on a key, a proof or a number passed to it. No account is recovered or asked."
       }
     ],
     "summary": "scan-only: 6 cryptographic sink(s); semantic fields unset (OTHER / UNKNOWN)"
@@ -278,7 +308,9 @@
         "migration_guidance": "",
         "reference_note_ids": [],
         "notes_attached": false,
-        "similar_finding_ids": []
+        "similar_finding_ids": [],
+        "signer_support": "NOT_APPLICABLE",
+        "signer_note": "Works on a key, a proof or a number passed to it. No account is recovered or asked."
       }
     ],
     "summary": "scan-only: 1 cryptographic sink(s); semantic fields unset (OTHER / UNKNOWN)"
@@ -298,7 +330,9 @@
         "migration_guidance": "",
         "reference_note_ids": [],
         "notes_attached": false,
-        "similar_finding_ids": []
+        "similar_finding_ids": [],
+        "signer_support": "KEY_OR_CONTRACT",
+        "signer_note": "Asks the signer contract through ERC-1271. Function checkNSignatures also holds a key recovery (line 325)."
       },
       {
         "file_path": "website/samples/Safe.sol",
@@ -313,7 +347,9 @@
         "migration_guidance": "",
         "reference_note_ids": [],
         "notes_attached": false,
-        "similar_finding_ids": []
+        "similar_finding_ids": [],
+        "signer_support": "KEY_OR_CONTRACT",
+        "signer_note": "Recovers the signer of a secp256k1 signature. Function checkNSignatures also holds an ERC-1271 check (line 315)."
       },
       {
         "file_path": "website/samples/Safe.sol",
@@ -328,7 +364,9 @@
         "migration_guidance": "",
         "reference_note_ids": [],
         "notes_attached": false,
-        "similar_finding_ids": []
+        "similar_finding_ids": [],
+        "signer_support": "KEY_OR_CONTRACT",
+        "signer_note": "Recovers the signer of a secp256k1 signature. Function checkNSignatures also holds an ERC-1271 check (line 315)."
       }
     ],
     "summary": "scan-only: 3 cryptographic sink(s); semantic fields unset (OTHER / UNKNOWN)"
@@ -348,7 +386,9 @@
         "migration_guidance": "",
         "reference_note_ids": [],
         "notes_attached": false,
-        "similar_finding_ids": []
+        "similar_finding_ids": [],
+        "signer_support": "KEY_OR_CONTRACT",
+        "signer_note": "The called code accepts a secp256k1 signature from a key holder, or asks a contract signer through ERC-1271."
       }
     ],
     "summary": "scan-only: 1 cryptographic sink(s); semantic fields unset (OTHER / UNKNOWN)"
