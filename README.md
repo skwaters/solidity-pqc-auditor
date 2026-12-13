@@ -174,18 +174,21 @@ The Auditor page scans whatever is pasted into it, in the visitor's browser. It 
 
 - The scan runs in a Web Worker. The page refuses source over 300,000 characters and stops a scan that runs past 10 seconds.
 - The scanner applies its limits for untrusted source (see [Hostile input](#hostile-input)) and reports at most 500 findings.
-- Results are written to the page as text, never as HTML, and every page carries a Content-Security-Policy that allows scripts and connections from the site only.
+- Results are written to the page as text, never as HTML, and every page carries a Content-Security-Policy that allows scripts and connections from the site only. A signer answer is shown only when it is one of the scanner's eight values.
 - The Pyodide runtime (MPL-2.0) is served from the site at a pinned version. The deploy workflow downloads the release archive and refuses it unless the archive and each file in it match the SHA-256 values in `src/pipeline/web_runtime.py`.
 
-After a change under `src/scanner/`, regenerate the copy of the scanner that the page loads. To preview the Auditor page locally, fetch the runtime once (about 13 MB, not committed), then serve `website/` over HTTP:
+The page shows each finding with the signers its check accepts and the reason, as the scanner gives them (see [Which signers a check accepts](#which-signers-a-check-accepts)). It scans one file, so a check in a library whose callers are in other files is shown as callers unknown.
+
+After a change under `src/scanner/`, regenerate the copy of the scanner that the page loads and the stored results of its samples. To preview the Auditor page locally, fetch the runtime once (about 13 MB, not committed), then serve `website/` over HTTP:
 
 ```bash
 python -m pipeline.web_scanner
+python -m pipeline.sample_scans
 python src/pipeline/web_runtime.py
 python -m http.server 8765 --bind 127.0.0.1 --directory website
 ```
 
-Sample files show a stored scan-only result until the first scan, and when the runtime cannot load.
+Sample files show a stored scan-only result until the first scan, and when the runtime cannot load. The stored results are in `website/data/sample_scans.json`. Each sample is scanned for it as the page scans pasted text, and a test fails when the file is out of step with the scanner.
 
 ### HTTP API examples
 

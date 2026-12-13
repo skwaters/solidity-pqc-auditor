@@ -4,7 +4,8 @@
 // worker and shows what comes back. It treats both the pasted source and the
 // worker's answer as untrusted: the source is size-checked before it is sent, a
 // scan that runs too long is stopped, and every value is written with
-// textContent, never as HTML.
+// textContent, never as HTML. A signer answer is shown only when it is one of
+// the scanner's own values.
 
 const SCAN_WORKER_URL = "scan-worker.mjs";
 const STORED_SCANS_URL = "data/sample_scans.json";
@@ -16,6 +17,21 @@ const LOAD_TIMEOUT_MS = 90000;
 // A scan of the largest accepted source takes about a second.
 const SCAN_TIMEOUT_MS = 10000;
 const PASTED_NAME = "pasted.sol";
+// The longest signer note the report schema allows.
+const MAX_SIGNER_NOTE_CHARS = 600;
+
+// Which signers a check accepts, in the words the page shows. The keys are the
+// scanner's answers, in the order the summary lists them.
+const SIGNER_LABELS = {
+  KEY_ONLY: "Key only",
+  CONTRACT_ONLY: "Contract only",
+  KEY_OR_CONTRACT: "Key or contract",
+  CALLERS_UNKNOWN: "Callers unknown",
+  NOT_REACHED: "Not reached",
+  CALLEE_DECIDES: "Passed to another contract",
+  NOT_APPLICABLE: "No signer checked",
+  NOT_ASSESSED: "Not assessed",
+};
 
 const MESSAGES = {
   unavailable: "The scanner could not start in this browser.",
@@ -111,6 +127,33 @@ function kindOf(kinds, pattern) {
     : "UNKNOWN";
 }
 
+// The signer answer and its note, from a finding of the scanner or of a stored
+// result. An answer that is not one of the scanner's own is read as not assessed.
+function signerOf(item) {
+  const given = item && typeof item === "object" ? item : {};
+  const known =
+    typeof given.signer_support === "string" && Object.hasOwn(SIGNER_LABELS, given.signer_support);
+  return {
+    signer_support: known ? given.signer_support : "NOT_ASSESSED",
+    signer_note:
+      typeof given.signer_note === "string" ? given.signer_note.slice(0, MAX_SIGNER_NOTE_CHARS) : "",
+  };
+}
+
+// How many findings have each signer answer, as one line. Findings that check no
+// signer are left out, and the line is empty when no finding checks one.
+function signerSummary(findings) {
+  const counts = new Map();
+  for (const finding of findings) {
+    const answer = signerOf(finding).signer_support;
+    if (answer !== "NOT_APPLICABLE") counts.set(answer, (counts.get(answer) || 0) + 1);
+  }
+  const parts = Object.keys(SIGNER_LABELS)
+    .filter((answer) => counts.has(answer))
+    .map((answer) => `${counts.get(answer)} ${SIGNER_LABELS[answer].toLowerCase()}`);
+  return parts.length === 0 ? "" : `Signers accepted: ${parts.join(" · ")}.`;
+}
+
 // Turn the worker's JSON into the findings the table shows, trusting none of it.
 function readOutcome(payload, kinds) {
   let outcome = null;
@@ -135,6 +178,7 @@ function readOutcome(payload, kinds) {
       context_window: String(item.context_window),
       usage_category: "OTHER",
       migration_difficulty: "UNKNOWN",
+      ...signerOf(item),
     };
   });
 }
@@ -149,11 +193,19 @@ function migrationLabel(finding) {
   return String(finding.migration_difficulty);
 }
 
+function showSignerSummary(findings) {
+  const summary = document.querySelector("#signer-summary");
+  if (!summary) return;
+  summary.textContent = signerSummary(findings);
+  summary.hidden = summary.textContent === "";
+}
+
 function clearFindings() {
   const rows = document.querySelector("#rows");
   const detail = document.querySelector("#detail");
   if (rows) rows.replaceChildren();
   if (detail) detail.hidden = true;
+  showSignerSummary([]);
 }
 
 function renderFindings(fileName, findings, how) {
@@ -163,6 +215,7 @@ function renderFindings(fileName, findings, how) {
   if (!rows || !status || !detail) return;
   rows.replaceChildren();
   detail.hidden = true;
+  showSignerSummary(findings);
   if (findings.length === 0) {
     status.textContent = `No named sinks in ${fileName}. ${how}`;
     return;
@@ -180,13 +233,23 @@ function renderFindings(fileName, findings, how) {
     primitive.textContent = String(finding.primitive_type);
     const pattern = document.createElement("td");
     pattern.textContent = String(finding.matched_pattern);
-    tr.append(line, primitive, pattern);
+    const signer = signerOf(finding);
+    const accepts = document.createElement("td");
+    const tag = document.createElement("span");
+    tag.className = "signer";
+    tag.dataset.signer = signer.signer_support;
+    tag.textContent = SIGNER_LABELS[signer.signer_support];
+    accepts.append(tag);
+    tr.append(line, primitive, pattern, accepts);
     const show = () => {
       rows.querySelectorAll("tr").forEach((row) => row.setAttribute("aria-selected", "false"));
       tr.setAttribute("aria-selected", "true");
       detail.hidden = false;
       document.querySelector("#d-file").textContent = fileName;
       document.querySelector("#d-line").textContent = String(finding.line_number);
+      document.querySelector("#d-primitive").textContent = String(finding.primitive_type);
+      document.querySelector("#d-signer").textContent = SIGNER_LABELS[signer.signer_support];
+      document.querySelector("#d-signer-note").textContent = signer.signer_note;
       document.querySelector("#d-usage").textContent = usageLabel(finding);
       document.querySelector("#d-mig").textContent = migrationLabel(finding);
       showContext(

@@ -86,14 +86,16 @@
         <section class="panel" aria-labelledby="findings-title">
           <h2 id="findings-title">Findings</h2>
           <p class="status" id="status" role="status">Load a sample to begin.</p>
+          <p class="note signer-summary" id="signer-summary" hidden></p>
           <div class="table-wrap">
-            <table>
+            <table class="audit-table">
               <caption>Scan-only results. Usage and difficulty stay unclassified until full mode, which the command line runs.</caption>
               <thead>
                 <tr>
                   <th class="num" scope="col">Line</th>
                   <th scope="col">Primitive</th>
                   <th scope="col">Pattern</th>
+                  <th scope="col">Signer</th>
                 </tr>
               </thead>
               <tbody id="rows"></tbody>
@@ -105,12 +107,36 @@
               <dd id="d-file"></dd>
               <dt>Line</dt>
               <dd id="d-line"></dd>
+              <dt>Primitive</dt>
+              <dd id="d-primitive"></dd>
+              <dt>Signer</dt>
+              <dd id="d-signer"></dd>
+              <dt>Why</dt>
+              <dd class="prose" id="d-signer-note"></dd>
               <dt>Usage</dt>
               <dd id="d-usage"></dd>
               <dt>Migration</dt>
               <dd id="d-mig"></dd>
             </dl>
             <pre id="d-context"></pre>
+          </div>
+          <div class="signer-key">
+            <h3>What the Signer column says</h3>
+            <p class="note">
+              Who can pass each signature check. A contract account can verify a post-quantum signature today, so a check it can pass is one its owner can move without waiting for a protocol change.
+            </p>
+            <ul class="plain-list">
+              <li><strong>Key only</strong>: the check recovers a secp256k1 key and nothing that reaches it asks a contract, so a contract account cannot be the signer.</li>
+              <li><strong>Contract only</strong>: the signer's contract is asked through ERC-1271 and chooses its own scheme.</li>
+              <li><strong>Key or contract</strong>: either passes, as with a signature checker library, or the same function also holds a check of the other kind.</li>
+              <li><strong>Callers unknown</strong>: the check is in a library or an internal function that no external or public function in this file calls.</li>
+              <li><strong>Passed to another contract</strong>: the signature is handed on, as to a token's <code>permit</code>, and that contract decides.</li>
+              <li><strong>No signer checked</strong>: the line works on a key, a proof or a number, not on an account's signature.</li>
+            </ul>
+            <p class="note">
+              The page scans one file, so a call into another file is not followed. Select a finding to read why it got its answer.
+              <a href="https://github.com/skwaters/solidity-pqc-auditor/blob/main/README.md#which-signers-a-check-accepts">How the answer is worked out, and what it cannot see</a>.
+            </p>
           </div>
         </section>
       </div>
