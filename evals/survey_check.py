@@ -40,6 +40,8 @@ FIRST_LABELS_PATH = FIRST_RUN_DIR / "hand_labels.json"
 FIRST_RESULTS_PATH = FIRST_RUN_DIR / "results.json"
 SECOND_RUN_DIR = SURVEY_DIR / "second_run"
 SECOND_RESULTS_PATH = SECOND_RUN_DIR / "results.json"
+THIRD_RUN_DIR = SURVEY_DIR / "third_run"
+THIRD_RESULTS_PATH = THIRD_RUN_DIR / "results.json"
 """The run ``LABELS_PATH`` was drawn for. ``RESULTS_PATH`` is the run made after it."""
 
 SAMPLE_SIZE = 25
@@ -297,11 +299,14 @@ def main(argv: Sequence[str] | None = None) -> int:
     """Print the comparisons for the committed pilot survey. Returns the exit code."""
     del argv
     labels, first_labels = load_labels(), load_labels(FIRST_LABELS_PATH)
-    second, current = load_survey(SECOND_RESULTS_PATH), load_survey()
+    second, third = load_survey(SECOND_RESULTS_PATH), load_survey(THIRD_RESULTS_PATH)
+    current = load_survey()
     parts = (
         ("First run, its own sample", compare(first_labels, load_survey(FIRST_RESULTS_PATH))),
         ("Second run, a fresh sample", compare(labels, second)),
         ("Second run, the first run's sample", compare(first_labels, second)),
+        ("Third run, the second run's sample", compare(labels, third)),
+        ("Third run, the first run's sample", compare(first_labels, third)),
         ("Current run, the second run's sample", compare(labels, current)),
         ("Current run, the first run's sample", compare(first_labels, current)),
     )

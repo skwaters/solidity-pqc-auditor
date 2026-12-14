@@ -175,26 +175,33 @@ def test_comparison_of_the_run_the_labels_were_first_compared_with(
     ]
 
 
-def test_current_run_differs_from_that_comparison_at_one_address(
+def test_current_run_differs_from_that_comparison_at_four_addresses(
     labels: VerdictLabels, survey: Survey, current: Survey
 ) -> None:
-    """The scanner was changed for rank 18 after the comparison. Nothing else moved."""
+    """The scanner was changed for rank 18 and for the EntryPoints. Nothing else moved."""
     before, after = compare_verdicts(labels, survey), compare_verdicts(labels, current)
-    assert (after.total, after.agreed) == (43, 34)
-    assert (after.answered, after.answered_agreed) == (37, 29)
+    assert (after.total, after.agreed) == (43, 37)
+    assert (after.answered, after.answered_agreed) == (34, 29)
     then = [(d.label.rank, d.label.contract, d.found) for d in before.differences]
     now = [(d.label.rank, d.label.contract, d.found) for d in after.differences]
     assert [difference for difference in then if difference not in now] == [
-        (18, "PrioUpdateRegistry", Verdict.CONTRACT_SIGNERS_ACCEPTED)
+        (4, "EntryPoint", Verdict.NO_SIGNATURE_CHECK),
+        (17, "EntryPoint", Verdict.NO_SIGNATURE_CHECK),
+        (18, "PrioUpdateRegistry", Verdict.CONTRACT_SIGNERS_ACCEPTED),
+        (26, "EntryPoint", Verdict.NO_SIGNATURE_CHECK),
     ]
     assert [difference for difference in now if difference not in then] == []
     assert current.records[17].verdict == Verdict.KEY_ONLY_PATH
+    for rank in (4, 17, 26):
+        assert current.records[rank - 1].verdict == Verdict.UNDETERMINED
+        (label,) = [label for label in labels.labels if label.rank == rank]
+        assert label.expected == ReaderLabel.FORWARDED_ONLY
     moved = [
         earlier.rank
         for earlier, later in zip(survey.records, current.records, strict=True)
         if earlier.verdict != later.verdict
     ]
-    assert moved == [18]
+    assert moved == [4, 17, 18, 26]
 
 
 def test_every_label_has_one_corresponding_verdict() -> None:
@@ -279,10 +286,10 @@ def test_comparison_is_printed_with_every_difference(
     assert "  rank 5 OwnedProxy: read SOURCE_MISSING, scanner NO_SIGNATURE_CHECK" in lines
     now = format_verdict_agreement(labels, compare_verdicts(labels, current))
     assert now.splitlines()[:2] == [
-        "Verdicts checked by reading: 34 of 43 agree",
-        "  where the scanner gave a verdict: 29 of 37",
+        "Verdicts checked by reading: 37 of 43 agree",
+        "  where the scanner gave a verdict: 29 of 34",
     ]
-    assert len(now.splitlines()) == 12
+    assert len(now.splitlines()) == 9
     assert main([]) == 0
     assert capsys.readouterr().out == (
         f"Second run, the run the labels were first compared with\n{text}\nCurrent run\n{now}\n"

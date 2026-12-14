@@ -13,8 +13,8 @@
   "scanned": 43,
   "not_verified": 6,
   "not_usable": 1,
-  "sinks": 170,
-  "signer_lines": 166,
+  "sinks": 179,
+  "signer_lines": 175,
   "unreached_lines": 84,
   "verdicts": [
     {
@@ -27,11 +27,11 @@
     },
     {
       "verdict": "NO_SIGNATURE_CHECK",
-      "addresses": 20
+      "addresses": 17
     },
     {
       "verdict": "UNDETERMINED",
-      "addresses": 6
+      "addresses": 9
     },
     {
       "verdict": "NOT_SCANNED",
@@ -58,8 +58,8 @@
   },
   "verdict_check": {
     "labelled": 43,
-    "agreed": 34,
-    "answered": 37,
+    "agreed": 37,
+    "answered": 34,
     "answered_agreed": 29,
     "readers_agreed": 41,
     "when_made": {
@@ -75,12 +75,6 @@
         "found": "CONTRACT_SIGNERS_ACCEPTED"
       },
       {
-        "rank": 4,
-        "contract": "EntryPoint",
-        "read": "FORWARDED_ONLY",
-        "found": "NO_SIGNATURE_CHECK"
-      },
-      {
         "rank": 5,
         "contract": "OwnedProxy",
         "read": "SOURCE_MISSING",
@@ -93,22 +87,10 @@
         "found": "CONTRACT_SIGNERS_ACCEPTED"
       },
       {
-        "rank": 17,
-        "contract": "EntryPoint",
-        "read": "FORWARDED_ONLY",
-        "found": "NO_SIGNATURE_CHECK"
-      },
-      {
         "rank": 25,
         "contract": "SingleOwnerMSCA",
         "read": "FORWARDED_ONLY",
         "found": "CONTRACT_SIGNERS_ACCEPTED"
-      },
-      {
-        "rank": 26,
-        "contract": "EntryPoint",
-        "read": "FORWARDED_ONLY",
-        "found": "NO_SIGNATURE_CHECK"
       },
       {
         "rank": 30,
@@ -176,7 +158,8 @@
         "addresses": 7
       }
     ],
-    "verdicts_changed": 1
+    "verdicts_changed": 4,
+    "signer_lines": 166
   },
   "rows": [
     {
@@ -246,12 +229,21 @@
       "behind_proxy": false,
       "unscanned_implementations": 0,
       "status": "SCANNED",
-      "verdict": "NO_SIGNATURE_CHECK",
-      "answers": [],
+      "verdict": "UNDETERMINED",
+      "answers": [
+        {
+          "answer": "CONTRACT_ONLY",
+          "lines": 2
+        },
+        {
+          "answer": "CALLEE_DECIDES",
+          "lines": 1
+        }
+      ],
       "checked": 0,
       "differing": 0,
       "read": "FORWARDED_ONLY",
-      "reading_agrees": false
+      "reading_agrees": true
     },
     {
       "rank": 5,
@@ -487,8 +479,16 @@
       "behind_proxy": false,
       "unscanned_implementations": 0,
       "status": "SCANNED",
-      "verdict": "NO_SIGNATURE_CHECK",
+      "verdict": "UNDETERMINED",
       "answers": [
+        {
+          "answer": "CONTRACT_ONLY",
+          "lines": 2
+        },
+        {
+          "answer": "CALLEE_DECIDES",
+          "lines": 1
+        },
         {
           "answer": "NOT_APPLICABLE",
           "lines": 2
@@ -497,7 +497,7 @@
       "checked": 0,
       "differing": 0,
       "read": "FORWARDED_ONLY",
-      "reading_agrees": false
+      "reading_agrees": true
     },
     {
       "rank": 18,
@@ -663,12 +663,21 @@
       "behind_proxy": false,
       "unscanned_implementations": 0,
       "status": "SCANNED",
-      "verdict": "NO_SIGNATURE_CHECK",
-      "answers": [],
+      "verdict": "UNDETERMINED",
+      "answers": [
+        {
+          "answer": "CONTRACT_ONLY",
+          "lines": 2
+        },
+        {
+          "answer": "CALLEE_DECIDES",
+          "lines": 1
+        }
+      ],
       "checked": 0,
       "differing": 0,
       "read": "FORWARDED_ONLY",
-      "reading_agrees": false
+      "reading_agrees": true
     },
     {
       "rank": 27,

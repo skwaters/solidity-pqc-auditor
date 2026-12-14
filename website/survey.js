@@ -64,6 +64,14 @@ function verdictCounts(list) {
   return counts;
 }
 
+// How many signer lines the current run found that the second run did not.
+function linesAdded(now, then) {
+  if (!Number.isSafeInteger(now) || !Number.isSafeInteger(then)) {
+    return "–";
+  }
+  return count(now - then);
+}
+
 // The text for every element marked with data-fill, by its key.
 function figures(survey) {
   const verdicts = verdictCounts(survey.verdicts);
@@ -108,6 +116,7 @@ function figures(survey) {
     "second-accepted": count(earlier.get("CONTRACT_SIGNERS_ACCEPTED")),
     "second-key-only": count(earlier.get("KEY_ONLY_PATH")),
     "second-changed": count(second.verdicts_changed),
+    "lines-added": linesAdded(survey.signer_lines, second.signer_lines),
   };
 }
 

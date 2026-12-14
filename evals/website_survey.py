@@ -290,10 +290,13 @@ class SecondRun(StrictAuditModel):
     Attributes:
         verdicts: The count of each verdict then.
         verdicts_changed: How many addresses have another verdict in the current run.
+        signer_lines: Sinks on a line that checks a signer, in that run. The
+            sample of the line check was drawn from these.
     """
 
     verdicts: list[VerdictCount]
     verdicts_changed: int = Field(..., ge=0)
+    signer_lines: int = Field(..., ge=0)
 
     @model_validator(mode="after")
     def _verdicts_are_listed_once(self) -> SecondRun:
@@ -422,8 +425,10 @@ class WebsiteSurvey(StrictAuditModel):
             raise ValueError("signer_lines does not match the rows")
         if self.unreached_lines != lines[SignerSupport.NOT_REACHED]:
             raise ValueError("unreached_lines does not match the rows")
-        if self.check.drawn_from + self.check.left_out != self.signer_lines:
-            raise ValueError("the sample was not drawn from the signer lines")
+        if self.check.drawn_from + self.check.left_out != self.second_run.signer_lines:
+            raise ValueError("the sample was not drawn from the second run's signer lines")
+        if self.second_run.signer_lines > self.signer_lines:
+            raise ValueError("the second run has more signer lines than the current run")
         if sum(row.checked for row in self.rows) != self.check.labelled + self.first_run.labelled:
             raise ValueError("the rows do not hold every labelled sink")
         differing_now = (self.check.labelled - self.check.agreed_now) + (
@@ -648,6 +653,7 @@ def build_website_survey(
         second_run=SecondRun(
             verdicts=_verdict_counts(second_survey),
             verdicts_changed=_verdicts_changed(second_survey, survey),
+            signer_lines=len(eligible_positions(second_survey)),
         ),
         rows=[
             _row(record, checked[record.rank], differing[record.rank], read.get(record.rank))
