@@ -464,7 +464,7 @@ Pilot = tuple[Selection, HandLabels, Survey]
 
 @pytest.fixture(scope="module")
 def pilot() -> Pilot:
-    """The selection, the labels of the second run's sample, and the current (third) run."""
+    """The selection, the labels of the second run's sample, and the current (fourth) run."""
     selection = Selection.model_validate_json(SELECTION_PATH.read_text(encoding="utf-8"))
     return selection, load_labels(), load_survey()
 
@@ -473,6 +473,17 @@ def pilot() -> Pilot:
 def second_run() -> Survey:
     """The run the fresh sample was drawn for and both checks by reading were made on."""
     return load_survey(SECOND_RESULTS_PATH)
+
+
+@pytest.fixture(scope="module")
+def third_run() -> Survey:
+    """The run made after the two-signers fix, before the ERC-4337 EntryPoint pattern."""
+    return load_survey(survey_check.THIRD_RESULTS_PATH)
+
+
+# The lines the fourth run added: the calls each ERC-4337 EntryPoint makes.
+ENTRY_POINT_RANKS = (4, 17, 26)
+ENTRY_POINT_PATTERNS = {"validateSignatures", "validateUserOp", "validatePaymasterUserOp"}
 
 
 @pytest.fixture(scope="module")
@@ -499,7 +510,12 @@ def _first_run_part() -> str:
 
 def _second_run_part() -> str:
     section = _readme_section()
-    return section[section.index("\nThe second run (") : section.index("**Related work.**")]
+    return section[section.index("\nThe second run (") : section.index("\nThe third run (")]
+
+
+def _third_run_part() -> str:
+    section = _readme_section()
+    return section[section.index("\nThe third run (") : section.index("**Related work.**")]
 
 
 def _answers(survey: Survey) -> dict[tuple[int, str, str, int, str], SignerSupport]:
@@ -564,13 +580,12 @@ def test_every_run_was_made_on_the_committed_selection(
         assert results.summary == summarise(results.records)
 
 
-def test_every_run_found_the_same_sinks_and_they_differ_only_in_their_answers(
-    pilot: Pilot, second_run: Survey, first_run: tuple[HandLabels, Survey]
+def test_first_three_runs_found_the_same_sinks_and_differ_only_in_their_answers(
+    second_run: Survey, third_run: Survey, first_run: tuple[HandLabels, Survey]
 ) -> None:
-    """Each fix changed how a line is answered, not which lines are found."""
-    _selection, _labels_file, survey = pilot
+    """Each of the first two fixes changed how a line is answered, not which lines are found."""
     first = first_run[1]
-    for earlier, later in ((first, second_run), (second_run, survey)):
+    for earlier, later in ((first, second_run), (second_run, third_run)):
         assert [position.key for position in eligible_positions(later)] == [
             position.key for position in eligible_positions(earlier)
         ]
@@ -580,8 +595,43 @@ def test_every_run_found_the_same_sinks_and_they_differ_only_in_their_answers(
         assert later.summary.signer_answers != earlier.summary.signer_answers
 
 
+def test_fourth_run_added_nine_lines_in_the_entry_points_and_changed_no_other_answer(
+    pilot: Pilot, third_run: Survey
+) -> None:
+    """The EntryPoint pattern added lines. It changed the answer of none that was there."""
+    before, after = _answers(third_run), _answers(pilot[2])
+    assert {key: after[key] for key in before} == before
+    added = sorted(key for key in after if key not in before)
+    assert len(added) == 9
+    assert [key[0] for key in added] == [rank for rank in ENTRY_POINT_RANKS for _ in range(3)]
+    for rank in ENTRY_POINT_RANKS:
+        assert {key[4] for key in added if key[0] == rank} == ENTRY_POINT_PATTERNS
+    assert {key[2].rsplit("/", 1)[-1] for key in added} == {"EntryPoint.sol"}
+    answers = sorted((key[4], after[key].value) for key in added if key[0] == 4)
+    assert answers == [
+        ("validatePaymasterUserOp", "CONTRACT_ONLY"),
+        ("validateSignatures", "CALLEE_DECIDES"),
+        ("validateUserOp", "CONTRACT_ONLY"),
+    ]
+    assert (third_run.summary.sinks, pilot[2].summary.sinks) == (170, 179)
+    assert pilot[2].summary.statuses == third_run.summary.statuses
+    verdicts = [
+        (earlier.rank, earlier.contracts[-1].name, earlier.verdict, later.verdict)
+        for earlier, later in zip(third_run.records, pilot[2].records, strict=True)
+        if earlier.verdict != later.verdict
+    ]
+    assert verdicts == [
+        (rank, "EntryPoint", Verdict.NO_SIGNATURE_CHECK, Verdict.UNDETERMINED)
+        for rank in ENTRY_POINT_RANKS
+    ]
+    part = " ".join(_third_run_part().split())
+    assert "found the same 170 sinks with the same answers and 9 more, three in each" in part
+    assert "Three verdicts moved, all from `NO_SIGNATURE_CHECK` to `UNDETERMINED`." in part
+    assert "added in #165 before the fourth run" in part
+
+
 def test_every_run_read_the_same_sources(
-    pilot: Pilot, second_run: Survey, first_run: tuple[HandLabels, Survey]
+    pilot: Pilot, second_run: Survey, third_run: Survey, first_run: tuple[HandLabels, Survey]
 ) -> None:
     """A change between two runs comes from the scanner, never from a source that changed."""
 
@@ -592,7 +642,7 @@ def test_every_run_read_the_same_sources(
             for contract in record.contracts
         ]
 
-    assert sources(pilot[2]) == sources(second_run) == sources(first_run[1])
+    assert sources(pilot[2]) == sources(third_run) == sources(second_run) == sources(first_run[1])
     assert [record.unscanned for record in pilot[2].records] == [
         record.unscanned for record in second_run.records
     ]
@@ -605,8 +655,17 @@ def test_second_run_is_kept_as_it_was_published() -> None:
     assert SECOND_RESULTS_PATH.read_bytes() != RESULTS_PATH.read_bytes()
 
 
-def test_third_run_changed_six_answers_and_one_verdict(pilot: Pilot, second_run: Survey) -> None:
-    before, after = _answers(second_run), _answers(pilot[2])
+def test_third_run_is_kept_as_it_was_published() -> None:
+    digest = hashlib.sha256(survey_check.THIRD_RESULTS_PATH.read_bytes()).hexdigest()
+    assert digest == "7eef1fafd2ad01b86664dbcda73c3a33af73cf32ecfba020980287954339eed8"
+    assert survey_check.THIRD_RESULTS_PATH.read_bytes() != RESULTS_PATH.read_bytes()
+    assert survey_check.THIRD_RESULTS_PATH.read_bytes() != SECOND_RESULTS_PATH.read_bytes()
+
+
+def test_third_run_changed_six_answers_and_one_verdict(
+    second_run: Survey, third_run: Survey
+) -> None:
+    before, after = _answers(second_run), _answers(third_run)
     changed = sorted(
         (key[0], key[2].rsplit("/", 1)[-1], key[3], before[key].value, after[key].value)
         for key in before
@@ -622,14 +681,14 @@ def test_third_run_changed_six_answers_and_one_verdict(pilot: Pilot, second_run:
     ]
     verdicts = [
         (earlier.rank, earlier.contracts[-1].name, earlier.verdict, later.verdict)
-        for earlier, later in zip(second_run.records, pilot[2].records, strict=True)
+        for earlier, later in zip(second_run.records, third_run.records, strict=True)
         if earlier.verdict != later.verdict
     ]
     assert verdicts == [
         (18, "PrioUpdateRegistry", Verdict.CONTRACT_SIGNERS_ACCEPTED, Verdict.KEY_ONLY_PATH)
     ]
     part = " ".join(_second_run_part().split())
-    assert "found the same 170 sinks" in part
+    assert "The first three runs read the same sources and found the same 170 sinks." in part
     assert f"the answers of {len(changed)} lines changed, in PrioUpdateRegistry and" in part
     assert "SingleOwnerMSCA, and one verdict moved: PrioUpdateRegistry, from" in part
     assert "from `CONTRACT_SIGNERS_ACCEPTED` to `KEY_ONLY_PATH`." in part
@@ -679,6 +738,7 @@ def test_stored_results_hold_no_local_path(
     for path in (
         RESULTS_PATH,
         SECOND_RESULTS_PATH,
+        survey_check.THIRD_RESULTS_PATH,
         FIRST_RESULTS_PATH,
         LABELS_PATH,
         FIRST_LABELS_PATH,
@@ -705,14 +765,15 @@ def test_readme_states_the_counts_of_the_current_results(pilot: Pilot) -> None:
     assert f"found {survey.summary.sinks} sinks, {eligible} of them" in part
     unreached = survey.summary.signer_answers[SignerSupport.NOT_REACHED]
     assert f"{unreached} of the {eligible} are in code the deployed contract never reaches" in part
-    assert "(`evals/survey/results.json`, the third run)" in part
-    assert "The verdicts below are from the third run." in part
+    assert "(`evals/survey/results.json`, the fourth run)" in part
+    assert "It is a small sample, run four times." in part
+    assert "The verdicts below are from the fourth run." in part
 
 
 def test_readme_states_the_agreement_of_the_run_the_check_was_made_on(
     pilot: Pilot, second_run: Survey
 ) -> None:
-    """The measured figure is the second run's. The third run's is given as no measurement."""
+    """The measured figure is the second run's. A later run's is given as no measurement."""
     _selection, labels, survey = pilot
     agreement = compare(labels, second_run)
     part = _current_part()
@@ -723,8 +784,10 @@ def test_readme_states_the_agreement_of_the_run_the_check_was_made_on(
     assert f"The scanner agreed with {agreement.agreed} of the {agreement.total}." in part
     now = compare(labels, survey)
     assert (now.agreed, now.total, agreement.agreed) == (25, 25, 24)
-    after = f"The third run agrees with {now.agreed} of the same {now.total}. That is not a"
-    assert f"{after} measurement, because the fix was written against that line." in part
+    after = f"The third and the fourth run agree with {now.agreed} of the same {now.total}."
+    assert f"{after} That is not a measurement, because the fix was written against" in part
+    added = len(eligible_positions(survey)) - len(eligible_positions(second_run))
+    assert f"The {added} lines the fourth run added were found after the sample was drawn" in part
     kept = f"{agreement.agreed} of {agreement.total} stays the figure for lines the scanner"
     assert f"{kept} had not been changed for." in part
     assert _named_lines(part) == _difference_names(agreement)
@@ -767,8 +830,8 @@ def test_readme_keeps_the_first_run_and_names_each_of_its_differences(
     assert set(_difference_names(again)) <= set(_difference_names(agreement))
     assert again.agreed == 23
     now = compare(labels, pilot[2])
-    stated = f"The third run agrees with {now.agreed} of the first run's {now.total} lines"
-    assert f"{stated}, which again is not a measurement." in _second_run_part()
+    stated = f"The fourth run agrees with {now.agreed} of the first run's {now.total} lines"
+    assert f"{stated}, which again is not a measurement." in _third_run_part()
     assert now.agreed == now.total
 
 
@@ -780,6 +843,15 @@ def test_readme_keeps_the_second_run(second_run: Survey) -> None:
     assert part.startswith("\nThe second run (`evals/survey/second_run/`) counted ")
     assert f"counted {', '.join(verdicts[:-1])} and {verdicts[-1]}." in part
     assert "fixed in #158 before the third run" in part
+
+
+def test_readme_keeps_the_third_run(third_run: Survey) -> None:
+    part = _third_run_part()
+    verdicts = [
+        f"`{verdict.value}` {count}" for verdict, count in third_run.summary.verdicts.items()
+    ]
+    assert part.startswith("\nThe third run (`evals/survey/third_run/`) counted ")
+    assert f"counted {', '.join(verdicts[:-1])} and {verdicts[-1]}." in part
 
 
 def test_readme_names_the_verdicts_that_changed_between_the_first_two_runs(
@@ -805,6 +877,7 @@ def test_readme_names_the_verdicts_that_changed_between_the_first_two_runs(
 def test_command_prints_the_agreement_of_every_run(
     pilot: Pilot,
     second_run: Survey,
+    third_run: Survey,
     first_run: tuple[HandLabels, Survey],
     capsys: pytest.CaptureFixture[str],
 ) -> None:
@@ -819,6 +892,10 @@ def test_command_prints_the_agreement_of_every_run(
         f"{format_agreement(compare(labels, second_run))}\n"
         "Second run, the first run's sample\n"
         f"{format_agreement(compare(first_labels, second_run))}\n"
+        "Third run, the second run's sample\n"
+        f"{format_agreement(compare(labels, third_run))}\n"
+        "Third run, the first run's sample\n"
+        f"{format_agreement(compare(first_labels, third_run))}\n"
         "Current run, the second run's sample\n"
         f"{format_agreement(compare(labels, survey))}\n"
         "Current run, the first run's sample\n"
@@ -830,6 +907,51 @@ def test_command_prints_the_agreement_of_every_run(
         "23",
         "25",
         "25",
+        "25",
+        "25",
+    ]
+
+
+def test_command_compares_each_run_with_the_right_sample(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Two runs can agree alike with a sample, so the output alone cannot tell them apart."""
+    loaded: dict[int, str] = {}
+    real_survey, real_labels, real_compare = (
+        survey_check.load_survey,
+        survey_check.load_labels,
+        survey_check.compare,
+    )
+
+    def survey_from(path: Path = RESULTS_PATH) -> Survey:
+        survey = real_survey(path)
+        loaded[id(survey)] = str(path.relative_to(survey_check.SURVEY_DIR))
+        return survey
+
+    def labels_from(path: Path = LABELS_PATH) -> HandLabels:
+        labels = real_labels(path)
+        loaded[id(labels)] = str(path.relative_to(survey_check.SURVEY_DIR))
+        return labels
+
+    compared: list[tuple[str, str]] = []
+
+    def compare_and_note(labels: HandLabels, survey: Survey) -> Any:
+        compared.append((loaded[id(labels)], loaded[id(survey)]))
+        return real_compare(labels, survey)
+
+    monkeypatch.setattr(survey_check, "load_survey", survey_from)
+    monkeypatch.setattr(survey_check, "load_labels", labels_from)
+    monkeypatch.setattr(survey_check, "compare", compare_and_note)
+    assert main([]) == 0
+    capsys.readouterr()
+    assert compared == [
+        ("first_run/hand_labels.json", "first_run/results.json"),
+        ("hand_labels.json", "second_run/results.json"),
+        ("first_run/hand_labels.json", "second_run/results.json"),
+        ("hand_labels.json", "third_run/results.json"),
+        ("first_run/hand_labels.json", "third_run/results.json"),
+        ("hand_labels.json", "results.json"),
+        ("first_run/hand_labels.json", "results.json"),
     ]
 
 
@@ -839,6 +961,7 @@ def test_committed_files_are_plain_json_with_a_final_newline() -> None:
         LABELS_PATH,
         RESULTS_PATH,
         SECOND_RESULTS_PATH,
+        survey_check.THIRD_RESULTS_PATH,
         FIRST_LABELS_PATH,
         FIRST_RESULTS_PATH,
     ):
@@ -849,3 +972,5 @@ def test_committed_files_are_plain_json_with_a_final_newline() -> None:
     assert survey_check.FIRST_RUN_DIR == survey_check.SURVEY_DIR / "first_run"
     assert survey_check.SECOND_RUN_DIR == survey_check.SURVEY_DIR / "second_run"
     assert SECOND_RESULTS_PATH == survey_check.SECOND_RUN_DIR / "results.json"
+    assert survey_check.THIRD_RUN_DIR == survey_check.SURVEY_DIR / "third_run"
+    assert survey_check.THIRD_RESULTS_PATH == survey_check.THIRD_RUN_DIR / "results.json"

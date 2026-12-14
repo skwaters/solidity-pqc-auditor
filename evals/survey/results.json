@@ -393,7 +393,7 @@
       "address": "0x0000000071727de22e5e9d8baf0edac6f37da032",
       "transactions": 1284,
       "status": "SCANNED",
-      "verdict": "NO_SIGNATURE_CHECK",
+      "verdict": "UNDETERMINED",
       "contracts": [
         {
           "address": "0x0000000071727de22e5e9d8baf0edac6f37da032",
@@ -404,7 +404,29 @@
           "sources_scanned": 18,
           "sources_digest": "fc00d2e0cdf8bd6bd6748e6ec69885d4566498a6e6b7a0bbf59c92f01df9069a",
           "entry_points_found": true,
-          "sinks": []
+          "sinks": [
+            {
+              "source": "contracts/core/EntryPoint.sol",
+              "line": 228,
+              "pattern": "validateSignatures",
+              "signer_support": "CALLEE_DECIDES",
+              "note": "Passes the signatures of several user operations to an aggregator contract (ERC-4337), which decides how to check them."
+            },
+            {
+              "source": "contracts/core/EntryPoint.sol",
+              "line": 490,
+              "pattern": "validateUserOp",
+              "signer_support": "CONTRACT_ONLY",
+              "note": "Asks the account contract to approve its own user operation (ERC-4337). Only a contract can answer: an address with no code cannot be this signer."
+            },
+            {
+              "source": "contracts/core/EntryPoint.sol",
+              "line": 538,
+              "pattern": "validatePaymasterUserOp",
+              "signer_support": "CONTRACT_ONLY",
+              "note": "Asks the paymaster contract to approve paying for a user operation (ERC-4337). Only a contract can answer: an address with no code cannot be this party."
+            }
+          ]
         }
       ],
       "unscanned": []
@@ -900,7 +922,7 @@
       "address": "0x4337084d9e255ff0702461cf8895ce9e3b5ff108",
       "transactions": 338,
       "status": "SCANNED",
-      "verdict": "NO_SIGNATURE_CHECK",
+      "verdict": "UNDETERMINED",
       "contracts": [
         {
           "address": "0x4337084d9e255ff0702461cf8895ce9e3b5ff108",
@@ -925,6 +947,27 @@
               "pattern": "0x05",
               "signer_support": "NOT_APPLICABLE",
               "note": "Works on a key, a proof or a number passed to it. No account is recovered or asked."
+            },
+            {
+              "source": "contracts/core/EntryPoint.sol",
+              "line": 100,
+              "pattern": "validateSignatures",
+              "signer_support": "CALLEE_DECIDES",
+              "note": "Passes the signatures of several user operations to an aggregator contract (ERC-4337), which decides how to check them."
+            },
+            {
+              "source": "contracts/core/EntryPoint.sol",
+              "line": 583,
+              "pattern": "validateUserOp",
+              "signer_support": "CONTRACT_ONLY",
+              "note": "Asks the account contract to approve its own user operation (ERC-4337). Only a contract can answer: an address with no code cannot be this signer."
+            },
+            {
+              "source": "contracts/core/EntryPoint.sol",
+              "line": 643,
+              "pattern": "validatePaymasterUserOp",
+              "signer_support": "CONTRACT_ONLY",
+              "note": "Asks the paymaster contract to approve paying for a user operation (ERC-4337). Only a contract can answer: an address with no code cannot be this party."
             }
           ]
         }
@@ -1424,7 +1467,7 @@
       "address": "0x5ff137d4b0fdcd49dca30c7cf57e578a026d2789",
       "transactions": 280,
       "status": "SCANNED",
-      "verdict": "NO_SIGNATURE_CHECK",
+      "verdict": "UNDETERMINED",
       "contracts": [
         {
           "address": "0x5ff137d4b0fdcd49dca30c7cf57e578a026d2789",
@@ -1435,7 +1478,29 @@
           "sources_scanned": 14,
           "sources_digest": "11aaa326963f676880d61dd8aa6281fd3148cc5df43f9070aaf531a3dcac9bf7",
           "entry_points_found": true,
-          "sinks": []
+          "sinks": [
+            {
+              "source": "contracts/core/EntryPoint.sol",
+              "line": 137,
+              "pattern": "validateSignatures",
+              "signer_support": "CALLEE_DECIDES",
+              "note": "Passes the signatures of several user operations to an aggregator contract (ERC-4337), which decides how to check them."
+            },
+            {
+              "source": "contracts/core/EntryPoint.sol",
+              "line": 410,
+              "pattern": "validateUserOp",
+              "signer_support": "CONTRACT_ONLY",
+              "note": "Asks the account contract to approve its own user operation (ERC-4337). Only a contract can answer: an address with no code cannot be this signer."
+            },
+            {
+              "source": "contracts/core/EntryPoint.sol",
+              "line": 452,
+              "pattern": "validatePaymasterUserOp",
+              "signer_support": "CONTRACT_ONLY",
+              "note": "Asks the paymaster contract to approve paying for a user operation (ERC-4337). Only a contract can answer: an address with no code cannot be this party."
+            }
+          ]
         }
       ],
       "unscanned": []
@@ -2530,18 +2595,18 @@
     "verdicts": {
       "KEY_ONLY_PATH": 5,
       "CONTRACT_SIGNERS_ACCEPTED": 12,
-      "NO_SIGNATURE_CHECK": 20,
-      "UNDETERMINED": 6,
+      "NO_SIGNATURE_CHECK": 17,
+      "UNDETERMINED": 9,
       "NOT_SCANNED": 7
     },
-    "sinks": 170,
+    "sinks": 179,
     "signer_answers": {
       "KEY_ONLY": 11,
-      "CONTRACT_ONLY": 6,
+      "CONTRACT_ONLY": 12,
       "KEY_OR_CONTRACT": 56,
       "CALLERS_UNKNOWN": 0,
       "NOT_REACHED": 84,
-      "CALLEE_DECIDES": 9,
+      "CALLEE_DECIDES": 12,
       "NOT_APPLICABLE": 4,
       "NOT_ASSESSED": 0
     }
