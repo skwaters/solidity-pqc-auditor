@@ -13,6 +13,12 @@ const VERDICT_LABELS = {
   NOT_SCANNED: "Not scanned",
 };
 
+// For a key-only path: how much of the address's checking it covers, in the words the page shows.
+const KEY_ONLY_LABELS = {
+  EVERY_CHECK: "Every signature check reached is key-only",
+  SOME_CHECKS: "Beside a check that is not key-only, or not settled",
+};
+
 // A signer answer for one line, in the words the page shows.
 const ANSWER_LABELS = {
   KEY_ONLY: "key only",
@@ -82,6 +88,7 @@ function figures(survey) {
   const earlier = verdictCounts(second.verdicts);
   const read = survey.verdict_check || {};
   const made = read.when_made || {};
+  const keyOnly = survey.key_only || {};
   return {
     addresses: count(selection.addresses),
     "transactions-counted": count(selection.transactions_counted),
@@ -92,6 +99,8 @@ function figures(survey) {
     "unreached-lines": count(survey.unreached_lines),
     "verdict-accepted": count(verdicts.get("CONTRACT_SIGNERS_ACCEPTED")),
     "verdict-key-only": count(verdicts.get("KEY_ONLY_PATH")),
+    "key-only-every": count(keyOnly.every_check),
+    "key-only-some": count(keyOnly.some_checks),
     "verdict-none": count(verdicts.get("NO_SIGNATURE_CHECK")),
     "verdict-undetermined": count(verdicts.get("UNDETERMINED")),
     "verdict-not-scanned": count(verdicts.get("NOT_SCANNED")),
@@ -236,6 +245,17 @@ function verdictCell(row) {
   }
   tag.textContent = labelFor(VERDICT_LABELS, row.verdict);
   td.append(tag);
+  if (
+    row.verdict === "KEY_ONLY_PATH" &&
+    typeof row.key_only === "string" &&
+    Object.hasOwn(KEY_ONLY_LABELS, row.key_only)
+  ) {
+    const scope = document.createElement("span");
+    scope.className = "checked scope";
+    scope.dataset.scope = row.key_only;
+    scope.textContent = KEY_ONLY_LABELS[row.key_only];
+    td.append(scope);
+  }
   if (Number.isInteger(row.checked) && row.checked > 0) {
     const checked = document.createElement("span");
     checked.className = "checked";

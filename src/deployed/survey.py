@@ -9,6 +9,10 @@ kept for each is what was found, never the source itself:
   published sources, and each sink as source name, line, pattern and signer answer;
 * a verdict for the address, worked out from those answers by ``verdict_of``.
 
+For an address with a key-only path, ``key_only_scope`` says from the same
+answers whether every check it reaches is key-only. That is worked out when
+asked for and is not kept, so a survey written before it existed still loads.
+
 A source name can be a path on the machine of whoever verified the contract. Such
 a name is shortened before it is kept (``public_source_name``), so a record never
 carries a home directory or a user name.
@@ -114,6 +118,27 @@ UNSETTLED = frozenset(
     {SignerSupport.CALLEE_DECIDES, SignerSupport.CALLERS_UNKNOWN, SignerSupport.NOT_ASSESSED}
 )
 """Answers that leave open who can sign."""
+
+
+class KeyOnlyScope(StrEnum):
+    """How much of an address's signature checking a key-only path covers.
+
+    Only an address whose verdict is ``KEY_ONLY_PATH`` has one.
+
+    * ``EVERY_CHECK``: every reached check of an account's signature is key-only.
+      No answer accepts a contract signer, none is one the scanner could not
+      settle, and every implementation was scanned.
+    * ``SOME_CHECKS``: a key-only check stands beside a reached check that accepts
+      a contract signer or that the scanner could not settle, or beside an
+      implementation that was not scanned.
+
+    Neither value says a contract account is shut out. A contract can have a
+    route that checks no signature, which the scanner does not look for. And
+    ``SOME_CHECKS`` does not say whether the two checks are for the same party.
+    """
+
+    EVERY_CHECK = "EVERY_CHECK"
+    SOME_CHECKS = "SOME_CHECKS"
 
 
 def _is_plain(text: str) -> bool:
@@ -285,6 +310,21 @@ def verdict_of(
     return Verdict.NO_SIGNATURE_CHECK
 
 
+def key_only_scope(
+    contracts: Sequence[SurveyedContract], unscanned: Sequence[UnscannedImplementation]
+) -> KeyOnlyScope | None:
+    """The scope of a key-only path, or ``None`` when the verdict is another.
+
+    It is worked out from the answers ``verdict_of`` reads, and from nothing else.
+    """
+    if verdict_of(contracts, unscanned) != Verdict.KEY_ONLY_PATH:
+        return None
+    answers = {sink.signer_support for contract in contracts for sink in contract.sinks}
+    if unscanned or answers & (ACCEPTING | UNSETTLED):
+        return KeyOnlyScope.SOME_CHECKS
+    return KeyOnlyScope.EVERY_CHECK
+
+
 class SurveyRecord(StrictAuditModel):
     """What the survey found at one address.
 
@@ -334,6 +374,11 @@ class SurveyRecord(StrictAuditModel):
         if self.verdict != verdict_of(self.contracts, self.unscanned):
             raise ValueError("verdict does not follow from the answers")
         return self
+
+    @property
+    def key_only_scope(self) -> KeyOnlyScope | None:
+        """The scope of its key-only path (``key_only_scope``). Worked out, not stored."""
+        return key_only_scope(self.contracts, self.unscanned)
 
 
 class SurveySummary(StrictAuditModel):

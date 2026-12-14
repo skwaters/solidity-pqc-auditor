@@ -19,6 +19,7 @@ from deployed.survey import (
     KEPT_PATH_PARTS,
     MAX_PATTERN_CHARS,
     UNSETTLED,
+    KeyOnlyScope,
     Status,
     Survey,
     SurveyedContract,
@@ -28,6 +29,7 @@ from deployed.survey import (
     SurveySummary,
     UnscannedImplementation,
     Verdict,
+    key_only_scope,
     main,
     public_source_name,
     read_selection,
@@ -603,6 +605,135 @@ def test_unscanned_implementation_leaves_everything_but_a_key_only_path_open(
 ) -> None:
     unscanned = [UnscannedImplementation(address=GONE, status=Status.NOT_VERIFIED)]
     assert verdict_of([_contract(*answers)], unscanned) == verdict
+
+
+# --- The scope of a key-only path ---------------------------------------------------------------
+
+EVERY, SOME = KeyOnlyScope.EVERY_CHECK, KeyOnlyScope.SOME_CHECKS
+
+
+@pytest.mark.parametrize(
+    ("answers", "scope"),
+    [
+        (["KEY_ONLY"], EVERY),
+        (["KEY_ONLY", "KEY_ONLY"], EVERY),
+        (["KEY_ONLY", "NOT_REACHED"], EVERY),
+        (["KEY_ONLY", "NOT_APPLICABLE"], EVERY),
+        (["NOT_APPLICABLE", "NOT_REACHED", "KEY_ONLY"], EVERY),
+        (["KEY_ONLY", "CONTRACT_ONLY"], SOME),
+        (["KEY_ONLY", "KEY_OR_CONTRACT"], SOME),
+        (["KEY_OR_CONTRACT", "KEY_ONLY"], SOME),
+        (["KEY_ONLY", "CALLEE_DECIDES"], SOME),
+        (["KEY_ONLY", "CALLERS_UNKNOWN"], SOME),
+        (["KEY_ONLY", "NOT_ASSESSED"], SOME),
+        (["KEY_ONLY", "NOT_REACHED", "CONTRACT_ONLY", "NOT_APPLICABLE"], SOME),
+    ],
+)
+def test_scope_of_a_key_only_path_from_the_answers(answers: list[str], scope: KeyOnlyScope) -> None:
+    contracts = [_contract(*answers)]
+    assert verdict_of(contracts, []) == Verdict.KEY_ONLY_PATH
+    assert key_only_scope(contracts, []) is scope
+
+
+@pytest.mark.parametrize("other", sorted(SignerSupport))
+def test_every_signer_answer_beside_a_key_only_one_has_a_scope(other: SignerSupport) -> None:
+    """The scope is ``SOME_CHECKS`` for exactly the answers that accept or leave open."""
+    scope = key_only_scope([_contract("KEY_ONLY", other.value)], [])
+    assert (scope is SOME) == (other in ACCEPTING | UNSETTLED)
+    assert (scope is EVERY) == (other not in ACCEPTING | UNSETTLED)
+
+
+@pytest.mark.parametrize(
+    "answers",
+    [
+        [],
+        ["NOT_REACHED"],
+        ["NOT_APPLICABLE"],
+        ["CONTRACT_ONLY"],
+        ["KEY_OR_CONTRACT"],
+        ["CALLEE_DECIDES"],
+        ["CALLERS_UNKNOWN"],
+        ["NOT_ASSESSED"],
+        ["KEY_OR_CONTRACT", "CALLEE_DECIDES"],
+    ],
+)
+def test_address_without_a_key_only_path_has_no_scope(answers: list[str]) -> None:
+    contracts = [_contract(*answers)]
+    assert verdict_of(contracts, []) != Verdict.KEY_ONLY_PATH
+    assert key_only_scope(contracts, []) is None
+
+
+def test_address_that_was_not_scanned_has_no_scope() -> None:
+    assert key_only_scope([], []) is None
+
+
+def test_scope_reads_every_contract_of_the_address() -> None:
+    proxy = _contract(address=PROXY)
+    logic = _contract("KEY_ONLY", address=LOGIC, role="implementation")
+    assert key_only_scope([proxy, logic], []) is EVERY
+    asking = _contract("CONTRACT_ONLY", address=PROXY)
+    assert key_only_scope([asking, logic], []) is SOME
+    assert key_only_scope([logic, asking], []) is SOME
+
+
+def test_unscanned_implementation_means_not_every_check_was_seen() -> None:
+    unscanned = [UnscannedImplementation(address=GONE, status=Status.NOT_VERIFIED)]
+    contracts = [_contract("KEY_ONLY")]
+    assert verdict_of(contracts, unscanned) == Verdict.KEY_ONLY_PATH
+    assert key_only_scope(contracts, unscanned) is SOME
+    assert key_only_scope(contracts, []) is EVERY
+
+
+@pytest.mark.parametrize("answers", [["KEY_ONLY"], ["KEY_ONLY", "CONTRACT_ONLY"]])
+def test_contract_without_entry_points_has_no_scope(answers: list[str]) -> None:
+    """Its verdict is undetermined whatever it holds, so there is no key-only path to scope."""
+    lost = _contract(*answers, entry_points_found=False)
+    assert key_only_scope([lost], []) is None
+    assert key_only_scope([_contract("KEY_ONLY", address=PROXY), lost], []) is None
+
+
+def test_scope_has_two_values_with_stable_names() -> None:
+    assert [scope.value for scope in KeyOnlyScope] == ["EVERY_CHECK", "SOME_CHECKS"]
+    assert KeyOnlyScope("EVERY_CHECK") is EVERY
+    for value in ("every_check", "ALL", "", "KEY_ONLY_PATH"):
+        with pytest.raises(ValueError):
+            KeyOnlyScope(value)
+
+
+def test_record_gives_its_scope_and_does_not_store_it() -> None:
+    record = _record(KEY)
+    assert record.verdict == Verdict.KEY_ONLY_PATH
+    assert record.key_only_scope is EVERY
+    assert record.key_only_scope is key_only_scope(record.contracts, record.unscanned)
+    stored = json.loads(record.model_dump_json())
+    assert "key_only_scope" not in stored
+    assert SurveyRecord.model_validate(stored).key_only_scope is EVERY
+    stored["key_only_scope"] = "EVERY_CHECK"
+    with pytest.raises(ValidationError, match="key_only_scope"):
+        SurveyRecord.model_validate(stored)
+
+
+def test_record_with_an_unscanned_implementation_has_not_had_every_check_seen() -> None:
+    stored = json.loads(_record(KEY).model_dump_json())
+    stored["unscanned"] = [{"address": GONE, "status": "NOT_VERIFIED"}]
+    record = SurveyRecord.model_validate(stored)
+    assert record.verdict == Verdict.KEY_ONLY_PATH
+    assert record.key_only_scope is SOME
+    assert record.key_only_scope is key_only_scope(record.contracts, record.unscanned)
+
+
+def test_scope_is_not_counted_in_the_stored_summary() -> None:
+    """The summary's fields are unchanged, so a survey written before the scope still loads."""
+    assert set(SurveySummary.model_fields) == {"addresses", "statuses", "verdicts", "sinks"} | {
+        "signer_answers"
+    }
+    assert [verdict.value for verdict in Verdict] == [
+        "KEY_ONLY_PATH",
+        "CONTRACT_SIGNERS_ACCEPTED",
+        "NO_SIGNATURE_CHECK",
+        "UNDETERMINED",
+        "NOT_SCANNED",
+    ]
 
 
 @pytest.mark.parametrize("answers", [["KEY_ONLY"], ["KEY_OR_CONTRACT"], ["NOT_REACHED"], []])
