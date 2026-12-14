@@ -32,7 +32,15 @@ if str(ROOT) not in sys.path:
 
 from pydantic import Field, ValidationError, model_validator  # noqa: E402
 
-from deployed.survey import Status, Survey, SurveyRecord, Verdict  # noqa: E402
+from deployed.survey import (  # noqa: E402
+    ACCEPTING,
+    UNSETTLED,
+    KeyOnlyScope,
+    Status,
+    Survey,
+    SurveyRecord,
+    Verdict,
+)
 from evals.survey_check import (  # noqa: E402
     FIRST_LABELS_PATH,
     FIRST_RESULTS_PATH,
@@ -318,6 +326,8 @@ class SurveyRow(StrictAuditModel):
         unscanned_implementations: How many implementations could not be scanned.
         status: Whether its source was scanned.
         verdict: The verdict.
+        key_only: For a key-only path, whether every reached check is key-only
+            or only some are. ``None`` for any other verdict.
         answers: The count of each signer answer among its sinks.
         checked: How many of its sinks were labelled by reading, for either sample.
         differing: How many of those labels the current run does not agree with.
@@ -335,6 +345,7 @@ class SurveyRow(StrictAuditModel):
     unscanned_implementations: int = Field(..., ge=0)
     status: Status
     verdict: Verdict
+    key_only: KeyOnlyScope | None
     answers: list[AnswerCount]
     checked: int = Field(..., ge=0)
     differing: int = Field(..., ge=0)
@@ -359,7 +370,31 @@ class SurveyRow(StrictAuditModel):
         agrees = None if self.read is None else CORRESPONDING_VERDICT[self.read] == self.verdict
         if self.reading_agrees is not agrees:
             raise ValueError("reading_agrees does not match the reading and the verdict")
+        if self.key_only is not self._scope_from_the_answers():
+            raise ValueError("key_only does not follow from the verdict and the answers")
         return self
+
+    def _scope_from_the_answers(self) -> KeyOnlyScope | None:
+        """What ``deployed.survey.key_only_scope`` gives for a record with these answers."""
+        if self.verdict != Verdict.KEY_ONLY_PATH:
+            return None
+        other = any(count.answer in ACCEPTING | UNSETTLED for count in self.answers)
+        if other or self.unscanned_implementations:
+            return KeyOnlyScope.SOME_CHECKS
+        return KeyOnlyScope.EVERY_CHECK
+
+
+class KeyOnlyCounts(StrictAuditModel):
+    """The addresses with a key-only path, by how much of their checking it covers.
+
+    Attributes:
+        every_check: Addresses where every reached check is key-only.
+        some_checks: Addresses where a key-only check stands beside another
+            check that is not, or beside an implementation that was not scanned.
+    """
+
+    every_check: int = Field(..., ge=0)
+    some_checks: int = Field(..., ge=0)
 
 
 class WebsiteSurvey(StrictAuditModel):
@@ -374,6 +409,7 @@ class WebsiteSurvey(StrictAuditModel):
         signer_lines: Sinks on a line that checks a signer.
         unreached_lines: Signer lines the deployed contract never reaches.
         verdicts: The count of each verdict, in the order of ``Verdict``.
+        key_only: The addresses with a key-only path, split by its scope.
         check: The check of single lines by reading, made on the second run.
         verdict_check: The check of every verdict by reading the whole contract.
         first_run: The first run, kept as history.
@@ -389,6 +425,7 @@ class WebsiteSurvey(StrictAuditModel):
     signer_lines: int = Field(..., ge=0)
     unreached_lines: int = Field(..., ge=0)
     verdicts: list[VerdictCount]
+    key_only: KeyOnlyCounts
     check: ReadingCheck
     verdict_check: VerdictCheck
     first_run: FirstRun
@@ -407,6 +444,12 @@ class WebsiteSurvey(StrictAuditModel):
         counted = Counter(row.verdict for row in self.rows)
         if any(count.addresses != counted[count.verdict] for count in self.verdicts):
             raise ValueError("the verdict counts do not match the rows")
+        scopes = Counter(row.key_only for row in self.rows)
+        if (self.key_only.every_check, self.key_only.some_checks) != (
+            scopes[KeyOnlyScope.EVERY_CHECK],
+            scopes[KeyOnlyScope.SOME_CHECKS],
+        ):
+            raise ValueError("the key-only counts do not match the rows")
         statuses = Counter(row.status for row in self.rows)
         stated = (self.scanned, self.not_verified, self.not_usable)
         if stated != (
@@ -537,6 +580,7 @@ def _row(record: SurveyRecord, checked: int, differing: int, read: ReaderLabel |
         unscanned_implementations=len(record.unscanned),
         status=record.status,
         verdict=record.verdict,
+        key_only=record.key_only_scope,
         answers=[
             AnswerCount(answer=answer, lines=answers[answer])
             for answer in SignerSupport
@@ -610,6 +654,14 @@ def build_website_survey(
         signer_lines=len(eligible_positions(survey)),
         unreached_lines=survey.summary.signer_answers.get(SignerSupport.NOT_REACHED, 0),
         verdicts=_verdict_counts(survey),
+        key_only=KeyOnlyCounts(
+            every_check=sum(
+                record.key_only_scope == KeyOnlyScope.EVERY_CHECK for record in survey.records
+            ),
+            some_checks=sum(
+                record.key_only_scope == KeyOnlyScope.SOME_CHECKS for record in survey.records
+            ),
+        ),
         check=ReadingCheck(
             seed=labels.seed,
             drawn_from=labels.eligible,
@@ -712,6 +764,10 @@ def main(argv: list[str] | None = None) -> int:
     write_website_survey(survey, args.output)
     print(f"Wrote {args.output}")
     print(f"  {len(survey.rows)} addresses, {survey.scanned} scanned")
+    print(
+        f"  key-only paths: {survey.key_only.every_check} where every check is key-only, "
+        f"{survey.key_only.some_checks} beside other checks"
+    )
     check, verdicts = survey.check, survey.verdict_check
     print(
         f"  check by reading: {check.agreed} of {check.labelled} when made, "

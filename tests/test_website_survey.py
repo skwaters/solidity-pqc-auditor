@@ -1,12 +1,14 @@
 """The Survey page: its data file, the schema of that file, and the page that reads it.
 
-The page shows the third run (#161). Both checks by reading were made on the second run.
+The page shows the fourth run (#167). Both checks by reading were made on the second run.
 """
 
 from __future__ import annotations
 
 import json
 import re
+from collections import Counter
+from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
 
@@ -39,6 +41,7 @@ from evals.website_survey import (
     AnswerCount,
     CheckDifference,
     FirstRun,
+    KeyOnlyCounts,
     ReadingCheck,
     SecondRun,
     SelectionFacts,
@@ -61,7 +64,18 @@ from evals.website_survey import (
 )
 from pydantic import ValidationError
 
-from deployed.survey import Status, Survey, Verdict
+from deployed.survey import (
+    ACCEPTING,
+    UNSETTLED,
+    KeyOnlyScope,
+    Status,
+    Survey,
+    SurveyedContract,
+    UnscannedImplementation,
+    Verdict,
+    key_only_scope,
+    verdict_of,
+)
 from schemas.audit_schema import SignerSupport
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -597,6 +611,7 @@ def test_file_round_trips_through_json(published: WebsiteSurvey) -> None:
         ["first_run", "extra"],
         ["second_run", "extra"],
         ["second_run", "verdicts", 0, "extra"],
+        ["key_only", "extra"],
         ["verdict_check", "extra"],
         ["verdict_check", "when_made", "extra"],
         ["verdict_check", "differences", 0, "extra"],
@@ -623,6 +638,7 @@ def test_unknown_field_is_refused(payload: dict[str, Any], path: list[Any]) -> N
         *[["check", "differences", 0, field] for field in sorted(CheckDifference.model_fields)],
         *[["first_run", field] for field in sorted(FirstRun.model_fields)],
         *[["second_run", field] for field in sorted(SecondRun.model_fields)],
+        *[["key_only", field] for field in sorted(KeyOnlyCounts.model_fields)],
         *[["verdict_check", field] for field in sorted(VerdictCheck.model_fields)],
         *[["verdict_check", "when_made", field] for field in sorted(VerdictTally.model_fields)],
         *[
@@ -738,6 +754,24 @@ def test_second_reader_can_be_left_out(payload: dict[str, Any]) -> None:
         (["rows", 0, "status"], "NOT_VERIFIED", "only an address that was not scanned"),
         (["rows", 0, "verdict"], "MAYBE", "Input should be"),
         (["rows", 0, "verdict"], "NOT_SCANNED", "only an address that was not scanned"),
+        (["rows", 5, "key_only"], None, "key_only does not follow from the verdict"),
+        (["rows", 5, "key_only"], "SOME_CHECKS", "key_only does not follow from the verdict"),
+        (["rows", 6, "key_only"], "EVERY_CHECK", "key_only does not follow from the verdict"),
+        (["rows", 6, "key_only"], None, "key_only does not follow from the verdict"),
+        (["rows", 0, "key_only"], "EVERY_CHECK", "key_only does not follow from the verdict"),
+        (["rows", 0, "key_only"], "SOME_CHECKS", "key_only does not follow from the verdict"),
+        (["rows", 8, "key_only"], "SOME_CHECKS", "key_only does not follow from the verdict"),
+        (["rows", 5, "key_only"], "MAYBE", "Input should be"),
+        (["rows", 5, "key_only"], "KEY_ONLY_PATH", "Input should be"),
+        (["rows", 5, "key_only"], 1, "Input should be"),
+        (["rows", 5, "unscanned_implementations"], 1, "key_only does not follow from the verdict"),
+        (["key_only", "every_check"], -1, "greater than or equal to 0"),
+        (["key_only", "every_check"], 3, "the key-only counts do not match the rows"),
+        (["key_only", "every_check"], "two", "Input should be a valid integer"),
+        (["key_only", "some_checks"], -1, "greater than or equal to 0"),
+        (["key_only", "some_checks"], 2, "the key-only counts do not match the rows"),
+        (["key_only", "some_checks"], None, "Input should be a valid integer"),
+        (["key_only"], {"every_check": 3, "some_checks": 2}, "the key-only counts do not match"),
         (["rows", 0, "checked"], -1, "greater than or equal to 0"),
         (["rows", 0, "checked"], 1, "more sinks checked than the address has"),
         (["rows", 0, "differing"], -1, "greater than or equal to 0"),
@@ -846,6 +880,11 @@ def test_rows_the_verdict_cases_rely_on(payload: dict[str, Any]) -> None:
     assert payload["rows"][2]["reading_agrees"] is False
     assert payload["rows"][0]["read"] == "NO_SIGNATURE_CHECK"
     assert payload["verdict_check"]["differences"][1]["rank"] == 5
+    assert (payload["rows"][5]["name"], payload["rows"][5]["key_only"]) == ("Bot", "EVERY_CHECK")
+    assert payload["rows"][5]["unscanned_implementations"] == 0
+    assert payload["rows"][6]["key_only"] == "SOME_CHECKS"
+    assert payload["rows"][0]["key_only"] is None and payload["rows"][8]["key_only"] is None
+    assert payload["key_only"] == {"every_check": 2, "some_checks": 3}
     assert payload["second_run"]["signer_lines"] == 166
     assert payload["signer_lines"] == 175
 
@@ -980,6 +1019,8 @@ FIGURE_SOURCES = {
     "unreached-lines": "count(survey.unreached_lines)",
     "verdict-accepted": 'count(verdicts.get("CONTRACT_SIGNERS_ACCEPTED"))',
     "verdict-key-only": 'count(verdicts.get("KEY_ONLY_PATH"))',
+    "key-only-every": "count(keyOnly.every_check)",
+    "key-only-some": "count(keyOnly.some_checks)",
     "verdict-none": 'count(verdicts.get("NO_SIGNATURE_CHECK"))',
     "verdict-undetermined": 'count(verdicts.get("UNDETERMINED"))',
     "verdict-not-scanned": 'count(verdicts.get("NOT_SCANNED"))',
@@ -1021,6 +1062,7 @@ def test_each_figure_is_read_from_its_own_field(published: WebsiteSurvey) -> Non
     assert "const earlier = verdictCounts(second.verdicts);" in body
     assert "const read = survey.verdict_check || {};" in body
     assert "const made = read.when_made || {};" in body
+    assert "const keyOnly = survey.key_only || {};" in body
     # Every field the script reads is one the file has.
     stored = published.model_dump()
     holders = {
@@ -1031,11 +1073,12 @@ def test_each_figure_is_read_from_its_own_field(published: WebsiteSurvey) -> Non
         "second": stored["second_run"],
         "read": stored["verdict_check"],
         "made": stored["verdict_check"]["when_made"],
+        "keyOnly": stored["key_only"],
     }
     seen = set()
     for source in (*FIGURE_SOURCES.values(), "second.verdicts", "read.when_made"):
         for holder, field in re.findall(
-            r"\b(survey|selection|check|first|second|read|made)\.([a-z_]+)", source
+            r"\b(survey|selection|check|first|second|read|made|keyOnly)\.([a-z_]+)", source
         ):
             assert field in holders[holder], source
             seen.add(holder)
@@ -1052,6 +1095,162 @@ def test_lines_added_is_the_current_count_less_the_second_runs() -> None:
     # ``count`` gives the dash for a number below zero, so a file with fewer lines shows none.
     count = " ".join(_named_function(_script(), "count").split())
     assert "Number.isInteger(value) && value >= 0" in count
+
+
+# --- The scope of a key-only path ----------------------------------------------------------------
+
+
+def test_scope_of_each_row_is_the_one_its_record_has(published: WebsiteSurvey) -> None:
+    survey = load_survey()
+    assert [row.key_only for row in published.rows] == [
+        record.key_only_scope for record in survey.records
+    ]
+    for row in published.rows:
+        assert (row.key_only is not None) == (row.verdict == Verdict.KEY_ONLY_PATH)
+    named = {row.name: row.key_only for row in published.rows if row.key_only is not None}
+    assert named == {
+        "Bot": KeyOnlyScope.EVERY_CHECK,
+        "CompressedOracleV1": KeyOnlyScope.EVERY_CHECK,
+        "UniversalRouter": KeyOnlyScope.SOME_CHECKS,
+        "PrioUpdateRegistry": KeyOnlyScope.SOME_CHECKS,
+        "AggregationRouterV6": KeyOnlyScope.SOME_CHECKS,
+    }
+    counts = Counter(row.key_only for row in published.rows)
+    assert published.key_only == KeyOnlyCounts(
+        every_check=counts[KeyOnlyScope.EVERY_CHECK], some_checks=counts[KeyOnlyScope.SOME_CHECKS]
+    )
+
+
+@pytest.mark.parametrize(
+    "path", [FIRST_RESULTS_PATH, SECOND_RESULTS_PATH, THIRD_RESULTS_PATH, RESULTS_PATH]
+)
+def test_row_of_every_record_of_every_run_agrees_with_its_scope(path: Path) -> None:
+    """The row works the scope out again from its counts. A row that disagreed would not build."""
+    survey = load_survey(path)
+    scopes = []
+    for record in survey.records:
+        read = ReaderLabel.NO_SIGNATURE_CHECK if record.contracts else None
+        row = _row(record, 0, 0, read)
+        assert row.key_only is record.key_only_scope
+        scopes.append(row.key_only)
+    assert (
+        sum(scope is not None for scope in scopes) == survey.summary.verdicts[Verdict.KEY_ONLY_PATH]
+    )
+
+
+def _one_contract(answers: Sequence[SignerSupport]) -> SurveyedContract:
+    return SurveyedContract.model_validate(
+        {
+            "address": "0x" + "11" * 20,
+            "role": "contract",
+            "name": "Token",
+            "match": "exact_match",
+            "sources_published": 1,
+            "sources_scanned": 1,
+            "sources_digest": "0" * 64,
+            "entry_points_found": True,
+            "sinks": [
+                {"source": "T.sol", "line": line, "pattern": "ecrecover", "signer_support": answer}
+                for line, answer in enumerate(answers, start=1)
+            ],
+        }
+    )
+
+
+@pytest.mark.parametrize("unscanned", [0, 1])
+def test_row_and_survey_module_give_the_same_scope_for_every_set_of_answers(
+    payload: dict[str, Any], unscanned: int
+) -> None:
+    """Every subset of the eight answers, with and without an unscanned implementation."""
+    values = list(SignerSupport)
+    gone = [
+        UnscannedImplementation(address="0x" + "22" * 20, status=Status.NOT_VERIFIED)
+    ] * unscanned
+    seen: Counter[KeyOnlyScope | None] = Counter()
+    for chosen in range(1 << len(values)):
+        answers = [value for bit, value in enumerate(values) if chosen >> bit & 1]
+        contracts = [_one_contract(answers)]
+        verdict, scope = verdict_of(contracts, gone), key_only_scope(contracts, gone)
+        seen[scope] += 1
+        row = dict(payload["rows"][5])
+        row.update(
+            verdict=verdict.value,
+            unscanned_implementations=unscanned,
+            answers=[{"answer": answer.value, "lines": 1} for answer in answers],
+            read="NO_SIGNATURE_CHECK",
+            reading_agrees=verdict == Verdict.NO_SIGNATURE_CHECK,
+            checked=0,
+            differing=0,
+        )
+        for candidate in (None, *KeyOnlyScope):
+            row["key_only"] = None if candidate is None else candidate.value
+            if candidate is scope:
+                assert SurveyRow.model_validate(row).key_only is scope
+            else:
+                with pytest.raises(ValidationError, match="key_only does not follow"):
+                    SurveyRow.model_validate(row)
+        other = bool(set(answers) & (ACCEPTING | UNSETTLED)) or bool(unscanned)
+        if SignerSupport.KEY_ONLY in answers:
+            assert scope is (KeyOnlyScope.SOME_CHECKS if other else KeyOnlyScope.EVERY_CHECK)
+        else:
+            assert scope is None
+    assert all(seen.values()) and set(seen) == {None, *KeyOnlyScope} - (
+        {KeyOnlyScope.EVERY_CHECK} if unscanned else set()
+    )
+
+
+def test_key_only_counts_round_trip_and_forbid_unknown_fields() -> None:
+    counts = KeyOnlyCounts(every_check=2, some_checks=3)
+    assert KeyOnlyCounts.model_validate_json(counts.model_dump_json()) == counts
+    assert counts.model_dump() == {"every_check": 2, "some_checks": 3}
+    with pytest.raises(ValidationError, match="Extra inputs are not permitted"):
+        KeyOnlyCounts.model_validate({"every_check": 2, "some_checks": 3, "none": 0})
+    for field in ("every_check", "some_checks"):
+        with pytest.raises(ValidationError, match="Field required"):
+            KeyOnlyCounts.model_validate({field: 1})
+
+
+def test_readme_names_the_addresses_of_each_group(published: WebsiteSurvey) -> None:
+    part = " ".join(_readme_current_part().split())
+    key_only = [row for row in published.rows if row.key_only is not None]
+    every = [row for row in key_only if row.key_only == KeyOnlyScope.EVERY_CHECK]
+    some = [row for row in key_only if row.key_only == KeyOnlyScope.SOME_CHECKS]
+    opening = f"In {len(every)} of the {len(key_only)} addresses every signature check the"
+    assert f"{opening} contract reaches is key-only (`EVERY_CHECK`):" in part
+    assert f"In the other {len(some)} a key-only check stands beside one that a contract" in part
+    first = part[part.index("(`EVERY_CHECK`):") : part.index("In the other")]
+    second = part[part.index("(`SOME_CHECKS`):") : part.index("The scanner does not say")]
+    name = re.compile(r"\b[A-Z][A-Za-z0-9]*[a-z][A-Za-z0-9]*\b")
+    assert set(name.findall(first)) == {row.name for row in every}
+    # The README calls AggregationRouterV6 by the name people know it by.
+    assert "the 1inch router" in second
+    assert set(name.findall(second)) | {"AggregationRouterV6"} == {row.name for row in some}
+    for text, rows in ((first, every), (second, some)):
+        for rank in re.findall(r"rank (\d+)", text):
+            assert int(rank) in {row.rank for row in rows}
+    assert "`key_only_scope` in `deployed.survey`" in part
+    assert "The scanner does not say whether the two checks are for the same party." in part
+    assert "Neither group says that a contract account is shut out." in part
+    assert "In the 1inch router they are: `fillOrder` recovers the maker's key" in part
+    assert "`fillContractOrder`, serves a maker that is a contract." in part
+    assert "In PrioUpdateRegistry they are not: the key is recovered for one party" in part
+    oracle = "CompressedOracleV1 has a separate function for pushers that are contracts"
+    assert f"{oracle}, which checks no signature" in part
+    assert "the scanner does not look for such a route" in part
+    # What the README says of three contracts is what the readers wrote of them.
+    notes = {label.contract: label.note for label in load_verdict_labels().labels}
+    assert "allowContractPushers" in notes["CompressedOracleV1"]
+    assert "instead of checking a signature" in notes["CompressedOracleV1"]
+    assert "fillContractOrder" in notes["AggregationRouterV6"]
+    assert "different parties" in notes["PrioUpdateRegistry"]
+
+
+def test_command_says_how_many_key_only_paths_stand_alone(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    assert main(["--output", str(tmp_path / "survey.json")]) == 0
+    out = capsys.readouterr().out
+    assert "  key-only paths: 2 where every check is key-only, 3 beside other checks\n" in out
 
 
 def test_page_puts_each_figure_beside_its_own_words() -> None:
@@ -1145,6 +1344,23 @@ def test_script_shows_the_table_the_differences_and_the_notes() -> None:
     assert "if (row.reading_agrees === true) {" in verdict
     assert 'reading.textContent = "Reading the contract agrees";' in verdict
     assert "reading.textContent = `Read as: ${labelFor(READ_LABELS, row.read)}`;" in verdict
+    # The scope of a key-only path is shown under the verdict, for that verdict alone.
+    scope = " ".join(verdict.split())
+    guard = (
+        'if ( row.verdict === "KEY_ONLY_PATH" && typeof row.key_only === "string" && '
+        "Object.hasOwn(KEY_ONLY_LABELS, row.key_only) ) {"
+    )
+    assert guard in scope
+    assert "scope.dataset.scope = row.key_only;" in scope
+    assert "scope.textContent = KEY_ONLY_LABELS[row.key_only];" in scope
+    assert scope.index(guard) < scope.index("scope.textContent = ")
+    assert scope.index("td.append(tag);") < scope.index("td.append(scope);")
+    assert "innerHTML" not in script
+    assert _object_keys(script, "KEY_ONLY_LABELS") == [scope.value for scope in KeyOnlyScope]
+    labels = script[script.index("const KEY_ONLY_LABELS = {") :]
+    labels = labels[: labels.index("};")]
+    assert 'EVERY_CHECK: "Every signature check reached is key-only",' in labels
+    assert 'SOME_CHECKS: "Beside a check that is not key-only, or not settled",' in labels
 
 
 def test_every_figure_starts_as_a_dash_and_not_as_a_number() -> None:
@@ -1261,9 +1477,32 @@ def test_what_the_page_says_in_words_holds_for_the_rows(published: WebsiteSurvey
     assert {row.reading_agrees for row in entry_points} == {True}
     none_reached = page[page.index("<h2>No signature check reached</h2>") :]
     assert "EntryPoint" not in none_reached[: none_reached.index("</article>")]
-    assert "The 1inch router is counted here" in page
+    # The two groups of key-only paths, and the contract the page names in each case.
+    every = 'In <span data-fill="key-only-every">–</span> of these addresses every signature'
+    assert f"{every} check the contract reaches is of that kind." in page
+    assert 'In the other <span data-fill="key-only-some">–</span>, a key-only check stands' in page
+    assert 'In <span data-fill="key-only-every">–</span> of them every reached check is' in page
+    key_only = [row for row in published.rows if row.verdict == Verdict.KEY_ONLY_PATH]
+    counts = published.key_only
+    assert (counts.every_check, counts.some_checks) == (2, 3)
+    assert counts.every_check + counts.some_checks == len(key_only) == 5
+    settled = "stands beside one that a contract signer can pass or that the scanner could not"
+    assert f"{settled} settle. The table says which for each address." in " ".join(page.split())
+    assert "In the 1inch router they are: <code>fillOrder</code> recovers the maker's key" in page
+    assert "<code>fillContractOrder</code>, serves a maker that is a contract." in page
     (router,) = [row for row in published.rows if row.name == "AggregationRouterV6"]
-    assert router.verdict == Verdict.KEY_ONLY_PATH
+    assert (router.verdict, router.key_only) == (Verdict.KEY_ONLY_PATH, KeyOnlyScope.SOME_CHECKS)
+    assert SignerSupport.CONTRACT_ONLY in {count.answer for count in router.answers}
+    assert "In PrioUpdateRegistry they are not:" in page
+    (registry,) = [row for row in published.rows if row.name == "PrioUpdateRegistry"]
+    assert registry.key_only == KeyOnlyScope.SOME_CHECKS
+    notes = {label.rank: label.note for label in load_verdict_labels().labels}
+    assert "fillContractOrder" in notes[router.rank]
+    assert "different parties" in notes[registry.rank]
+    assert "The scanner does not say whether the two checks are for the same party." in page
+    assert "Neither group says a contract account is shut out." in page
+    assert "the scanner does not look for one" in page
+    assert "It does not say a contract account is shut out" not in page
     assert (
         "The survey was run four times, and the verdicts on this page are from the fourth" in page
     )

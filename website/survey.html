@@ -78,7 +78,7 @@
               <div>
                 <strong data-fill="verdict-key-only">–</strong>
                 <span>Have a key-only path</span>
-                <span class="metric-count">At least one reached check that only a key holder can pass.</span>
+                <span class="metric-count">At least one reached check that only a key holder can pass. In <span data-fill="key-only-every">–</span> of them every reached check is of that kind.</span>
               </div>
               <div>
                 <strong data-fill="verdict-none">–</strong>
@@ -177,9 +177,14 @@
         </article>
         <article class="row">
           <h2>A key-only path</h2>
-          <p>
-            At least one reached check can only be passed by the holder of a secp256k1 key. It does not say a contract account is shut out. The 1inch router is counted here because <code>fillOrder</code> recovers the maker's key, and it has a separate entry point, <code>fillContractOrder</code>, for a maker that is a contract.
-          </p>
+          <div>
+            <p>
+              At least one reached check can only be passed by the holder of a secp256k1 key. In <span data-fill="key-only-every">–</span> of these addresses every signature check the contract reaches is of that kind. In the other <span data-fill="key-only-some">–</span>, a key-only check stands beside one that a contract signer can pass or that the scanner could not settle. The table says which for each address.
+            </p>
+            <p class="muted">
+              The scanner does not say whether the two checks are for the same party. In the 1inch router they are: <code>fillOrder</code> recovers the maker's key, and a separate entry point, <code>fillContractOrder</code>, serves a maker that is a contract. In PrioUpdateRegistry they are not: the key is recovered for one party and the contract is asked for another. Neither group says a contract account is shut out. A contract may have a route that checks no signature, and the scanner does not look for one.
+            </p>
+          </div>
         </article>
         <article class="row">
           <h2>No signature check reached</h2>

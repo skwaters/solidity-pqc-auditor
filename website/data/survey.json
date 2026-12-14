@@ -38,6 +38,10 @@
       "addresses": 7
     }
   ],
+  "key_only": {
+    "every_check": 2,
+    "some_checks": 3
+  },
   "check": {
     "seed": 154,
     "drawn_from": 141,
@@ -171,6 +175,7 @@
       "unscanned_implementations": 0,
       "status": "SCANNED",
       "verdict": "NO_SIGNATURE_CHECK",
+      "key_only": null,
       "answers": [],
       "checked": 0,
       "differing": 0,
@@ -186,6 +191,7 @@
       "unscanned_implementations": 0,
       "status": "SCANNED",
       "verdict": "CONTRACT_SIGNERS_ACCEPTED",
+      "key_only": null,
       "answers": [
         {
           "answer": "KEY_OR_CONTRACT",
@@ -206,6 +212,7 @@
       "unscanned_implementations": 0,
       "status": "SCANNED",
       "verdict": "CONTRACT_SIGNERS_ACCEPTED",
+      "key_only": null,
       "answers": [
         {
           "answer": "KEY_OR_CONTRACT",
@@ -230,6 +237,7 @@
       "unscanned_implementations": 0,
       "status": "SCANNED",
       "verdict": "UNDETERMINED",
+      "key_only": null,
       "answers": [
         {
           "answer": "CONTRACT_ONLY",
@@ -254,6 +262,7 @@
       "unscanned_implementations": 0,
       "status": "SCANNED",
       "verdict": "NO_SIGNATURE_CHECK",
+      "key_only": null,
       "answers": [],
       "checked": 0,
       "differing": 0,
@@ -269,6 +278,7 @@
       "unscanned_implementations": 0,
       "status": "SCANNED",
       "verdict": "KEY_ONLY_PATH",
+      "key_only": "EVERY_CHECK",
       "answers": [
         {
           "answer": "KEY_ONLY",
@@ -293,6 +303,7 @@
       "unscanned_implementations": 0,
       "status": "SCANNED",
       "verdict": "KEY_ONLY_PATH",
+      "key_only": "SOME_CHECKS",
       "answers": [
         {
           "answer": "KEY_ONLY",
@@ -321,6 +332,7 @@
       "unscanned_implementations": 0,
       "status": "SCANNED",
       "verdict": "CONTRACT_SIGNERS_ACCEPTED",
+      "key_only": null,
       "answers": [
         {
           "answer": "KEY_OR_CONTRACT",
@@ -345,6 +357,7 @@
       "unscanned_implementations": 0,
       "status": "NOT_VERIFIED",
       "verdict": "NOT_SCANNED",
+      "key_only": null,
       "answers": [],
       "checked": 0,
       "differing": 0,
@@ -360,6 +373,7 @@
       "unscanned_implementations": 0,
       "status": "SCANNED",
       "verdict": "UNDETERMINED",
+      "key_only": null,
       "answers": [
         {
           "answer": "CALLEE_DECIDES",
@@ -380,6 +394,7 @@
       "unscanned_implementations": 0,
       "status": "SCANNED",
       "verdict": "NO_SIGNATURE_CHECK",
+      "key_only": null,
       "answers": [],
       "checked": 0,
       "differing": 0,
@@ -395,6 +410,7 @@
       "unscanned_implementations": 0,
       "status": "SCANNED",
       "verdict": "UNDETERMINED",
+      "key_only": null,
       "answers": [
         {
           "answer": "CALLEE_DECIDES",
@@ -415,6 +431,7 @@
       "unscanned_implementations": 0,
       "status": "SCANNED",
       "verdict": "NO_SIGNATURE_CHECK",
+      "key_only": null,
       "answers": [],
       "checked": 0,
       "differing": 0,
@@ -430,6 +447,7 @@
       "unscanned_implementations": 0,
       "status": "SCANNED",
       "verdict": "CONTRACT_SIGNERS_ACCEPTED",
+      "key_only": null,
       "answers": [
         {
           "answer": "KEY_OR_CONTRACT",
@@ -450,6 +468,7 @@
       "unscanned_implementations": 0,
       "status": "NOT_VERIFIED",
       "verdict": "NOT_SCANNED",
+      "key_only": null,
       "answers": [],
       "checked": 0,
       "differing": 0,
@@ -465,6 +484,7 @@
       "unscanned_implementations": 0,
       "status": "SCANNED",
       "verdict": "NO_SIGNATURE_CHECK",
+      "key_only": null,
       "answers": [],
       "checked": 0,
       "differing": 0,
@@ -480,6 +500,7 @@
       "unscanned_implementations": 0,
       "status": "SCANNED",
       "verdict": "UNDETERMINED",
+      "key_only": null,
       "answers": [
         {
           "answer": "CONTRACT_ONLY",
@@ -508,6 +529,7 @@
       "unscanned_implementations": 0,
       "status": "SCANNED",
       "verdict": "KEY_ONLY_PATH",
+      "key_only": "SOME_CHECKS",
       "answers": [
         {
           "answer": "KEY_ONLY",
@@ -536,6 +558,7 @@
       "unscanned_implementations": 1,
       "status": "SCANNED",
       "verdict": "UNDETERMINED",
+      "key_only": null,
       "answers": [],
       "checked": 0,
       "differing": 0,
@@ -551,6 +574,7 @@
       "unscanned_implementations": 0,
       "status": "SCANNED",
       "verdict": "CONTRACT_SIGNERS_ACCEPTED",
+      "key_only": null,
       "answers": [
         {
           "answer": "KEY_OR_CONTRACT",
@@ -571,6 +595,7 @@
       "unscanned_implementations": 0,
       "status": "SCANNED",
       "verdict": "KEY_ONLY_PATH",
+      "key_only": "EVERY_CHECK",
       "answers": [
         {
           "answer": "KEY_ONLY",
@@ -595,6 +620,7 @@
       "unscanned_implementations": 0,
       "status": "NOT_VERIFIED",
       "verdict": "NOT_SCANNED",
+      "key_only": null,
       "answers": [],
       "checked": 0,
       "differing": 0,
@@ -610,6 +636,7 @@
       "unscanned_implementations": 0,
       "status": "SCANNED",
       "verdict": "NO_SIGNATURE_CHECK",
+      "key_only": null,
       "answers": [],
       "checked": 0,
       "differing": 0,
@@ -625,6 +652,7 @@
       "unscanned_implementations": 0,
       "status": "SCANNED",
       "verdict": "NO_SIGNATURE_CHECK",
+      "key_only": null,
       "answers": [],
       "checked": 0,
       "differing": 0,
@@ -640,6 +668,7 @@
       "unscanned_implementations": 0,
       "status": "SCANNED",
       "verdict": "CONTRACT_SIGNERS_ACCEPTED",
+      "key_only": null,
       "answers": [
         {
           "answer": "CONTRACT_ONLY",
@@ -664,6 +693,7 @@
       "unscanned_implementations": 0,
       "status": "SCANNED",
       "verdict": "UNDETERMINED",
+      "key_only": null,
       "answers": [
         {
           "answer": "CONTRACT_ONLY",
@@ -688,6 +718,7 @@
       "unscanned_implementations": 1,
       "status": "SCANNED",
       "verdict": "UNDETERMINED",
+      "key_only": null,
       "answers": [],
       "checked": 0,
       "differing": 0,
@@ -703,6 +734,7 @@
       "unscanned_implementations": 0,
       "status": "SCANNED",
       "verdict": "NO_SIGNATURE_CHECK",
+      "key_only": null,
       "answers": [],
       "checked": 0,
       "differing": 0,
@@ -718,6 +750,7 @@
       "unscanned_implementations": 0,
       "status": "SCANNED",
       "verdict": "CONTRACT_SIGNERS_ACCEPTED",
+      "key_only": null,
       "answers": [
         {
           "answer": "KEY_OR_CONTRACT",
@@ -738,6 +771,7 @@
       "unscanned_implementations": 0,
       "status": "SCANNED",
       "verdict": "CONTRACT_SIGNERS_ACCEPTED",
+      "key_only": null,
       "answers": [
         {
           "answer": "CONTRACT_ONLY",
@@ -762,6 +796,7 @@
       "unscanned_implementations": 0,
       "status": "SCANNED",
       "verdict": "NO_SIGNATURE_CHECK",
+      "key_only": null,
       "answers": [],
       "checked": 0,
       "differing": 0,
@@ -777,6 +812,7 @@
       "unscanned_implementations": 0,
       "status": "SCANNED",
       "verdict": "UNDETERMINED",
+      "key_only": null,
       "answers": [
         {
           "answer": "KEY_OR_CONTRACT",
@@ -805,6 +841,7 @@
       "unscanned_implementations": 0,
       "status": "SCANNED",
       "verdict": "NO_SIGNATURE_CHECK",
+      "key_only": null,
       "answers": [],
       "checked": 0,
       "differing": 0,
@@ -820,6 +857,7 @@
       "unscanned_implementations": 0,
       "status": "SCANNED",
       "verdict": "KEY_ONLY_PATH",
+      "key_only": "SOME_CHECKS",
       "answers": [
         {
           "answer": "KEY_ONLY",
@@ -848,6 +886,7 @@
       "unscanned_implementations": 0,
       "status": "SCANNED",
       "verdict": "CONTRACT_SIGNERS_ACCEPTED",
+      "key_only": null,
       "answers": [
         {
           "answer": "KEY_OR_CONTRACT",
@@ -868,6 +907,7 @@
       "unscanned_implementations": 0,
       "status": "NOT_VERIFIED",
       "verdict": "NOT_SCANNED",
+      "key_only": null,
       "answers": [],
       "checked": 0,
       "differing": 0,
@@ -883,6 +923,7 @@
       "unscanned_implementations": 0,
       "status": "SCANNED",
       "verdict": "NO_SIGNATURE_CHECK",
+      "key_only": null,
       "answers": [],
       "checked": 0,
       "differing": 0,
@@ -898,6 +939,7 @@
       "unscanned_implementations": 0,
       "status": "SCANNED",
       "verdict": "NO_SIGNATURE_CHECK",
+      "key_only": null,
       "answers": [],
       "checked": 0,
       "differing": 0,
@@ -913,6 +955,7 @@
       "unscanned_implementations": 0,
       "status": "NOT_VERIFIED",
       "verdict": "NOT_SCANNED",
+      "key_only": null,
       "answers": [],
       "checked": 0,
       "differing": 0,
@@ -928,6 +971,7 @@
       "unscanned_implementations": 0,
       "status": "SCANNED",
       "verdict": "CONTRACT_SIGNERS_ACCEPTED",
+      "key_only": null,
       "answers": [
         {
           "answer": "KEY_OR_CONTRACT",
@@ -952,6 +996,7 @@
       "unscanned_implementations": 0,
       "status": "SCANNED",
       "verdict": "CONTRACT_SIGNERS_ACCEPTED",
+      "key_only": null,
       "answers": [
         {
           "answer": "KEY_OR_CONTRACT",
@@ -972,6 +1017,7 @@
       "unscanned_implementations": 0,
       "status": "SCANNED",
       "verdict": "NO_SIGNATURE_CHECK",
+      "key_only": null,
       "answers": [],
       "checked": 0,
       "differing": 0,
@@ -987,6 +1033,7 @@
       "unscanned_implementations": 0,
       "status": "SCANNED",
       "verdict": "NO_SIGNATURE_CHECK",
+      "key_only": null,
       "answers": [
         {
           "answer": "NOT_REACHED",
@@ -1007,6 +1054,7 @@
       "unscanned_implementations": 0,
       "status": "NOT_VERIFIED",
       "verdict": "NOT_SCANNED",
+      "key_only": null,
       "answers": [],
       "checked": 0,
       "differing": 0,
@@ -1022,6 +1070,7 @@
       "unscanned_implementations": 0,
       "status": "SCANNED",
       "verdict": "NO_SIGNATURE_CHECK",
+      "key_only": null,
       "answers": [],
       "checked": 0,
       "differing": 0,
@@ -1037,6 +1086,7 @@
       "unscanned_implementations": 0,
       "status": "NOT_USABLE",
       "verdict": "NOT_SCANNED",
+      "key_only": null,
       "answers": [],
       "checked": 0,
       "differing": 0,
@@ -1052,6 +1102,7 @@
       "unscanned_implementations": 0,
       "status": "SCANNED",
       "verdict": "UNDETERMINED",
+      "key_only": null,
       "answers": [
         {
           "answer": "KEY_OR_CONTRACT",
@@ -1080,6 +1131,7 @@
       "unscanned_implementations": 0,
       "status": "SCANNED",
       "verdict": "NO_SIGNATURE_CHECK",
+      "key_only": null,
       "answers": [
         {
           "answer": "NOT_REACHED",
@@ -1100,6 +1152,7 @@
       "unscanned_implementations": 0,
       "status": "SCANNED",
       "verdict": "NO_SIGNATURE_CHECK",
+      "key_only": null,
       "answers": [],
       "checked": 0,
       "differing": 0,
@@ -1115,6 +1168,7 @@
       "unscanned_implementations": 0,
       "status": "SCANNED",
       "verdict": "CONTRACT_SIGNERS_ACCEPTED",
+      "key_only": null,
       "answers": [
         {
           "answer": "KEY_OR_CONTRACT",

@@ -42,7 +42,7 @@ from evals.survey_check import (
 from pydantic import ValidationError
 
 from deployed.selection import Selection
-from deployed.survey import Status, Survey, SurveyRecord, Verdict, summarise
+from deployed.survey import KeyOnlyScope, Status, Survey, SurveyRecord, Verdict, summarise
 from schemas.audit_schema import SignerSupport
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -646,6 +646,30 @@ def test_every_run_read_the_same_sources(
     assert [record.unscanned for record in pilot[2].records] == [
         record.unscanned for record in second_run.records
     ]
+
+
+def test_every_key_only_address_of_every_run_has_a_scope_and_no_other_has(
+    pilot: Pilot, second_run: Survey, third_run: Survey, first_run: tuple[HandLabels, Survey]
+) -> None:
+    """The scope is worked out from a stored run, so the runs made before it existed have it."""
+    for survey in (first_run[1], second_run, third_run, pilot[2]):
+        for record in survey.records:
+            assert (record.key_only_scope is not None) == (record.verdict == Verdict.KEY_ONLY_PATH)
+    scopes = {
+        record.contracts[-1].name: record.key_only_scope
+        for record in pilot[2].records
+        if record.key_only_scope is not None
+    }
+    assert scopes == {
+        "Bot": KeyOnlyScope.EVERY_CHECK,
+        "CompressedOracleV1": KeyOnlyScope.EVERY_CHECK,
+        "UniversalRouter": KeyOnlyScope.SOME_CHECKS,
+        "PrioUpdateRegistry": KeyOnlyScope.SOME_CHECKS,
+        "AggregationRouterV6": KeyOnlyScope.SOME_CHECKS,
+    }
+    # PrioUpdateRegistry had no key-only path before the two-signers fix, so no scope then.
+    assert second_run.records[17].key_only_scope is None
+    assert third_run.records[17].key_only_scope is KeyOnlyScope.SOME_CHECKS
 
 
 def test_second_run_is_kept_as_it_was_published() -> None:
