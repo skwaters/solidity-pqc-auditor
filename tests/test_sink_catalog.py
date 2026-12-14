@@ -311,6 +311,8 @@ def test_indirect_group_holds_the_kinds_another_contract_checks() -> None:
         PrimitiveType.ERC2612_PERMIT,
         PrimitiveType.ERC721_PERMIT,
         PrimitiveType.PERMIT2,
+        PrimitiveType.ERC4337_VALIDATION,
+        PrimitiveType.ERC4337_AGGREGATOR,
     ]
     assert groups[SinkGroup.PRECOMPILE] == [
         PrimitiveType.BN254_PRECOMPILE,

@@ -1,6 +1,6 @@
 """Locate signature checks that another contract performs on the caller's behalf.
 
-Four indirect dependencies are tracked:
+Five indirect dependencies are tracked:
 
 * ``isValidSignature`` (ERC-1271): validation is delegated to the signer contract,
   so the scheme is whatever that contract implements.
@@ -9,11 +9,19 @@ Four indirect dependencies are tracked:
 * ERC-721 ``permit`` with ``v, r, s`` and six arguments, as Uniswap v3 positions have.
 * Permit2: ``permitTransferFrom`` and ``permitWitnessTransferFrom`` on any receiver,
   and a three-argument ``permit`` on a receiver whose name says it is Permit2.
+* ERC-4337 validation, the calls an EntryPoint makes to have a user operation
+  approved: three-argument ``validateUserOp`` on the account and
+  ``validatePaymasterUserOp`` on the paymaster, and two-argument
+  ``validateSignatures`` on a receiver whose name says it is an aggregator. The
+  two-argument ``validateUserOp`` of an ERC-7579 validator module is not reported.
 
 Only external calls are sinks: a member call such as ``token.permit(...)`` or the
 same function encoded for a low-level call with ``abi.encodeCall``,
 ``abi.encodeWithSelector`` or ``abi.encodeWithSignature``. Declarations,
 implementations and ``.selector`` comparisons are not.
+
+Call options in braces may stand between the function name and its arguments,
+as in ``IAccount(sender).validateUserOp{gas: g}(...)``.
 
 A member call is reported on the line that holds the function name. So is an
 encoded call, unless the encoder is the argument of a ``.call``, ``.staticcall``
@@ -42,6 +50,9 @@ from scanner.signature_functions import (
     ERC20_PERMIT_PATTERN,
     ERC721_PERMIT_PATTERN,
     ERC1271_PATTERN,
+    ERC4337_ACCOUNT_PATTERN,
+    ERC4337_AGGREGATOR_PATTERN,
+    ERC4337_PAYMASTER_PATTERN,
     PATTERN_BY_SELECTOR,
     PERMIT2_PATTERN,
     pattern_for_signature,
@@ -61,9 +72,20 @@ _PERMIT2_TRANSFER_ARGUMENTS = 4
 # permitWitnessTransferFrom(permit, transferDetails, owner, witness, witnessTypeString, signature)
 _PERMIT2_WITNESS_TRANSFER_ARGUMENTS = 6
 
+# validateUserOp(userOp, userOpHash, missingAccountFunds)
+_ERC4337_ACCOUNT_ARGUMENTS = 3
+# validatePaymasterUserOp(userOp, userOpHash, maxCost)
+_ERC4337_PAYMASTER_ARGUMENTS = 3
+# validateSignatures(userOps, signature)
+_ERC4337_AGGREGATOR_ARGUMENTS = 2
+
 # A three-argument ``permit`` is too common a shape to report on its own, so the
 # receiver or interface must name Permit2 or one of its two interfaces.
 _PERMIT2_NAME = re.compile(r"permit2|allowancetransfer|signaturetransfer", re.IGNORECASE)
+
+# ``validateSignatures`` is a name other protocols use for their own checks, so the
+# receiver or interface must say it is an aggregator.
+_AGGREGATOR_NAME = re.compile(r"aggregator", re.IGNORECASE)
 
 _NAME_CHARACTER = re.compile(r"[\w$]")
 _LOW_LEVEL_CALL = re.compile(r"\.\s*(?P<keyword>staticcall|delegatecall|call)\s*(?P<open>[({])")
@@ -116,6 +138,22 @@ INDIRECT_RULES: tuple[IndirectRule, ...] = (
         pattern=PERMIT2_PATTERN,
         function="permitWitnessTransferFrom",
         argument_counts=frozenset({_PERMIT2_WITNESS_TRANSFER_ARGUMENTS}),
+    ),
+    IndirectRule(
+        pattern=ERC4337_ACCOUNT_PATTERN,
+        function="validateUserOp",
+        argument_counts=frozenset({_ERC4337_ACCOUNT_ARGUMENTS}),
+    ),
+    IndirectRule(
+        pattern=ERC4337_PAYMASTER_PATTERN,
+        function="validatePaymasterUserOp",
+        argument_counts=frozenset({_ERC4337_PAYMASTER_ARGUMENTS}),
+    ),
+    IndirectRule(
+        pattern=ERC4337_AGGREGATOR_PATTERN,
+        function="validateSignatures",
+        argument_counts=frozenset({_ERC4337_AGGREGATOR_ARGUMENTS}),
+        receiver=_AGGREGATOR_NAME,
     ),
 )
 
@@ -185,14 +223,9 @@ def low_level_call_arguments(source: str) -> dict[int, int]:
     """
     arguments: dict[int, int] = {}
     for match in _LOW_LEVEL_CALL.finditer(source):
-        open_index = match.start("open")
-        if source[open_index] == "{":
-            close_index = matching_close(source, open_index)
-            if close_index is None:
-                continue
-            open_index = _after_space(source, close_index + 1)
-            if open_index >= len(source) or source[open_index] != "(":
-                continue
+        open_index = _arguments_open(source, match.start("open"))
+        if open_index is None:
+            continue
         arguments[_after_space(source, open_index + 1)] = match.start("keyword")
     return arguments
 
@@ -221,17 +254,41 @@ def _names_receiver(text: str, rule: IndirectRule) -> bool:
 
 
 def _member_call_offsets(source: str, rule: IndirectRule) -> Iterator[int]:
-    """``receiver.function(...)``, except ``super.function(...)`` which stays internal."""
-    pattern = re.compile(rf"\.\s*(?P<name>{re.escape(rule.function)})\s*(?P<open>\()")
+    """``receiver.function(...)``, except ``super.function(...)`` which stays internal.
+
+    Call options in braces, as in ``receiver.function{gas: g}(...)``, are stepped
+    over. Options that never close, or are not followed by ``(``, are not a call.
+    """
+    pattern = re.compile(rf"\.\s*(?P<name>{re.escape(rule.function)})\s*(?P<open>[({{])")
     for match in pattern.finditer(source):
         receiver = receiver_before(source, match.start())
         if receiver == "super":
             continue
         if not _names_receiver(receiver or _trailing_name(source, match.start()), rule):
             continue
-        count = argument_count(source, match.start("open"))
+        open_index = _arguments_open(source, match.start("open"))
+        if open_index is None:
+            continue
+        count = argument_count(source, open_index)
         if _has_expected_arguments(count, rule.argument_counts):
             yield match.start("name")
+
+
+def _arguments_open(source: str, open_index: int) -> int | None:
+    """Where the arguments of a call open, given the bracket after its name.
+
+    That bracket is the ``(`` itself, or the ``{`` of call options that the
+    ``(`` follows. ``None`` when the options never close or no ``(`` follows.
+    """
+    if source[open_index] == "(":
+        return open_index
+    close_index = matching_close(source, open_index)
+    if close_index is None:
+        return None
+    after = _after_space(source, close_index + 1)
+    if after >= len(source) or source[after] != "(":
+        return None
+    return after
 
 
 def _trailing_name(source: str, dot_index: int) -> str:

@@ -489,7 +489,15 @@ def test_find_indirect_signature_calls_on_empty_source() -> None:
 
 
 def test_indirect_rules_are_well_formed() -> None:
-    assert indirect_patterns() == ("isValidSignature", "permit", "ERC721.permit", "Permit2.")
+    assert indirect_patterns() == (
+        "isValidSignature",
+        "permit",
+        "ERC721.permit",
+        "Permit2.",
+        "validateUserOp",
+        "validatePaymasterUserOp",
+        "validateSignatures",
+    )
     for rule in INDIRECT_RULES:
         assert rule.pattern and rule.function
         assert rule.argument_counts is None or min(rule.argument_counts) > 0

@@ -529,6 +529,9 @@ def test_selector_table_has_no_duplicates_and_covers_each_pattern() -> None:
         "permit",
         "ERC721.permit",
         "Permit2.",
+        "validateUserOp",
+        "validatePaymasterUserOp",
+        "validateSignatures",
     }
 
 

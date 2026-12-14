@@ -63,6 +63,8 @@ A finding carries one of the pattern labels in the last column. The table is gen
 | `ERC2612_PERMIT` | An ERC-2612 or DAI-style permit call that passes v, r and s, so the token checks a secp256k1 signature. | `permit` |
 | `ERC721_PERMIT` | A permit call for one token ID that passes v, r and s, as Uniswap v3 positions do. | `ERC721.permit` |
 | `PERMIT2` | A permit, permitTransferFrom or permitWitnessTransferFrom call to Permit2, which checks the owner's signature. | `Permit2.` |
+| `ERC4337_VALIDATION` | A validateUserOp call on an account or a validatePaymasterUserOp call on a paymaster, as an ERC-4337 EntryPoint makes. The contract called approves for itself and chooses the scheme. | `validateUserOp`, `validatePaymasterUserOp` |
+| `ERC4337_AGGREGATOR` | A validateSignatures call on an ERC-4337 aggregator, which checks the signatures of several user operations at once with a scheme of its own. | `validateSignatures` |
 <!-- sink-kinds:end -->
 
 After a change to the scanner rules or the kinds, regenerate this table and the copy the website shows:
@@ -354,7 +356,7 @@ In the third run the verdict agrees with the reading for 34 of the 43 addresses.
 
 | Cause | Addresses |
 | :--- | :--- |
-| No pattern for an ERC-4337 EntryPoint, which asks the account through `validateUserOp` and passes aggregated signatures to an aggregator. The scanner reports no signature check (3) | EntryPoint at ranks 4, 17 and 26 |
+| No pattern for an ERC-4337 EntryPoint, which asks the account through `validateUserOp` and passes aggregated signatures to an aggregator. The scanner reported no signature check. The pattern has been added since, and this run was made without it (3) | EntryPoint at ranks 4, 17 and 26 |
 | A plugin asked in place of the owner. The scanner reads it as an ERC-1271 check, the readers as a signature passed to another contract (2) | SingleOwnerMSCA at ranks 25 and 30 |
 | The signer picks a key or a contract with a flag. The scanner reports both as accepted, and the readers' rule 3 counts the key branch as a key-only path (2) | GPv2Settlement, Angstrom |
 | A `permit` passed on as raw calldata is not seen (1) | UniversalRouter at rank 3 |

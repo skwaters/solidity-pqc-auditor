@@ -17,9 +17,18 @@ ERC1271_PATTERN = "isValidSignature"
 ERC20_PERMIT_PATTERN = "permit"
 ERC721_PERMIT_PATTERN = "ERC721.permit"
 PERMIT2_PATTERN = "Permit2."
+ERC4337_ACCOUNT_PATTERN = "validateUserOp"
+ERC4337_PAYMASTER_PATTERN = "validatePaymasterUserOp"
+ERC4337_AGGREGATOR_PATTERN = "validateSignatures"
 
 _PERMIT2_SINGLE = "((address,uint256),uint256,uint256),(address,uint256),address"
 _PERMIT2_BATCH = "((address,uint256)[],uint256,uint256),(address,uint256)[],address"
+# The ERC-4337 user operation: ``UserOperation`` of EntryPoint v0.6, and
+# ``PackedUserOperation`` of v0.7 and later.
+_USER_OPERATION_V06 = (
+    "(address,uint256,bytes,bytes,uint256,uint256,uint256,uint256,uint256,bytes,bytes)"
+)
+_USER_OPERATION_V07 = "(address,uint256,bytes,bytes,bytes32,uint256,bytes32,bytes,bytes)"
 
 
 @dataclass(frozen=True)
@@ -80,6 +89,39 @@ SIGNATURE_FUNCTIONS: tuple[SignatureFunction, ...] = (
         f"permitWitnessTransferFrom({_PERMIT2_BATCH},bytes32,string,bytes)",
         0xFE8EC1A7,
         PERMIT2_PATTERN,
+    ),
+    # ERC-4337: the account approves a user operation, v0.6 then v0.7 and later.
+    SignatureFunction(
+        f"validateUserOp({_USER_OPERATION_V06},bytes32,uint256)",
+        0x3A871CDD,
+        ERC4337_ACCOUNT_PATTERN,
+    ),
+    SignatureFunction(
+        f"validateUserOp({_USER_OPERATION_V07},bytes32,uint256)",
+        0x19822F7C,
+        ERC4337_ACCOUNT_PATTERN,
+    ),
+    # ERC-4337: the paymaster approves paying for one.
+    SignatureFunction(
+        f"validatePaymasterUserOp({_USER_OPERATION_V06},bytes32,uint256)",
+        0xF465C77E,
+        ERC4337_PAYMASTER_PATTERN,
+    ),
+    SignatureFunction(
+        f"validatePaymasterUserOp({_USER_OPERATION_V07},bytes32,uint256)",
+        0x52B7512C,
+        ERC4337_PAYMASTER_PATTERN,
+    ),
+    # ERC-4337: an aggregator checks the signatures of several at once.
+    SignatureFunction(
+        f"validateSignatures({_USER_OPERATION_V06}[],bytes)",
+        0xE3563A4F,
+        ERC4337_AGGREGATOR_PATTERN,
+    ),
+    SignatureFunction(
+        f"validateSignatures({_USER_OPERATION_V07}[],bytes)",
+        0x2DD81133,
+        ERC4337_AGGREGATOR_PATTERN,
     ),
 )
 

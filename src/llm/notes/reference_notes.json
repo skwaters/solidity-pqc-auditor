@@ -76,5 +76,17 @@
     "primitive": "PERMIT2",
     "usage_category": null,
     "text": "A Permit2 call passes the owner's signature as bytes. Permit2 verifies it with ecrecover when the owner is an externally owned account and through ERC-1271 when the owner is a contract. Permit2 cannot be upgraded, so an externally owned account stays on secp256k1 ECDSA. A smart account can move to another scheme with no change at the call site."
+  },
+  {
+    "note_id": "note-erc4337-validation-general",
+    "primitive": "ERC4337_VALIDATION",
+    "usage_category": null,
+    "text": "An ERC-4337 validation call hands a user operation to the sender account, or to a paymaster, and the contract called decides whether to approve it. The caller, usually an EntryPoint, fixes no signature scheme, so exposure is that of the contract called, which today usually checks a secp256k1 owner key. The call site needs no change for a post-quantum scheme: an account that verifies one in validateUserOp is approved in the same way."
+  },
+  {
+    "note_id": "note-erc4337-aggregator-general",
+    "primitive": "ERC4337_AGGREGATOR",
+    "usage_category": null,
+    "text": "An ERC-4337 aggregator call passes the signatures of several user operations to an aggregator contract, which checks them together with a scheme of its own. Each account names its aggregator, and the caller fixes no scheme. Exposure depends on the aggregator: the sample aggregator of the reference implementation checks BLS signatures, which rest on elliptic-curve pairings and are also quantum-vulnerable. The call site needs no change when accounts name an aggregator with a post-quantum scheme."
   }
 ]
