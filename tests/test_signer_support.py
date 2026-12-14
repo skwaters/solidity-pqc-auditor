@@ -26,6 +26,7 @@ from scanner.brackets import bracket_map
 from scanner.lexer import prepare_source_for_scan
 from scanner.limits import MAX_NOTE_NAME_CHARS
 from scanner.signer_support import (
+    ASKED,
     CALLEE,
     CALLEE_DECIDES,
     CALLERS_UNKNOWN,
@@ -881,8 +882,8 @@ def test_every_label_the_scanner_reports_has_a_kind() -> None:
     assert set(LABEL_KINDS) == set(scanner_patterns())
 
 
-def test_every_kind_is_one_of_the_five() -> None:
-    assert set(LABEL_KINDS.values()) == {KEY, CONTRACT, EITHER, CALLEE, NO_ACCOUNT}
+def test_every_kind_is_one_of_the_six() -> None:
+    assert set(LABEL_KINDS.values()) == {KEY, CONTRACT, EITHER, CALLEE, ASKED, NO_ACCOUNT}
 
 
 KIND_OF_PRIMITIVE: dict[PrimitiveType, str] = {
@@ -893,6 +894,8 @@ KIND_OF_PRIMITIVE: dict[PrimitiveType, str] = {
     PrimitiveType.ERC1271: CONTRACT,
     PrimitiveType.ERC2612_PERMIT: CALLEE,
     PrimitiveType.ERC721_PERMIT: CALLEE,
+    PrimitiveType.ERC4337_VALIDATION: ASKED,
+    PrimitiveType.ERC4337_AGGREGATOR: CALLEE,
     PrimitiveType.P256: NO_ACCOUNT,
     PrimitiveType.RSA: NO_ACCOUNT,
     PrimitiveType.BN254_PRECOMPILE: NO_ACCOUNT,

@@ -6,6 +6,11 @@ they recover. An ERC-1271 call asks the signer contract, which chooses its own
 scheme. This module says, for each finding of one source file, which of the two
 the code around it offers.
 
+An ERC-4337 ``validateUserOp`` or ``validatePaymasterUserOp`` call is answered
+without a look at the code around it. The contract called approves for itself,
+so the party is a contract whatever else the function checks, and a key
+recovery beside the call is about someone else.
+
 The answer is worked out in four steps.
 
 1. What the call on the line accepts, from its label and the line alone
@@ -58,6 +63,7 @@ KEY = "KEY"
 CONTRACT = "CONTRACT"
 EITHER = "EITHER"
 CALLEE = "CALLEE"
+ASKED = "ASKED"
 NO_ACCOUNT = "NO_ACCOUNT"
 
 # The answer for a finding. ``schemas.audit_schema.SignerSupport`` has the same values.
@@ -95,6 +101,9 @@ LABEL_KINDS: dict[str, str] = {
     "isValidSignature": CONTRACT,
     "permit": CALLEE,
     "ERC721.permit": CALLEE,
+    "validateUserOp": ASKED,
+    "validatePaymasterUserOp": ASKED,
+    "validateSignatures": CALLEE,
     "P256.": NO_ACCOUNT,
     "WebAuthn.": NO_ACCOUNT,
     "FCL_ecdsa.": NO_ACCOUNT,
@@ -212,6 +221,11 @@ _DIRECT: dict[str, tuple[str, str]] = {
         "Passes v, r and s to another contract, which decides how to check them. "
         "The three values hold one 65-byte signature.",
     ),
+    ASKED: (
+        CONTRACT_ONLY,
+        "Asks the contract called to approve for itself, as ERC-4337 has an account and a "
+        "paymaster do. Only a contract can answer: an address with no code cannot be this party.",
+    ),
     NO_ACCOUNT: (
         NOT_APPLICABLE,
         "Works on a key, a proof or a number passed to it. No account is recovered or asked.",
@@ -221,6 +235,26 @@ _DIRECT: dict[str, tuple[str, str]] = {
 _UNREACHED_DIRECT = {
     EITHER: "Calls a checker that accepts a key holder or a contract signer",
     CALLEE: "Passes v, r and s to another contract",
+    ASKED: "Asks the contract called to approve for itself",
+}
+# Labels whose call is described in its own words: the note of the direct
+# answer, then how the line is described when it is not reached.
+_LABEL_WORDS: dict[str, tuple[str, str]] = {
+    "validateUserOp": (
+        "Asks the account contract to approve its own user operation (ERC-4337). Only a "
+        "contract can answer: an address with no code cannot be this signer.",
+        "Asks the account contract to approve its own user operation",
+    ),
+    "validatePaymasterUserOp": (
+        "Asks the paymaster contract to approve paying for a user operation (ERC-4337). "
+        "Only a contract can answer: an address with no code cannot be this party.",
+        "Asks the paymaster contract to approve paying for a user operation",
+    ),
+    "validateSignatures": (
+        "Passes the signatures of several user operations to an aggregator contract "
+        "(ERC-4337), which decides how to check them.",
+        "Passes the signatures of several user operations to an aggregator contract",
+    ),
 }
 _UNKNOWN_LABEL_NOTE = "This kind of finding has no signer answer."
 _NO_FUNCTION_NOTE = "The function this line belongs to could not be determined."
@@ -314,9 +348,15 @@ def _assess(
     # contract reaches it.
     placed: tuple[str, ...] = (KEY, CONTRACT)
     if entry_contract is not None:
-        placed = (KEY, CONTRACT, EITHER, CALLEE)
+        placed = (KEY, CONTRACT, EITHER, CALLEE, ASKED)
     if not any(kind in placed for found in kinds.values() for kind in found):
-        return {name: [_direct_answer(kind) for kind in found] for name, found in kinds.items()}
+        return {
+            name: [
+                _direct_answer(kind, pattern)
+                for (_line, pattern), kind in zip(findings[name], found, strict=True)
+            ]
+            for name, found in kinds.items()
+        }
     units = _units(sources)
     functions = [function for unit in units.values() for function in unit.functions]
     if entry_contract is None:
@@ -356,17 +396,19 @@ def _assess(
     answers: dict[str, list[SignerAnswer]] = {}
     for name in findings:
         answers[name] = []
-        for (line_index, _pattern), kind, owner in zip(
+        for (line_index, pattern), kind, owner in zip(
             findings[name], kinds[name], owners[name], strict=True
         ):
             if kind not in (KEY, CONTRACT):
                 if kind in placed and owner is not None and owner not in reached:
-                    where = f"{_UNREACHED_DIRECT[str(kind)]} in {_describe(functions[owner])}"
+                    where = (
+                        f"{_unreached_start(str(kind), pattern)} in {_describe(functions[owner])}"
+                    )
                     answers[name].append(
                         SignerAnswer(wording.unreached, f"{where}. {wording.unreached_text}")
                     )
                 else:
-                    answers[name].append(_direct_answer(kind))
+                    answers[name].append(_direct_answer(kind, pattern))
             elif owner is None:
                 answers[name].append(SignerAnswer(NOT_ASSESSED, _NO_FUNCTION_NOTE))
             else:
@@ -499,12 +541,25 @@ def _other(kind: str) -> str:
     return CONTRACT if kind == KEY else KEY
 
 
-def _direct_answer(kind: str | None) -> SignerAnswer:
-    """The answer for a finding that needs no look at the functions around it."""
+def _direct_answer(kind: str | None, pattern: str) -> SignerAnswer:
+    """The answer for a finding that needs no look at the functions around it.
+
+    ``kind`` decides the answer. ``pattern`` only chooses the words of the note,
+    for a label that has its own.
+    """
     if kind is None or kind not in _DIRECT:
         return SignerAnswer(NOT_ASSESSED, _UNKNOWN_LABEL_NOTE)
     support, note = _DIRECT[kind]
+    if pattern in _LABEL_WORDS:
+        note = _LABEL_WORDS[pattern][0]
     return SignerAnswer(support, note)
+
+
+def _unreached_start(kind: str, pattern: str) -> str:
+    """How a line with a direct answer is described when it is not reached."""
+    if pattern in _LABEL_WORDS:
+        return _LABEL_WORDS[pattern][1]
+    return _UNREACHED_DIRECT[kind]
 
 
 def _path_answer(
@@ -1464,6 +1519,7 @@ def _line_text(source: str, line_starts: list[int], line_index: int) -> str:
 
 
 __all__ = [
+    "ASKED",
     "CALLEE_DECIDES",
     "CALLERS_UNKNOWN",
     "CONTRACT_ONLY",

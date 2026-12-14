@@ -25,7 +25,7 @@ class StrictAuditModel(BaseModel):
 class PrimitiveType(StrEnum):
     """Quantum-vulnerable cryptographic dependency detected in Solidity.
 
-    Most members name a primitive the contract verifies itself. The last four are
+    Most members name a primitive the contract verifies itself. The last six are
     indirect: another contract verifies the signature.
 
     * ``ERC1271``: the signer contract validates, so it chooses the scheme.
@@ -38,6 +38,12 @@ class PrimitiveType(StrEnum):
     * ``PERMIT2``: a call to Uniswap Permit2 that passes a signature as ``bytes``.
       Permit2 checks ECDSA for an externally owned account and ERC-1271 for a
       contract, so the interface does not fix the scheme.
+    * ``ERC4337_VALIDATION``: an ERC-4337 ``validateUserOp`` call on an account or
+      ``validatePaymasterUserOp`` call on a paymaster, as an EntryPoint makes. The
+      contract called approves for itself and chooses the scheme.
+    * ``ERC4337_AGGREGATOR``: an ERC-4337 ``validateSignatures`` call on an
+      aggregator, which checks the signatures of several user operations at once
+      with a scheme of its own.
     """
 
     ECRECOVER = "ECRECOVER"
@@ -52,6 +58,8 @@ class PrimitiveType(StrEnum):
     ERC2612_PERMIT = "ERC2612_PERMIT"
     ERC721_PERMIT = "ERC721_PERMIT"
     PERMIT2 = "PERMIT2"
+    ERC4337_VALIDATION = "ERC4337_VALIDATION"
+    ERC4337_AGGREGATOR = "ERC4337_AGGREGATOR"
 
 
 class UsageCategory(StrEnum):

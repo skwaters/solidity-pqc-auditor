@@ -289,9 +289,12 @@ def test_seven_argument_permit_on_another_standard_is_reported_as_erc20(tmp_path
 # --- Rules, mapping, routing and notes ---------------------------------------------
 
 
-def test_permit2_permit_is_the_only_rule_with_a_receiver_requirement() -> None:
+def test_permit2_permit_is_the_only_permit_rule_with_a_receiver_requirement() -> None:
     with_receiver = [rule for rule in INDIRECT_RULES if rule.receiver is not None]
-    assert [(rule.pattern, rule.function) for rule in with_receiver] == [("Permit2.", "permit")]
+    assert [(rule.pattern, rule.function) for rule in with_receiver] == [
+        ("Permit2.", "permit"),
+        ("validateSignatures", "validateSignatures"),
+    ]
     assert with_receiver[0].argument_counts == frozenset({3})
     for name in ("permit2", "PERMIT2", "_permit2", "IPermit2", "IAllowanceTransfer"):
         assert with_receiver[0].receiver.search(name)  # type: ignore[union-attr]

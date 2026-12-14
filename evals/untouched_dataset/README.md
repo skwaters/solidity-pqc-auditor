@@ -80,7 +80,7 @@ One labelled sink is still not reported:
 
 - The split is small: 12 files and 23 labels. One missed label moves recall by about 4 percentage points. Treat the figures as a measurement on these files, not as an estimate for all Solidity code.
 - FreshCryptoLib `FCL_elliptic` holds 8 of the 23 labels, all of one kind.
-- The files are not a random sample. The author picked them by hand from projects the author could name, so well-known projects are over-represented. Five sink kinds have no label here: `BLS12_PRECOMPILE`, `P256`, `RSA`, `ERC721_PERMIT` and `PERMIT2`.
+- The files are not a random sample. The author picked them by hand from projects the author could name, so well-known projects are over-represented. Seven sink kinds have no label here: `BLS12_PRECOMPILE`, `P256`, `RSA`, `ERC721_PERMIT`, `PERMIT2`, `ERC4337_VALIDATION` and `ERC4337_AGGREGATOR`.
 - Two files are adapted from files in the other sets, as their own headers say. Nouns `ERC721Checkpointable` (1 label) uses code from Compound `Comp.sol`, which is in the held-out benchmark. Circle `SignatureChecker` (2 labels) is adapted from OpenZeppelin `SignatureChecker`, which is a golden fixture. Without these two files the result is 20 of 20 labelled sinks reported, with no false positive.
 - Common idioms repeat across projects. MACI `Pairing` calls the BN254 precompiles the same way as the pairing library inside the golden Groth16 verifier.
 - A scanner rule from an earlier round names the FreshCryptoLib function `FCL_ecdsa.ecdsa_verify`. `FCL_elliptic` is a different file and does not call that function.

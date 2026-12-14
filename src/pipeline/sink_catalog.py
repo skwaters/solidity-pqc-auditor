@@ -173,6 +173,19 @@ _KIND_TEXT: dict[PrimitiveType, tuple[SinkGroup, str, str]] = {
         "A permit, permitTransferFrom or permitWitnessTransferFrom call to Permit2, which "
         "checks the owner's signature.",
     ),
+    PrimitiveType.ERC4337_VALIDATION: (
+        SinkGroup.INDIRECT,
+        "ERC-4337 account and paymaster validation",
+        "A validateUserOp call on an account or a validatePaymasterUserOp call on a paymaster, "
+        "as an ERC-4337 EntryPoint makes. The contract called approves for itself and chooses "
+        "the scheme.",
+    ),
+    PrimitiveType.ERC4337_AGGREGATOR: (
+        SinkGroup.INDIRECT,
+        "ERC-4337 signature aggregator",
+        "A validateSignatures call on an ERC-4337 aggregator, which checks the signatures of "
+        "several user operations at once with a scheme of its own.",
+    ),
 }
 
 

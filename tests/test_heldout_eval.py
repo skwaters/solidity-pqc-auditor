@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 from pathlib import Path
 from typing import Any
 
@@ -277,13 +278,27 @@ def test_committed_dataset_is_spread_over_many_repositories() -> None:
     assert largest * 3 <= labels, "one file holds more than a third of the labels"
 
 
-def test_committed_dataset_labels_every_sink_kind_but_none_twice_on_a_line() -> None:
+# Kinds no file of the set has. Only an ERC-4337 EntryPoint is known to make
+# these calls, and its reference implementation is under GPL-3.0.
+KINDS_WITHOUT_A_LABEL = frozenset({"ERC4337_VALIDATION", "ERC4337_AGGREGATOR"})
+
+
+def test_committed_dataset_labels_every_sink_kind_but_two_and_none_twice_on_a_line() -> None:
     manifest = load_heldout_manifest()
     kinds = {sink.kind for source in manifest.sources for sink in source.sinks}
-    assert kinds == LABEL_KINDS
+    assert KINDS_WITHOUT_A_LABEL < LABEL_KINDS
+    assert kinds == LABEL_KINDS - KINDS_WITHOUT_A_LABEL
     for source in manifest.sources:
         keys = [sink.key for sink in source.sinks]
         assert len(keys) == len(set(keys)), source.source_id
+
+
+def test_heldout_notes_name_the_kinds_without_a_label() -> None:
+    notes = (DEFAULT_DATASET / "README.md").read_text(encoding="utf-8")
+    limits = notes[notes.index("## Limits") : notes.index("## Adding a source")]
+    (line,) = [line for line in limits.splitlines() if "have no label here" in line]
+    assert set(re.findall(r"`([A-Z0-9_]+)`", line)) == KINDS_WITHOUT_A_LABEL
+    assert "GPL-3.0" in line and "unit tests" in line
 
 
 def test_committed_sources_have_permissive_licences() -> None:
