@@ -16,6 +16,7 @@
           "sources_scanned": 42,
           "sources_digest": "3d87ba5670bf043c2175e5c2f360a94c9d1dd63a25e9e685ccaf05a40b7a6f03",
           "entry_points_found": true,
+          "forwards_calls": false,
           "sinks": [
             {
               "source": "src/lib/SignatureVerification.sol",
@@ -50,6 +51,7 @@
           "sources_scanned": 9,
           "sources_digest": "1a72d4e1f202f9e7c7309385697e8e933b88941759511922d459a6c815f3a40e",
           "entry_points_found": true,
+          "forwards_calls": true,
           "sinks": []
         },
         {
@@ -61,6 +63,7 @@
           "sources_scanned": 57,
           "sources_digest": "0f5b2ea2ee9366e5e589e23b0f1327312ee535480b26933dd0414b7ac1834b41",
           "entry_points_found": true,
+          "forwards_calls": false,
           "sinks": [
             {
               "source": "lib/pendle-core-v2/contracts/limit/LimitRouterBase.sol",
@@ -137,6 +140,7 @@
           "sources_scanned": 1,
           "sources_digest": "f4eb16cadc5efebd6c61c5604ef57fa7f65d42a862d165a627f84e7b7c32c144",
           "entry_points_found": true,
+          "forwards_calls": false,
           "sinks": [
             {
               "source": "src/P256Verifier.sol",
@@ -160,7 +164,7 @@
     {
       "address": "0x0000000000bbf5c5fd284e657f01bd000933c96d",
       "status": "SCANNED",
-      "verdict": "NO_SIGNATURE_CHECK",
+      "verdict": "UNDETERMINED",
       "contracts": [
         {
           "address": "0x0000000000bbf5c5fd284e657f01bd000933c96d",
@@ -171,6 +175,7 @@
           "sources_scanned": 15,
           "sources_digest": "4dfb0c5231600a37fa1431c5b40703b18f44cd7f404f1bb530b428d1b9f9f70c",
           "entry_points_found": true,
+          "forwards_calls": true,
           "sinks": [
             {
               "source": "lib/openzeppelin-contracts/contracts/utils/math/Math.sol",
@@ -205,6 +210,7 @@
           "sources_scanned": 70,
           "sources_digest": "84982ac0d0a27ebdc24f0250e10f4c0f40608cc373bd7c68d1c29ad99cf85964",
           "entry_points_found": true,
+          "forwards_calls": false,
           "sinks": [
             {
               "source": "lib/solady/src/utils/SafeTransferLib.sol",
@@ -400,6 +406,7 @@
           "sources_scanned": 27,
           "sources_digest": "91f8255788275055e8f8b7536d3666f42a465b7041187092d5c2410f261a7626",
           "entry_points_found": true,
+          "forwards_calls": false,
           "sinks": [
             {
               "source": "lib/solmate/src/tokens/ERC20.sol",
@@ -441,6 +448,7 @@
           "sources_scanned": 15,
           "sources_digest": "4fae06300c5805acf0e23e526bec2bbd4dd87e8a05804db4fadbfaee9c2b210b",
           "entry_points_found": true,
+          "forwards_calls": false,
           "sinks": [
             {
               "source": "BaseCore.sol",
@@ -468,6 +476,7 @@
           "sources_scanned": 12,
           "sources_digest": "a6835c5d5749ceec89e73a6bf3c44519a1c5af80a823096e0dd7b8d6817f4ca8",
           "entry_points_found": true,
+          "forwards_calls": false,
           "sinks": [
             {
               "source": "src/main/zones/signed-zone/signed-zone-sub-1/SignedZone.sol",
@@ -495,6 +504,7 @@
           "sources_scanned": 15,
           "sources_digest": "e319413b6d19951580f5b89c948ad66cb358a28287b1802bab195c306034d756",
           "entry_points_found": true,
+          "forwards_calls": false,
           "sinks": [
             {
               "source": "lib/openzeppelin-contracts/contracts/utils/cryptography/ECDSA.sol",
@@ -543,6 +553,7 @@
           "sources_scanned": 1,
           "sources_digest": "e07147019a2693315029d71daf0f78b0a1a7d8803ce9c3e751f6959da241f413",
           "entry_points_found": true,
+          "forwards_calls": false,
           "sinks": [
             {
               "source": "contracts/block/optimistic/OptimisticBlockVerifier4.sol",
@@ -580,7 +591,7 @@
     {
       "address": "0x0632dcc37b1fabf2cad20538a5390d23c830962e",
       "status": "SCANNED",
-      "verdict": "NO_SIGNATURE_CHECK",
+      "verdict": "UNDETERMINED",
       "contracts": [
         {
           "address": "0x0632dcc37b1fabf2cad20538a5390d23c830962e",
@@ -591,6 +602,7 @@
           "sources_scanned": 1,
           "sources_digest": "92b50670695c3c9d76419b601290ce2d3c6ae4595299b23089c097ec22d248eb",
           "entry_points_found": true,
+          "forwards_calls": true,
           "sinks": []
         }
       ],
@@ -610,6 +622,7 @@
           "sources_scanned": 1,
           "sources_digest": "7cbe7b229dc14b5dadde39013c5648b300b776e876eb2db954bc263c6697e145",
           "entry_points_found": true,
+          "forwards_calls": false,
           "sinks": [
             {
               "source": "contracts/verifiers/FflonkVerifier.sol",
@@ -672,6 +685,7 @@
           "sources_scanned": 1,
           "sources_digest": "02d08bea9b7ab14d337a1ccbac1b305f9978083afb2c112e50921eb38ca8c994",
           "entry_points_found": true,
+          "forwards_calls": false,
           "sinks": [
             {
               "source": "Exchange.sol",
@@ -713,6 +727,7 @@
           "sources_scanned": 1,
           "sources_digest": "4ef45d454d86ccf3529cd193aedc04c6004a3c29ffa2b89100005ad05776ba68",
           "entry_points_found": true,
+          "forwards_calls": false,
           "sinks": [
             {
               "source": "MessageTransmitter.sol",
@@ -754,6 +769,7 @@
           "sources_scanned": 6,
           "sources_digest": "6ca5d545fca2404238d20f449c3eb802fded619b080ee3f4038880d494dad094",
           "entry_points_found": true,
+          "forwards_calls": true,
           "sinks": []
         },
         {
@@ -765,6 +781,7 @@
           "sources_scanned": 25,
           "sources_digest": "db662ef37aa096d5e645263b286e1639efb3e80aba936fec30a0de0256561f74",
           "entry_points_found": true,
+          "forwards_calls": false,
           "sinks": [
             {
               "source": "lib/aave-helpers/lib/aave-address-book/lib/aave-v3-origin/lib/solidity-utils/lib/openzeppelin-contracts-upgradeable/lib/openzeppelin-contracts/contracts/utils/cryptography/ECDSA.sol",
@@ -806,6 +823,7 @@
           "sources_scanned": 1,
           "sources_digest": "7cbe7b229dc14b5dadde39013c5648b300b776e876eb2db954bc263c6697e145",
           "entry_points_found": true,
+          "forwards_calls": false,
           "sinks": [
             {
               "source": "contracts/verifiers/FflonkVerifier.sol",
@@ -868,6 +886,7 @@
           "sources_scanned": 1,
           "sources_digest": "069bb58c5a72a5f0694c1176808a48e0380f036a879702f559b9dab9c5115669",
           "entry_points_found": true,
+          "forwards_calls": true,
           "sinks": []
         },
         {
@@ -879,6 +898,7 @@
           "sources_scanned": 1,
           "sources_digest": "8a70baad574e950dc4dcbfc2aa35cba2ebf9358006c1677f21294c13159630d0",
           "entry_points_found": true,
+          "forwards_calls": false,
           "sinks": [
             {
               "source": "GnosisSafe.sol",
@@ -934,6 +954,7 @@
           "sources_scanned": 1,
           "sources_digest": "67603d0e2f4d652855280e45a631a4946a04b1b7f27cf715bfbe9b019fa266de",
           "entry_points_found": true,
+          "forwards_calls": false,
           "sinks": [
             {
               "source": "contracts/networks/AggregationRouterV6.mainnet.sol",
@@ -1024,6 +1045,7 @@
           "sources_scanned": 1,
           "sources_digest": "dea275c1aafcfed714c4e36401bfe14e7a1b39117665744dbff11cddf3eb9a55",
           "entry_points_found": true,
+          "forwards_calls": false,
           "sinks": [
             {
               "source": "Halo2Verifier.sol",
@@ -1086,6 +1108,7 @@
           "sources_scanned": 2,
           "sources_digest": "c51c3d72db2e5a928e76fe40a141e374572a3bcacab75ee3427d05eb6fd5d282",
           "entry_points_found": true,
+          "forwards_calls": false,
           "sinks": [
             {
               "source": "contracts/state-transition/verifiers/L1VerifierFflonk.sol",
@@ -1155,6 +1178,7 @@
           "sources_scanned": 2,
           "sources_digest": "18d036cf2cc630b704e1184f0c7bf4eebc7d7713a3adf6ab03ec3c871077666c",
           "entry_points_found": true,
+          "forwards_calls": false,
           "sinks": [
             {
               "source": "contracts/state-transition/verifiers/L1VerifierFflonk.sol",
@@ -1210,6 +1234,7 @@
           "sources_scanned": 1,
           "sources_digest": "069bb58c5a72a5f0694c1176808a48e0380f036a879702f559b9dab9c5115669",
           "entry_points_found": true,
+          "forwards_calls": true,
           "sinks": []
         },
         {
@@ -1221,6 +1246,7 @@
           "sources_scanned": 1,
           "sources_digest": "8a70baad574e950dc4dcbfc2aa35cba2ebf9358006c1677f21294c13159630d0",
           "entry_points_found": true,
+          "forwards_calls": false,
           "sinks": [
             {
               "source": "GnosisSafe.sol",
@@ -1269,6 +1295,7 @@
           "sources_scanned": 6,
           "sources_digest": "6ca5d545fca2404238d20f449c3eb802fded619b080ee3f4038880d494dad094",
           "entry_points_found": true,
+          "forwards_calls": true,
           "sinks": []
         },
         {
@@ -1280,6 +1307,7 @@
           "sources_scanned": 25,
           "sources_digest": "db662ef37aa096d5e645263b286e1639efb3e80aba936fec30a0de0256561f74",
           "entry_points_found": true,
+          "forwards_calls": false,
           "sinks": [
             {
               "source": "lib/aave-helpers/lib/aave-address-book/lib/aave-v3-origin/lib/solidity-utils/lib/openzeppelin-contracts-upgradeable/lib/openzeppelin-contracts/contracts/utils/cryptography/ECDSA.sol",
@@ -1314,6 +1342,7 @@
           "sources_scanned": 13,
           "sources_digest": "ee5eb22dd3cfb32a722004cf188daeac93239b510cf12ca09167b51aa5c79792",
           "entry_points_found": true,
+          "forwards_calls": false,
           "sinks": [
             {
               "source": "solidity/libs/BN254.sol",
@@ -1362,6 +1391,7 @@
           "sources_scanned": 1,
           "sources_digest": "069bb58c5a72a5f0694c1176808a48e0380f036a879702f559b9dab9c5115669",
           "entry_points_found": true,
+          "forwards_calls": true,
           "sinks": []
         },
         {
@@ -1373,6 +1403,7 @@
           "sources_scanned": 15,
           "sources_digest": "5b97163ffb094bd75098d178f9c1e9090e4edb6df6f65c7ed34326dd41f2ad05",
           "entry_points_found": true,
+          "forwards_calls": false,
           "sinks": [
             {
               "source": "contracts/GnosisSafe.sol",
@@ -1414,6 +1445,7 @@
           "sources_scanned": 1,
           "sources_digest": "78e54fdc21663b7fe92e46253287450c1077ecc0c55392be1b657a1cd578bad1",
           "entry_points_found": true,
+          "forwards_calls": true,
           "sinks": [
             {
               "source": "contracts/Flattened.sol",
@@ -1453,6 +1485,7 @@
           "sources_scanned": 25,
           "sources_digest": "5e6f95bb74c0a04b8a231a20ede16e58003de289ce9e24259ea36fdf2bfd6876",
           "entry_points_found": true,
+          "forwards_calls": false,
           "sinks": [
             {
               "source": "src/v0.8/ccip/ocr/MultiOCR3Base.sol",
@@ -1480,6 +1513,7 @@
           "sources_scanned": 1,
           "sources_digest": "0bfbcb7ebe36af1a3bde14b75a948d8db625bb29a91001ddf6f5f61d773cb95a",
           "entry_points_found": true,
+          "forwards_calls": false,
           "sinks": [
             {
               "source": "src/Update3.sol",
@@ -1521,6 +1555,7 @@
           "sources_scanned": 12,
           "sources_digest": "282c7238602d72eef951815e63f838439fe2e93465e45e91235346aa491d6e9f",
           "entry_points_found": true,
+          "forwards_calls": false,
           "sinks": [
             {
               "source": "src/v0.8/dev/VRF.sol",
@@ -1583,6 +1618,7 @@
           "sources_scanned": 1,
           "sources_digest": "83756a02fc7ca3068ad294b1e7c527176ae69094974bbce5424f95e2c8b66ae8",
           "entry_points_found": true,
+          "forwards_calls": true,
           "sinks": []
         },
         {
@@ -1594,6 +1630,7 @@
           "sources_scanned": 15,
           "sources_digest": "5b97163ffb094bd75098d178f9c1e9090e4edb6df6f65c7ed34326dd41f2ad05",
           "entry_points_found": true,
+          "forwards_calls": false,
           "sinks": [
             {
               "source": "contracts/GnosisSafe.sol",
@@ -1642,6 +1679,7 @@
           "sources_scanned": 1,
           "sources_digest": "fde58ed028bb356de0faa0f7d642fa59f6230973cbb18f9223c0ea78fcf820d4",
           "entry_points_found": true,
+          "forwards_calls": false,
           "sinks": [
             {
               "source": "contracts/verifiers/ClaimPlonkVerifierV2.sol",
@@ -1739,6 +1777,7 @@
           "sources_scanned": 15,
           "sources_digest": "c6ae2882c0adf2c72102da72dfdcbfbe69f2eeda504eb5e7e4595ce7f6551a31",
           "entry_points_found": true,
+          "forwards_calls": false,
           "sinks": [
             {
               "source": "src/PmmProtocol.sol",
@@ -1836,6 +1875,7 @@
           "sources_scanned": 2,
           "sources_digest": "d784c9fee6c907c25aefb5f6dc6ef8a45787d57e378957ab56e605b9971b387d",
           "entry_points_found": true,
+          "forwards_calls": false,
           "sinks": [
             {
               "source": "contracts/state-transition/verifiers/L1VerifierPlonk.sol",
@@ -1926,6 +1966,7 @@
           "sources_scanned": 4,
           "sources_digest": "f0c9013631b127025a5a3422bb9602d68f53dda70ed40e89321b885998bd79be",
           "entry_points_found": true,
+          "forwards_calls": true,
           "sinks": []
         },
         {
@@ -1937,6 +1978,7 @@
           "sources_scanned": 46,
           "sources_digest": "986054d2054bb36c678dc64c4de537c6471129c91bfc5265c026db382d102a1f",
           "entry_points_found": true,
+          "forwards_calls": false,
           "sinks": []
         },
         {
@@ -1948,6 +1990,7 @@
           "sources_scanned": 36,
           "sources_digest": "a615b2682828ea8d20f88e27c40068cc722c69d9a19c1894974c64c36d434739",
           "entry_points_found": true,
+          "forwards_calls": false,
           "sinks": []
         },
         {
@@ -1959,6 +2002,7 @@
           "sources_scanned": 76,
           "sources_digest": "cb84ba87ea0443c7ffa3d5a4a8a8bde1b7ff661d664d2a7317fd42e3bcdc824f",
           "entry_points_found": true,
+          "forwards_calls": false,
           "sinks": []
         },
         {
@@ -1970,6 +2014,7 @@
           "sources_scanned": 66,
           "sources_digest": "f7f6f6f5786451e773d608128bf0a5afc841f6212632e8a9c0bd729c8173409f",
           "entry_points_found": true,
+          "forwards_calls": false,
           "sinks": []
         },
         {
@@ -1981,6 +2026,7 @@
           "sources_scanned": 46,
           "sources_digest": "75f72058189139a1b2c2652c9ca610a2d0f9c34bfb874dc33995b3ef54c7957d",
           "entry_points_found": true,
+          "forwards_calls": false,
           "sinks": []
         },
         {
@@ -1992,6 +2038,7 @@
           "sources_scanned": 69,
           "sources_digest": "7b5138e9352577047ec9e4f47e136a722c5cb1a24003c0b090b3390a6a54e533",
           "entry_points_found": true,
+          "forwards_calls": false,
           "sinks": []
         }
       ],
@@ -2032,6 +2079,7 @@
           "sources_scanned": 1,
           "sources_digest": "04f8017bef956a35dc92188d5aee731455c406913e6aea5791082166631794cd",
           "entry_points_found": true,
+          "forwards_calls": true,
           "sinks": []
         },
         {
@@ -2043,6 +2091,7 @@
           "sources_scanned": 20,
           "sources_digest": "860b4d444e1f065915a7fdfabb00fc68883e4d51f8260b093edf415a5bc0c55c",
           "entry_points_found": true,
+          "forwards_calls": false,
           "sinks": [
             {
               "source": "contracts/utils/Precompiled.sol",
@@ -2091,6 +2140,7 @@
           "sources_scanned": 1,
           "sources_digest": "8e3724d37c218d2689699f57bf14ccfa81a6eff82d3a8256bca173ad9718eba5",
           "entry_points_found": true,
+          "forwards_calls": false,
           "sinks": [
             {
               "source": "contracts/block/polygon/PolygonNormal1Verifier.sol",
@@ -2132,6 +2182,7 @@
           "sources_scanned": 3,
           "sources_digest": "cc6656931dfe519388e0f5737741107ec8424c204b667fa6cbf4969bff6f8261",
           "entry_points_found": true,
+          "forwards_calls": false,
           "sinks": [
             {
               "source": "Invoice.sol",
@@ -2166,6 +2217,7 @@
           "sources_scanned": 8,
           "sources_digest": "0259a23b2798ee9d6e0e1235f38ce13b7812b07a09a074b239631b2cfad8116e",
           "entry_points_found": true,
+          "forwards_calls": false,
           "sinks": [
             {
               "source": "node_modules/risc0-ethereum/contracts/src/groth16/Groth16Verifier.sol",
@@ -2207,6 +2259,7 @@
           "sources_scanned": 11,
           "sources_digest": "f36a68e84939502786952db6cf804840775562c4d0d04cf3d8a55ed61952132e",
           "entry_points_found": true,
+          "forwards_calls": true,
           "sinks": []
         },
         {
@@ -2218,6 +2271,7 @@
           "sources_scanned": 34,
           "sources_digest": "6a5394f3787db099baa51d83dbac9653293b85e79b945268b0aafd55186a9a46",
           "entry_points_found": true,
+          "forwards_calls": false,
           "sinks": [
             {
               "source": "lib/openzeppelin-contracts-upgradeable/contracts/token/ERC20/extensions/ERC20PermitUpgradeable.sol",
@@ -2273,6 +2327,7 @@
           "sources_scanned": 31,
           "sources_digest": "2ebe236bbffc5bda29430d670463b24aac7e37275766fd26a931aabdf9e592ab",
           "entry_points_found": true,
+          "forwards_calls": false,
           "sinks": [
             {
               "source": "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol",
@@ -2328,6 +2383,7 @@
           "sources_scanned": 3,
           "sources_digest": "1ac0bffa29762dcd2856bbf5701b8a9f6ef974cfaf536eb55769888b8accc4f3",
           "entry_points_found": true,
+          "forwards_calls": false,
           "sinks": [
             {
               "source": "WalletSimple.sol",
@@ -2355,6 +2411,7 @@
           "sources_scanned": 49,
           "sources_digest": "7bfb867c2fa8e042fd8980e372df31ff229deec69ad8cf9d56f5c5b4dacc87bf",
           "entry_points_found": true,
+          "forwards_calls": false,
           "sinks": [
             {
               "source": "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol",
@@ -2396,6 +2453,7 @@
           "sources_scanned": 3,
           "sources_digest": "d3a5a43872ea4ceb191e3d50e70215a675b4f0bf0791d3390d7ae3c1fbee3903",
           "entry_points_found": true,
+          "forwards_calls": true,
           "sinks": []
         }
       ],
@@ -2420,6 +2478,7 @@
           "sources_scanned": 5,
           "sources_digest": "d0774fa67014ed157e2b928c49ec737c6b761c95ebbe17c1a79635f52a19b0c7",
           "entry_points_found": true,
+          "forwards_calls": false,
           "sinks": [
             {
               "source": "contracts/localcoinswap/LocalCoinSwapV2.sol",
@@ -2447,6 +2506,7 @@
           "sources_scanned": 9,
           "sources_digest": "cf3270f1d3ab5873f473452d6ff730cf8c57fae66c6ef43796706e20f184aa92",
           "entry_points_found": true,
+          "forwards_calls": true,
           "sinks": []
         },
         {
@@ -2458,6 +2518,7 @@
           "sources_scanned": 29,
           "sources_digest": "7f8713d3637d6c563789464f109b9b578dc4a6f60434f242bcfe61fa1c6dea45",
           "entry_points_found": true,
+          "forwards_calls": false,
           "sinks": [
             {
               "source": "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol",
@@ -2520,6 +2581,7 @@
           "sources_scanned": 1,
           "sources_digest": "dc4c7165e6c86bfba861edc76a01dfe00a202bcdf5c296b487db9004e1185ca7",
           "entry_points_found": true,
+          "forwards_calls": false,
           "sinks": [
             {
               "source": "src/verifiers/PlonkVerifierMainnetFull.sol",
@@ -2624,6 +2686,7 @@
           "sources_scanned": 2,
           "sources_digest": "c26c2b6dd9344735ff6f43ce3550e2e79e3348cf2d8f28b96f7f0f03ff9c7529",
           "entry_points_found": true,
+          "forwards_calls": false,
           "sinks": [
             {
               "source": "contracts/state-transition/verifiers/ZKsyncOSVerifierPlonk.sol",
@@ -2700,6 +2763,7 @@
           "sources_scanned": 1,
           "sources_digest": "83756a02fc7ca3068ad294b1e7c527176ae69094974bbce5424f95e2c8b66ae8",
           "entry_points_found": true,
+          "forwards_calls": true,
           "sinks": []
         },
         {
@@ -2711,6 +2775,7 @@
           "sources_scanned": 16,
           "sources_digest": "be88e123ec83c024150c348b89173a96cec414a467e9603c4778fd0b28f1eb70",
           "entry_points_found": true,
+          "forwards_calls": false,
           "sinks": [
             {
               "source": "contracts/Safe.sol",
@@ -2752,6 +2817,7 @@
           "sources_scanned": 8,
           "sources_digest": "dc0cd4ef5a8740ffdf1b060504399d94856370af52b2ac5dfe363d9cc940e30b",
           "entry_points_found": true,
+          "forwards_calls": true,
           "sinks": []
         },
         {
@@ -2763,6 +2829,7 @@
           "sources_scanned": 26,
           "sources_digest": "511f1853d5f8b0eda9e74474ac48fc61f3eef868c1d3590805c236c8a40ddd1e",
           "entry_points_found": true,
+          "forwards_calls": false,
           "sinks": [
             {
               "source": "lib/openzeppelin-contracts/contracts/token/ERC20/utils/SafeERC20.sol",
@@ -2832,6 +2899,7 @@
           "sources_scanned": 1,
           "sources_digest": "adab252b3c31e32c8264ffd15b33379d82e0207614738045cddba603a61b7ac1",
           "entry_points_found": true,
+          "forwards_calls": false,
           "sinks": [
             {
               "source": "src/deletion_b100t30_verifier.sol",
@@ -2887,6 +2955,7 @@
           "sources_scanned": 43,
           "sources_digest": "254eb53f38641226b3c75d783540d231a60e29a2cd37d09258c08923da6910ad",
           "entry_points_found": true,
+          "forwards_calls": false,
           "sinks": [
             {
               "source": "lib/v4-periphery/lib/v4-core/lib/openzeppelin-contracts/contracts/utils/cryptography/ECDSA.sol",
@@ -2935,6 +3004,7 @@
           "sources_scanned": 7,
           "sources_digest": "d013b481f1a1d89fa86a4b7e486d8a1f87992f06f8a7e4db562b514e677fed78",
           "entry_points_found": true,
+          "forwards_calls": true,
           "sinks": []
         },
         {
@@ -2946,6 +3016,7 @@
           "sources_scanned": 39,
           "sources_digest": "e5ec934748c0a67ec44aec6cb6336aa2e6d5844f0948dcc921168132a20e2051",
           "entry_points_found": true,
+          "forwards_calls": false,
           "sinks": [
             {
               "source": "@openzeppelin/contracts/utils/cryptography/ECDSA.sol",
@@ -2976,7 +3047,7 @@
     {
       "address": "0x4aa42145aa6ebf72e164c9bbc74fbd3788045016",
       "status": "SCANNED",
-      "verdict": "NO_SIGNATURE_CHECK",
+      "verdict": "UNDETERMINED",
       "contracts": [
         {
           "address": "0x4aa42145aa6ebf72e164c9bbc74fbd3788045016",
@@ -2987,6 +3058,7 @@
           "sources_scanned": 1,
           "sources_digest": "61e6d4edd48f5c2f76e3a4bf849feda762886059152a5c111ed759bb4c80f9c7",
           "entry_points_found": true,
+          "forwards_calls": true,
           "sinks": []
         }
       ],
@@ -3013,6 +3085,7 @@
           "sources_scanned": 20,
           "sources_digest": "1b81b758153eac92c3ed2498de6a9fa2a6cac36bc306d611c6f2b9a24e497066",
           "entry_points_found": true,
+          "forwards_calls": false,
           "sinks": [
             {
               "source": "lib/openzeppelin-contracts/contracts/token/ERC20/extensions/ERC20Permit.sol",
@@ -3047,6 +3120,7 @@
           "sources_scanned": 7,
           "sources_digest": "356df9ccdd26f2b180e81fc7a39649c2c2075306d00a06b32f1591b5ff80f0d7",
           "entry_points_found": true,
+          "forwards_calls": false,
           "sinks": [
             {
               "source": "lib/solady/src/tokens/ERC20.sol",
@@ -3214,6 +3288,7 @@
           "sources_scanned": 6,
           "sources_digest": "6ca5d545fca2404238d20f449c3eb802fded619b080ee3f4038880d494dad094",
           "entry_points_found": true,
+          "forwards_calls": true,
           "sinks": []
         },
         {
@@ -3225,6 +3300,7 @@
           "sources_scanned": 25,
           "sources_digest": "db662ef37aa096d5e645263b286e1639efb3e80aba936fec30a0de0256561f74",
           "entry_points_found": true,
+          "forwards_calls": false,
           "sinks": [
             {
               "source": "lib/aave-helpers/lib/aave-address-book/lib/aave-v3-origin/lib/solidity-utils/lib/openzeppelin-contracts-upgradeable/lib/openzeppelin-contracts/contracts/utils/cryptography/ECDSA.sol",
@@ -3259,6 +3335,7 @@
           "sources_scanned": 1,
           "sources_digest": "83756a02fc7ca3068ad294b1e7c527176ae69094974bbce5424f95e2c8b66ae8",
           "entry_points_found": true,
+          "forwards_calls": true,
           "sinks": []
         },
         {
@@ -3270,6 +3347,7 @@
           "sources_scanned": 15,
           "sources_digest": "5b97163ffb094bd75098d178f9c1e9090e4edb6df6f65c7ed34326dd41f2ad05",
           "entry_points_found": true,
+          "forwards_calls": false,
           "sinks": [
             {
               "source": "contracts/GnosisSafe.sol",
@@ -3311,6 +3389,7 @@
           "sources_scanned": 1,
           "sources_digest": "6d983d15ee104a8f08c05a18958b01d687cac9ac1070ad43176fe6ef7072df8a",
           "entry_points_found": true,
+          "forwards_calls": true,
           "sinks": []
         },
         {
@@ -3322,6 +3401,7 @@
           "sources_scanned": 16,
           "sources_digest": "be88e123ec83c024150c348b89173a96cec414a467e9603c4778fd0b28f1eb70",
           "entry_points_found": true,
+          "forwards_calls": false,
           "sinks": [
             {
               "source": "contracts/Safe.sol",
@@ -3363,6 +3443,7 @@
           "sources_scanned": 8,
           "sources_digest": "1b1293ae86eb1106d34db3bfdd82fed41e92980cf75a4d9bf2ed7f38ede615bf",
           "entry_points_found": true,
+          "forwards_calls": false,
           "sinks": [
             {
               "source": "lib/oz-v4.7.3/contracts/token/ERC20/utils/SafeERC20.sol",
@@ -3404,6 +3485,7 @@
           "sources_scanned": 4,
           "sources_digest": "443433b6a9087ae2f04d5016b199be8ccd32cb2027dbd52af18840ade1be64a7",
           "entry_points_found": true,
+          "forwards_calls": true,
           "sinks": []
         },
         {
@@ -3415,6 +3497,7 @@
           "sources_scanned": 4,
           "sources_digest": "5538b39e3e9410edeb120a1eb00bcd927b4a0e9a4d5f17814d5b919bb9c078e6",
           "entry_points_found": true,
+          "forwards_calls": false,
           "sinks": [
             {
               "source": "cache/solpp-generated-contracts/PlonkCore.sol",
@@ -3470,6 +3553,7 @@
           "sources_scanned": 7,
           "sources_digest": "cb74f6f899f0c124a13c82ee17347590d98448bae179c50d01a90df0fbde9ec7",
           "entry_points_found": true,
+          "forwards_calls": true,
           "sinks": []
         }
       ],
@@ -3501,6 +3585,7 @@
           "sources_scanned": 31,
           "sources_digest": "2ebe236bbffc5bda29430d670463b24aac7e37275766fd26a931aabdf9e592ab",
           "entry_points_found": true,
+          "forwards_calls": false,
           "sinks": [
             {
               "source": "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol",
@@ -3549,6 +3634,7 @@
           "sources_scanned": 1,
           "sources_digest": "83756a02fc7ca3068ad294b1e7c527176ae69094974bbce5424f95e2c8b66ae8",
           "entry_points_found": true,
+          "forwards_calls": true,
           "sinks": []
         },
         {
@@ -3560,6 +3646,7 @@
           "sources_scanned": 15,
           "sources_digest": "5b97163ffb094bd75098d178f9c1e9090e4edb6df6f65c7ed34326dd41f2ad05",
           "entry_points_found": true,
+          "forwards_calls": false,
           "sinks": [
             {
               "source": "contracts/GnosisSafe.sol",
@@ -3615,6 +3702,7 @@
           "sources_scanned": 23,
           "sources_digest": "9fa7405ff608021f8fce29f3670231c58bc58e5e113dc5a28f63a70d7f51650b",
           "entry_points_found": true,
+          "forwards_calls": false,
           "sinks": [
             {
               "source": "lib/openzeppelin-contracts/contracts/token/ERC20/utils/SafeERC20.sol",
@@ -3663,6 +3751,7 @@
           "sources_scanned": 1,
           "sources_digest": "e5eed38545df66229e919035b59cf515181a8fdb6faca527ac03429a1969000b",
           "entry_points_found": true,
+          "forwards_calls": true,
           "sinks": []
         },
         {
@@ -3674,6 +3763,7 @@
           "sources_scanned": 48,
           "sources_digest": "dc8e59f05fade0102d41f3fa5cd62370f843b7121173646865e435750000d802",
           "entry_points_found": true,
+          "forwards_calls": false,
           "sinks": [
             {
               "source": "contracts/common/lib/ECVerify.sol",
@@ -3722,6 +3812,7 @@
           "sources_scanned": 6,
           "sources_digest": "6ca5d545fca2404238d20f449c3eb802fded619b080ee3f4038880d494dad094",
           "entry_points_found": true,
+          "forwards_calls": true,
           "sinks": []
         },
         {
@@ -3733,6 +3824,7 @@
           "sources_scanned": 25,
           "sources_digest": "db662ef37aa096d5e645263b286e1639efb3e80aba936fec30a0de0256561f74",
           "entry_points_found": true,
+          "forwards_calls": false,
           "sinks": [
             {
               "source": "lib/aave-helpers/lib/aave-address-book/lib/aave-v3-origin/lib/solidity-utils/lib/openzeppelin-contracts-upgradeable/lib/openzeppelin-contracts/contracts/utils/cryptography/ECDSA.sol",
@@ -3774,6 +3866,7 @@
           "sources_scanned": 1,
           "sources_digest": "ba4b7d3a1cd3e123d83541e8d86d7e123ff7a5761b8e6aaa74ae51ab3a1ceabe",
           "entry_points_found": true,
+          "forwards_calls": false,
           "sinks": [
             {
               "source": "BlockVerifier.sol",
@@ -3878,6 +3971,7 @@
           "sources_scanned": 1,
           "sources_digest": "6d983d15ee104a8f08c05a18958b01d687cac9ac1070ad43176fe6ef7072df8a",
           "entry_points_found": true,
+          "forwards_calls": true,
           "sinks": []
         },
         {
@@ -3889,6 +3983,7 @@
           "sources_scanned": 16,
           "sources_digest": "be88e123ec83c024150c348b89173a96cec414a467e9603c4778fd0b28f1eb70",
           "entry_points_found": true,
+          "forwards_calls": false,
           "sinks": [
             {
               "source": "contracts/Safe.sol",
@@ -3930,6 +4025,7 @@
           "sources_scanned": 3,
           "sources_digest": "f6c8ab9f87768e5bf57ff55a2241ef14dd1766bbe978b1051379ec83dcf40f6e",
           "entry_points_found": true,
+          "forwards_calls": false,
           "sinks": [
             {
               "source": "lib/l1-contracts/src/shared/libraries/BN254Lib.sol",
@@ -3978,6 +4074,7 @@
           "sources_scanned": 29,
           "sources_digest": "653a606fd3e13e69a6820b939a6704f360462f053bae33a8763b27ab8f122525",
           "entry_points_found": true,
+          "forwards_calls": true,
           "sinks": [
             {
               "source": "src/v0.8/automation/v2_1/KeeperRegistryBase2_1.sol",
@@ -4005,6 +4102,7 @@
           "sources_scanned": 3,
           "sources_digest": "30c07eaba6a48ee37f1a7d7d5f0756e8cd5e06d5a94e7b207a769554cdd70c67",
           "entry_points_found": true,
+          "forwards_calls": false,
           "sinks": [
             {
               "source": "node_modules/sp1-contracts/contracts/src/v4.0.0-rc.3/PlonkVerifier.sol",
@@ -4102,6 +4200,7 @@
           "sources_scanned": 1,
           "sources_digest": "069bb58c5a72a5f0694c1176808a48e0380f036a879702f559b9dab9c5115669",
           "entry_points_found": true,
+          "forwards_calls": true,
           "sinks": []
         },
         {
@@ -4113,6 +4212,7 @@
           "sources_scanned": 1,
           "sources_digest": "8a70baad574e950dc4dcbfc2aa35cba2ebf9358006c1677f21294c13159630d0",
           "entry_points_found": true,
+          "forwards_calls": false,
           "sinks": [
             {
               "source": "GnosisSafe.sol",
@@ -4161,6 +4261,7 @@
           "sources_scanned": 1,
           "sources_digest": "b6b4c2d664e207015a4fa29b3680a2cfc163311494432d0ca07cad96d240c913",
           "entry_points_found": true,
+          "forwards_calls": false,
           "sinks": [
             {
               "source": "contracts/block/bsc/BscVerifier1.sol",
@@ -4202,6 +4303,7 @@
           "sources_scanned": 2,
           "sources_digest": "92b1d2893f0c3aa53ff674e7daca8c13d35bb20fc02cd636a71c4cff7aefafcd",
           "entry_points_found": true,
+          "forwards_calls": false,
           "sinks": [
             {
               "source": ".../dss/src/dai.sol",
@@ -4236,6 +4338,7 @@
           "sources_scanned": 1,
           "sources_digest": "83756a02fc7ca3068ad294b1e7c527176ae69094974bbce5424f95e2c8b66ae8",
           "entry_points_found": true,
+          "forwards_calls": true,
           "sinks": []
         },
         {
@@ -4247,6 +4350,7 @@
           "sources_scanned": 15,
           "sources_digest": "5b97163ffb094bd75098d178f9c1e9090e4edb6df6f65c7ed34326dd41f2ad05",
           "entry_points_found": true,
+          "forwards_calls": false,
           "sinks": [
             {
               "source": "contracts/GnosisSafe.sol",
@@ -4295,6 +4399,7 @@
           "sources_scanned": 1,
           "sources_digest": "6d983d15ee104a8f08c05a18958b01d687cac9ac1070ad43176fe6ef7072df8a",
           "entry_points_found": true,
+          "forwards_calls": true,
           "sinks": []
         },
         {
@@ -4306,6 +4411,7 @@
           "sources_scanned": 16,
           "sources_digest": "be88e123ec83c024150c348b89173a96cec414a467e9603c4778fd0b28f1eb70",
           "entry_points_found": true,
+          "forwards_calls": false,
           "sinks": [
             {
               "source": "contracts/Safe.sol",
@@ -4368,6 +4474,7 @@
           "sources_scanned": 28,
           "sources_digest": "44cc9ffcbb899bdb92440ef0f524cf9c3964137572c00ebf6cea24a79dd56bbe",
           "entry_points_found": true,
+          "forwards_calls": false,
           "sinks": [
             {
               "source": "lib/openzeppelin-contracts-v5.0.2/contracts/utils/cryptography/ECDSA.sol",
@@ -4430,6 +4537,7 @@
           "sources_scanned": 8,
           "sources_digest": "7c961d08e8dd60f11723e312d74e85fc7ee533ec9fd1b29f1146dc36b84367f6",
           "entry_points_found": true,
+          "forwards_calls": true,
           "sinks": []
         },
         {
@@ -4441,6 +4549,7 @@
           "sources_scanned": 59,
           "sources_digest": "cfa4c4fb939b7627da41cc7e05fc2e9f7a0f814fbb37c4b33bc9631c1ddb9460",
           "entry_points_found": true,
+          "forwards_calls": false,
           "sinks": [
             {
               "source": "lib/openzeppelin-contracts/contracts/utils/cryptography/ECDSA.sol",
@@ -4524,6 +4633,7 @@
           "sources_scanned": 1,
           "sources_digest": "3dd6ce5546a626431abab84977b726bf26d77161b6fb10c7404358093416df56",
           "entry_points_found": true,
+          "forwards_calls": false,
           "sinks": [
             {
               "source": "lib/l1-contracts/src/HonkVerifier.sol",
@@ -4593,6 +4703,7 @@
           "sources_scanned": 1,
           "sources_digest": "28e9764c0ca8ea5ff52ebe0e87e81f0f313d84b5dca9d1638d6c9a568ee94a25",
           "entry_points_found": true,
+          "forwards_calls": false,
           "sinks": [
             {
               "source": "script/utils/DaimoP256Verifier.sol",
@@ -4620,6 +4731,7 @@
           "sources_scanned": 62,
           "sources_digest": "e068fd86e18a8d23919be0c0f8413d48c66dcb81fa0011168ae28f4980dab07a",
           "entry_points_found": true,
+          "forwards_calls": false,
           "sinks": [
             {
               "source": "lib/l1-contracts/src/shared/libraries/BN254Lib.sol",
@@ -4696,6 +4808,7 @@
           "sources_scanned": 1,
           "sources_digest": "83756a02fc7ca3068ad294b1e7c527176ae69094974bbce5424f95e2c8b66ae8",
           "entry_points_found": true,
+          "forwards_calls": true,
           "sinks": []
         },
         {
@@ -4707,6 +4820,7 @@
           "sources_scanned": 15,
           "sources_digest": "5b97163ffb094bd75098d178f9c1e9090e4edb6df6f65c7ed34326dd41f2ad05",
           "entry_points_found": true,
+          "forwards_calls": false,
           "sinks": [
             {
               "source": "contracts/GnosisSafe.sol",
@@ -4762,6 +4876,7 @@
           "sources_scanned": 1,
           "sources_digest": "2c66bc5d5d34acf7dbf95695be4a1889f7f08502592603c8294cf6abfd9493c4",
           "entry_points_found": true,
+          "forwards_calls": false,
           "sinks": [
             {
               "source": "WstETH.sol",
@@ -4796,6 +4911,7 @@
           "sources_scanned": 7,
           "sources_digest": "0d82f8a2601422fb048e103e042d23405f041b8a9fc3e8c1a42e5cb60da54ae4",
           "entry_points_found": true,
+          "forwards_calls": true,
           "sinks": []
         }
       ],
@@ -4820,6 +4936,7 @@
           "sources_scanned": 1,
           "sources_digest": "069bb58c5a72a5f0694c1176808a48e0380f036a879702f559b9dab9c5115669",
           "entry_points_found": true,
+          "forwards_calls": true,
           "sinks": []
         },
         {
@@ -4831,6 +4948,7 @@
           "sources_scanned": 15,
           "sources_digest": "5b97163ffb094bd75098d178f9c1e9090e4edb6df6f65c7ed34326dd41f2ad05",
           "entry_points_found": true,
+          "forwards_calls": false,
           "sinks": [
             {
               "source": "contracts/GnosisSafe.sol",
@@ -4886,6 +5004,7 @@
           "sources_scanned": 1,
           "sources_digest": "6d983d15ee104a8f08c05a18958b01d687cac9ac1070ad43176fe6ef7072df8a",
           "entry_points_found": true,
+          "forwards_calls": true,
           "sinks": []
         },
         {
@@ -4897,6 +5016,7 @@
           "sources_scanned": 16,
           "sources_digest": "be88e123ec83c024150c348b89173a96cec414a467e9603c4778fd0b28f1eb70",
           "entry_points_found": true,
+          "forwards_calls": false,
           "sinks": [
             {
               "source": "contracts/Safe.sol",
@@ -4938,6 +5058,7 @@
           "sources_scanned": 1,
           "sources_digest": "afc23f739dd6402b1097b806d62f8a914acadaa3564958b7e95a8480c9d6636b",
           "entry_points_found": true,
+          "forwards_calls": false,
           "sinks": [
             {
               "source": "Bn128SchnorrVerifier.sol",
@@ -4972,6 +5093,7 @@
           "sources_scanned": 29,
           "sources_digest": "b77586186bebbe99bcbca422639bc3a6e5a75a7c936454a844dcb6e60ae9227e",
           "entry_points_found": true,
+          "forwards_calls": false,
           "sinks": [
             {
               "source": "lib/openzeppelin-contracts-v5.0.2/contracts/utils/cryptography/ECDSA.sol",
@@ -5041,6 +5163,7 @@
           "sources_scanned": 9,
           "sources_digest": "4fca350dd295c76b4cb0cf003fa4c20c01ae6a9f893e1b27689e797aa5166eb5",
           "entry_points_found": true,
+          "forwards_calls": true,
           "sinks": []
         },
         {
@@ -5052,6 +5175,7 @@
           "sources_scanned": 33,
           "sources_digest": "35f3dba7a81acbdd13047e80e55a8eae9897848cd894531931fb7bb9e45d5f27",
           "entry_points_found": true,
+          "forwards_calls": false,
           "sinks": [
             {
               "source": "lib/openzeppelin-contracts-upgradeable/contracts/token/ERC20/extensions/ERC20PermitUpgradeable.sol",
@@ -5093,6 +5217,7 @@
           "sources_scanned": 1,
           "sources_digest": "969a57a6abaa702bfe0149d08932ea4bda19535e3b5b4e1e49bc42862e77d221",
           "entry_points_found": true,
+          "forwards_calls": false,
           "sinks": [
             {
               "source": "EtherDelta.sol",
@@ -5134,6 +5259,7 @@
           "sources_scanned": 1,
           "sources_digest": "e2455e9e731f94f11fb527636a1bf388b7be026a19464e4b2bc152133c50b70b",
           "entry_points_found": true,
+          "forwards_calls": false,
           "sinks": [
             {
               "source": "src/verifiers/osaka/PlonkVerifierMainnetFull.sol",
@@ -5231,6 +5357,7 @@
           "sources_scanned": 16,
           "sources_digest": "62693b44ffee59c0fd9b408987de8e0f1ba5d1eea5d926fe27c4100011dcd726",
           "entry_points_found": true,
+          "forwards_calls": false,
           "sinks": [
             {
               "source": "src/contracts/mixins/GPv2Signing.sol",
@@ -5265,6 +5392,7 @@
           "sources_scanned": 1,
           "sources_digest": "5d4adad8a59f82c9724cc394012f574f87c4f11659a6e71d1039df4d18234d3c",
           "entry_points_found": true,
+          "forwards_calls": false,
           "sinks": [
             {
               "source": "src/verifiers/PlonkVerifierMainnetFull.sol",
@@ -5376,6 +5504,7 @@
           "sources_scanned": 8,
           "sources_digest": "e68ed2d6796a565a04a07debedf3a078dec4b2e03f9b670e7d71d03709f34297",
           "entry_points_found": true,
+          "forwards_calls": false,
           "sinks": [
             {
               "source": "lib/solady/src/utils/ECDSA.sol",
@@ -5487,6 +5616,7 @@
           "sources_scanned": 1,
           "sources_digest": "c348680e1315403301333a7462d4db21104bb4ec47c39cd2100a0059e2d7f8de",
           "entry_points_found": true,
+          "forwards_calls": false,
           "sinks": [
             {
               "source": "contracts/verifiers/FflonkVerifier.sol",
@@ -5549,6 +5679,7 @@
           "sources_scanned": 7,
           "sources_digest": "16b07cd95f4b2671cae5ee51b4ecc19feb3c90e78e5427122267dd713ae366b0",
           "entry_points_found": true,
+          "forwards_calls": true,
           "sinks": []
         },
         {
@@ -5560,6 +5691,7 @@
           "sources_scanned": 13,
           "sources_digest": "af0eade6de7577c43ad82586ff455b721ffff6f50aa85feec227fdc79fe0a9f0",
           "entry_points_found": true,
+          "forwards_calls": false,
           "sinks": [
             {
               "source": ".../contracts/Messages.sol",
@@ -5587,6 +5719,7 @@
           "sources_scanned": 16,
           "sources_digest": "62a56b6192b982901a3b7ac4c6214597e863ef92e6cf800538b1abb5a280bbc6",
           "entry_points_found": true,
+          "forwards_calls": false,
           "sinks": [
             {
               "source": "dependencies/sxt-proof-of-sql-0.100.10/solidity/src/verifier/Verifier.post.sol",
@@ -5628,6 +5761,7 @@
           "sources_scanned": 9,
           "sources_digest": "cf3270f1d3ab5873f473452d6ff730cf8c57fae66c6ef43796706e20f184aa92",
           "entry_points_found": true,
+          "forwards_calls": true,
           "sinks": []
         },
         {
@@ -5639,6 +5773,7 @@
           "sources_scanned": 21,
           "sources_digest": "834eae2be60c0e6f6b9aa1b5313e05dade405c467e5c0962a84e6cfe9df6d4ef",
           "entry_points_found": true,
+          "forwards_calls": false,
           "sinks": [
             {
               "source": "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol",
@@ -5694,6 +5829,7 @@
           "sources_scanned": 33,
           "sources_digest": "91607e247b1a9585e029affbfe56972c9e98db7c506be584023c26cdc20696f0",
           "entry_points_found": true,
+          "forwards_calls": false,
           "sinks": [
             {
               "source": "lib/openzeppelin-contracts/contracts/token/ERC20/extensions/ERC20Permit.sol",
@@ -5756,6 +5892,7 @@
           "sources_scanned": 1,
           "sources_digest": "7db25f2019bda8903c2fa33fcfeff74c3aa9504e32e62b8863200bc9f588582a",
           "entry_points_found": true,
+          "forwards_calls": true,
           "sinks": []
         },
         {
@@ -5767,6 +5904,7 @@
           "sources_scanned": 23,
           "sources_digest": "862de96192716f0bbb30d6f14926afb067b07249090deb68e269409c5feeeb17",
           "entry_points_found": true,
+          "forwards_calls": false,
           "sinks": [
             {
               "source": ".../contracts/util/ECRecover.sol",
@@ -5815,6 +5953,7 @@
           "sources_scanned": 1,
           "sources_digest": "a635ddac1eece209b40afe95aa129f9c21505c60221b31a95b37dbe61a043184",
           "entry_points_found": true,
+          "forwards_calls": false,
           "sinks": [
             {
               "source": "src/verifiers/prague/PlonkVerifierMainnetFull.sol",
@@ -5912,6 +6051,7 @@
           "sources_scanned": 2,
           "sources_digest": "c14a3ef82d93e429319cc17ded531bc890b0cd18bd5c6f43dbd9f2f6b3ae2708",
           "entry_points_found": true,
+          "forwards_calls": false,
           "sinks": [
             {
               "source": "contracts/state-transition/verifiers/L1VerifierFflonk.sol",
@@ -5967,6 +6107,7 @@
           "sources_scanned": 41,
           "sources_digest": "c75255fe9693785ff1b4a3b84f9d941d25b1e6bd9af6d8353997a56993f29e0d",
           "entry_points_found": true,
+          "forwards_calls": false,
           "sinks": [
             {
               "source": "lib/openzeppelin-contracts/contracts/token/ERC20/utils/SafeERC20.sol",
@@ -6036,6 +6177,7 @@
           "sources_scanned": 1,
           "sources_digest": "df93df6bed1e3d0e07dfcd0dc2f7f3b58b9290d3d0a492dc30a35103139df8d9",
           "entry_points_found": true,
+          "forwards_calls": false,
           "sinks": [
             {
               "source": "src/contracts/verifiers/CommitmentVerifier.sol",
@@ -6077,6 +6219,7 @@
           "sources_scanned": 31,
           "sources_digest": "2ebe236bbffc5bda29430d670463b24aac7e37275766fd26a931aabdf9e592ab",
           "entry_points_found": true,
+          "forwards_calls": false,
           "sinks": [
             {
               "source": "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol",
@@ -6118,6 +6261,7 @@
           "sources_scanned": 11,
           "sources_digest": "ef1ff0477c520175193f577aba5586757bf5a53078cea0117fcbd27ba482a0ea",
           "entry_points_found": true,
+          "forwards_calls": false,
           "sinks": [
             {
               "source": "src/v0.8/keystone/KeystoneForwarder.sol",
@@ -6145,6 +6289,7 @@
           "sources_scanned": 28,
           "sources_digest": "51133ec8e481c3db0cf677ac181a38efa62346640b0128a44d7a0b4016553a25",
           "entry_points_found": true,
+          "forwards_calls": false,
           "sinks": [
             {
               "source": "../../../contracts/src/sales/permits/PurchasePermit.sol",
@@ -6200,6 +6345,7 @@
           "sources_scanned": 1,
           "sources_digest": "07439d2670d1879fd17caa5fdb5824910f5b24a3ff8f358bb5b541db11b7c0ec",
           "entry_points_found": true,
+          "forwards_calls": false,
           "sinks": [
             {
               "source": "src/Update5.sol",
@@ -6241,6 +6387,7 @@
           "sources_scanned": 30,
           "sources_digest": "17b3514e959047e430e1f391ce500c84f92ed6ccca1ebdfd8a536a62bbf87109",
           "entry_points_found": true,
+          "forwards_calls": false,
           "sinks": [
             {
               "source": "solady/src/tokens/ERC20.sol",
@@ -6303,6 +6450,7 @@
           "sources_scanned": 1,
           "sources_digest": "b8c47bd971ac27e0a6a65c8f1d71af54c1bc96b405d6d7f5f102fdfb3375bf4b",
           "entry_points_found": true,
+          "forwards_calls": true,
           "sinks": []
         },
         {
@@ -6314,6 +6462,7 @@
           "sources_scanned": 37,
           "sources_digest": "c0839ad697ad14f69e73870e4ead6d739ed3a87d0ce4d1c5a8b2d4b1b578edad",
           "entry_points_found": true,
+          "forwards_calls": false,
           "sinks": [
             {
               "source": "contracts/0.4.24/StETHPermit.sol",
@@ -6369,6 +6518,7 @@
           "sources_scanned": 7,
           "sources_digest": "935cf787afb2fec20b9fad4aa80b46cbbc3bc67049f4be0217b3fccb69c2485e",
           "entry_points_found": true,
+          "forwards_calls": true,
           "sinks": []
         },
         {
@@ -6380,6 +6530,7 @@
           "sources_scanned": 1,
           "sources_digest": "19adc24799df6fc992a26f7da6f421ef311c1d1075c3510a0833790eaba6930d",
           "entry_points_found": true,
+          "forwards_calls": false,
           "sinks": [
             {
               "source": "MultiSigV1.sol",
@@ -6407,6 +6558,7 @@
           "sources_scanned": 8,
           "sources_digest": "619e7cc8d63a320a76665854e337ab19c06d56ad00e6bd7952a1fece9c0a8088",
           "entry_points_found": true,
+          "forwards_calls": true,
           "sinks": []
         },
         {
@@ -6418,6 +6570,7 @@
           "sources_scanned": 24,
           "sources_digest": "7c3e2a0d3c139b833312f6fff465c77e4c701b16544c602dfd708ebc413cb640",
           "entry_points_found": true,
+          "forwards_calls": false,
           "sinks": [
             {
               "source": "contracts/exchangeV2/Signatures.sol",
@@ -6445,6 +6598,7 @@
           "sources_scanned": 1,
           "sources_digest": "0a43453de1b800d37997d7646d4e4ebb1d422cb200cf7c19b2d35a0085d0fc4a",
           "entry_points_found": true,
+          "forwards_calls": false,
           "sinks": [
             {
               "source": "src/insertion_b100t30_verifier.sol",
@@ -6507,6 +6661,7 @@
           "sources_scanned": 17,
           "sources_digest": "2450e3d8f2615b6733f44ae80eaf036a2ab400cf39d13f4984f4d3e3943b0939",
           "entry_points_found": true,
+          "forwards_calls": false,
           "sinks": [
             {
               "source": "lib/openzeppelin-contracts/contracts/utils/cryptography/ECDSA.sol",
@@ -6562,6 +6717,7 @@
           "sources_scanned": 20,
           "sources_digest": "289eff1535058ec7281bd1c64453a295464aded15340067ed182c07d999d1c70",
           "entry_points_found": true,
+          "forwards_calls": false,
           "sinks": [
             {
               "source": "lib/openzeppelin-contracts/contracts/token/ERC20/utils/SafeERC20.sol",
@@ -6652,6 +6808,7 @@
           "sources_scanned": 3,
           "sources_digest": "1ac0bffa29762dcd2856bbf5701b8a9f6ef974cfaf536eb55769888b8accc4f3",
           "entry_points_found": true,
+          "forwards_calls": false,
           "sinks": [
             {
               "source": "WalletSimple.sol",
@@ -6679,6 +6836,7 @@
           "sources_scanned": 8,
           "sources_digest": "4a41e8bc6b8d00e00731b31a93338f18946c2f889adf495c54ad399b68827cbc",
           "entry_points_found": true,
+          "forwards_calls": true,
           "sinks": []
         }
       ],
@@ -6703,6 +6861,7 @@
           "sources_scanned": 41,
           "sources_digest": "87e5d621e33da06e8c19a8f9579e6b7c009925e945ef0132afb201635297070a",
           "entry_points_found": true,
+          "forwards_calls": false,
           "sinks": [
             {
               "source": "lib/openzeppelin-contracts/contracts/token/ERC20/extensions/ERC20Permit.sol",
@@ -6772,6 +6931,7 @@
           "sources_scanned": 1,
           "sources_digest": "069bb58c5a72a5f0694c1176808a48e0380f036a879702f559b9dab9c5115669",
           "entry_points_found": true,
+          "forwards_calls": true,
           "sinks": []
         },
         {
@@ -6783,6 +6943,7 @@
           "sources_scanned": 1,
           "sources_digest": "8a70baad574e950dc4dcbfc2aa35cba2ebf9358006c1677f21294c13159630d0",
           "entry_points_found": true,
+          "forwards_calls": false,
           "sinks": [
             {
               "source": "GnosisSafe.sol",
@@ -6831,6 +6992,7 @@
           "sources_scanned": 13,
           "sources_digest": "a06b7ef20c0f6ec7f2901800e2b487abd8d24ddd6d97cab1d5965b1e841fe721",
           "entry_points_found": true,
+          "forwards_calls": false,
           "sinks": [
             {
               "source": "lib/eigenlayer-middleware/src/libraries/BN254.sol",
@@ -6886,6 +7048,7 @@
           "sources_scanned": 1,
           "sources_digest": "422af3e59268c6889be858829e339e96f87922586effc66835cb08d8af0739f9",
           "entry_points_found": true,
+          "forwards_calls": false,
           "sinks": [
             {
               "source": "DSLOProtocol.sol",
@@ -6941,6 +7104,7 @@
           "sources_scanned": 6,
           "sources_digest": "22cfd64787d32053d79dcf0021cb008d7351bbbf147eed8d60e088054078017e",
           "entry_points_found": true,
+          "forwards_calls": false,
           "sinks": [
             {
               "source": "SchnorrSECP256K1.sol",
@@ -6968,6 +7132,7 @@
           "sources_scanned": 8,
           "sources_digest": "00f756d39c34a4c81072df98115576855d3a9b6aea40c19b80b37d98a557e3dc",
           "entry_points_found": true,
+          "forwards_calls": true,
           "sinks": []
         },
         {
@@ -6979,6 +7144,7 @@
           "sources_scanned": 37,
           "sources_digest": "9d106fd05813ac52a06e2dd2cd43e9b2ae343cdd752e5c90fe3fdf4995c5727a",
           "entry_points_found": true,
+          "forwards_calls": false,
           "sinks": [
             {
               "source": "lib/openzeppelin-contracts-upgradeable/contracts/token/ERC20/extensions/draft-ERC20PermitUpgradeable.sol",
@@ -7027,6 +7193,7 @@
           "sources_scanned": 1,
           "sources_digest": "2e8113e0cc30fb3a32cf391c031829f8d8ec41aec8205cdac8038647a038e699",
           "entry_points_found": true,
+          "forwards_calls": false,
           "sinks": [
             {
               "source": "src/Update1.sol",
@@ -7068,6 +7235,7 @@
           "sources_scanned": 1,
           "sources_digest": "83756a02fc7ca3068ad294b1e7c527176ae69094974bbce5424f95e2c8b66ae8",
           "entry_points_found": true,
+          "forwards_calls": true,
           "sinks": []
         },
         {
@@ -7079,6 +7247,7 @@
           "sources_scanned": 15,
           "sources_digest": "5b97163ffb094bd75098d178f9c1e9090e4edb6df6f65c7ed34326dd41f2ad05",
           "entry_points_found": true,
+          "forwards_calls": false,
           "sinks": [
             {
               "source": "contracts/GnosisSafe.sol",
@@ -7120,6 +7289,7 @@
           "sources_scanned": 8,
           "sources_digest": "590c40cf1078bcdab2d4d80479ab40bb19f2d7190680f85cf39e459de2e71d10",
           "entry_points_found": true,
+          "forwards_calls": true,
           "sinks": []
         },
         {
@@ -7131,6 +7301,7 @@
           "sources_scanned": 34,
           "sources_digest": "f20b424a28f8b3cfbd40e40a0bd7c11da0fd05496b80406a0bbaa8faa35e6f0c",
           "entry_points_found": true,
+          "forwards_calls": false,
           "sinks": [
             {
               "source": "@openzeppelin/contracts/utils/cryptography/ECDSA.sol",
@@ -7193,6 +7364,7 @@
           "sources_scanned": 9,
           "sources_digest": "cf3270f1d3ab5873f473452d6ff730cf8c57fae66c6ef43796706e20f184aa92",
           "entry_points_found": true,
+          "forwards_calls": true,
           "sinks": []
         },
         {
@@ -7204,6 +7376,7 @@
           "sources_scanned": 57,
           "sources_digest": "7e139fbf4f8d5bbcf6cf702e6d36adfacb4e69aa555abf4f66a610285f73550b",
           "entry_points_found": true,
+          "forwards_calls": false,
           "sinks": []
         }
       ],
@@ -7223,6 +7396,7 @@
           "sources_scanned": 2,
           "sources_digest": "c4b5f220ab8b4f0cb2536134b63cc688471d1bdb124e9d496afcd3bea83a78fa",
           "entry_points_found": true,
+          "forwards_calls": false,
           "sinks": [
             {
               "source": "contracts/state-transition/verifiers/L1VerifierFflonk.sol",
@@ -7278,6 +7452,7 @@
           "sources_scanned": 6,
           "sources_digest": "6539f1918a1bdb0ffe77eaa2759460e501137e7dd4c0a93cc5928a6c815c9769",
           "entry_points_found": true,
+          "forwards_calls": true,
           "sinks": []
         }
       ],
@@ -7302,6 +7477,7 @@
           "sources_scanned": 31,
           "sources_digest": "f93520305c03e752bfb8bc4b9d2c9f79c937a7b5a11c01f8f619458d4fb3e25c",
           "entry_points_found": true,
+          "forwards_calls": false,
           "sinks": [
             {
               "source": "@openzeppelin/contracts/utils/cryptography/ECDSA.sol",
@@ -7336,6 +7512,7 @@
           "sources_scanned": 2,
           "sources_digest": "402e6acf1e776da40b3550d210f9e75b73bb0428eb2e0fc27b8b477240c08385",
           "entry_points_found": true,
+          "forwards_calls": false,
           "sinks": [
             {
               "source": "contracts/state-transition/verifiers/L1VerifierFflonk.sol",
@@ -7391,6 +7568,7 @@
           "sources_scanned": 24,
           "sources_digest": "005fae3ea07676d0b3ffc0ddd6d76289b4894fc866f1b3af276c93c2b6c92ebc",
           "entry_points_found": true,
+          "forwards_calls": false,
           "sinks": [
             {
               "source": "src/v0.8/vrf/VRF.sol",
@@ -7432,6 +7610,7 @@
           "sources_scanned": 18,
           "sources_digest": "46eae223434658f64e23ad5c6e53421a57a2f9fe21519e27e4eb4f1496e722f0",
           "entry_points_found": true,
+          "forwards_calls": false,
           "sinks": [
             {
               "source": "lib/openzeppelin-contracts/contracts/utils/cryptography/ECDSA.sol",
@@ -7466,6 +7645,7 @@
           "sources_scanned": 2,
           "sources_digest": "d9504c3829ccfe393b8d73916c22a3e1c07597617267d03b49790cff5e9cac0a",
           "entry_points_found": true,
+          "forwards_calls": false,
           "sinks": [
             {
               "source": "contracts/state-transition/Verifier.sol",
@@ -7542,6 +7722,7 @@
           "sources_scanned": 1,
           "sources_digest": "bdcf0c1d92508a400ff0fb2eed0f77bcdb05f827083398fd6a6e8323c096561e",
           "entry_points_found": true,
+          "forwards_calls": false,
           "sinks": [
             {
               "source": "src/Update11.sol",
@@ -7583,6 +7764,7 @@
           "sources_scanned": 1,
           "sources_digest": "069bb58c5a72a5f0694c1176808a48e0380f036a879702f559b9dab9c5115669",
           "entry_points_found": true,
+          "forwards_calls": true,
           "sinks": []
         },
         {
@@ -7594,6 +7776,7 @@
           "sources_scanned": 1,
           "sources_digest": "8a70baad574e950dc4dcbfc2aa35cba2ebf9358006c1677f21294c13159630d0",
           "entry_points_found": true,
+          "forwards_calls": false,
           "sinks": [
             {
               "source": "GnosisSafe.sol",
@@ -7649,6 +7832,7 @@
           "sources_scanned": 45,
           "sources_digest": "55681b4bf475fe5c84d3716bccc9f59bc0b7791b6bf05c982ebf6963f82d1c4f",
           "entry_points_found": true,
+          "forwards_calls": false,
           "sinks": [
             {
               "source": "lib/openzeppelin-contracts/contracts/utils/cryptography/ECDSA.sol",
@@ -7700,7 +7884,7 @@
     {
       "address": "0xdef1c0ded9bec7f1a1670819833240f027b25eff",
       "status": "SCANNED",
-      "verdict": "NO_SIGNATURE_CHECK",
+      "verdict": "UNDETERMINED",
       "contracts": [
         {
           "address": "0xdef1c0ded9bec7f1a1670819833240f027b25eff",
@@ -7711,6 +7895,7 @@
           "sources_scanned": 10,
           "sources_digest": "5eeac07f283f939006cac07155a1cb034afb229313202267b4eb9c84e04b715b",
           "entry_points_found": true,
+          "forwards_calls": true,
           "sinks": []
         }
       ],
@@ -7737,6 +7922,7 @@
           "sources_scanned": 6,
           "sources_digest": "9d56b6be040cb01810a112999bacdc7378a8be4922527f402596272a7a219f7f",
           "entry_points_found": true,
+          "forwards_calls": false,
           "sinks": [
             {
               "source": "contracts/ECDSA.sol",
@@ -7771,6 +7957,7 @@
           "sources_scanned": 1,
           "sources_digest": "83756a02fc7ca3068ad294b1e7c527176ae69094974bbce5424f95e2c8b66ae8",
           "entry_points_found": true,
+          "forwards_calls": true,
           "sinks": []
         },
         {
@@ -7782,6 +7969,7 @@
           "sources_scanned": 15,
           "sources_digest": "5b97163ffb094bd75098d178f9c1e9090e4edb6df6f65c7ed34326dd41f2ad05",
           "entry_points_found": true,
+          "forwards_calls": false,
           "sinks": [
             {
               "source": "contracts/GnosisSafe.sol",
@@ -7823,6 +8011,7 @@
           "sources_scanned": 14,
           "sources_digest": "e370b7ebe75d90486949c7a306e095e99ac535447dba2890cf5aaea3ad8c3f67",
           "entry_points_found": true,
+          "forwards_calls": false,
           "sinks": [
             {
               "source": "src/v0.8/ccip/ocr/OCR2Base.sol",
@@ -7850,6 +8039,7 @@
           "sources_scanned": 2,
           "sources_digest": "aba0f6e0dafd975f56d967655382acb669691fc1de1e75076c43818d60e35284",
           "entry_points_found": true,
+          "forwards_calls": false,
           "sinks": [
             {
               "source": "src/verifiers/AAVEETHDynamicFeeVerifier6h.sol",
@@ -7912,6 +8102,7 @@
           "sources_scanned": 6,
           "sources_digest": "5141f4ddab4340c5557b06a7c3cf2a7cf438855dd7ea24d73cef0fd2e3778c64",
           "entry_points_found": true,
+          "forwards_calls": true,
           "sinks": []
         },
         {
@@ -7923,6 +8114,7 @@
           "sources_scanned": 23,
           "sources_digest": "8a9ec0d0e6935c0bca7cc42937d48558b4eb6805dd3fa913273554ed55133d00",
           "entry_points_found": true,
+          "forwards_calls": false,
           "sinks": [
             {
               "source": "lib/openzeppelin-contracts/contracts/utils/cryptography/ECDSA.sol",
@@ -7964,6 +8156,7 @@
           "sources_scanned": 13,
           "sources_digest": "67c493db2637cb907670b560d4f6bde6e272f998eafc0d4a772fd910ec350819",
           "entry_points_found": true,
+          "forwards_calls": false,
           "sinks": [
             {
               "source": "@openzeppelin/contracts/utils/cryptography/ECDSA.sol",
@@ -8012,6 +8205,7 @@
           "sources_scanned": 1,
           "sources_digest": "0345de4a62c27939596eb78c8644cf0f080a360b4cec00b53ec45da487c0d957",
           "entry_points_found": true,
+          "forwards_calls": false,
           "sinks": [
             {
               "source": "src/verifiers/PlonkVerifierMainnetFull.sol",
@@ -8109,6 +8303,7 @@
           "sources_scanned": 1,
           "sources_digest": "83756a02fc7ca3068ad294b1e7c527176ae69094974bbce5424f95e2c8b66ae8",
           "entry_points_found": true,
+          "forwards_calls": true,
           "sinks": []
         },
         {
@@ -8120,6 +8315,7 @@
           "sources_scanned": 15,
           "sources_digest": "5b97163ffb094bd75098d178f9c1e9090e4edb6df6f65c7ed34326dd41f2ad05",
           "entry_points_found": true,
+          "forwards_calls": false,
           "sinks": [
             {
               "source": "contracts/GnosisSafe.sol",
@@ -8161,6 +8357,7 @@
           "sources_scanned": 8,
           "sources_digest": "02054221c61d99e09f4ea89468e6729dea46baebd7c3547aca26c97ccdf8dc26",
           "entry_points_found": true,
+          "forwards_calls": true,
           "sinks": []
         },
         {
@@ -8172,6 +8369,7 @@
           "sources_scanned": 39,
           "sources_digest": "57b797af6f359b00f348814fda6c1378bb8d0a42676920ff86fa2da42798aab5",
           "entry_points_found": true,
+          "forwards_calls": false,
           "sinks": [
             {
               "source": "lib/eigenlayer-middleware/src/libraries/BN254.sol",
@@ -8227,6 +8425,7 @@
           "sources_scanned": 13,
           "sources_digest": "5e8e627605956a0542f724362752e9813b8466acd6943b663112d68a9b9fae29",
           "entry_points_found": true,
+          "forwards_calls": false,
           "sinks": [
             {
               "source": "lib/solmate/src/tokens/ERC20.sol",
@@ -8254,6 +8453,7 @@
           "sources_scanned": 22,
           "sources_digest": "c1bb3e960ce06c94de04cdc7472e1a5c470d130354fc495225966f1a56578caf",
           "entry_points_found": true,
+          "forwards_calls": false,
           "sinks": [
             {
               "source": "@openzeppelin/contracts/token/ERC20/extensions/ERC20Permit.sol",
@@ -8288,6 +8488,7 @@
           "sources_scanned": 8,
           "sources_digest": "18d7f2cc6dd83c0747782b031d8f1037d356f0fb541e8d829516609b91862ecc",
           "entry_points_found": true,
+          "forwards_calls": false,
           "sinks": [
             {
               "source": "node_modules/risc0-ethereum/contracts/src/groth16/Groth16Verifier.sol",
@@ -8336,6 +8537,7 @@
           "sources_scanned": 7,
           "sources_digest": "c249e23c172741b302d4d0b4569917c61aa5e895495383df8ef4718846a063c5",
           "entry_points_found": true,
+          "forwards_calls": true,
           "sinks": []
         },
         {
@@ -8347,6 +8549,7 @@
           "sources_scanned": 22,
           "sources_digest": "d631e928843fc3106d12111c8be2be3561e547feeed2f129a9bdba503a35fbf2",
           "entry_points_found": true,
+          "forwards_calls": false,
           "sinks": [
             {
               "source": "contracts/common/lib/BLS.sol",
@@ -8395,6 +8598,7 @@
           "sources_scanned": 1,
           "sources_digest": "fe56e2858dc20681baef17ccdb94d9e2de461c4458c64cb171a795e1168452f5",
           "entry_points_found": true,
+          "forwards_calls": true,
           "sinks": []
         },
         {
@@ -8406,6 +8610,7 @@
           "sources_scanned": 1,
           "sources_digest": "1fba2e078f9ae1fba8283272e2a93a6403c081d4603afec7342e09313aa282be",
           "entry_points_found": true,
+          "forwards_calls": false,
           "sinks": [
             {
               "source": "Peggy.sol",
@@ -8440,6 +8645,7 @@
           "sources_scanned": 4,
           "sources_digest": "3985bdfbee1c379071b925aa30c4a930153729f2d274dfa1a2a610805f9cf9e1",
           "entry_points_found": true,
+          "forwards_calls": false,
           "sinks": [
             {
               "source": "src/libraries/PlonkVerifierMainnet.sol",
@@ -8537,6 +8743,7 @@
           "sources_scanned": 3,
           "sources_digest": "793de6372cd8b0e9a00e17df95e041e2bb661858a5da497e7b4acb15c3bc4202",
           "entry_points_found": true,
+          "forwards_calls": false,
           "sinks": [
             {
               "source": "node_modules/sp1-contracts/contracts/src/v5.0.0/PlonkVerifier.sol",

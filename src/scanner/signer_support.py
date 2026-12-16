@@ -47,6 +47,7 @@ from scanner.functions import (
     CONSTRUCTOR,
     FALLBACK,
     FILE_LEVEL,
+    FUNCTION,
     IDENTIFIER,
     LIBRARY,
     MODIFIER,
@@ -139,6 +140,8 @@ _CALL = re.compile(
 # Where a check of the other kind is: the name of its source and its 1-based line.
 _Sink = tuple[str, int]
 _NAME = re.compile(rf"(?<![\w$]){IDENTIFIER}")
+# The call that runs another contract's code as this one, in Solidity or in assembly.
+_DELEGATECALL = re.compile(r"(?<![\w$])delegatecall(?![\w$])")
 # A name that stands first: not the member that follows a dot.
 _FIRST_NAME = re.compile(rf"(?<![\w$.]){IDENTIFIER}")
 _SPACE = re.compile(r"\s*")
@@ -327,6 +330,59 @@ def assess_signer_support_in_set(
         that is not one is never found and never reaches a note.
     """
     return _assess(prepared_sources, findings, entry_contract)
+
+
+def forwards_unknown_calls(prepared_sources: Mapping[str, str], entry_contract: str) -> bool:
+    """Whether a deployed contract hands the calls it does not recognise to other code.
+
+    True when a fallback function of ``entry_contract``, or of a contract it
+    inherits, holds a ``delegatecall`` or reaches a function or modifier that
+    holds one, with calls followed across every source as the signer answers
+    follow them. Both ``fallback()`` and the unnamed ``function ()`` of old
+    Solidity are fallback functions. A fallback that a nearer contract overrides
+    is not looked at.
+
+    Such a contract runs code that is not in its own sources: a proxy runs its
+    implementation, and a contract built from modules runs whichever module a
+    call selects. What its own sources hold then says little about which
+    signature checks the address runs.
+
+    A ``delegatecall`` in a named function only is not forwarding: a caller has
+    to ask for that function. A ``call`` or ``staticcall`` in a fallback is not
+    counted either, because the code it reaches runs as another contract.
+
+    Args:
+        prepared_sources: Source name to prepared source, for every source whose
+            functions may be called.
+        entry_contract: The name of the deployed contract.
+
+    Returns:
+        ``False`` also when no source declares ``entry_contract``. A set that
+        holds no ``delegatecall`` at all is answered without reading its functions.
+    """
+    if not any(_DELEGATECALL.search(source) for source in prepared_sources.values()):
+        return False
+    units = _units(prepared_sources)
+    functions = [function for unit in units.values() for function in unit.functions]
+    entries = _deployed_entries(prepared_sources, functions, entry_contract)
+    if entries is None:
+        return False
+    fallbacks = [index for index in entries if _is_fallback(functions[index])]
+    if not fallbacks:
+        return False
+    reached = _Reach(units, functions).forward(fallbacks)
+    for unit in units.values():
+        for local, function in enumerate(unit.functions):
+            if unit.first + local in reached and _DELEGATECALL.search(
+                unit.source, function.body_start, function.body_end
+            ):
+                return True
+    return False
+
+
+def _is_fallback(function: FunctionScope) -> bool:
+    """True for ``fallback()`` and for the unnamed ``function ()`` of old Solidity."""
+    return function.kind == FALLBACK or (function.kind == FUNCTION and not function.name)
 
 
 def _assess(

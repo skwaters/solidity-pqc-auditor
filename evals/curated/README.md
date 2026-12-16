@@ -10,7 +10,8 @@ The [`ethereum/pq-chain-analysis`](https://github.com/ethereum/pq-chain-analysis
 | :--- | :--- |
 | `their_labels.json` | Their labels: address, their names for the protocol and the contract, and five of their fields. Their free text (`evidence` and the like) is not kept. |
 | `split.json` | The two halves, the seed, and the addresses that had been compared before the split. |
-| `open_results.json` | What the scanner found at each address of the open half. No source is kept. |
+| `open_results.json` | What the scanner found at each address of the open half, in the second scan. No source is kept. |
+| `first_scan/open_results.json` | The same for the first scan, kept as it was written. |
 
 There is no `held_results.json`. The held half has not been scanned.
 
@@ -63,7 +64,11 @@ An `UNDETERMINED` verdict is counted as not settled, whatever answers lie beneat
 
 ## The open half
 
-Scanned once, on 16 December 2026, after the labels, the split and the rule were committed. Of the 221 addresses, 154 were scanned. 66 are not verified on Sourcify and 1 has source the scanner cannot use.
+The open half has been scanned twice. The first scan is the measurement. The second was made after the eight differences of the first had been read and one cause among them fixed, so it shows what the fix did and is not a blind figure.
+
+### First scan
+
+Scanned on 16 December 2026, after the labels, the split and the rule were committed. Of the 221 addresses, 154 were scanned. 66 are not verified on Sourcify and 1 has source the scanner cannot use.
 
 | Their label | Rows | Scanned and settled | Agree | Strictly | Differ | Not settled | Not scanned |
 | :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -84,28 +89,53 @@ The verdict agrees with their label for 138 of the 146 addresses where the scann
 
 Two things these figures do not say. They are not recall or precision: one verdict per address is set beside one label per address, and no line is checked. And the 67 addresses that were not scanned are not a sample of the rest: 23 of the 32 low-confidence rows are among them, because they rate a row low mostly when it has no verified source.
 
-### The eight differences
-
-None has been read yet. What follows is what the scan recorded, which says where to look.
-
-| Address | Their label | Verdict | What the scan recorded |
-| :--- | :--- | :--- | :--- |
-| `0x0000000000bbf5c5fd284e657f01bd000933c96d` Velora Delta | `code_check_first` | `NO_SIGNATURE_CHECK` | Contract `Adapter`, 15 sources. No signer line found. |
-| `0x0632dcc37b1fabf2cad20538a5390d23c830962e` Safe | `signer_selects_scheme` | `NO_SIGNATURE_CHECK` | Contract `Proxy`, 1 source. No implementation was found, so only the proxy was scanned. |
-| `0x4aa42145aa6ebf72e164c9bbc74fbd3788045016` xDAI bridge | `ecrecover_only` | `NO_SIGNATURE_CHECK` | Contract `EternalStorageProxy`, 1 source. No implementation was found, so only the proxy was scanned. |
-| `0xdef1c0ded9bec7f1a1670819833240f027b25eff` 0x v4 | `ecrecover_only` | `NO_SIGNATURE_CHECK` | Contract `ZeroEx`, 10 of 80 sources reached. No implementation was found. |
-| `0x080bf510fcbf18b91105470639e9561022937712` 0x v2 | `signer_selects_scheme` | `KEY_ONLY_PATH` | Contract `Exchange`. Two `ecrecover` lines, both key-only. No line that asks a contract was found. |
-| `0x8d12a197cb00d4747a1fe03395095ce2a5cc6819` EtherDelta | `signer_selects_scheme` | `KEY_ONLY_PATH` | Contract `EtherDelta`. Three `ecrecover` lines, all key-only. |
-| `0x271682deb8c4e0901d1a1550ad2e64d568e69909` Chainlink VRF v2 | `n/a` | `KEY_ONLY_PATH` | Contract `VRFCoordinatorV2`. Two `ecrecover` lines, both key-only. They file it under randomness, not signatures. |
-| `0xd7f86b4b8cae7d942340ff628f82735b7a20893a` Chainlink VRF v2.5 | `n/a` | `KEY_ONLY_PATH` | Contract `VRFCoordinatorV2_5`. Two `ecrecover` lines, both key-only. They file it under randomness, not signatures. |
-
 Of the eight verdicts that were not settled, six are a proxy whose implementation is not verified on Sourcify. The other two are Angstrom and Bebop, where a `permit` call is passed to a token the source does not hold.
+
+### The eight differences, read
+
+The verified source of each of the eight was read on 16 December 2026. Line numbers are those of the source Sourcify holds.
+
+| Address | Their label | First verdict | What the source shows | Whose answer holds |
+| :--- | :--- | :--- | :--- | :--- |
+| `0x0632dcc37b1fabf2cad20538a5390d23c830962e` Safe | `signer_selects_scheme` | `NO_SIGNATURE_CHECK` | Contract `Proxy`, 1 source. Its unnamed fallback function runs the code at `masterCopy` with `delegatecall`. | The verdict was wrong. |
+| `0x4aa42145aa6ebf72e164c9bbc74fbd3788045016` xDAI bridge | `ecrecover_only` | `NO_SIGNATURE_CHECK` | Contract `EternalStorageProxy`, 1 source. The fallback function it inherits from `Proxy` runs the code at `implementation()` with `delegatecall`. | The verdict was wrong. |
+| `0xdef1c0ded9bec7f1a1670819833240f027b25eff` 0x v4 | `ecrecover_only` | `NO_SIGNATURE_CHECK` | Contract `ZeroEx`. Its `fallback()` looks up a contract by the call's selector and runs it with `impl.delegatecall(msg.data)`. None of its 80 published sources holds an `ecrecover`. | The verdict was wrong. |
+| `0x0000000000bbf5c5fd284e657f01bd000933c96d` Velora Delta | `code_check_first` | `NO_SIGNATURE_CHECK` | Contract `Adapter`. Its `fallback()` (`Adapter.sol` line 122) looks up a module by selector and runs it with `delegatecall`. | The verdict was wrong. |
+| `0x080bf510fcbf18b91105470639e9561022937712` 0x v2 | `signer_selects_scheme` | `KEY_ONLY_PATH` | Contract `Exchange`. `isValidSignature` (line 2521) reads a type from the last byte of the signature. Two types go to `ecrecover` (lines 2581 and 2599). `Wallet` (line 2613) asks the signer's own contract, `Validator` (line 2628) asks a contract the signer approved, and `PreSigned` (line 2645) reads what an earlier transaction stored. | Theirs. The scanner does not see a contract asked through an encoded selector and an assembly `staticcall`, so it called every check key-only. |
+| `0x8d12a197cb00d4747a1fe03395095ce2a5cc6819` EtherDelta | `signer_selects_scheme` | `KEY_ONLY_PATH` | Contract `EtherDelta`. `trade`, `availableVolume` and `cancelOrder` each accept `orders[user][hash] \|\| ecrecover(...) == user`. `order` (line 246) records an order under `msg.sender` with no signature. | Both, to two questions. Every signature check is key-only, as the verdict says. A contract account can still trade, through `order`, as their label says. |
+| `0x271682deb8c4e0901d1a1550ad2e64d568e69909` Chainlink VRF v2 | `n/a` | `KEY_ONLY_PATH` | Contract `VRFCoordinatorV2`. Both `ecrecover` calls are in `VRF.sol`, in `ecmulVerify` and `verifyLinearCombinationWithGenerator`. They use the precompile to multiply a curve point while a randomness proof is verified. No account's signature is checked. | Theirs. The scanner reports any reached `ecrecover` as a check of an account's signature. |
+| `0xd7f86b4b8cae7d942340ff628f82735b7a20893a` Chainlink VRF v2.5 | `n/a` | `KEY_ONLY_PATH` | Contract `VRFCoordinatorV2_5`. The same two functions of `VRF.sol`, here named `_ecmulVerify` and `_verifyLinearCombinationWithGenerator`. | Theirs, for the same reason. |
+
+For the first four the label itself was not checked: the code that holds the signature checks is in other contracts, which were not fetched. What the reading shows is that the verdict had no ground. Each of the four hands the calls it does not recognise to other code, Sourcify answers that it is not a proxy, and so only the forwarding contract was scanned.
+
+Seven of the eight are the scanner's error and one is a difference in the question. None was found to be an error in their label.
+
+### Second scan
+
+The scanner now says when a fallback function of a contract reaches a `delegatecall` (#173). An address is `UNDETERMINED` when its contract forwards and Sourcify names no implementation, or when an implementation forwards in its turn, unless a key-only check was found in what was scanned. The open half was scanned again with that change on 16 December 2026. No source and no reported line differs from the first scan.
+
+| Their label | Rows | Scanned and settled | Agree | Strictly | Differ | Not settled | Not scanned |
+| :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| `ecrecover_only` | 98 | 54 | 54 | 50 | 0 | 6 | 38 |
+| `signer_selects_scheme` | 33 | 25 | 23 | 23 | 2 | 3 | 5 |
+| `ecrecover_first_then_1271` | 7 | 6 | 6 | 5 | 0 | 1 | 0 |
+| `code_check_first` | 6 | 4 | 4 | 4 | 0 | 1 | 1 |
+| `n/a` | 77 | 53 | 51 | 51 | 2 | 1 | 23 |
+| All | 221 | 142 | 138 | 133 | 4 | 12 | 67 |
+
+Five addresses changed, and no other. The four forwarding contracts above went from `NO_SIGNATURE_CHECK` to `UNDETERMINED`, so four differences became four verdicts that are not settled. `KeeperRegistry2_1` (`0x6593c7de001fc8542bb1703532ee1e5aa0d458fd`) kept `KEY_ONLY_PATH`, and its key-only checks are no longer said to be every check, because it forwards too. No agreement was lost.
+
+59 of the 154 scanned contracts forward their calls. Sourcify names an implementation for 54 of them, and the scanner sees the forwarding in each of those 54 without being told. The other five are the five above.
+
+The four differences that remain are 0x v2, EtherDelta and the two Chainlink coordinators. The fix does not touch them.
 
 ## Limits
 
 - A difference is a question, not an error on either side. Their labels are written by agents, and they rate 65 of the 433 low.
 - The two do not ask the same thing. Their label describes what a contract was seen to do on chain, for the use that put it on their list. A verdict describes every check the source reaches. A contract labelled `n/a` can hold a reached `ecrecover` that was never called in their window.
 - The scanner does not tell `ecrecover_first_then_1271` from `code_check_first`. Both are `KEY_OR_CONTRACT` to it.
+- A verdict of `KEY_ONLY_PATH` is about signature checks. It does not say a contract account is shut out: EtherDelta has a route with no signature at all.
+- A contract that forwards calls from a named function only, or with `call`, is not seen to forward.
 - Sourcify does not have every contract. A row they read from bytecode cannot be scanned.
 - The eight addresses seen before the split are in the open half, so its figures are not wholly blind. The held half is.
 

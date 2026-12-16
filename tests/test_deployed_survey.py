@@ -249,6 +249,7 @@ def test_contract_with_a_key_only_check_is_recorded_with_its_answers() -> None:
         "sources_scanned": 2,
         "sources_digest": sources_digest(TOKEN_SOURCES),
         "entry_points_found": True,
+        "forwards_calls": False,
     }
     assert _answers(record) == [
         ("contract", "src/Token.sol", 4, "ECDSA.", "KEY_ONLY"),
