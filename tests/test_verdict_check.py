@@ -175,22 +175,39 @@ def test_comparison_of_the_run_the_labels_were_first_compared_with(
     ]
 
 
-def test_current_run_differs_from_that_comparison_at_four_addresses(
+def test_current_run_differs_from_that_comparison_at_six_addresses(
     labels: VerdictLabels, survey: Survey, current: Survey
 ) -> None:
-    """The scanner was changed for rank 18 and for the EntryPoints. Nothing else moved."""
+    """The scanner was changed for rank 18, the EntryPoints and a forwarding fallback (#173).
+
+    The last change made one verdict agree (rank 5) and one stop agreeing (rank 37).
+    """
     before, after = compare_verdicts(labels, survey), compare_verdicts(labels, current)
     assert (after.total, after.agreed) == (43, 37)
-    assert (after.answered, after.answered_agreed) == (34, 29)
+    assert (after.answered, after.answered_agreed) == (32, 28)
     then = [(d.label.rank, d.label.contract, d.found) for d in before.differences]
     now = [(d.label.rank, d.label.contract, d.found) for d in after.differences]
     assert [difference for difference in then if difference not in now] == [
         (4, "EntryPoint", Verdict.NO_SIGNATURE_CHECK),
+        (5, "OwnedProxy", Verdict.NO_SIGNATURE_CHECK),
         (17, "EntryPoint", Verdict.NO_SIGNATURE_CHECK),
         (18, "PrioUpdateRegistry", Verdict.CONTRACT_SIGNERS_ACCEPTED),
         (26, "EntryPoint", Verdict.NO_SIGNATURE_CHECK),
     ]
-    assert [difference for difference in now if difference not in then] == []
+    assert [difference for difference in now if difference not in then] == [
+        (37, "Bot", Verdict.UNDETERMINED)
+    ]
+    (proxy,) = [label for label in labels.labels if label.rank == 5]
+    assert proxy.expected == ReaderLabel.SOURCE_MISSING
+    (bot,) = [label for label in labels.labels if label.rank == 37]
+    assert bot.expected == ReaderLabel.NO_SIGNATURE_CHECK
+    # The readers' own note on rank 37 says what the scanner now says: that code was not read.
+    assert "whose source is not in the folder" in bot.note
+    assert "could not be read" in bot.note
+    for rank in (5, 37):
+        assert current.records[rank - 1].verdict == Verdict.UNDETERMINED
+        assert current.records[rank - 1].code_not_scanned is True
+        assert current.records[rank - 1].unscanned == []
     assert current.records[17].verdict == Verdict.KEY_ONLY_PATH
     for rank in (4, 17, 26):
         assert current.records[rank - 1].verdict == Verdict.UNDETERMINED
@@ -201,7 +218,7 @@ def test_current_run_differs_from_that_comparison_at_four_addresses(
         for earlier, later in zip(survey.records, current.records, strict=True)
         if earlier.verdict != later.verdict
     ]
-    assert moved == [4, 17, 18, 26]
+    assert moved == [4, 5, 17, 18, 26, 37]
 
 
 def test_every_label_has_one_corresponding_verdict() -> None:
@@ -287,9 +304,11 @@ def test_comparison_is_printed_with_every_difference(
     now = format_verdict_agreement(labels, compare_verdicts(labels, current))
     assert now.splitlines()[:2] == [
         "Verdicts checked by reading: 37 of 43 agree",
-        "  where the scanner gave a verdict: 29 of 34",
+        "  where the scanner gave a verdict: 28 of 32",
     ]
     assert len(now.splitlines()) == 9
+    assert "  rank 5 OwnedProxy" not in now
+    assert "  rank 37 Bot: read NO_SIGNATURE_CHECK, scanner UNDETERMINED" in now.splitlines()
     assert main([]) == 0
     assert capsys.readouterr().out == (
         f"Second run, the run the labels were first compared with\n{text}\nCurrent run\n{now}\n"

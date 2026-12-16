@@ -464,7 +464,7 @@ Pilot = tuple[Selection, HandLabels, Survey]
 
 @pytest.fixture(scope="module")
 def pilot() -> Pilot:
-    """The selection, the labels of the second run's sample, and the current (fourth) run."""
+    """The selection, the labels of the second run's sample, and the current (fifth) run."""
     selection = Selection.model_validate_json(SELECTION_PATH.read_text(encoding="utf-8"))
     return selection, load_labels(), load_survey()
 
@@ -480,6 +480,15 @@ def third_run() -> Survey:
     """The run made after the two-signers fix, before the ERC-4337 EntryPoint pattern."""
     return load_survey(survey_check.THIRD_RESULTS_PATH)
 
+
+@pytest.fixture(scope="module")
+def fourth_run() -> Survey:
+    """The run made with the EntryPoint pattern, before a forwarding fallback was looked for."""
+    return load_survey(survey_check.FOURTH_RESULTS_PATH)
+
+
+# The two addresses the fifth run moved: each forwards calls to code that was not scanned (#173).
+FORWARDER_RANKS = {5: "OwnedProxy", 37: "Bot"}
 
 # The lines the fourth run added: the calls each ERC-4337 EntryPoint makes.
 ENTRY_POINT_RANKS = (4, 17, 26)
@@ -515,7 +524,12 @@ def _second_run_part() -> str:
 
 def _third_run_part() -> str:
     section = _readme_section()
-    return section[section.index("\nThe third run (") : section.index("**Related work.**")]
+    return section[section.index("\nThe third run (") : section.index("\nThe fourth run (")]
+
+
+def _fourth_run_part() -> str:
+    section = _readme_section()
+    return section[section.index("\nThe fourth run (") : section.index("**Related work.**")]
 
 
 def _answers(survey: Survey) -> dict[tuple[int, str, str, int, str], SignerSupport]:
@@ -596,10 +610,10 @@ def test_first_three_runs_found_the_same_sinks_and_differ_only_in_their_answers(
 
 
 def test_fourth_run_added_nine_lines_in_the_entry_points_and_changed_no_other_answer(
-    pilot: Pilot, third_run: Survey
+    fourth_run: Survey, third_run: Survey
 ) -> None:
     """The EntryPoint pattern added lines. It changed the answer of none that was there."""
-    before, after = _answers(third_run), _answers(pilot[2])
+    before, after = _answers(third_run), _answers(fourth_run)
     assert {key: after[key] for key in before} == before
     added = sorted(key for key in after if key not in before)
     assert len(added) == 9
@@ -613,11 +627,11 @@ def test_fourth_run_added_nine_lines_in_the_entry_points_and_changed_no_other_an
         ("validateSignatures", "CALLEE_DECIDES"),
         ("validateUserOp", "CONTRACT_ONLY"),
     ]
-    assert (third_run.summary.sinks, pilot[2].summary.sinks) == (170, 179)
-    assert pilot[2].summary.statuses == third_run.summary.statuses
+    assert (third_run.summary.sinks, fourth_run.summary.sinks) == (170, 179)
+    assert fourth_run.summary.statuses == third_run.summary.statuses
     verdicts = [
         (earlier.rank, earlier.contracts[-1].name, earlier.verdict, later.verdict)
-        for earlier, later in zip(third_run.records, pilot[2].records, strict=True)
+        for earlier, later in zip(third_run.records, fourth_run.records, strict=True)
         if earlier.verdict != later.verdict
     ]
     assert verdicts == [
@@ -628,6 +642,62 @@ def test_fourth_run_added_nine_lines_in_the_entry_points_and_changed_no_other_an
     assert "found the same 170 sinks with the same answers and 9 more, three in each" in part
     assert "Three verdicts moved, all from `NO_SIGNATURE_CHECK` to `UNDETERMINED`." in part
     assert "added in #165 before the fourth run" in part
+
+
+def test_fifth_run_moved_two_verdicts_and_changed_no_line(pilot: Pilot, fourth_run: Survey) -> None:
+    """The check for a forwarding fallback adds no line and changes no answer (#173)."""
+    survey = pilot[2]
+    assert _answers(survey) == _answers(fourth_run)
+    assert (fourth_run.summary.sinks, survey.summary.sinks) == (179, 179)
+    assert survey.summary.signer_answers == fourth_run.summary.signer_answers
+    assert survey.summary.statuses == fourth_run.summary.statuses
+    verdicts = {
+        earlier.rank: (earlier.contracts[-1].name, earlier.verdict, later.verdict)
+        for earlier, later in zip(fourth_run.records, survey.records, strict=True)
+        if earlier.verdict != later.verdict
+    }
+    assert verdicts == {
+        rank: (name, Verdict.NO_SIGNATURE_CHECK, Verdict.UNDETERMINED)
+        for rank, name in FORWARDER_RANKS.items()
+    }
+    for earlier, later in zip(fourth_run.records, survey.records, strict=True):
+        assert earlier.key_only_scope is later.key_only_scope
+        assert earlier.unscanned == later.unscanned
+    part = " ".join(_fourth_run_part().split())
+    assert "found the same 179 sinks with the same answers" in part
+    assert (
+        "Two verdicts moved, both from `NO_SIGNATURE_CHECK` to `UNDETERMINED`: OwnedProxy and "
+        "the Bot at rank 37." in part
+    )
+    assert "since #173" in part
+
+
+def test_fifth_run_says_which_contracts_forward(pilot: Pilot, fourth_run: Survey) -> None:
+    survey = pilot[2]
+    # The fourth run was written before a contract was asked whether it forwards.
+    assert b"forwards_calls" not in survey_check.FOURTH_RESULTS_PATH.read_bytes()
+    assert not any(c.forwards_calls for record in fourth_run.records for c in record.contracts)
+    forwarding = {record.rank: record for record in survey.records if record.code_not_scanned}
+    alone = {rank for rank, record in forwarding.items() if not record.unscanned}
+    assert alone == set(FORWARDER_RANKS)
+    for rank, name in FORWARDER_RANKS.items():
+        record = forwarding[rank]
+        assert [(c.name, c.role, c.forwards_calls) for c in record.contracts] == [
+            (name, "contract", True)
+        ]
+        assert record.verdict == Verdict.UNDETERMINED
+    assert {rank for rank in forwarding if rank not in alone} == {
+        record.rank for record in survey.records if record.unscanned
+    }
+    # Every proxy Sourcify names an implementation for is seen to forward, and no implementation is.
+    for record in survey.records:
+        if len(record.contracts) > 1 or record.unscanned:
+            assert record.contracts[0].forwards_calls is True
+        assert not any(contract.forwards_calls for contract in record.contracts[1:])
+    # No address that runs code that was not scanned is said to check nothing or to accept.
+    for record in survey.records:
+        if record.code_not_scanned:
+            assert record.verdict in (Verdict.UNDETERMINED, Verdict.KEY_ONLY_PATH)
 
 
 def test_every_run_read_the_same_sources(
@@ -643,6 +713,7 @@ def test_every_run_read_the_same_sources(
         ]
 
     assert sources(pilot[2]) == sources(third_run) == sources(second_run) == sources(first_run[1])
+    assert sources(pilot[2]) == sources(load_survey(survey_check.FOURTH_RESULTS_PATH))
     assert [record.unscanned for record in pilot[2].records] == [
         record.unscanned for record in second_run.records
     ]
@@ -652,7 +723,8 @@ def test_every_key_only_address_of_every_run_has_a_scope_and_no_other_has(
     pilot: Pilot, second_run: Survey, third_run: Survey, first_run: tuple[HandLabels, Survey]
 ) -> None:
     """The scope is worked out from a stored run, so the runs made before it existed have it."""
-    for survey in (first_run[1], second_run, third_run, pilot[2]):
+    fourth = load_survey(survey_check.FOURTH_RESULTS_PATH)
+    for survey in (first_run[1], second_run, third_run, fourth, pilot[2]):
         for record in survey.records:
             assert (record.key_only_scope is not None) == (record.verdict == Verdict.KEY_ONLY_PATH)
     scopes = {
@@ -684,6 +756,16 @@ def test_third_run_is_kept_as_it_was_published() -> None:
     assert digest == "7eef1fafd2ad01b86664dbcda73c3a33af73cf32ecfba020980287954339eed8"
     assert survey_check.THIRD_RESULTS_PATH.read_bytes() != RESULTS_PATH.read_bytes()
     assert survey_check.THIRD_RESULTS_PATH.read_bytes() != SECOND_RESULTS_PATH.read_bytes()
+
+
+def test_fourth_run_is_kept_as_it_was_published() -> None:
+    digest = hashlib.sha256(survey_check.FOURTH_RESULTS_PATH.read_bytes()).hexdigest()
+    assert digest == "f6aaf316bcfe69ca22bac7045dc5e596dab80c42e5e3046de9c63c05201bcc96"
+    assert survey_check.FOURTH_RESULTS_PATH.read_bytes() != RESULTS_PATH.read_bytes()
+    assert (
+        survey_check.FOURTH_RESULTS_PATH.read_bytes()
+        != survey_check.THIRD_RESULTS_PATH.read_bytes()
+    )
 
 
 def test_third_run_changed_six_answers_and_one_verdict(
@@ -763,6 +845,7 @@ def test_stored_results_hold_no_local_path(
         RESULTS_PATH,
         SECOND_RESULTS_PATH,
         survey_check.THIRD_RESULTS_PATH,
+        survey_check.FOURTH_RESULTS_PATH,
         FIRST_RESULTS_PATH,
         LABELS_PATH,
         FIRST_LABELS_PATH,
@@ -789,9 +872,12 @@ def test_readme_states_the_counts_of_the_current_results(pilot: Pilot) -> None:
     assert f"found {survey.summary.sinks} sinks, {eligible} of them" in part
     unreached = survey.summary.signer_answers[SignerSupport.NOT_REACHED]
     assert f"{unreached} of the {eligible} are in code the deployed contract never reaches" in part
-    assert "(`evals/survey/results.json`, the fourth run)" in part
-    assert "It is a small sample, run four times." in part
-    assert "The verdicts below are from the fourth run." in part
+    assert "(`evals/survey/results.json`, the fifth run)" in part
+    assert "It is a small sample, run five times." in part
+    assert "The verdicts below are from the fifth run." in part
+    assert "the fourth run" not in part.split("**Check by reading.**")[0].replace(
+        "After the fourth, a comparison", ""
+    )
 
 
 def test_readme_states_the_agreement_of_the_run_the_check_was_made_on(
@@ -808,7 +894,9 @@ def test_readme_states_the_agreement_of_the_run_the_check_was_made_on(
     assert f"The scanner agreed with {agreement.agreed} of the {agreement.total}." in part
     now = compare(labels, survey)
     assert (now.agreed, now.total, agreement.agreed) == (25, 25, 24)
-    after = f"The third and the fourth run agree with {now.agreed} of the same {now.total}."
+    after = (
+        f"The third, the fourth and the fifth run agree with {now.agreed} of the same {now.total}."
+    )
     assert f"{after} That is not a measurement, because the fix was written against" in part
     added = len(eligible_positions(survey)) - len(eligible_positions(second_run))
     assert f"The {added} lines the fourth run added were found after the sample was drawn" in part
@@ -854,8 +942,10 @@ def test_readme_keeps_the_first_run_and_names_each_of_its_differences(
     assert set(_difference_names(again)) <= set(_difference_names(agreement))
     assert again.agreed == 23
     now = compare(labels, pilot[2])
-    stated = f"The fourth run agrees with {now.agreed} of the first run's {now.total} lines"
-    assert f"{stated}, which again is not a measurement." in _third_run_part()
+    for run, part in (("fourth", _third_run_part()), ("fifth", _fourth_run_part())):
+        stated = f"The {run} run agrees with {now.agreed} of the first run's {now.total} lines"
+        assert f"{stated}, which again is not a measurement." in part
+    assert compare(labels, load_survey(survey_check.FOURTH_RESULTS_PATH)).agreed == now.agreed
     assert now.agreed == now.total
 
 
@@ -876,6 +966,16 @@ def test_readme_keeps_the_third_run(third_run: Survey) -> None:
     ]
     assert part.startswith("\nThe third run (`evals/survey/third_run/`) counted ")
     assert f"counted {', '.join(verdicts[:-1])} and {verdicts[-1]}." in part
+
+
+def test_readme_keeps_the_fourth_run(fourth_run: Survey) -> None:
+    part = _fourth_run_part()
+    verdicts = [
+        f"`{verdict.value}` {count}" for verdict, count in fourth_run.summary.verdicts.items()
+    ]
+    assert part.startswith("\nThe fourth run (`evals/survey/fourth_run/`) counted ")
+    assert f"counted {', '.join(verdicts[:-1])} and {verdicts[-1]}." in part
+    assert "because Sourcify names no implementation for either" in part
 
 
 def test_readme_names_the_verdicts_that_changed_between_the_first_two_runs(
@@ -902,6 +1002,7 @@ def test_command_prints_the_agreement_of_every_run(
     pilot: Pilot,
     second_run: Survey,
     third_run: Survey,
+    fourth_run: Survey,
     first_run: tuple[HandLabels, Survey],
     capsys: pytest.CaptureFixture[str],
 ) -> None:
@@ -920,6 +1021,10 @@ def test_command_prints_the_agreement_of_every_run(
         f"{format_agreement(compare(labels, third_run))}\n"
         "Third run, the first run's sample\n"
         f"{format_agreement(compare(first_labels, third_run))}\n"
+        "Fourth run, the second run's sample\n"
+        f"{format_agreement(compare(labels, fourth_run))}\n"
+        "Fourth run, the first run's sample\n"
+        f"{format_agreement(compare(first_labels, fourth_run))}\n"
         "Current run, the second run's sample\n"
         f"{format_agreement(compare(labels, survey))}\n"
         "Current run, the first run's sample\n"
@@ -929,6 +1034,8 @@ def test_command_prints_the_agreement_of_every_run(
         "16",
         "24",
         "23",
+        "25",
+        "25",
         "25",
         "25",
         "25",
@@ -974,6 +1081,8 @@ def test_command_compares_each_run_with_the_right_sample(
         ("first_run/hand_labels.json", "second_run/results.json"),
         ("hand_labels.json", "third_run/results.json"),
         ("first_run/hand_labels.json", "third_run/results.json"),
+        ("hand_labels.json", "fourth_run/results.json"),
+        ("first_run/hand_labels.json", "fourth_run/results.json"),
         ("hand_labels.json", "results.json"),
         ("first_run/hand_labels.json", "results.json"),
     ]
@@ -986,6 +1095,7 @@ def test_committed_files_are_plain_json_with_a_final_newline() -> None:
         RESULTS_PATH,
         SECOND_RESULTS_PATH,
         survey_check.THIRD_RESULTS_PATH,
+        survey_check.FOURTH_RESULTS_PATH,
         FIRST_LABELS_PATH,
         FIRST_RESULTS_PATH,
     ):
@@ -998,3 +1108,5 @@ def test_committed_files_are_plain_json_with_a_final_newline() -> None:
     assert SECOND_RESULTS_PATH == survey_check.SECOND_RUN_DIR / "results.json"
     assert survey_check.THIRD_RUN_DIR == survey_check.SURVEY_DIR / "third_run"
     assert survey_check.THIRD_RESULTS_PATH == survey_check.THIRD_RUN_DIR / "results.json"
+    assert survey_check.FOURTH_RUN_DIR == survey_check.SURVEY_DIR / "fourth_run"
+    assert survey_check.FOURTH_RESULTS_PATH == survey_check.FOURTH_RUN_DIR / "results.json"
