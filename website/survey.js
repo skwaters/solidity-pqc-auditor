@@ -204,6 +204,8 @@ function answersText(row) {
   );
   if (Number.isInteger(row.unscanned_implementations) && row.unscanned_implementations > 0) {
     parts.push("implementation not scanned");
+  } else if (row.code_not_scanned === true) {
+    parts.push("hands calls to code that was not scanned");
   }
   return parts.join(" · ");
 }

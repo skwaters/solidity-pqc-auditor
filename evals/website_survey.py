@@ -324,6 +324,9 @@ class SurveyRow(StrictAuditModel):
             Empty when no source was scanned.
         behind_proxy: Whether the name is an implementation's.
         unscanned_implementations: How many implementations could not be scanned.
+        code_not_scanned: Whether the address runs code that was not scanned: an
+            implementation that could not be, or code its fallback function hands
+            calls to that no implementation was named for.
         status: Whether its source was scanned.
         verdict: The verdict.
         key_only: For a key-only path, whether every reached check is key-only
@@ -343,6 +346,7 @@ class SurveyRow(StrictAuditModel):
     name: str = Field(..., max_length=MAX_NAME_CHARS + len(_CUT))
     behind_proxy: bool
     unscanned_implementations: int = Field(..., ge=0)
+    code_not_scanned: bool
     status: Status
     verdict: Verdict
     key_only: KeyOnlyScope | None
@@ -365,6 +369,13 @@ class SurveyRow(StrictAuditModel):
             raise ValueError("only an address that was not scanned has the verdict NOT_SCANNED")
         if self.status != Status.SCANNED and (self.name or self.answers or self.behind_proxy):
             raise ValueError("an address that was not scanned has no name and no answers")
+        if self.unscanned_implementations and not self.code_not_scanned:
+            raise ValueError("an implementation that was not scanned is code that was not scanned")
+        if self.code_not_scanned and self.verdict not in (
+            Verdict.KEY_ONLY_PATH,
+            Verdict.UNDETERMINED,
+        ):
+            raise ValueError("an address that runs code that was not scanned has no such verdict")
         if (self.status == Status.SCANNED) != (self.read is not None):
             raise ValueError("every scanned address, and no other, has a reading")
         agrees = None if self.read is None else CORRESPONDING_VERDICT[self.read] == self.verdict
@@ -379,7 +390,7 @@ class SurveyRow(StrictAuditModel):
         if self.verdict != Verdict.KEY_ONLY_PATH:
             return None
         other = any(count.answer in ACCEPTING | UNSETTLED for count in self.answers)
-        if other or self.unscanned_implementations:
+        if other or self.code_not_scanned:
             return KeyOnlyScope.SOME_CHECKS
         return KeyOnlyScope.EVERY_CHECK
 
@@ -578,6 +589,7 @@ def _row(record: SurveyRecord, checked: int, differing: int, read: ReaderLabel |
         name=display_name(record.contracts[-1].name) if record.contracts else "",
         behind_proxy=len(record.contracts) > 1,
         unscanned_implementations=len(record.unscanned),
+        code_not_scanned=record.code_not_scanned,
         status=record.status,
         verdict=record.verdict,
         key_only=record.key_only_scope,

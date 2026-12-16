@@ -279,6 +279,7 @@
           "sources_scanned": 1,
           "sources_digest": "8475204bf26fea116951979be5be42b19bab845f3bfbc1d65231a5d5793e9862",
           "entry_points_found": true,
+          "forwards_calls": false,
           "sinks": []
         }
       ],
@@ -300,6 +301,7 @@
           "sources_scanned": 1,
           "sources_digest": "7db25f2019bda8903c2fa33fcfeff74c3aa9504e32e62b8863200bc9f588582a",
           "entry_points_found": true,
+          "forwards_calls": true,
           "sinks": []
         },
         {
@@ -311,6 +313,7 @@
           "sources_scanned": 23,
           "sources_digest": "862de96192716f0bbb30d6f14926afb067b07249090deb68e269409c5feeeb17",
           "entry_points_found": true,
+          "forwards_calls": false,
           "sinks": [
             {
               "source": ".../contracts/util/ECRecover.sol",
@@ -361,6 +364,7 @@
           "sources_scanned": 93,
           "sources_digest": "a338d03ea2a05f4e492d9e7c6b031f3369e1754abd5c291360016dd9402cb5d6",
           "entry_points_found": true,
+          "forwards_calls": false,
           "sinks": [
             {
               "source": "src/pkgs/universal-router/contracts/base/Dispatcher.sol",
@@ -404,6 +408,7 @@
           "sources_scanned": 18,
           "sources_digest": "fc00d2e0cdf8bd6bd6748e6ec69885d4566498a6e6b7a0bbf59c92f01df9069a",
           "entry_points_found": true,
+          "forwards_calls": false,
           "sinks": [
             {
               "source": "contracts/core/EntryPoint.sol",
@@ -436,7 +441,7 @@
       "address": "0x278d858f05b94576c1e6f73285886876ff6ef8d2",
       "transactions": 1141,
       "status": "SCANNED",
-      "verdict": "NO_SIGNATURE_CHECK",
+      "verdict": "UNDETERMINED",
       "contracts": [
         {
           "address": "0x278d858f05b94576c1e6f73285886876ff6ef8d2",
@@ -447,6 +452,7 @@
           "sources_scanned": 1,
           "sources_digest": "e2a2d181d24ea4d1c3e18e5cd29701eecae5fc4d3ed8ef37d66e705d37bface4",
           "entry_points_found": true,
+          "forwards_calls": true,
           "sinks": []
         }
       ],
@@ -468,6 +474,7 @@
           "sources_scanned": 8,
           "sources_digest": "1b1293ae86eb1106d34db3bfdd82fed41e92980cf75a4d9bf2ed7f38ede615bf",
           "entry_points_found": true,
+          "forwards_calls": false,
           "sinks": [
             {
               "source": "lib/oz-v4.7.3/contracts/token/ERC20/utils/SafeERC20.sol",
@@ -511,6 +518,7 @@
           "sources_scanned": 110,
           "sources_digest": "d6ae5cbc98ddc4242a54b91b1084dc12b73d88df4c78480b22a424e347222c42",
           "entry_points_found": true,
+          "forwards_calls": false,
           "sinks": [
             {
               "source": "contracts/base/Dispatcher.sol",
@@ -568,6 +576,7 @@
           "sources_scanned": 7,
           "sources_digest": "356df9ccdd26f2b180e81fc7a39649c2c2075306d00a06b32f1591b5ff80f0d7",
           "entry_points_found": true,
+          "forwards_calls": false,
           "sinks": [
             {
               "source": "lib/solady/src/tokens/ERC20.sol",
@@ -746,6 +755,7 @@
           "sources_scanned": 63,
           "sources_digest": "15173354fb7471826f401bbb8134ec60b25ad126c3f4b2b6dad5d18f9ef99f98",
           "entry_points_found": true,
+          "forwards_calls": false,
           "sinks": [
             {
               "source": "@uniswap/v3-periphery/contracts/base/SelfPermit.sol",
@@ -782,6 +792,7 @@
           "sources_scanned": 1,
           "sources_digest": "1acc1e4c1665c63ed0ce8cf786e5b595ba6d10deba6ba67482e7a1afd2346e08",
           "entry_points_found": true,
+          "forwards_calls": false,
           "sinks": []
         }
       ],
@@ -803,6 +814,7 @@
           "sources_scanned": 1,
           "sources_digest": "0db07727f2cfde7e486fd2ffd15eb7a294f1b6032827e8de17c20f530938a787",
           "entry_points_found": true,
+          "forwards_calls": false,
           "sinks": [
             {
               "source": "UniswapV2Router02.sol",
@@ -846,6 +858,7 @@
           "sources_scanned": 1,
           "sources_digest": "596156f28b67cd3312731eacd58921d11448911aa65e470204148fdc8852e9ba",
           "entry_points_found": true,
+          "forwards_calls": false,
           "sinks": []
         }
       ],
@@ -867,6 +880,7 @@
           "sources_scanned": 16,
           "sources_digest": "62693b44ffee59c0fd9b408987de8e0f1ba5d1eea5d926fe27c4100011dcd726",
           "entry_points_found": true,
+          "forwards_calls": false,
           "sinks": [
             {
               "source": "src/contracts/mixins/GPv2Signing.sol",
@@ -912,6 +926,7 @@
           "sources_scanned": 1,
           "sources_digest": "e3e8ac57a7109b5ccc2b6cfdd423f5f5075806b2d8a0b30720c66aa67b62bc30",
           "entry_points_found": true,
+          "forwards_calls": false,
           "sinks": []
         }
       ],
@@ -933,6 +948,7 @@
           "sources_scanned": 31,
           "sources_digest": "a50baaf754950ae45e18b41aa071ab8a63a21665d8cf2fe29e69504fd632e532",
           "entry_points_found": true,
+          "forwards_calls": false,
           "sinks": [
             {
               "source": "@openzeppelin/contracts/utils/math/Math.sol",
@@ -990,6 +1006,7 @@
           "sources_scanned": 4,
           "sources_digest": "a4e7965d38cb1656170687bb06717a87b9db1f21822d0c6a749b27de94d70bd9",
           "entry_points_found": true,
+          "forwards_calls": false,
           "sinks": [
             {
               "source": "lib/solady/src/utils/ECDSA.sol",
@@ -1194,6 +1211,7 @@
           "sources_scanned": 9,
           "sources_digest": "cf3270f1d3ab5873f473452d6ff730cf8c57fae66c6ef43796706e20f184aa92",
           "entry_points_found": true,
+          "forwards_calls": true,
           "sinks": []
         }
       ],
@@ -1220,6 +1238,7 @@
           "sources_scanned": 1,
           "sources_digest": "64e11a8c8463dedcb8bf70dbe162b81d04936f62e15a4b7cb2a91167ce10bfaa",
           "entry_points_found": true,
+          "forwards_calls": true,
           "sinks": []
         },
         {
@@ -1231,6 +1250,7 @@
           "sources_scanned": 44,
           "sources_digest": "be834df1a7987f42e118fcb5f699f02742a5d52809fdd8167ede4013fabc7142",
           "entry_points_found": true,
+          "forwards_calls": false,
           "sinks": [
             {
               "source": "@openzeppelin/contracts/utils/cryptography/ECDSA.sol",
@@ -1295,6 +1315,7 @@
           "sources_scanned": 21,
           "sources_digest": "5539cfc6b9f49ce57a4933ab5113d42ecdca8d93b44279524422eed6a065e7cd",
           "entry_points_found": true,
+          "forwards_calls": false,
           "sinks": [
             {
               "source": "contracts/oracles/compressed/CompressedOracle.sol",
@@ -1361,6 +1382,7 @@
           "sources_scanned": 7,
           "sources_digest": "c8f6e6c804df11ab0bf83070a8ed2541a0791d2f8df8b233ea8d26cd33cc538b",
           "entry_points_found": true,
+          "forwards_calls": false,
           "sinks": []
         }
       ],
@@ -1382,6 +1404,7 @@
           "sources_scanned": 2,
           "sources_digest": "9b394020b224f8b2c9e06fb0bd423408b72d3a151cce1240e0ce9fa0f007ecc0",
           "entry_points_found": true,
+          "forwards_calls": false,
           "sinks": []
         }
       ],
@@ -1403,6 +1426,7 @@
           "sources_scanned": 8,
           "sources_digest": "737566c721bd2cc0fcdfbfa1e14f0c500fa3cd09f6e59f1d091707faa6c5f77c",
           "entry_points_found": true,
+          "forwards_calls": true,
           "sinks": []
         },
         {
@@ -1414,6 +1438,7 @@
           "sources_scanned": 58,
           "sources_digest": "bef90ee4bca456cbbe0b84a9d0292a4ce50bb2a907aa20f3abaacde7a039284b",
           "entry_points_found": true,
+          "forwards_calls": false,
           "sinks": [
             {
               "source": "node_modules/@openzeppelin/contracts/utils/cryptography/ECDSA.sol",
@@ -1478,6 +1503,7 @@
           "sources_scanned": 14,
           "sources_digest": "11aaa326963f676880d61dd8aa6281fd3148cc5df43f9070aaf531a3dcac9bf7",
           "entry_points_found": true,
+          "forwards_calls": false,
           "sinks": [
             {
               "source": "contracts/core/EntryPoint.sol",
@@ -1521,6 +1547,7 @@
           "sources_scanned": 8,
           "sources_digest": "f094f7db5cea6d7cef9fdbfb7f25ba8fc315e942d0fb84318c54a9e515614c0e",
           "entry_points_found": true,
+          "forwards_calls": true,
           "sinks": []
         }
       ],
@@ -1547,6 +1574,7 @@
           "sources_scanned": 12,
           "sources_digest": "1e579a147e69af15b28e2019de0c46bb31d9b2252aa8e8319e679fbde04cc8e5",
           "entry_points_found": true,
+          "forwards_calls": false,
           "sinks": []
         }
       ],
@@ -1568,6 +1596,7 @@
           "sources_scanned": 37,
           "sources_digest": "a16ff1ecfe1b9edf0f6a6c56a766fd0570bb133c790c9667041ff84ca5d99db2",
           "entry_points_found": true,
+          "forwards_calls": false,
           "sinks": [
             {
               "source": "contracts/8/libraries/TransferLib.sol",
@@ -1597,6 +1626,7 @@
           "sources_scanned": 8,
           "sources_digest": "42a3250a79f508a59a2a406b43db89b4c92d6aeb7031771225526dec8dcdfe47",
           "entry_points_found": true,
+          "forwards_calls": true,
           "sinks": []
         },
         {
@@ -1608,6 +1638,7 @@
           "sources_scanned": 58,
           "sources_digest": "bef90ee4bca456cbbe0b84a9d0292a4ce50bb2a907aa20f3abaacde7a039284b",
           "entry_points_found": true,
+          "forwards_calls": false,
           "sinks": [
             {
               "source": "node_modules/@openzeppelin/contracts/utils/cryptography/ECDSA.sol",
@@ -1672,6 +1703,7 @@
           "sources_scanned": 1,
           "sources_digest": "384fd48ceed80d0f79e5a29f6eebde34a0a195b6fb09d3298ef2bbe886220c32",
           "entry_points_found": true,
+          "forwards_calls": false,
           "sinks": []
         }
       ],
@@ -1693,6 +1725,7 @@
           "sources_scanned": 17,
           "sources_digest": "c2c8b0a8abad1bf8439445d766b8a91b8efa91e89e53a98f9497d2326b0bad38",
           "entry_points_found": true,
+          "forwards_calls": false,
           "sinks": [
             {
               "source": "lib/solady/src/utils/SignatureCheckerLib.sol",
@@ -1848,6 +1881,7 @@
           "sources_scanned": 1,
           "sources_digest": "eb0c004a1ea47fbf6cc6acb0c03571477b27537178e0b086dabdb67e585ed22d",
           "entry_points_found": true,
+          "forwards_calls": false,
           "sinks": []
         }
       ],
@@ -1869,6 +1903,7 @@
           "sources_scanned": 1,
           "sources_digest": "67603d0e2f4d652855280e45a631a4946a04b1b7f27cf715bfbe9b019fa266de",
           "entry_points_found": true,
+          "forwards_calls": false,
           "sinks": [
             {
               "source": "contracts/networks/AggregationRouterV6.mainnet.sol",
@@ -1954,6 +1989,7 @@
           "sources_scanned": 42,
           "sources_digest": "3d87ba5670bf043c2175e5c2f360a94c9d1dd63a25e9e685ccaf05a40b7a6f03",
           "entry_points_found": true,
+          "forwards_calls": false,
           "sinks": [
             {
               "source": "src/lib/SignatureVerification.sol",
@@ -1988,7 +2024,7 @@
       "address": "0xe41698520e4817b55c1841859a36847d50f0c82f",
       "transactions": 237,
       "status": "SCANNED",
-      "verdict": "NO_SIGNATURE_CHECK",
+      "verdict": "UNDETERMINED",
       "contracts": [
         {
           "address": "0xe41698520e4817b55c1841859a36847d50f0c82f",
@@ -1999,6 +2035,7 @@
           "sources_scanned": 1,
           "sources_digest": "90f723a00e60cbc83da4afe074649797718d3bf842794671b9c1e22bb6d1b0d2",
           "entry_points_found": true,
+          "forwards_calls": true,
           "sinks": []
         }
       ],
@@ -2020,6 +2057,7 @@
           "sources_scanned": 1,
           "sources_digest": "654821a745b43a4dfb9e17ac7d6d66f925cf390552f8e90cefb973de4d256fd1",
           "entry_points_found": true,
+          "forwards_calls": false,
           "sinks": []
         }
       ],
@@ -2050,6 +2088,7 @@
           "sources_scanned": 6,
           "sources_digest": "d93fb8d365c13fa195ddc33996839bedf2a3d589ff1867a2320c33b190313f2a",
           "entry_points_found": true,
+          "forwards_calls": true,
           "sinks": []
         },
         {
@@ -2061,6 +2100,7 @@
           "sources_scanned": 55,
           "sources_digest": "f23b6413d0aefa4fb62f89565cbea029231bc4e6b6d08e6665620a385843975c",
           "entry_points_found": true,
+          "forwards_calls": false,
           "sinks": [
             {
               "source": "contracts/spoke-pools/SpokePool.sol",
@@ -2132,6 +2172,7 @@
           "sources_scanned": 69,
           "sources_digest": "564771fb6740350b42a21f4d1cd21376bd22ceea68f2b807db33f6b551c973e5",
           "entry_points_found": true,
+          "forwards_calls": false,
           "sinks": [
             {
               "source": "lib/permit2/src/libraries/SignatureVerification.sol",
@@ -2182,6 +2223,7 @@
           "sources_scanned": 1,
           "sources_digest": "264a13f8234850d0286340f07f0aa85e3c12ea52d84c4a7a8110a820a1ecad7e",
           "entry_points_found": true,
+          "forwards_calls": false,
           "sinks": []
         }
       ],
@@ -2203,6 +2245,7 @@
           "sources_scanned": 16,
           "sources_digest": "fd08262c9a7812f8d24474eb720cbc8c3a7727ffe9dfffa3db5de1dc17a6f142",
           "entry_points_found": true,
+          "forwards_calls": false,
           "sinks": [
             {
               "source": "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol",
@@ -2241,6 +2284,7 @@
           "sources_scanned": 6,
           "sources_digest": "e2b0602b1c50031aa1197eb220e41ecc27732ea7307ea1a361285b21b82b08ca",
           "entry_points_found": true,
+          "forwards_calls": false,
           "sinks": []
         }
       ],
@@ -2271,6 +2315,7 @@
           "sources_scanned": 70,
           "sources_digest": "84982ac0d0a27ebdc24f0250e10f4c0f40608cc373bd7c68d1c29ad99cf85964",
           "entry_points_found": true,
+          "forwards_calls": false,
           "sinks": [
             {
               "source": "lib/solady/src/utils/SafeTransferLib.sol",
@@ -2468,6 +2513,7 @@
           "sources_scanned": 8,
           "sources_digest": "d46b637347c4adb9748a950d9a0a5b9af729bb0d8859391238309ea92555f2ff",
           "entry_points_found": true,
+          "forwards_calls": false,
           "sinks": [
             {
               "source": "lib/solady/src/utils/SafeTransferLib.sol",
@@ -2511,6 +2557,7 @@
           "sources_scanned": 7,
           "sources_digest": "a3dfaa881c8557241af910075ff3a54708f113822f099e589d4448fa27cfdba7",
           "entry_points_found": true,
+          "forwards_calls": true,
           "sinks": []
         },
         {
@@ -2522,6 +2569,7 @@
           "sources_scanned": 15,
           "sources_digest": "3e59b09e372d7b4621abc54f957f520ad24ec31f3e4362e942d332e1c6030a70",
           "entry_points_found": true,
+          "forwards_calls": false,
           "sinks": []
         }
       ],
@@ -2543,6 +2591,7 @@
           "sources_scanned": 1,
           "sources_digest": "422af3e59268c6889be858829e339e96f87922586effc66835cb08d8af0739f9",
           "entry_points_found": true,
+          "forwards_calls": false,
           "sinks": [
             {
               "source": "DSLOProtocol.sol",
@@ -2595,8 +2644,8 @@
     "verdicts": {
       "KEY_ONLY_PATH": 5,
       "CONTRACT_SIGNERS_ACCEPTED": 12,
-      "NO_SIGNATURE_CHECK": 17,
-      "UNDETERMINED": 9,
+      "NO_SIGNATURE_CHECK": 15,
+      "UNDETERMINED": 11,
       "NOT_SCANNED": 7
     },
     "sinks": 179,
