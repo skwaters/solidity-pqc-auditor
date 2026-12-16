@@ -1,0 +1,4339 @@
+{
+  "repository": "https://github.com/ethereum/pq-chain-analysis",
+  "commit": "7fb177d92efe11c4d5e099964ea1b806d797292d",
+  "path": "studies/top-callers-classification/results/curated_contracts.csv",
+  "sha256": "05bc3f2f7e09b115a8e2155c4e2fb6d1b345fdb3f9010c87dea11816f2fad77c",
+  "licence": "CC0-1.0",
+  "labels": [
+    {
+      "address": "0x0000000000000068f116a894984e2db1123eb395",
+      "protocol": "OpenSea Seaport 1.6",
+      "contract_name": "Seaport",
+      "is_account": false,
+      "function": "user_auth_intent_order",
+      "reliance": "alternative_exists",
+      "ecdsa_order": "ecrecover_first_then_1271",
+      "confidence": "high"
+    },
+    {
+      "address": "0x000000000000c9b3e2c3ec88b1b4c0cd853f4321",
+      "protocol": "Pendle",
+      "contract_name": "TransparentUpgradeableProxy → PendleLimitRouter",
+      "is_account": false,
+      "function": "user_auth_intent_order",
+      "reliance": "alternative_exists",
+      "ecdsa_order": "ecrecover_first_then_1271",
+      "confidence": "high"
+    },
+    {
+      "address": "0x000000000000d01ea45f9efd5c54f037fa57ea1a",
+      "protocol": "Solady P256 (vectorized P256Verifier fallback)",
+      "contract_name": "P256Verifier",
+      "is_account": false,
+      "function": "passkey_webauthn",
+      "reliance": "sole",
+      "ecdsa_order": "n/a",
+      "confidence": "high"
+    },
+    {
+      "address": "0x000000000022d473030f116ddee9f6b43ac78ba3",
+      "protocol": "Uniswap Permit2",
+      "contract_name": "Permit2",
+      "is_account": false,
+      "function": "user_auth_permit",
+      "reliance": "alternative_exists",
+      "ecdsa_order": "code_check_first",
+      "confidence": "high"
+    },
+    {
+      "address": "0x0000000000bbf5c5fd284e657f01bd000933c96d",
+      "protocol": "Velora (ParaSwap) Portikus / Delta",
+      "contract_name": "Adapter (Portikus V2)",
+      "is_account": false,
+      "function": "user_auth_intent_order",
+      "reliance": "configurable_verifier",
+      "ecdsa_order": "code_check_first",
+      "confidence": "medium"
+    },
+    {
+      "address": "0x00000000d12897ddadc2044614a9677b191a2d95",
+      "protocol": "Biconomy MEE / Nexus",
+      "contract_name": "K1MeeValidator",
+      "is_account": false,
+      "function": "account_owner_auth",
+      "reliance": "alternative_exists",
+      "ecdsa_order": "ecrecover_only",
+      "confidence": "high"
+    },
+    {
+      "address": "0x0000000aa232009084bd71a5797d089aa4edfad4",
+      "protocol": "Angstrom (Sorella) Uniswap v4 hook",
+      "contract_name": "Angstrom",
+      "is_account": false,
+      "function": "user_auth_intent_order",
+      "reliance": "alternative_exists",
+      "ecdsa_order": "signer_selects_scheme",
+      "confidence": "high"
+    },
+    {
+      "address": "0x00000011f84b9aa48e5f8aa8b9897600006289be",
+      "protocol": "UniswapX",
+      "contract_name": "V2DutchOrderReactor",
+      "is_account": false,
+      "function": "operator_signed_quote_rfq",
+      "reliance": "sole",
+      "ecdsa_order": "ecrecover_only",
+      "confidence": "high"
+    },
+    {
+      "address": "0x00000047bb99ea4d791bb749d970de71ee0b1a34",
+      "protocol": "Transit Swap",
+      "contract_name": "TransitSwapRouterV5",
+      "is_account": false,
+      "function": "operator_signed_quote_rfq",
+      "reliance": "key_rotation_only",
+      "ecdsa_order": "ecrecover_only",
+      "confidence": "high"
+    },
+    {
+      "address": "0x000056f7000000ece9003ca63978907a00ffd100",
+      "protocol": "OpenSea SignedZone (SIP-7)",
+      "contract_name": "SignedZone",
+      "is_account": false,
+      "function": "other",
+      "reliance": "key_rotation_only",
+      "ecdsa_order": "ecrecover_only",
+      "confidence": "high"
+    },
+    {
+      "address": "0x00005ea00ac477b1030ce78506496e8c2de24bf5",
+      "protocol": "OpenSea SeaDrop",
+      "contract_name": "SeaDrop",
+      "is_account": false,
+      "function": "operator_signed_claim_mint_or_voucher",
+      "reliance": "key_rotation_only",
+      "ecdsa_order": "ecrecover_only",
+      "confidence": "high"
+    },
+    {
+      "address": "0x004c26816da9219cf3408e84edd9716df4b5739a",
+      "protocol": "BitGo multisig wallet",
+      "contract_name": "EIP-1167 clone → WalletSimple 0xe8e8…3d7e",
+      "is_account": true,
+      "function": "account_owner_auth",
+      "reliance": "sole",
+      "ecdsa_order": "ecrecover_only",
+      "confidence": "high"
+    },
+    {
+      "address": "0x00c21ca82d94dade0d5d1ed420a4728f58427d21",
+      "protocol": "unidentified trading/flash executor (deployer gamma.satoris.eth)",
+      "contract_name": "unverified executor",
+      "is_account": false,
+      "function": "other",
+      "reliance": "sole",
+      "ecdsa_order": "ecrecover_only",
+      "confidence": "low"
+    },
+    {
+      "address": "0x00c8972ef8e2937af50f3d5ee115a5e2dfa2216c",
+      "protocol": "Polyhedra zkBridge",
+      "contract_name": "OptimisticBlockVerifier4",
+      "is_account": false,
+      "function": "snark_proof_verification",
+      "reliance": "configurable_verifier",
+      "ecdsa_order": "n/a",
+      "confidence": "medium"
+    },
+    {
+      "address": "0x01c344b8406c3237a6b9dbd06ef2832142866d87",
+      "protocol": "Unidentified selector-router proxy (unverified)",
+      "contract_name": "unverified selector→implementation router",
+      "is_account": false,
+      "function": "snark_proof_verification",
+      "reliance": "configurable_verifier",
+      "ecdsa_order": "n/a",
+      "confidence": "low"
+    },
+    {
+      "address": "0x022891f938ae7fdc8ab9ead0fbf50aba8c897d6d",
+      "protocol": "0xbow Privacy Pools",
+      "contract_name": "WithdrawalVerifier",
+      "is_account": false,
+      "function": "snark_proof_verification",
+      "reliance": "sole",
+      "ecdsa_order": "n/a",
+      "confidence": "medium"
+    },
+    {
+      "address": "0x0459d576a6223feea177fb3df53c9c77bf84c459",
+      "protocol": "Succinct SP1 (via SP1VerifierGateway: OP Succinct, SP1 Blobstream, Agglayer)",
+      "contract_name": "SP1Verifier (Plonk v5.0.0)",
+      "is_account": false,
+      "function": "snark_proof_verification",
+      "reliance": "configurable_verifier",
+      "ecdsa_order": "n/a",
+      "confidence": "high"
+    },
+    {
+      "address": "0x049a6f30a91cdad18473739a69f957175acb83d3",
+      "protocol": "Unknown market maker / solver contract (0x Settler, Relay)",
+      "contract_name": "unverified (MM ERC-1271 wallet)",
+      "is_account": false,
+      "function": "operator_signed_quote_rfq",
+      "reliance": "key_rotation_only",
+      "ecdsa_order": "ecrecover_only",
+      "confidence": "low"
+    },
+    {
+      "address": "0x0632dcc37b1fabf2cad20538a5390d23c830962e",
+      "protocol": "Safe (Gnosis Safe) multisig",
+      "contract_name": "SafeProxy → Safe 1.3.0",
+      "is_account": true,
+      "function": "account_owner_auth",
+      "reliance": "alternative_exists",
+      "ecdsa_order": "signer_selects_scheme",
+      "confidence": "high"
+    },
+    {
+      "address": "0x06559ee34d85a88317bf0bfe307444116c631b67",
+      "protocol": "LayerZero v2 DVN (third-party operator)",
+      "contract_name": "DVN",
+      "is_account": false,
+      "function": "bridge_committee_attestation",
+      "reliance": "key_rotation_only",
+      "ecdsa_order": "ecrecover_only",
+      "confidence": "high"
+    },
+    {
+      "address": "0x06aa7a7b07108f7c5539645e32dd5c21cbf9eb66",
+      "protocol": "ZKsync Era (Elastic Network chains)",
+      "contract_name": "Verifier (PLONK)",
+      "is_account": false,
+      "function": "snark_proof_verification",
+      "reliance": "configurable_verifier",
+      "ecdsa_order": "n/a",
+      "confidence": "high"
+    },
+    {
+      "address": "0x06ef1dcf87e419c48b94a331b252819fadbd63ef",
+      "protocol": "Aztec Network L1 governance",
+      "contract_name": "GovernanceProposer",
+      "is_account": false,
+      "function": "sequencer_or_relayer_signature",
+      "reliance": "alternative_exists",
+      "ecdsa_order": "signer_selects_scheme",
+      "confidence": "high"
+    },
+    {
+      "address": "0x0736bdc975af0675b9a045384efed91360d25479",
+      "protocol": "Aori (cross-chain intents over LayerZero)",
+      "contract_name": "Aori",
+      "is_account": false,
+      "function": "user_auth_intent_order",
+      "reliance": "sole",
+      "ecdsa_order": "ecrecover_only",
+      "confidence": "high"
+    },
+    {
+      "address": "0x0775e11309d75aa6b0967917fb0213c5673edf81",
+      "protocol": "Polygon Agglayer CDK chains (fork 9 rollup types)",
+      "contract_name": "FflonkVerifier",
+      "is_account": false,
+      "function": "snark_proof_verification",
+      "reliance": "configurable_verifier",
+      "ecdsa_order": "n/a",
+      "confidence": "high"
+    },
+    {
+      "address": "0x07c78007ddcffa630fd908a815165e5b0af0c4f2",
+      "protocol": "Galxe",
+      "contract_name": "GeneralInstantPaymentLSD",
+      "is_account": false,
+      "function": "operator_signed_claim_mint_or_voucher",
+      "reliance": "key_rotation_only",
+      "ecdsa_order": "ecrecover_only",
+      "confidence": "high"
+    },
+    {
+      "address": "0x080bf510fcbf18b91105470639e9561022937712",
+      "protocol": "0x Protocol v2 Exchange (legacy)",
+      "contract_name": "Exchange",
+      "is_account": false,
+      "function": "user_auth_intent_order",
+      "reliance": "alternative_exists",
+      "ecdsa_order": "signer_selects_scheme",
+      "confidence": "high"
+    },
+    {
+      "address": "0x08513a4646d1bc8c348c67a3680bb19626e7f13f",
+      "protocol": "ZKsync OS chains",
+      "contract_name": "ZKsyncOSVerifierPlonk",
+      "is_account": false,
+      "function": "snark_proof_verification",
+      "reliance": "configurable_verifier",
+      "ecdsa_order": "n/a",
+      "confidence": "high"
+    },
+    {
+      "address": "0x08525854f4974054efd772d0f203abd77a199a95",
+      "protocol": "Othentic AVS (EigenLayer AVS framework instance)",
+      "contract_name": "BeaconProxy → OBLS",
+      "is_account": false,
+      "function": "bls_aggregate_signature",
+      "reliance": "key_rotation_only",
+      "ecdsa_order": "n/a",
+      "confidence": "medium"
+    },
+    {
+      "address": "0x0a992d191deec32afe36203ad87d7d289a738f81",
+      "protocol": "Circle CCTP V1",
+      "contract_name": "MessageTransmitter",
+      "is_account": false,
+      "function": "bridge_committee_attestation",
+      "reliance": "key_rotation_only",
+      "ecdsa_order": "ecrecover_only",
+      "confidence": "high"
+    },
+    {
+      "address": "0x0ac9fce7636af8fa933068a3a5ecb71f8177c4f3",
+      "protocol": "BitGo custody wallet",
+      "contract_name": "EIP-1167 clone -> WalletSimple (0xe5dcdc13)",
+      "is_account": true,
+      "function": "account_owner_auth",
+      "reliance": "sole",
+      "ecdsa_order": "ecrecover_only",
+      "confidence": "high"
+    },
+    {
+      "address": "0x0b7920a49953cba15f9188f6bd4c0be66421bfc0",
+      "protocol": "Coinbase Smart Wallet",
+      "contract_name": "ERC1967 proxy -> CoinbaseSmartWallet",
+      "is_account": true,
+      "function": "passkey_webauthn",
+      "reliance": "alternative_exists",
+      "ecdsa_order": "signer_selects_scheme",
+      "confidence": "high"
+    },
+    {
+      "address": "0x0b925ed163218f6662a35e0f0371ac234f9e9371",
+      "protocol": "Aave v3",
+      "contract_name": "aEthwstETH → ATokenInstance",
+      "is_account": false,
+      "function": "user_auth_permit",
+      "reliance": "sole",
+      "ecdsa_order": "ecrecover_only",
+      "confidence": "high"
+    },
+    {
+      "address": "0x0b93082d9b3c7c97facd250082899bacf3af3885",
+      "protocol": "Chainlink CRE / Keystone",
+      "contract_name": "KeystoneForwarder",
+      "is_account": false,
+      "function": "oracle_report_signatures",
+      "reliance": "key_rotation_only",
+      "ecdsa_order": "ecrecover_only",
+      "confidence": "high"
+    },
+    {
+      "address": "0x0bb7a4fdea32910038dec59c20ccae3a6e66b09f",
+      "protocol": "1inch Aggregation Router v6 executor (inferred)",
+      "contract_name": "unverified swap executor",
+      "is_account": false,
+      "function": "other",
+      "reliance": "sole",
+      "ecdsa_order": "ecrecover_only",
+      "confidence": "low"
+    },
+    {
+      "address": "0x0bdf246b4aef9cfe4dd6eef153a1b645ac4bcbb6",
+      "protocol": "PMMProtocol (1inch RFQ-derived PMM; operator unidentified)",
+      "contract_name": "PMMProtocol",
+      "is_account": false,
+      "function": "operator_signed_quote_rfq",
+      "reliance": "alternative_exists",
+      "ecdsa_order": "signer_selects_scheme",
+      "confidence": "high"
+    },
+    {
+      "address": "0x0c1668452b5e83863f7f0727b65b72cbf0bd8d26",
+      "protocol": "Polygon CDK Validium (own rollup stack; deployer linked to AliceNet multisig)",
+      "contract_name": "FflonkVerifier",
+      "is_account": false,
+      "function": "snark_proof_verification",
+      "reliance": "configurable_verifier",
+      "ecdsa_order": "n/a",
+      "confidence": "low"
+    },
+    {
+      "address": "0x0cb1d4a24292bb89862f599ac5b10f42b6de07e4",
+      "protocol": "Safe (Gnosis Safe) multisig",
+      "contract_name": "SafeProxy -> GnosisSafe v1.1.1 (0x34cfac64)",
+      "is_account": true,
+      "function": "account_owner_auth",
+      "reliance": "alternative_exists",
+      "ecdsa_order": "signer_selects_scheme",
+      "confidence": "high"
+    },
+    {
+      "address": "0x0d6ce8158640cc02f405dee694d8aeda56ed3271",
+      "protocol": "Unidentified memecoin trading-bot router",
+      "contract_name": "unverified (verifier()/setVerifier/swapEnabled)",
+      "is_account": false,
+      "function": "sequencer_or_relayer_signature",
+      "reliance": "key_rotation_only",
+      "ecdsa_order": "ecrecover_only",
+      "confidence": "low"
+    },
+    {
+      "address": "0x0e87bf5286c4091e0eeb7814d802115dfbb4c4cd",
+      "protocol": "LocalCoinSwap",
+      "contract_name": "LocalCoinSwapEthereumEscrow",
+      "is_account": false,
+      "function": "user_auth_metatx_forwarder",
+      "reliance": "key_rotation_only",
+      "ecdsa_order": "ecrecover_only",
+      "confidence": "high"
+    },
+    {
+      "address": "0x0f33afb00334ea05f6f0e64fc919920ecd4bd16c",
+      "protocol": "BitGo multisig wallet",
+      "contract_name": "WalletSimple (EIP-1167 clone of 0xe5dcdc13b628c2df813db1080367e929c1507ca0)",
+      "is_account": true,
+      "function": "account_owner_auth",
+      "reliance": "sole",
+      "ecdsa_order": "ecrecover_only",
+      "confidence": "high"
+    },
+    {
+      "address": "0x0f9f2366c6157f2acd3c2bfa45cd9031c152d2cf",
+      "protocol": "Native (RFQ/credit pool)",
+      "contract_name": "NativeRouter",
+      "is_account": false,
+      "function": "operator_signed_quote_rfq",
+      "reliance": "key_rotation_only",
+      "ecdsa_order": "ecrecover_only",
+      "confidence": "medium"
+    },
+    {
+      "address": "0x100063491afd897b58828b3d4fe738ab979e13df",
+      "protocol": "DOP (Data Ownership Protocol) shielded pool",
+      "contract_name": "DOPSmartWallet / DOPLogic (TransparentUpgradeableProxy)",
+      "is_account": false,
+      "function": "snark_proof_verification",
+      "reliance": "sole",
+      "ecdsa_order": "ecrecover_only",
+      "confidence": "high"
+    },
+    {
+      "address": "0x100ae042ef0ea159ecc3513e9a378ff21f3829ba",
+      "protocol": "BitGo multisig wallet",
+      "contract_name": "EIP-1167 clone → WalletSimple 0xe8e8…3d7e",
+      "is_account": true,
+      "function": "account_owner_auth",
+      "reliance": "sole",
+      "ecdsa_order": "ecrecover_only",
+      "confidence": "high"
+    },
+    {
+      "address": "0x111111125421ca6dc452d289314280a0f8842a65",
+      "protocol": "1inch Limit Order Protocol v4 / Aggregation Router V6",
+      "contract_name": "AggregationRouterV6",
+      "is_account": false,
+      "function": "user_auth_intent_order",
+      "reliance": "alternative_exists",
+      "ecdsa_order": "signer_selects_scheme",
+      "confidence": "high"
+    },
+    {
+      "address": "0x1231deb6f5749ef6ce6943a275a1d3e7486f4eae",
+      "protocol": "LI.FI",
+      "contract_name": "LiFiDiamond",
+      "is_account": false,
+      "function": "operator_signed_quote_rfq",
+      "reliance": "sole",
+      "ecdsa_order": "ecrecover_only",
+      "confidence": "high"
+    },
+    {
+      "address": "0x1522900b6dafac587d499a862861c0869be6e428",
+      "protocol": "BitGo",
+      "contract_name": "WalletSimple (forwarder proxy clone)",
+      "is_account": true,
+      "function": "account_owner_auth",
+      "reliance": "sole",
+      "ecdsa_order": "ecrecover_only",
+      "confidence": "high"
+    },
+    {
+      "address": "0x15a7ca97d1ed168fb34a4055cefa2e2f9bdb6c75",
+      "protocol": "Everclear (intents)",
+      "contract_name": "FeeAdapter",
+      "is_account": false,
+      "function": "operator_signed_quote_rfq",
+      "reliance": "key_rotation_only",
+      "ecdsa_order": "ecrecover_only",
+      "confidence": "high"
+    },
+    {
+      "address": "0x1631adb3e1fdb65e7936272c89861cb2aac2906a",
+      "protocol": "Coinbase Smart Wallet",
+      "contract_name": "ERC1967 minimal proxy → CoinbaseSmartWallet",
+      "is_account": true,
+      "function": "passkey_webauthn",
+      "reliance": "alternative_exists",
+      "ecdsa_order": "signer_selects_scheme",
+      "confidence": "high"
+    },
+    {
+      "address": "0x187c0e0aa33282096b39a33457939f1dc3ea8e0f",
+      "protocol": "BitGo custody wallet",
+      "contract_name": "WalletSimple",
+      "is_account": true,
+      "function": "account_owner_auth",
+      "reliance": "sole",
+      "ecdsa_order": "ecrecover_only",
+      "confidence": "medium"
+    },
+    {
+      "address": "0x196649f7533e8eb7161f9c98cd8f77bcb3f7ec68",
+      "protocol": "Unknown (Halo2 verifier; consumer FeeManagerV3 0x6e09d8ef…)",
+      "contract_name": "Halo2Verifier",
+      "is_account": false,
+      "function": "snark_proof_verification",
+      "reliance": "configurable_verifier",
+      "ecdsa_order": "n/a",
+      "confidence": "low"
+    },
+    {
+      "address": "0x1a44abb18c35e0104dc60b794b35c2c08e6ff773",
+      "protocol": "zERC20 (Intmax-team privacy ERC-20, proof-of-burn)",
+      "contract_name": "RootNovaDecider",
+      "is_account": false,
+      "function": "snark_proof_verification",
+      "reliance": "configurable_verifier",
+      "ecdsa_order": "n/a",
+      "confidence": "medium"
+    },
+    {
+      "address": "0x1ac4f629fdc77a7700b68d03bf8d1a53f2210911",
+      "protocol": "ZKsync Era / ZK Stack chains",
+      "contract_name": "L1VerifierFflonk",
+      "is_account": false,
+      "function": "snark_proof_verification",
+      "reliance": "configurable_verifier",
+      "ecdsa_order": "n/a",
+      "confidence": "high"
+    },
+    {
+      "address": "0x1c6ad754810b4385ec3c46b0340e2954350c3e00",
+      "protocol": "ERC-4337 v0.6 VerifyingPaymaster (deployer 0xac6a87…, same as ECDSA module 0xba418f…)",
+      "contract_name": "VerifyingPaymaster (unverified)",
+      "is_account": false,
+      "function": "paymaster_or_sponsor_signer",
+      "reliance": "key_rotation_only",
+      "ecdsa_order": "ecrecover_only",
+      "confidence": "medium"
+    },
+    {
+      "address": "0x1d08e7adc263cfc70b1babe6dc5bb339c16eec52",
+      "protocol": "Curve Finance (stableswap-ng USD0/USD0++ pool LP)",
+      "contract_name": "CurveStableSwapNG (Vyper, unverified here)",
+      "is_account": false,
+      "function": "user_auth_permit",
+      "reliance": "alternative_exists",
+      "ecdsa_order": "code_check_first",
+      "confidence": "medium"
+    },
+    {
+      "address": "0x1f517f2bab178add6e282297a4728bcc50e9f6cf",
+      "protocol": "ZKsync (Era / ZK chains) proof verifier",
+      "contract_name": "L1VerifierFflonk",
+      "is_account": false,
+      "function": "snark_proof_verification",
+      "reliance": "configurable_verifier",
+      "ecdsa_order": "n/a",
+      "confidence": "high"
+    },
+    {
+      "address": "0x1fa57f879417e029ef57d7ce915b0aa56a507c31",
+      "protocol": "Coinbase Commerce Onchain Payment Protocol",
+      "contract_name": "Transfers",
+      "is_account": false,
+      "function": "operator_signed_quote_rfq",
+      "reliance": "key_rotation_only",
+      "ecdsa_order": "ecrecover_only",
+      "confidence": "high"
+    },
+    {
+      "address": "0x2195cb272e3302dd234867bc85ca67b8560e3cdd",
+      "protocol": "Safe",
+      "contract_name": "GnosisSafeProxy (Safe v1.3.0, 2-of-3)",
+      "is_account": true,
+      "function": "account_owner_auth",
+      "reliance": "alternative_exists",
+      "ecdsa_order": "signer_selects_scheme",
+      "confidence": "high"
+    },
+    {
+      "address": "0x21fd9803336f9800241122ee1e6bd1849f537549",
+      "protocol": "Datachain LCP (IBC light client proxy via SGX TEE)",
+      "contract_name": "LCPClient",
+      "is_account": false,
+      "function": "bridge_committee_attestation",
+      "reliance": "sole",
+      "ecdsa_order": "ecrecover_only",
+      "confidence": "high"
+    },
+    {
+      "address": "0x220866b1a2219f40e72f5c628b65d54268ca3a9d",
+      "protocol": "Safe multisig (v1.1.1)",
+      "contract_name": "GnosisSafeProxy",
+      "is_account": true,
+      "function": "account_owner_auth",
+      "reliance": "alternative_exists",
+      "ecdsa_order": "signer_selects_scheme",
+      "confidence": "high"
+    },
+    {
+      "address": "0x225d3822de44e58ee935440e0c0b829c4232086e",
+      "protocol": "Safe (Gnosis Safe) multisig",
+      "contract_name": "SafeProxy -> Safe v1.4.1 (0x41675c09)",
+      "is_account": true,
+      "function": "account_owner_auth",
+      "reliance": "alternative_exists",
+      "ecdsa_order": "signer_selects_scheme",
+      "confidence": "high"
+    },
+    {
+      "address": "0x2291f52bddc937b5b840d15e551e1da8c80c2b3c",
+      "protocol": "Safe (Gnosis Safe) multisig",
+      "contract_name": "SafeProxy → Safe 1.4.1 singleton",
+      "is_account": true,
+      "function": "account_owner_auth",
+      "reliance": "alternative_exists",
+      "ecdsa_order": "signer_selects_scheme",
+      "confidence": "high"
+    },
+    {
+      "address": "0x22ce84a7f86662b78e49c6ec9e51d60fdde7b70a",
+      "protocol": "BitKeep / Bitget Wallet bridge",
+      "contract_name": "BKBridgeRouter",
+      "is_account": false,
+      "function": "operator_signed_quote_rfq",
+      "reliance": "key_rotation_only",
+      "ecdsa_order": "ecrecover_only",
+      "confidence": "high"
+    },
+    {
+      "address": "0x23369a60e5a8f422e38d799ed55e7ad8ed4a86ce",
+      "protocol": "Term Structure zkTrueUp",
+      "contract_name": "Verifier",
+      "is_account": false,
+      "function": "snark_proof_verification",
+      "reliance": "configurable_verifier",
+      "ecdsa_order": "n/a",
+      "confidence": "high"
+    },
+    {
+      "address": "0x23878914efe38d27c4d67ab83ed1b93a74d4086a",
+      "protocol": "Aave v3 (Ethereum core market)",
+      "contract_name": "Aave v3 USDT aToken (aEthUSDT)",
+      "is_account": false,
+      "function": "user_auth_permit",
+      "reliance": "sole",
+      "ecdsa_order": "ecrecover_only",
+      "confidence": "high"
+    },
+    {
+      "address": "0x23bf3dcc14680162b7f5355aabb56d31823c946e",
+      "protocol": "StarkEx Validium Data Availability Committee",
+      "contract_name": "FinalizableCommittee",
+      "is_account": false,
+      "function": "bridge_committee_attestation",
+      "reliance": "configurable_verifier",
+      "ecdsa_order": "ecrecover_only",
+      "confidence": "medium"
+    },
+    {
+      "address": "0x23c5e2e0128f0bf3a8d92cda02c9d3068887b13a",
+      "protocol": "PrivateDEX (experimental confidential DEX)",
+      "contract_name": "PrivateDEX",
+      "is_account": false,
+      "function": "other",
+      "reliance": "sole",
+      "ecdsa_order": "n/a",
+      "confidence": "medium"
+    },
+    {
+      "address": "0x245cc372c84b3645bf0ffe6538620b04a217988b",
+      "protocol": "Safe multisig (v1.3.0)",
+      "contract_name": "GnosisSafeProxy",
+      "is_account": true,
+      "function": "account_owner_auth",
+      "reliance": "alternative_exists",
+      "ecdsa_order": "signer_selects_scheme",
+      "confidence": "high"
+    },
+    {
+      "address": "0x25ab3efd52e6470681ce037cd546dc60726948d3",
+      "protocol": "Meson cross-chain swap",
+      "contract_name": "ProxyToMeson (UUPS; impl 0xf7dace61 unverified)",
+      "is_account": false,
+      "function": "user_auth_intent_order",
+      "reliance": "sole",
+      "ecdsa_order": "ecrecover_only",
+      "confidence": "medium"
+    },
+    {
+      "address": "0x26d3681dfc9e4c8c79cfbf461adec8a21d5d73c5",
+      "protocol": "Chainlink CCIP 1.6",
+      "contract_name": "OffRamp",
+      "is_account": false,
+      "function": "bridge_committee_attestation",
+      "reliance": "key_rotation_only",
+      "ecdsa_order": "ecrecover_only",
+      "confidence": "high"
+    },
+    {
+      "address": "0x26fb9b040a680e800db862d4b1479269a4cba356",
+      "protocol": "FOOM lottery (foom.cash)",
+      "contract_name": "Update3G16Verifier",
+      "is_account": false,
+      "function": "snark_proof_verification",
+      "reliance": "sole",
+      "ecdsa_order": "n/a",
+      "confidence": "medium"
+    },
+    {
+      "address": "0x271682deb8c4e0901d1a1550ad2e64d568e69909",
+      "protocol": "Chainlink VRF v2",
+      "contract_name": "VRFCoordinatorV2",
+      "is_account": false,
+      "function": "randomness_vrf",
+      "reliance": "key_rotation_only",
+      "ecdsa_order": "n/a",
+      "confidence": "high"
+    },
+    {
+      "address": "0x27261349a8a623b9c798f2ff9388eba22e5b0525",
+      "protocol": "Gonka bridge (wrapped GNK)",
+      "contract_name": "unverified WGNK bridge token",
+      "is_account": false,
+      "function": "bridge_committee_attestation",
+      "reliance": "key_rotation_only",
+      "ecdsa_order": "n/a",
+      "confidence": "low"
+    },
+    {
+      "address": "0x273a4db9f7cb388ec216df8c347f0529b22f4bd8",
+      "protocol": "BitGo",
+      "contract_name": "WalletSimple (EIP-1167 clone)",
+      "is_account": true,
+      "function": "account_owner_auth",
+      "reliance": "sole",
+      "ecdsa_order": "ecrecover_only",
+      "confidence": "high"
+    },
+    {
+      "address": "0x27934db9cd07e6368900d99047c0b39e2a6664ce",
+      "protocol": "DEX aggregation executor used via 1inch AggregationRouterV6 (operator unidentified)",
+      "contract_name": "unverified swap executor",
+      "is_account": false,
+      "function": "other",
+      "reliance": "sole",
+      "ecdsa_order": "ecrecover_only",
+      "confidence": "low"
+    },
+    {
+      "address": "0x2837593949f6c5f7abb66dd848ed4e5b774d4ef5",
+      "protocol": "Bungee (Socket) auction",
+      "contract_name": "Entrypoint",
+      "is_account": false,
+      "function": "sequencer_or_relayer_signature",
+      "reliance": "key_rotation_only",
+      "ecdsa_order": "ecrecover_only",
+      "confidence": "high"
+    },
+    {
+      "address": "0x28be6260dbb7872de5effc9a4a73c85b7405a8c0",
+      "protocol": "Legion (token sale platform)",
+      "contract_name": "LegionPreLiquidSaleV2 (EIP-1167 clone)",
+      "is_account": false,
+      "function": "operator_signed_claim_mint_or_voucher",
+      "reliance": "key_rotation_only",
+      "ecdsa_order": "ecrecover_only",
+      "confidence": "high"
+    },
+    {
+      "address": "0x29065a4c1f2f20d1e263930088890d6f49fe715a",
+      "protocol": "Safe (Gnosis Safe) multisig",
+      "contract_name": "SafeProxy → Safe 1.3.0 (0xd9db…9552)",
+      "is_account": true,
+      "function": "account_owner_auth",
+      "reliance": "alternative_exists",
+      "ecdsa_order": "signer_selects_scheme",
+      "confidence": "high"
+    },
+    {
+      "address": "0x29469395eaf6f95920e59f858042f0e28d98a20b",
+      "protocol": "Blur Blend (NFT lending)",
+      "contract_name": "ERC1967Proxy -> Blend",
+      "is_account": false,
+      "function": "user_auth_intent_order",
+      "reliance": "sole",
+      "ecdsa_order": "ecrecover_only",
+      "confidence": "high"
+    },
+    {
+      "address": "0x2a098988600d87650fb061ffaff08b97149fa84d",
+      "protocol": "RISC Zero verifier (via RiscZeroVerifierRouter)",
+      "contract_name": "RiscZeroGroth16Verifier",
+      "is_account": false,
+      "function": "snark_proof_verification",
+      "reliance": "configurable_verifier",
+      "ecdsa_order": "n/a",
+      "confidence": "high"
+    },
+    {
+      "address": "0x2a7bc14200aafde5b8541683f7131c8117079b59",
+      "protocol": "Safe",
+      "contract_name": "SafeProxy (Safe v1.4.1, 2-of-3)",
+      "is_account": true,
+      "function": "account_owner_auth",
+      "reliance": "alternative_exists",
+      "ecdsa_order": "signer_selects_scheme",
+      "confidence": "high"
+    },
+    {
+      "address": "0x2ae060a830f2f6c7c1cc7d87ea7de4a8bfc707cd",
+      "protocol": "INTMAX2 (inferred)",
+      "contract_name": "ClaimPlonkVerifierV2",
+      "is_account": false,
+      "function": "snark_proof_verification",
+      "reliance": "configurable_verifier",
+      "ecdsa_order": "n/a",
+      "confidence": "low"
+    },
+    {
+      "address": "0x2bb76cb5eab856ffb548320509266c5bfed46f82",
+      "protocol": "Succinct SP1 (via SP1VerifierGateway)",
+      "contract_name": "SP1Verifier (Groth16 v5.0.0)",
+      "is_account": false,
+      "function": "snark_proof_verification",
+      "reliance": "configurable_verifier",
+      "ecdsa_order": "n/a",
+      "confidence": "high"
+    },
+    {
+      "address": "0x2bd541ab3b704f7d4c9dff79efadeaa85ec034f1",
+      "protocol": "PMM RFQ protocol (1inch-style; unattributed)",
+      "contract_name": "PMMProtocol",
+      "is_account": false,
+      "function": "operator_signed_quote_rfq",
+      "reliance": "alternative_exists",
+      "ecdsa_order": "signer_selects_scheme",
+      "confidence": "medium"
+    },
+    {
+      "address": "0x2bf916f8169ed2a77324d3e168284fc252ae4087",
+      "protocol": "Safe (Gnosis Safe) multisig",
+      "contract_name": "SafeProxy → Safe 1.3.0",
+      "is_account": true,
+      "function": "account_owner_auth",
+      "reliance": "alternative_exists",
+      "ecdsa_order": "signer_selects_scheme",
+      "confidence": "high"
+    },
+    {
+      "address": "0x2c158bc456e027b2affccadf1bdbd9f5fc4c5c8c",
+      "protocol": "Ondo Global Markets",
+      "contract_name": "GMTokenManager",
+      "is_account": false,
+      "function": "operator_signed_quote_rfq",
+      "reliance": "key_rotation_only",
+      "ecdsa_order": "ecrecover_only",
+      "confidence": "high"
+    },
+    {
+      "address": "0x2cc0c7981d846b9f2a16276556f6e8cb52bfb633",
+      "protocol": "Alchemy Paymaster (ERC-4337)",
+      "contract_name": "ERC1967Proxy → VerifyingPaymaster",
+      "is_account": false,
+      "function": "paymaster_or_sponsor_signer",
+      "reliance": "key_rotation_only",
+      "ecdsa_order": "ecrecover_only",
+      "confidence": "high"
+    },
+    {
+      "address": "0x2d1a340cd83434243d090931afabf95b7d3078b0",
+      "protocol": "OpenSea (Seaport SIP-7 signed zone)",
+      "contract_name": "SignedZoneV16",
+      "is_account": false,
+      "function": "other",
+      "reliance": "key_rotation_only",
+      "ecdsa_order": "ecrecover_only",
+      "confidence": "high"
+    },
+    {
+      "address": "0x2d53a516ead19f9ff340bf30428a5a7abac7fa49",
+      "protocol": "Unknown trading/settlement contract (flash-token, whitelist, nonce)",
+      "contract_name": "unverified",
+      "is_account": false,
+      "function": "other",
+      "reliance": "sole",
+      "ecdsa_order": "ecrecover_only",
+      "confidence": "low"
+    },
+    {
+      "address": "0x2da512ea8cff88c046d1b402251ff37398752458",
+      "protocol": "ERC-1271 delegated-signer contract (likely RFQ maker/solver; operator unidentified)",
+      "contract_name": "unverified",
+      "is_account": false,
+      "function": "operator_signed_quote_rfq",
+      "reliance": "key_rotation_only",
+      "ecdsa_order": "ecrecover_only",
+      "confidence": "low"
+    },
+    {
+      "address": "0x2db2ffdecb7446aaab01fac3f4d55863db3c5bd6",
+      "protocol": "ZKsync Era (ZK chain)",
+      "contract_name": "L1VerifierPlonk",
+      "is_account": false,
+      "function": "snark_proof_verification",
+      "reliance": "configurable_verifier",
+      "ecdsa_order": "n/a",
+      "confidence": "high"
+    },
+    {
+      "address": "0x2e6b9ede9421bd2b2647d3da76e4671ba10bbd67",
+      "protocol": "BitGo",
+      "contract_name": "WalletSimple (EIP-1167 clone)",
+      "is_account": true,
+      "function": "account_owner_auth",
+      "reliance": "sole",
+      "ecdsa_order": "ecrecover_only",
+      "confidence": "high"
+    },
+    {
+      "address": "0x2ea269e0102e70817be5929662e47ee7a0980b95",
+      "protocol": "Coinbase Smart Wallet",
+      "contract_name": "ERC-1967 proxy → CoinbaseSmartWallet 0x0000…534d",
+      "is_account": true,
+      "function": "passkey_webauthn",
+      "reliance": "alternative_exists",
+      "ecdsa_order": "n/a",
+      "confidence": "high"
+    },
+    {
+      "address": "0x2edc71e9991a962c7fe172212d1aa9e50480fbb9",
+      "protocol": "Abstract (ZKsync ZK chain, chainId 2741)",
+      "contract_name": "DiamondProxy (ExecutorFacet)",
+      "is_account": false,
+      "function": "blob_kzg_opening",
+      "reliance": "sole",
+      "ecdsa_order": "n/a",
+      "confidence": "medium"
+    },
+    {
+      "address": "0x2edc7235fbebc560f59d55f206e340102f11aca5",
+      "protocol": "BitGo custody wallet",
+      "contract_name": "WalletSimple (EIP-1167 clone of 0xe5dcdc13)",
+      "is_account": true,
+      "function": "account_owner_auth",
+      "reliance": "sole",
+      "ecdsa_order": "ecrecover_only",
+      "confidence": "high"
+    },
+    {
+      "address": "0x2f3c205613d9451f88e19e011ed23775afe00c41",
+      "protocol": "Linea-stack rollup (LineaRollup deployment, not Linea mainnet)",
+      "contract_name": "TransparentUpgradeableProxy -> LineaRollup",
+      "is_account": false,
+      "function": "blob_kzg_opening",
+      "reliance": "sole",
+      "ecdsa_order": "n/a",
+      "confidence": "high"
+    },
+    {
+      "address": "0x308672703961164e64332ba1ce19b85827502b4d",
+      "protocol": "BitGo",
+      "contract_name": "WalletSimple (EIP-1167 clone, older flattened)",
+      "is_account": true,
+      "function": "account_owner_auth",
+      "reliance": "sole",
+      "ecdsa_order": "ecrecover_only",
+      "confidence": "high"
+    },
+    {
+      "address": "0x319814051b9520ddd58a8269362f1e283866441a",
+      "protocol": "Railgun-style shielded pool (fork; unidentified)",
+      "contract_name": "PausableUpgradableProxy (impl unverified)",
+      "is_account": false,
+      "function": "snark_proof_verification",
+      "reliance": "key_rotation_only",
+      "ecdsa_order": "n/a",
+      "confidence": "low"
+    },
+    {
+      "address": "0x31c2f6fcff4f8759b3bd5bf0e1084a055615c768",
+      "protocol": "Uniswap Permit2 (non-canonical deployment)",
+      "contract_name": "Permit2",
+      "is_account": false,
+      "function": "user_auth_permit",
+      "reliance": "alternative_exists",
+      "ecdsa_order": "code_check_first",
+      "confidence": "high"
+    },
+    {
+      "address": "0x326d9f47ba49bbaac279172634827483af70a601",
+      "protocol": "BitGo",
+      "contract_name": "WalletSimple (standalone)",
+      "is_account": true,
+      "function": "account_owner_auth",
+      "reliance": "sole",
+      "ecdsa_order": "ecrecover_only",
+      "confidence": "high"
+    },
+    {
+      "address": "0x32d96667be9986bea89dcef0aab29b3d1959f5a5",
+      "protocol": "Unknown trading/arbitrage executor (gamma.satoris.eth)",
+      "contract_name": "unverified",
+      "is_account": false,
+      "function": "other",
+      "reliance": "key_rotation_only",
+      "ecdsa_order": "ecrecover_only",
+      "confidence": "low"
+    },
+    {
+      "address": "0x32f50e2a898f14687f2a714d8b2d405317eb4641",
+      "protocol": "SKALE (Skale Manager / IMA)",
+      "contract_name": "AdminUpgradeabilityProxy -> SkaleVerifier",
+      "is_account": false,
+      "function": "bridge_committee_attestation",
+      "reliance": "key_rotation_only",
+      "ecdsa_order": "n/a",
+      "confidence": "high"
+    },
+    {
+      "address": "0x33ade04d39283dd7105e2961621f204a5bc2620d",
+      "protocol": "Manta (BTC/MANTA-staked finality, EigenLayer-style BLS registry)",
+      "contract_name": "TransparentUpgradeableProxy → BLSApkRegistry",
+      "is_account": false,
+      "function": "bls_aggregate_signature",
+      "reliance": "sole",
+      "ecdsa_order": "n/a",
+      "confidence": "medium"
+    },
+    {
+      "address": "0x33cc71549afd56c22c9ed1cede1e7e105f0891ff",
+      "protocol": "Polyhedra zkBridge (Polygon block relay)",
+      "contract_name": "PolygonNormal1Verifier",
+      "is_account": false,
+      "function": "snark_proof_verification",
+      "reliance": "configurable_verifier",
+      "ecdsa_order": "n/a",
+      "confidence": "medium"
+    },
+    {
+      "address": "0x34e158883efc81c5d92fde785fba48db738711ee",
+      "protocol": "BitPay-style invoice payment contract (inferred)",
+      "contract_name": "Invoice",
+      "is_account": false,
+      "function": "operator_signed_quote_rfq",
+      "reliance": "key_rotation_only",
+      "ecdsa_order": "ecrecover_only",
+      "confidence": "medium"
+    },
+    {
+      "address": "0x34eda8bffb539aec33078819847b36d221c6641c",
+      "protocol": "Taiko (Shasta MainnetInbox, RISC Zero)",
+      "contract_name": "RiscZeroGroth16Verifier",
+      "is_account": false,
+      "function": "snark_proof_verification",
+      "reliance": "configurable_verifier",
+      "ecdsa_order": "n/a",
+      "confidence": "high"
+    },
+    {
+      "address": "0x35d8949372d46b7a3d5a56006ae77b215fc69bc0",
+      "protocol": "Usual (USD0++ / bUSD0)",
+      "contract_name": "proxy → Usd0PP",
+      "is_account": false,
+      "function": "user_auth_permit",
+      "reliance": "sole",
+      "ecdsa_order": "ecrecover_only",
+      "confidence": "high"
+    },
+    {
+      "address": "0x35fa164735182de50811e8e2e824cfb9b6118ac2",
+      "protocol": "ether.fi",
+      "contract_name": "EETH (eETH token)",
+      "is_account": false,
+      "function": "user_auth_permit",
+      "reliance": "sole",
+      "ecdsa_order": "ecrecover_only",
+      "confidence": "high"
+    },
+    {
+      "address": "0x367c42a6f261ec54ffbecf5f41c226be12a3dca0",
+      "protocol": "BitGo multisig wallet",
+      "contract_name": "WalletSimple (EIP-1167 clone of 0xe8e847cf573fc8ed75621660a36affd18c543d7e)",
+      "is_account": true,
+      "function": "account_owner_auth",
+      "reliance": "sole",
+      "ecdsa_order": "ecrecover_only",
+      "confidence": "high"
+    },
+    {
+      "address": "0x3762a79b34dfb6774cfd45dbf5fd9a2780873783",
+      "protocol": "ERC-4337 verifying paymaster companion (unverified; operator unidentified)",
+      "contract_name": "TransparentUpgradeableProxy → unverified 0xab8a…aeb5",
+      "is_account": false,
+      "function": "paymaster_or_sponsor_signer",
+      "reliance": "key_rotation_only",
+      "ecdsa_order": "ecrecover_only",
+      "confidence": "low"
+    },
+    {
+      "address": "0x3794de2808420ba5fc5bb07d0643379b85bbb53d",
+      "protocol": "Hyperbridge (Polytope Labs ISMP) SP1 consensus client",
+      "contract_name": "SP1Verifier (Groth16 v6.0.0)",
+      "is_account": false,
+      "function": "snark_proof_verification",
+      "reliance": "configurable_verifier",
+      "ecdsa_order": "n/a",
+      "confidence": "high"
+    },
+    {
+      "address": "0x380275805876ff19055ea900cdb2b46a94ecf20d",
+      "protocol": "LayerZero v2 DVN (Horizen Labs DVN [INFERENCE])",
+      "contract_name": "DVN",
+      "is_account": false,
+      "function": "bridge_committee_attestation",
+      "reliance": "key_rotation_only",
+      "ecdsa_order": "ecrecover_only",
+      "confidence": "medium"
+    },
+    {
+      "address": "0x380ff86716cf5911b1d770ed53b74e524a8e5e25",
+      "protocol": "unidentified (EIP-712 signer-gated module used by 7702 smart EOAs)",
+      "contract_name": "unverified signer/operator contract",
+      "is_account": false,
+      "function": "other",
+      "reliance": "key_rotation_only",
+      "ecdsa_order": "ecrecover_only",
+      "confidence": "low"
+    },
+    {
+      "address": "0x39854df30b3482ef546f68b8981fae5a2c426ea4",
+      "protocol": "Unidentified halo2/snark-verifier rollup verifier (unverified)",
+      "contract_name": "unverified halo2 snark-verifier",
+      "is_account": false,
+      "function": "snark_proof_verification",
+      "reliance": "configurable_verifier",
+      "ecdsa_order": "n/a",
+      "confidence": "low"
+    },
+    {
+      "address": "0x3a5cc8689d1b0cef2c317bc5c0ad6ce88b27d597",
+      "protocol": "BitGo multisig wallet",
+      "contract_name": "WalletSimple (legacy, constructor signers)",
+      "is_account": true,
+      "function": "account_owner_auth",
+      "reliance": "sole",
+      "ecdsa_order": "ecrecover_only",
+      "confidence": "high"
+    },
+    {
+      "address": "0x3a61da6d37493e2f248a6832f49b52af0a6f4fbb",
+      "protocol": "BitGo multisig wallet",
+      "contract_name": "WalletSimple (legacy, unverified, same bytecode as 0x3a5c…)",
+      "is_account": true,
+      "function": "account_owner_auth",
+      "reliance": "sole",
+      "ecdsa_order": "ecrecover_only",
+      "confidence": "medium"
+    },
+    {
+      "address": "0x3aa9add3f321db2a99bf394f75b6def1cd47fc80",
+      "protocol": "Coinbase Smart Wallet",
+      "contract_name": "ERC-1967 proxy → CoinbaseSmartWallet 0x0000…534d",
+      "is_account": true,
+      "function": "passkey_webauthn",
+      "reliance": "alternative_exists",
+      "ecdsa_order": "n/a",
+      "confidence": "high"
+    },
+    {
+      "address": "0x3b0531eb02ab4ad72e7a531180beef9493a00dd2",
+      "protocol": "LayerZero V2 DVN (operator unidentified)",
+      "contract_name": "DVN",
+      "is_account": false,
+      "function": "bridge_committee_attestation",
+      "reliance": "key_rotation_only",
+      "ecdsa_order": "ecrecover_only",
+      "confidence": "high"
+    },
+    {
+      "address": "0x3b4d794a66304f130a4db8f2551b0070dfcf5ca7",
+      "protocol": "Lighter (zkLighter rollup)",
+      "contract_name": "Proxy → ZkLighter (impl unverified)",
+      "is_account": false,
+      "function": "blob_kzg_opening",
+      "reliance": "sole",
+      "ecdsa_order": "n/a",
+      "confidence": "medium"
+    },
+    {
+      "address": "0x3bae89b27cc92c8f3fc97617cdd0f196e992e4b2",
+      "protocol": "LocalCoinSwap",
+      "contract_name": "LocalCoinSwapV2Escrow",
+      "is_account": false,
+      "function": "sequencer_or_relayer_signature",
+      "reliance": "key_rotation_only",
+      "ecdsa_order": "ecrecover_only",
+      "confidence": "high"
+    },
+    {
+      "address": "0x3d011bbbceef340d8c9c0f44ef7b84a06da1fc9c",
+      "protocol": "Unknown EOA (nonce 8888; possibly ex-7702 delegate)",
+      "contract_name": "none (EOA, no code)",
+      "is_account": true,
+      "function": "other",
+      "reliance": "sole",
+      "ecdsa_order": "n/a",
+      "confidence": "low"
+    },
+    {
+      "address": "0x3d18ad735f949febd59bbfcb5864ee0157607616",
+      "protocol": "0xODex (privacy pool)",
+      "contract_name": "TransparentUpgradeableProxy -> OxODexPool",
+      "is_account": false,
+      "function": "other",
+      "reliance": "sole",
+      "ecdsa_order": "n/a",
+      "confidence": "high"
+    },
+    {
+      "address": "0x3f963b4c8e2473683c9d48189e27440f76307214",
+      "protocol": "Safe (Gnosis Safe) multisig",
+      "contract_name": "SafeProxy → Safe 1.4.1 singleton",
+      "is_account": true,
+      "function": "account_owner_auth",
+      "reliance": "alternative_exists",
+      "ecdsa_order": "signer_selects_scheme",
+      "confidence": "high"
+    },
+    {
+      "address": "0x40d16fc0246ad3160ccc09b8d0d3a2cd28ae6c2f",
+      "protocol": "Aave GHO",
+      "contract_name": "GhoToken",
+      "is_account": false,
+      "function": "user_auth_permit",
+      "reliance": "sole",
+      "ecdsa_order": "ecrecover_only",
+      "confidence": "high"
+    },
+    {
+      "address": "0x41350da0c6ca2842b567799e7dac6e24f43aca69",
+      "protocol": "DOP (Data Ownership Protocol, Railgun-style shielded pool)",
+      "contract_name": "TransparentUpgradeableProxy → DOPSmartWallet",
+      "is_account": false,
+      "function": "snark_proof_verification",
+      "reliance": "key_rotation_only",
+      "ecdsa_order": "ecrecover_only",
+      "confidence": "high"
+    },
+    {
+      "address": "0x41a4d93d09f4718fe899d12a4ad2c8a09104bdc7",
+      "protocol": "Linea rollup (Consensys)",
+      "contract_name": "PlonkVerifierMainnetFull",
+      "is_account": false,
+      "function": "snark_proof_verification",
+      "reliance": "configurable_verifier",
+      "ecdsa_order": "n/a",
+      "confidence": "high"
+    },
+    {
+      "address": "0x42d75517041801406dc5374f849bd766945b4d15",
+      "protocol": "Lightec zkBTC",
+      "contract_name": "gnark PLONK Verifier (unverified)",
+      "is_account": false,
+      "function": "snark_proof_verification",
+      "reliance": "configurable_verifier",
+      "ecdsa_order": "n/a",
+      "confidence": "low"
+    },
+    {
+      "address": "0x433fe66eeb710a6a0f5c70d4cd2a815a078002b1",
+      "protocol": "ZKsync (ZKsync OS / Elastic Network)",
+      "contract_name": "ZKsyncOSVerifierPlonk",
+      "is_account": false,
+      "function": "snark_proof_verification",
+      "reliance": "configurable_verifier",
+      "ecdsa_order": "n/a",
+      "confidence": "high"
+    },
+    {
+      "address": "0x4353e2df4e3444e97e20b2bda165bdd9a23913ab",
+      "protocol": "Safe (Gnosis Safe) multisig",
+      "contract_name": "SafeProxy → Safe 1.4.1",
+      "is_account": true,
+      "function": "account_owner_auth",
+      "reliance": "alternative_exists",
+      "ecdsa_order": "signer_selects_scheme",
+      "confidence": "high"
+    },
+    {
+      "address": "0x4363154e1ec107f81239a4f0b1cb3ab5161129ca",
+      "protocol": "ARPA Randcast",
+      "contract_name": "ERC1967Proxy → Adapter",
+      "is_account": false,
+      "function": "randomness_vrf",
+      "reliance": "sole",
+      "ecdsa_order": "n/a",
+      "confidence": "high"
+    },
+    {
+      "address": "0x43b68ccba7fc726540768fd1537c3179283140ed",
+      "protocol": "World ID (Worldcoin) identity manager",
+      "contract_name": "Verifier (deletion_b100t30 Groth16)",
+      "is_account": false,
+      "function": "snark_proof_verification",
+      "reliance": "configurable_verifier",
+      "ecdsa_order": "n/a",
+      "confidence": "medium"
+    },
+    {
+      "address": "0x4440854b2d02c57a0dc5c58b7a884562d875c0c4",
+      "protocol": "KyberSwap KEM (Uniswap v4 hook)",
+      "contract_name": "UniswapV4KEMHook",
+      "is_account": false,
+      "function": "operator_signed_quote_rfq",
+      "reliance": "alternative_exists",
+      "ecdsa_order": "ecrecover_first_then_1271",
+      "confidence": "high"
+    },
+    {
+      "address": "0x44e37608f744a7aeb16f7dc9bf052c310e6cd015",
+      "protocol": "Distributed Lab (dl-solarity) token bridge (unattributed deployment)",
+      "contract_name": "Bridge (ERC1967 UUPS proxy)",
+      "is_account": false,
+      "function": "bridge_committee_attestation",
+      "reliance": "key_rotation_only",
+      "ecdsa_order": "ecrecover_only",
+      "confidence": "high"
+    },
+    {
+      "address": "0x455ac63e96e6a64ea59c6da0d8f90fca3f1535ab",
+      "protocol": "Polygon zkEVM / Agglayer (PolygonRollupManager rollup type)",
+      "contract_name": "FflonkVerifier_13",
+      "is_account": false,
+      "function": "snark_proof_verification",
+      "reliance": "configurable_verifier",
+      "ecdsa_order": "n/a",
+      "confidence": "medium"
+    },
+    {
+      "address": "0x4579a27af00a62c0eb156349f31b345c08386419",
+      "protocol": "Aave V3",
+      "contract_name": "AToken aEthsUSDe (InitializableImmutableAdminUpgradeabilityProxy)",
+      "is_account": false,
+      "function": "user_auth_permit",
+      "reliance": "sole",
+      "ecdsa_order": "ecrecover_only",
+      "confidence": "high"
+    },
+    {
+      "address": "0x45926fe3fe2edf47a1614c5f61b4c10484a24ed3",
+      "protocol": "Hinkal (privacy protocol)",
+      "contract_name": "Groth16 Verifier (4 public inputs)",
+      "is_account": false,
+      "function": "snark_proof_verification",
+      "reliance": "configurable_verifier",
+      "ecdsa_order": "n/a",
+      "confidence": "medium"
+    },
+    {
+      "address": "0x469449f251692e0779667583026b5a1e99512157",
+      "protocol": "World ID (Worldcoin) identity manager",
+      "contract_name": "Verifier (Semaphore batch insertion b100)",
+      "is_account": false,
+      "function": "snark_proof_verification",
+      "reliance": "configurable_verifier",
+      "ecdsa_order": "n/a",
+      "confidence": "high"
+    },
+    {
+      "address": "0x478eca1b93865dca0b9f325935eb123c8a4af011",
+      "protocol": "Hashflow",
+      "contract_name": "HashflowPool (EIP-1167 clone)",
+      "is_account": false,
+      "function": "operator_signed_quote_rfq",
+      "reliance": "key_rotation_only",
+      "ecdsa_order": "ecrecover_only",
+      "confidence": "high"
+    },
+    {
+      "address": "0x48e32efbe22e180a3ffe617f4955cd83b983dd98",
+      "protocol": "RISC Zero (verifier router consumers e.g. Boundless)",
+      "contract_name": "RiscZeroGroth16Verifier",
+      "is_account": false,
+      "function": "snark_proof_verification",
+      "reliance": "configurable_verifier",
+      "ecdsa_order": "n/a",
+      "confidence": "high"
+    },
+    {
+      "address": "0x4a14347083b80e5216ca31350a2d21702ac3650d",
+      "protocol": "Tokenlon",
+      "contract_name": "AMMWrapperWithPath",
+      "is_account": false,
+      "function": "user_auth_intent_order",
+      "reliance": "alternative_exists",
+      "ecdsa_order": "signer_selects_scheme",
+      "confidence": "high"
+    },
+    {
+      "address": "0x4a2d57d669f2194fa7b5df619cba9f33ccea26bd",
+      "protocol": "BitGo multisig wallet",
+      "contract_name": "WalletSimple (EIP-1167 clone of 0xe5dcdc13b628c2df813db1080367e929c1507ca0)",
+      "is_account": true,
+      "function": "account_owner_auth",
+      "reliance": "sole",
+      "ecdsa_order": "ecrecover_only",
+      "confidence": "high"
+    },
+    {
+      "address": "0x4aa42145aa6ebf72e164c9bbc74fbd3788045016",
+      "protocol": "Gnosis Chain xDAI bridge (TokenBridge)",
+      "contract_name": "EternalStorageProxy -> XDaiForeignBridge",
+      "is_account": false,
+      "function": "bridge_committee_attestation",
+      "reliance": "key_rotation_only",
+      "ecdsa_order": "ecrecover_only",
+      "confidence": "high"
+    },
+    {
+      "address": "0x4c4c3e005c6cb9ce249a267f28299293a628cf38",
+      "protocol": "Hashflow",
+      "contract_name": "HashflowPool (EIP-1167 clone)",
+      "is_account": false,
+      "function": "operator_signed_quote_rfq",
+      "reliance": "key_rotation_only",
+      "ecdsa_order": "ecrecover_only",
+      "confidence": "high"
+    },
+    {
+      "address": "0x4c9edd5852cd905f086c759e8383e09bff1e68b3",
+      "protocol": "Ethena",
+      "contract_name": "USDe",
+      "is_account": false,
+      "function": "user_auth_permit",
+      "reliance": "sole",
+      "ecdsa_order": "ecrecover_only",
+      "confidence": "high"
+    },
+    {
+      "address": "0x4cd00e387622c35bddb9b4c962c136462338bc31",
+      "protocol": "Relay Protocol",
+      "contract_name": "RelayDepository",
+      "is_account": false,
+      "function": "bridge_committee_attestation",
+      "reliance": "alternative_exists",
+      "ecdsa_order": "code_check_first",
+      "confidence": "high"
+    },
+    {
+      "address": "0x4d5f47fa6a74757f35c14fd3a6ef8e3c9bc514e8",
+      "protocol": "Aave v3 (Ethereum core market)",
+      "contract_name": "Aave v3 WETH aToken (aEthWETH)",
+      "is_account": false,
+      "function": "user_auth_permit",
+      "reliance": "sole",
+      "ecdsa_order": "ecrecover_only",
+      "confidence": "high"
+    },
+    {
+      "address": "0x4e8a4894275780f571aad53122e641d9f50ff04f",
+      "protocol": "Safe (Gnosis Safe) multisig",
+      "contract_name": "SafeProxy -> GnosisSafe v1.3.0 (0xd9db270c)",
+      "is_account": true,
+      "function": "account_owner_auth",
+      "reliance": "alternative_exists",
+      "ecdsa_order": "signer_selects_scheme",
+      "confidence": "high"
+    },
+    {
+      "address": "0x4f5923fc5fd4a93352581b38b7cd26943012decf",
+      "protocol": "Aave v3 (aEthUSDe)",
+      "contract_name": "InitializableImmutableAdminUpgradeabilityProxy -> ATokenInstance",
+      "is_account": false,
+      "function": "user_auth_permit",
+      "reliance": "sole",
+      "ecdsa_order": "ecrecover_only",
+      "confidence": "high"
+    },
+    {
+      "address": "0x4fb312915b779b1339388e14b6d079741ca83128",
+      "protocol": "Safe (Gnosis Safe) multisig",
+      "contract_name": "SafeProxy → Safe 1.3.0 (0xd9db…9552)",
+      "is_account": true,
+      "function": "account_owner_auth",
+      "reliance": "alternative_exists",
+      "ecdsa_order": "signer_selects_scheme",
+      "confidence": "high"
+    },
+    {
+      "address": "0x507b3f6d4f85c451f7914006c647391a1afb96d6",
+      "protocol": "Safe",
+      "contract_name": "SafeProxy (Safe v1.4.1, 3-of-7)",
+      "is_account": true,
+      "function": "account_owner_auth",
+      "reliance": "alternative_exists",
+      "ecdsa_order": "signer_selects_scheme",
+      "confidence": "high"
+    },
+    {
+      "address": "0x5099c001ca25bf16c2c3f9250b2b44d5f24c5f9a",
+      "protocol": "Hinkal (privacy protocol)",
+      "contract_name": "unverified Groth16 verifier",
+      "is_account": false,
+      "function": "snark_proof_verification",
+      "reliance": "configurable_verifier",
+      "ecdsa_order": "n/a",
+      "confidence": "low"
+    },
+    {
+      "address": "0x50acfbedecf4cbe350e1a86fc6f03a821772f1e5",
+      "protocol": "Succinct SP1 (OP Succinct rollups, SP1 Blobstream/Helios etc.)",
+      "contract_name": "SP1Verifier",
+      "is_account": false,
+      "function": "snark_proof_verification",
+      "reliance": "configurable_verifier",
+      "ecdsa_order": "n/a",
+      "confidence": "high"
+    },
+    {
+      "address": "0x51c72848c68a965f66fa7a88855f9f7784502a7f",
+      "protocol": "Unknown market-maker contract (RFQ/PMM maker on OKX DEX router)",
+      "contract_name": "unverified",
+      "is_account": false,
+      "function": "operator_signed_quote_rfq",
+      "reliance": "key_rotation_only",
+      "ecdsa_order": "ecrecover_only",
+      "confidence": "low"
+    },
+    {
+      "address": "0x5290e9582b4fb706eadf87bb1c129e897e04d06d",
+      "protocol": "zkSync Lite (zkSync 1.x)",
+      "contract_name": "Proxy → Verifier (KeysWithPlonkVerifier)",
+      "is_account": false,
+      "function": "snark_proof_verification",
+      "reliance": "sole",
+      "ecdsa_order": "n/a",
+      "confidence": "high"
+    },
+    {
+      "address": "0x52cfa98fb7339f6e2e70f2f68acbb7b7dcebe46a",
+      "protocol": "Safe (Gnosis Safe) multisig",
+      "contract_name": "SafeProxy → Safe 1.3.0 (0xd9db…9552)",
+      "is_account": true,
+      "function": "account_owner_auth",
+      "reliance": "alternative_exists",
+      "ecdsa_order": "signer_selects_scheme",
+      "confidence": "high"
+    },
+    {
+      "address": "0x548054687ef6c56c6d82e8269e5fd93d8b88fcb2",
+      "protocol": "Custody multisig wallet (factory 0x657975f6…; operator unidentified)",
+      "contract_name": "Wallet proxy → impl 0x8ff1ae80 (unverified)",
+      "is_account": true,
+      "function": "account_owner_auth",
+      "reliance": "key_rotation_only",
+      "ecdsa_order": "ecrecover_only",
+      "confidence": "low"
+    },
+    {
+      "address": "0x5523985926aa12ba58dc5ad00ddca99678d7227e",
+      "protocol": "Symbiosis",
+      "contract_name": "TransparentUpgradeableProxy → BridgeV2",
+      "is_account": false,
+      "function": "bridge_committee_attestation",
+      "reliance": "alternative_exists",
+      "ecdsa_order": "ecrecover_first_then_1271",
+      "confidence": "high"
+    },
+    {
+      "address": "0x56e60979d5934a05d22606b0455d52f59f20a6a0",
+      "protocol": "Safe (Gnosis Safe) multisig",
+      "contract_name": "SafeProxy → Safe 1.3.0 singleton",
+      "is_account": true,
+      "function": "account_owner_auth",
+      "reliance": "alternative_exists",
+      "ecdsa_order": "signer_selects_scheme",
+      "confidence": "high"
+    },
+    {
+      "address": "0x572c56742bf8bc6629b85f24db40070e4d1b71b8",
+      "protocol": "Hyperlane",
+      "contract_name": "StaticMessageIdMultisigIsm (clone, 4-of-6)",
+      "is_account": false,
+      "function": "bridge_committee_attestation",
+      "reliance": "configurable_verifier",
+      "ecdsa_order": "ecrecover_only",
+      "confidence": "high"
+    },
+    {
+      "address": "0x589dedbd617e0cbcb916a9223f4d1300c294236b",
+      "protocol": "LayerZero v2 DVN",
+      "contract_name": "DVN",
+      "is_account": false,
+      "function": "bridge_committee_attestation",
+      "reliance": "key_rotation_only",
+      "ecdsa_order": "ecrecover_only",
+      "confidence": "high"
+    },
+    {
+      "address": "0x59708733fbbf64378d9293ec56b977c011a08fd2",
+      "protocol": "Custody multisig wallet (WalletSimple-like; vendor unidentified)",
+      "contract_name": "EIP-1167 clone → unverified 0x0d42…15a0",
+      "is_account": true,
+      "function": "account_owner_auth",
+      "reliance": "sole",
+      "ecdsa_order": "ecrecover_only",
+      "confidence": "medium"
+    },
+    {
+      "address": "0x5b3fb770f00fadb4ae49df6882152bd1d27895ee",
+      "protocol": "Hinkal (privacy protocol)",
+      "contract_name": "Groth16 verifier (26 inputs)",
+      "is_account": false,
+      "function": "snark_proof_verification",
+      "reliance": "configurable_verifier",
+      "ecdsa_order": "n/a",
+      "confidence": "medium"
+    },
+    {
+      "address": "0x5b92e431f93024ea3ec20b311d83ac6035bd50e1",
+      "protocol": "Safe (Gnosis Safe) multisig",
+      "contract_name": "SafeProxy → Safe 1.3.0",
+      "is_account": true,
+      "function": "account_owner_auth",
+      "reliance": "alternative_exists",
+      "ecdsa_order": "signer_selects_scheme",
+      "confidence": "high"
+    },
+    {
+      "address": "0x5ba2f06c91be4495243ffdc9faa9618ca0f5f2ae",
+      "protocol": "Unidentified private RFQ market maker (unverified)",
+      "contract_name": "unverified RFQ contract",
+      "is_account": false,
+      "function": "operator_signed_quote_rfq",
+      "reliance": "key_rotation_only",
+      "ecdsa_order": "ecrecover_only",
+      "confidence": "low"
+    },
+    {
+      "address": "0x5bafef6729228add8775af4cecd2e68a51424ee1",
+      "protocol": "ZKsync (Era / ZK chains) proof verifier",
+      "contract_name": "L1VerifierPlonk",
+      "is_account": false,
+      "function": "snark_proof_verification",
+      "reliance": "configurable_verifier",
+      "ecdsa_order": "n/a",
+      "confidence": "high"
+    },
+    {
+      "address": "0x5bdfda33f5a1f81b6a526aeb2fc413a6523a116d",
+      "protocol": "Hyperlane",
+      "contract_name": "StaticMessageIdMultisigIsm (clone, 3-of-5)",
+      "is_account": false,
+      "function": "bridge_committee_attestation",
+      "reliance": "configurable_verifier",
+      "ecdsa_order": "ecrecover_only",
+      "confidence": "high"
+    },
+    {
+      "address": "0x5be9a4959308a0d0c7bc0870e319314d8d957dbb",
+      "protocol": "Safe multisig (v1.3.0)",
+      "contract_name": "GnosisSafeProxy",
+      "is_account": true,
+      "function": "account_owner_auth",
+      "reliance": "alternative_exists",
+      "ecdsa_order": "signer_selects_scheme",
+      "confidence": "high"
+    },
+    {
+      "address": "0x5c647ce0ae10658ec44fa4e11a51c96e94efd1dd",
+      "protocol": "Aave v3 (Ethereum core market)",
+      "contract_name": "Aave v3 cbBTC aToken (aEthcbBTC)",
+      "is_account": false,
+      "function": "user_auth_permit",
+      "reliance": "sole",
+      "ecdsa_order": "ecrecover_only",
+      "confidence": "high"
+    },
+    {
+      "address": "0x5c97aa67ba578e3c54ec5942a7563ea9130e4f5f",
+      "protocol": "ZeroDev Kernel",
+      "contract_name": "MultiChainValidator",
+      "is_account": false,
+      "function": "account_owner_auth",
+      "reliance": "alternative_exists",
+      "ecdsa_order": "ecrecover_only",
+      "confidence": "high"
+    },
+    {
+      "address": "0x5cf33bab94f5daeabf04a7636856c951ed78ac07",
+      "protocol": "Market-maker ERC-1271 signer vault (RFQ; operator unidentified)",
+      "contract_name": "unverified",
+      "is_account": false,
+      "function": "operator_signed_quote_rfq",
+      "reliance": "key_rotation_only",
+      "ecdsa_order": "ecrecover_only",
+      "confidence": "low"
+    },
+    {
+      "address": "0x5d1a34369686ae59ac97ae4e1df5635ffda9ee7c",
+      "protocol": "Native (native.org) RFQ",
+      "contract_name": "NativeRFQPool",
+      "is_account": false,
+      "function": "operator_signed_quote_rfq",
+      "reliance": "key_rotation_only",
+      "ecdsa_order": "ecrecover_only",
+      "confidence": "high"
+    },
+    {
+      "address": "0x5d8853028fbf6a2da43c7a828cc5f691e9456b44",
+      "protocol": "Hashflow",
+      "contract_name": "HashflowPool (EIP-1167 clone)",
+      "is_account": false,
+      "function": "operator_signed_quote_rfq",
+      "reliance": "key_rotation_only",
+      "ecdsa_order": "ecrecover_only",
+      "confidence": "high"
+    },
+    {
+      "address": "0x5e3ef299fddf15eaa0432e6e66473ace8c13d908",
+      "protocol": "Polygon PoS (Heimdall checkpoints)",
+      "contract_name": "StakeManager (StakeManagerProxy)",
+      "is_account": false,
+      "function": "bridge_committee_attestation",
+      "reliance": "key_rotation_only",
+      "ecdsa_order": "ecrecover_only",
+      "confidence": "high"
+    },
+    {
+      "address": "0x5e8c8a7243651db1384c0ddfdbe39761e8e7e51a",
+      "protocol": "Aave v3 (Ethereum core market)",
+      "contract_name": "Aave v3 LINK aToken (aEthLINK)",
+      "is_account": false,
+      "function": "user_auth_permit",
+      "reliance": "sole",
+      "ecdsa_order": "ecrecover_only",
+      "confidence": "medium"
+    },
+    {
+      "address": "0x5ee5bf7ae06d1be5997a1a72006fe6c607ec6de8",
+      "protocol": "Aave V3",
+      "contract_name": "AToken aEthWBTC (InitializableImmutableAdminUpgradeabilityProxy)",
+      "is_account": false,
+      "function": "user_auth_permit",
+      "reliance": "sole",
+      "ecdsa_order": "ecrecover_only",
+      "confidence": "high"
+    },
+    {
+      "address": "0x5f17bf773aba7f0f877db4ac82861c198891d1f9",
+      "protocol": "Galxe",
+      "contract_name": "GeneralInstantPaymentLSDTreasurer",
+      "is_account": false,
+      "function": "operator_signed_claim_mint_or_voucher",
+      "reliance": "key_rotation_only",
+      "ecdsa_order": "ecrecover_only",
+      "confidence": "high"
+    },
+    {
+      "address": "0x5fa66dfe8a3983e55071e8c4631ab43b5f33a4ab",
+      "protocol": "ERC-4337 verifying paymaster (Pimlico-style MultiSigner; operator unidentified)",
+      "contract_name": "ShieldedVerifyingPaymasterV7",
+      "is_account": false,
+      "function": "paymaster_or_sponsor_signer",
+      "reliance": "key_rotation_only",
+      "ecdsa_order": "ecrecover_only",
+      "confidence": "high"
+    },
+    {
+      "address": "0x603bb2c05d474794ea97805e8de69bccfb3bca12",
+      "protocol": "Aztec rollup",
+      "contract_name": "Rollup",
+      "is_account": false,
+      "function": "sequencer_or_relayer_signature",
+      "reliance": "sole",
+      "ecdsa_order": "ecrecover_only",
+      "confidence": "high"
+    },
+    {
+      "address": "0x604dd02d620633ae427888d41bfd15e38483736e",
+      "protocol": "Aster (Astherus) exchange vault",
+      "contract_name": "AstherusVault (ERC1967 UUPS)",
+      "is_account": false,
+      "function": "bridge_committee_attestation",
+      "reliance": "key_rotation_only",
+      "ecdsa_order": "ecrecover_only",
+      "confidence": "high"
+    },
+    {
+      "address": "0x6150343e0f43a17519c0327c41edd9ebe88d01ef",
+      "protocol": "Loopring 3.x (zkRollup)",
+      "contract_name": "BlockVerifier",
+      "is_account": false,
+      "function": "snark_proof_verification",
+      "reliance": "configurable_verifier",
+      "ecdsa_order": "n/a",
+      "confidence": "medium"
+    },
+    {
+      "address": "0x62b3aa5a0b99074b5d8a983c130845cef930057e",
+      "protocol": "Trust Wallet Barz smart account",
+      "contract_name": "Barz (EIP-2535 diamond; Secp256r1VerificationFacet)",
+      "is_account": true,
+      "function": "passkey_webauthn",
+      "reliance": "alternative_exists",
+      "ecdsa_order": "n/a",
+      "confidence": "medium"
+    },
+    {
+      "address": "0x63242a4ea82847b20e506b63b0e2e2eff0cc6cb0",
+      "protocol": "KyberSwap aggregation executor (inferred)",
+      "contract_name": "unverified (AccessControlDefaultAdminRules + SIGNER_ROLE executor)",
+      "is_account": false,
+      "function": "operator_signed_quote_rfq",
+      "reliance": "key_rotation_only",
+      "ecdsa_order": "ecrecover_only",
+      "confidence": "low"
+    },
+    {
+      "address": "0x63b2c1985e1d061fe3ff050ef44c7174292d7334",
+      "protocol": "Safe multisig (v1.4.1)",
+      "contract_name": "GnosisSafeProxy",
+      "is_account": true,
+      "function": "account_owner_auth",
+      "reliance": "alternative_exists",
+      "ecdsa_order": "signer_selects_scheme",
+      "confidence": "high"
+    },
+    {
+      "address": "0x6442f4729ee8c890d310ef92845d43184a12ee6a",
+      "protocol": "Pimlico",
+      "contract_name": "ShieldedVerifyingPaymasterV6",
+      "is_account": false,
+      "function": "paymaster_or_sponsor_signer",
+      "reliance": "key_rotation_only",
+      "ecdsa_order": "ecrecover_only",
+      "confidence": "high"
+    },
+    {
+      "address": "0x64f2095cc11e4726078f4a64d4279c7e7fb7e6ec",
+      "protocol": "Unidentified private DEX/solver executor (unverified)",
+      "contract_name": "unverified executor",
+      "is_account": false,
+      "function": "other",
+      "reliance": "sole",
+      "ecdsa_order": "ecrecover_only",
+      "confidence": "low"
+    },
+    {
+      "address": "0x655edce464cc797526600a462a8154650eee4b77",
+      "protocol": "Clipper",
+      "contract_name": "ClipperApproximateCaravelExchange",
+      "is_account": false,
+      "function": "operator_signed_quote_rfq",
+      "reliance": "sole",
+      "ecdsa_order": "ecrecover_only",
+      "confidence": "high"
+    },
+    {
+      "address": "0x656f9140b9e2d3769d47b575512d46039dcab4d3",
+      "protocol": "Aztec Network (L1 staking / GSE)",
+      "contract_name": "Bn254LibWrapper",
+      "is_account": false,
+      "function": "bls_aggregate_signature",
+      "reliance": "sole",
+      "ecdsa_order": "n/a",
+      "confidence": "medium"
+    },
+    {
+      "address": "0x6593c7de001fc8542bb1703532ee1e5aa0d458fd",
+      "protocol": "Chainlink Automation v2.1",
+      "contract_name": "KeeperRegistry2_1",
+      "is_account": false,
+      "function": "oracle_report_signatures",
+      "reliance": "key_rotation_only",
+      "ecdsa_order": "ecrecover_only",
+      "confidence": "high"
+    },
+    {
+      "address": "0x65b299f6d365f34a04b67f602b89f6fab094a012",
+      "protocol": "Succinct SP1 (OP Succinct rollups, SP1 Blobstream/Helios etc.)",
+      "contract_name": "SP1Verifier",
+      "is_account": false,
+      "function": "snark_proof_verification",
+      "reliance": "configurable_verifier",
+      "ecdsa_order": "n/a",
+      "confidence": "medium"
+    },
+    {
+      "address": "0x6666666666667849c56f2850848ce1c4da65c68b",
+      "protocol": "Pimlico",
+      "contract_name": "SingletonPaymasterV6",
+      "is_account": false,
+      "function": "paymaster_or_sponsor_signer",
+      "reliance": "key_rotation_only",
+      "ecdsa_order": "ecrecover_only",
+      "confidence": "high"
+    },
+    {
+      "address": "0x6666db78b94fce223c618a7082db8ebf77f01a1b",
+      "protocol": "Unknown validium/rollup exchange (batch settlement)",
+      "contract_name": "unverified",
+      "is_account": false,
+      "function": "blob_kzg_opening",
+      "reliance": "sole",
+      "ecdsa_order": "n/a",
+      "confidence": "low"
+    },
+    {
+      "address": "0x68593ad19705e9ce919b2e368f5cb7baf04f7371",
+      "protocol": "Taiko (SP1 proof verifier for ProverSet/Inbox)",
+      "contract_name": "SP1Verifier (Plonk v4.0.0-rc.3)",
+      "is_account": false,
+      "function": "snark_proof_verification",
+      "reliance": "configurable_verifier",
+      "ecdsa_order": "n/a",
+      "confidence": "high"
+    },
+    {
+      "address": "0x68a99f89e475a078645f4bac491360afe255dff1",
+      "protocol": "Safe multisig (v1.1.1)",
+      "contract_name": "GnosisSafeProxy",
+      "is_account": true,
+      "function": "account_owner_auth",
+      "reliance": "alternative_exists",
+      "ecdsa_order": "signer_selects_scheme",
+      "confidence": "high"
+    },
+    {
+      "address": "0x690f0581ececcf8389c223170778cd9d029606f2",
+      "protocol": "Safe (Gnosis Safe) multisig",
+      "contract_name": "SafeProxy → Safe 1.3.0 singleton",
+      "is_account": true,
+      "function": "account_owner_auth",
+      "reliance": "alternative_exists",
+      "ecdsa_order": "signer_selects_scheme",
+      "confidence": "high"
+    },
+    {
+      "address": "0x69d1bbd881817795811e3e2973716ddc98bfe9b2",
+      "protocol": "Safe (Gnosis Safe) multisig",
+      "contract_name": "SafeProxy → Safe 1.4.1 (0x4167…461a)",
+      "is_account": true,
+      "function": "account_owner_auth",
+      "reliance": "alternative_exists",
+      "ecdsa_order": "signer_selects_scheme",
+      "confidence": "high"
+    },
+    {
+      "address": "0x6a9280663511928342ca8d809d8553ae437a0706",
+      "protocol": "BSC light-client bridge (likely Polyhedra zkBridge)",
+      "contract_name": "BscVerifier1",
+      "is_account": false,
+      "function": "snark_proof_verification",
+      "reliance": "configurable_verifier",
+      "ecdsa_order": "n/a",
+      "confidence": "low"
+    },
+    {
+      "address": "0x6b175474e89094c44da98b954eedeac495271d0f",
+      "protocol": "MakerDAO / Sky",
+      "contract_name": "Dai",
+      "is_account": false,
+      "function": "user_auth_permit",
+      "reliance": "sole",
+      "ecdsa_order": "ecrecover_only",
+      "confidence": "high"
+    },
+    {
+      "address": "0x70213959a644baa94840bbfb4129550bceceb3c2",
+      "protocol": "Unknown custody multisig wallet (EIP-1167 clone, factory 0xb9a336b8)",
+      "contract_name": "EIP-1167 clone -> 0x0d424072 (unverified)",
+      "is_account": true,
+      "function": "account_owner_auth",
+      "reliance": "sole",
+      "ecdsa_order": "ecrecover_only",
+      "confidence": "low"
+    },
+    {
+      "address": "0x705199fe234a7a2f1bc8b95dd7d08284c8f467f1",
+      "protocol": "Safe multisig (v1.3.0)",
+      "contract_name": "GnosisSafeProxy",
+      "is_account": true,
+      "function": "account_owner_auth",
+      "reliance": "alternative_exists",
+      "ecdsa_order": "signer_selects_scheme",
+      "confidence": "high"
+    },
+    {
+      "address": "0x72213dfe8ca61b0a782970dcfebfb877778f9119",
+      "protocol": "ZKsync / ZK Stack rollups",
+      "contract_name": "RollupL1DAValidator",
+      "is_account": false,
+      "function": "blob_kzg_opening",
+      "reliance": "configurable_verifier",
+      "ecdsa_order": "n/a",
+      "confidence": "high"
+    },
+    {
+      "address": "0x7251febeabb01ec9de53ece7a96f1c951f886dd2",
+      "protocol": "Unidentified DEX aggregator router (unverified impl 0x85461e16)",
+      "contract_name": "TransparentUpgradeableProxy → unverified router",
+      "is_account": false,
+      "function": "operator_signed_quote_rfq",
+      "reliance": "key_rotation_only",
+      "ecdsa_order": "ecrecover_only",
+      "confidence": "low"
+    },
+    {
+      "address": "0x73567fbbe4aab2efd52474b7f6df41bfc1cfba7b",
+      "protocol": "Hinkal (privacy protocol)",
+      "contract_name": "Groth16 verifier (18 inputs)",
+      "is_account": false,
+      "function": "snark_proof_verification",
+      "reliance": "configurable_verifier",
+      "ecdsa_order": "n/a",
+      "confidence": "medium"
+    },
+    {
+      "address": "0x738744237b7fd97af670d9ddf54390c24263cea8",
+      "protocol": "Safe (Gnosis Safe) multisig",
+      "contract_name": "SafeProxy → Safe 1.3.0 singleton",
+      "is_account": true,
+      "function": "account_owner_auth",
+      "reliance": "alternative_exists",
+      "ecdsa_order": "signer_selects_scheme",
+      "confidence": "high"
+    },
+    {
+      "address": "0x741c939c644576433ca03c368ade3352e3252b35",
+      "protocol": "Hashflow",
+      "contract_name": "HashflowPool (EIP-1167 clone)",
+      "is_account": false,
+      "function": "operator_signed_quote_rfq",
+      "reliance": "key_rotation_only",
+      "ecdsa_order": "ecrecover_only",
+      "confidence": "high"
+    },
+    {
+      "address": "0x7440cd37c794c4bcf1748915098280706c9b6099",
+      "protocol": "Safe (Gnosis Safe) multisig",
+      "contract_name": "SafeProxy → Safe 1.4.1",
+      "is_account": true,
+      "function": "account_owner_auth",
+      "reliance": "alternative_exists",
+      "ecdsa_order": "signer_selects_scheme",
+      "confidence": "high"
+    },
+    {
+      "address": "0x748aed55d2a85d84e30558ed4798b0a47cb7dde6",
+      "protocol": "Safe (Gnosis Safe) multisig",
+      "contract_name": "SafeProxy → Safe 1.4.1 (0x4167…461a)",
+      "is_account": true,
+      "function": "account_owner_auth",
+      "reliance": "alternative_exists",
+      "ecdsa_order": "signer_selects_scheme",
+      "confidence": "high"
+    },
+    {
+      "address": "0x749fc77a1a131632a8b88e8703e489557660c75e",
+      "protocol": "Scroll",
+      "contract_name": "zkEVM verifier (unverified, BN254 KZG/Plonk)",
+      "is_account": false,
+      "function": "snark_proof_verification",
+      "reliance": "configurable_verifier",
+      "ecdsa_order": "n/a",
+      "confidence": "medium"
+    },
+    {
+      "address": "0x74f09cb3c7e2a01865f424fd14f6dc9a14e3e94e",
+      "protocol": "Wormhole guardian-set verifier (core-bridge fork, called by unidentified diamond 0x2254c9a5)",
+      "contract_name": "ERC1967Proxy (impl 0x87047526 unverified)",
+      "is_account": false,
+      "function": "bridge_committee_attestation",
+      "reliance": "key_rotation_only",
+      "ecdsa_order": "ecrecover_only",
+      "confidence": "low"
+    },
+    {
+      "address": "0x75cbc75e1c8a63faeb0470464a0497d3b7a90f85",
+      "protocol": "World ID (Worldcoin) identity manager",
+      "contract_name": "Verifier (Semaphore tree insertion b100)",
+      "is_account": false,
+      "function": "snark_proof_verification",
+      "reliance": "configurable_verifier",
+      "ecdsa_order": "n/a",
+      "confidence": "high"
+    },
+    {
+      "address": "0x7700ea295f62989d2c98721389a521c96fe3c4c0",
+      "protocol": "Union (IBC light client on Ethereum)",
+      "contract_name": "CometblsClient (ERC1967 UUPS)",
+      "is_account": false,
+      "function": "snark_proof_verification",
+      "reliance": "configurable_verifier",
+      "ecdsa_order": "n/a",
+      "confidence": "medium"
+    },
+    {
+      "address": "0x777777777777aec03fd955926dbf81597e66834c",
+      "protocol": "Pimlico singleton paymaster v0.7",
+      "contract_name": "SingletonPaymasterV7",
+      "is_account": false,
+      "function": "paymaster_or_sponsor_signer",
+      "reliance": "key_rotation_only",
+      "ecdsa_order": "ecrecover_only",
+      "confidence": "high"
+    },
+    {
+      "address": "0x77777777dcc4d5a8b6e418fd04d8997ef11000ee",
+      "protocol": "Circle Gateway",
+      "contract_name": "ERC1967Proxy -> GatewayWallet",
+      "is_account": false,
+      "function": "bridge_committee_attestation",
+      "reliance": "key_rotation_only",
+      "ecdsa_order": "ecrecover_first_then_1271",
+      "confidence": "medium"
+    },
+    {
+      "address": "0x777791c4d6dc2ce140d00d2828a7c93503c67777",
+      "protocol": "Morpho (MetaMorpho V1.1 vault)",
+      "contract_name": "MetaMorphoV1_1",
+      "is_account": false,
+      "function": "user_auth_permit",
+      "reliance": "sole",
+      "ecdsa_order": "ecrecover_only",
+      "confidence": "high"
+    },
+    {
+      "address": "0x77e3ba096355510e0e9f60d292010b42d662d2b5",
+      "protocol": "Aztec rollup (epoch proof verifier)",
+      "contract_name": "HonkVerifier",
+      "is_account": false,
+      "function": "snark_proof_verification",
+      "reliance": "sole",
+      "ecdsa_order": "n/a",
+      "confidence": "high"
+    },
+    {
+      "address": "0x783377992fca09009ead952d4fba6519e25726b4",
+      "protocol": "Daimo",
+      "contract_name": "DaimoP256Verifier",
+      "is_account": false,
+      "function": "passkey_webauthn",
+      "reliance": "sole",
+      "ecdsa_order": "n/a",
+      "confidence": "high"
+    },
+    {
+      "address": "0x7a318c3daa9f21f8fc8238c65755eb0394fbf189",
+      "protocol": "Aztec (L1 rollup slashing)",
+      "contract_name": "TallySlashingProposer",
+      "is_account": false,
+      "function": "sequencer_or_relayer_signature",
+      "reliance": "sole",
+      "ecdsa_order": "ecrecover_only",
+      "confidence": "high"
+    },
+    {
+      "address": "0x7a819fa46734a49d0112796f9377e024c350fb26",
+      "protocol": "KyberSwap",
+      "contract_name": "KyberSwapRFQ",
+      "is_account": false,
+      "function": "operator_signed_quote_rfq",
+      "reliance": "sole",
+      "ecdsa_order": "ecrecover_first_then_1271",
+      "confidence": "high"
+    },
+    {
+      "address": "0x7c155d52b78799d4975417a3815cde8c5aec434f",
+      "protocol": "WORM (EIP-7503 proof-of-burn)",
+      "contract_name": "ProofOfBurnVerifier",
+      "is_account": false,
+      "function": "snark_proof_verification",
+      "reliance": "sole",
+      "ecdsa_order": "n/a",
+      "confidence": "medium"
+    },
+    {
+      "address": "0x7c697d6cff279f3f9c2401d0ea2ac7e7ede0e2c3",
+      "protocol": "Safe (Gnosis Safe) multisig",
+      "contract_name": "SafeProxy → Safe 1.3.0 (0xd9db…9552)",
+      "is_account": true,
+      "function": "account_owner_auth",
+      "reliance": "alternative_exists",
+      "ecdsa_order": "signer_selects_scheme",
+      "confidence": "high"
+    },
+    {
+      "address": "0x7c838b25092925d0155a8358475bfe6c19921d9e",
+      "protocol": "Unidentified NFT event-claim platform",
+      "contract_name": "TransparentUpgradeableProxy → unverified 0x43f9…cb1d",
+      "is_account": false,
+      "function": "operator_signed_claim_mint_or_voucher",
+      "reliance": "key_rotation_only",
+      "ecdsa_order": "ecrecover_only",
+      "confidence": "low"
+    },
+    {
+      "address": "0x7ce3ec6845780e8f69b1a19edf8148d7cbb77a7d",
+      "protocol": "Safe (Gnosis Safe) multisig",
+      "contract_name": "SafeProxy → Safe 1.3.0 singleton",
+      "is_account": true,
+      "function": "account_owner_auth",
+      "reliance": "alternative_exists",
+      "ecdsa_order": "signer_selects_scheme",
+      "confidence": "high"
+    },
+    {
+      "address": "0x7d3201fa7a85c0a5f9fa1c0c6b9d0b784368d2ac",
+      "protocol": "ERC-4337 verifying paymaster (EntryPoint v0.7, operator unidentified)",
+      "contract_name": "Paymaster",
+      "is_account": false,
+      "function": "paymaster_or_sponsor_signer",
+      "reliance": "key_rotation_only",
+      "ecdsa_order": "ecrecover_only",
+      "confidence": "high"
+    },
+    {
+      "address": "0x7dec965cf240f81299683f48a18ebdbe8b2accb5",
+      "protocol": "Unidentified LayerZero-settled cross-chain intent escrow",
+      "contract_name": "unverified OApp (deposit/fill/settle/cancel)",
+      "is_account": false,
+      "function": "user_auth_intent_order",
+      "reliance": "sole",
+      "ecdsa_order": "ecrecover_only",
+      "confidence": "low"
+    },
+    {
+      "address": "0x7e6409e9b6c5e2064064a6cc994f9a2e95680782",
+      "protocol": "Taiko Alethia (based rollup)",
+      "contract_name": "SgxVerifier",
+      "is_account": false,
+      "function": "other",
+      "reliance": "key_rotation_only",
+      "ecdsa_order": "ecrecover_only",
+      "confidence": "high"
+    },
+    {
+      "address": "0x7ee29373f075ee1d83b1b93b4fe94ae242df5178",
+      "protocol": "Safe (Gnosis Safe) multisig",
+      "contract_name": "SafeProxy → Safe 1.4.1",
+      "is_account": true,
+      "function": "account_owner_auth",
+      "reliance": "alternative_exists",
+      "ecdsa_order": "signer_selects_scheme",
+      "confidence": "high"
+    },
+    {
+      "address": "0x7f1a3e1299f44baefe20cb2bcd62a75ca00c20d6",
+      "protocol": "Scroll",
+      "contract_name": "Scroll zkEVM/OpenVM PLONK verifier (raw Yul)",
+      "is_account": false,
+      "function": "snark_proof_verification",
+      "reliance": "configurable_verifier",
+      "ecdsa_order": "n/a",
+      "confidence": "medium"
+    },
+    {
+      "address": "0x7f39c581f595b53c5cb19bd0b3f8da6c935e2ca0",
+      "protocol": "Lido",
+      "contract_name": "WstETH",
+      "is_account": false,
+      "function": "user_auth_permit",
+      "reliance": "sole",
+      "ecdsa_order": "ecrecover_only",
+      "confidence": "high"
+    },
+    {
+      "address": "0x807cf9a772d5a3f9cefbc1192e939d62f0d9bd38",
+      "protocol": "Unidentified trading-bot execution vault",
+      "contract_name": "unverified ERC1967 proxy (impl 0xbe4e645c: execute/executorSigner/operators)",
+      "is_account": false,
+      "function": "sequencer_or_relayer_signature",
+      "reliance": "key_rotation_only",
+      "ecdsa_order": "ecrecover_only",
+      "confidence": "low"
+    },
+    {
+      "address": "0x814d80782aa8c508ababe9c6956d8f1f90e5177a",
+      "protocol": "Linea",
+      "contract_name": "PlonkVerifierMainnetFull",
+      "is_account": false,
+      "function": "snark_proof_verification",
+      "reliance": "configurable_verifier",
+      "ecdsa_order": "n/a",
+      "confidence": "high"
+    },
+    {
+      "address": "0x8180d59b7175d4064bdfa8138a58e9babffda44a",
+      "protocol": "Safe multisig (v1.3.0)",
+      "contract_name": "GnosisSafeProxy",
+      "is_account": true,
+      "function": "account_owner_auth",
+      "reliance": "alternative_exists",
+      "ecdsa_order": "signer_selects_scheme",
+      "confidence": "high"
+    },
+    {
+      "address": "0x8198cd503cb522987d977784837be2a59e61f4ef",
+      "protocol": "ZKPassport [inferred from ultra-honk OuterCount8 circuit]",
+      "contract_name": "HonkVerifier (OuterCount8)",
+      "is_account": false,
+      "function": "snark_proof_verification",
+      "reliance": "configurable_verifier",
+      "ecdsa_order": "n/a",
+      "confidence": "medium"
+    },
+    {
+      "address": "0x81a3d17d143731a26b262f6739376d3f122bccea",
+      "protocol": "BitGo",
+      "contract_name": "WalletSimple (EIP-1167 clone, older flattened)",
+      "is_account": true,
+      "function": "account_owner_auth",
+      "reliance": "sole",
+      "ecdsa_order": "ecrecover_only",
+      "confidence": "high"
+    },
+    {
+      "address": "0x81ad394c0fa87e99ca46e1aca093bee020f203f4",
+      "protocol": "Safe (Gnosis Safe) multisig",
+      "contract_name": "SafeProxy → Safe 1.4.1 (0x4167…461a)",
+      "is_account": true,
+      "function": "account_owner_auth",
+      "reliance": "alternative_exists",
+      "ecdsa_order": "signer_selects_scheme",
+      "confidence": "high"
+    },
+    {
+      "address": "0x81d40f21f12a8f0e3252bccb954d722d4c464b64",
+      "protocol": "Circle CCTP V2",
+      "contract_name": "MessageTransmitterV2 (AdminUpgradableProxy)",
+      "is_account": false,
+      "function": "bridge_committee_attestation",
+      "reliance": "key_rotation_only",
+      "ecdsa_order": "ecrecover_only",
+      "confidence": "high"
+    },
+    {
+      "address": "0x82eace5d23ef8fc5e825a05e8eacd908289ee4dc",
+      "protocol": "Unidentified ERC-1271 signer wrapper",
+      "contract_name": "unverified (isValidSignature/getVerifyingSigner/setMode)",
+      "is_account": false,
+      "function": "other",
+      "reliance": "sole",
+      "ecdsa_order": "ecrecover_only",
+      "confidence": "low"
+    },
+    {
+      "address": "0x84271540f80e8879826c377ebc496dfae270321a",
+      "protocol": "Wanchain cross-chain (storeman group)",
+      "contract_name": "Bn128SchnorrVerifier",
+      "is_account": false,
+      "function": "bridge_committee_attestation",
+      "reliance": "configurable_verifier",
+      "ecdsa_order": "n/a",
+      "confidence": "medium"
+    },
+    {
+      "address": "0x845adb2c711129d4f3966735ed98a9f09fc4ce57",
+      "protocol": "ZeroDev Kernel v3 (ECDSA validator module)",
+      "contract_name": "ECDSAValidator",
+      "is_account": true,
+      "function": "account_owner_auth",
+      "reliance": "alternative_exists",
+      "ecdsa_order": "ecrecover_only",
+      "confidence": "high"
+    },
+    {
+      "address": "0x870679e138bcdf293b7ff14dd44b70fc97e12fc0",
+      "protocol": "EigenDA",
+      "contract_name": "EigenDAServiceManager",
+      "is_account": false,
+      "function": "bls_aggregate_signature",
+      "reliance": "sole",
+      "ecdsa_order": "n/a",
+      "confidence": "high"
+    },
+    {
+      "address": "0x884dbad85355edd71fac528fe613eb4cd1b4e3a9",
+      "protocol": "Infinex",
+      "contract_name": "InfinexERC2771Forwarder",
+      "is_account": false,
+      "function": "user_auth_metatx_forwarder",
+      "reliance": "sole",
+      "ecdsa_order": "ecrecover_only",
+      "confidence": "high"
+    },
+    {
+      "address": "0x88649f4743a758171077b98ee2003f1989b1615a",
+      "protocol": "Unidentified signed-order swap router (unverified impl 0x471a8de3)",
+      "contract_name": "ERC1967Proxy → unverified UUPS impl",
+      "is_account": false,
+      "function": "operator_signed_quote_rfq",
+      "reliance": "key_rotation_only",
+      "ecdsa_order": "ecrecover_only",
+      "confidence": "low"
+    },
+    {
+      "address": "0x888888888888ec68a58ab8094cc1ad20ba3d2402",
+      "protocol": "Pimlico",
+      "contract_name": "SingletonPaymasterV8",
+      "is_account": false,
+      "function": "paymaster_or_sponsor_signer",
+      "reliance": "key_rotation_only",
+      "ecdsa_order": "ecrecover_only",
+      "confidence": "high"
+    },
+    {
+      "address": "0x899cbf89b644e79f9042c4c96fc513d31063872b",
+      "protocol": "Keyring Network (compliance credentials)",
+      "contract_name": "RSASignatureChecker",
+      "is_account": false,
+      "function": "rsa_dkim_jwt_identity",
+      "reliance": "configurable_verifier",
+      "ecdsa_order": "n/a",
+      "confidence": "high"
+    },
+    {
+      "address": "0x8a2ddc0461fcf96f81a05529bed540d4f1eb2a00",
+      "protocol": "Native (native.org) RFQ",
+      "contract_name": "NativeRouter",
+      "is_account": false,
+      "function": "operator_signed_quote_rfq",
+      "reliance": "key_rotation_only",
+      "ecdsa_order": "ecrecover_only",
+      "confidence": "high"
+    },
+    {
+      "address": "0x8be3460a480c80728a8c4d7a5d5303c85ba7b3b9",
+      "protocol": "Ethena",
+      "contract_name": "Staked ENA (sENA) → StakedENA",
+      "is_account": false,
+      "function": "user_auth_permit",
+      "reliance": "sole",
+      "ecdsa_order": "ecrecover_only",
+      "confidence": "high"
+    },
+    {
+      "address": "0x8c1b52757b5c571adcb5572e992679d4d48e30f7",
+      "protocol": "Scroll",
+      "contract_name": "Scroll zkEVM PLONK verifier (raw Yul, older version)",
+      "is_account": false,
+      "function": "snark_proof_verification",
+      "reliance": "configurable_verifier",
+      "ecdsa_order": "n/a",
+      "confidence": "medium"
+    },
+    {
+      "address": "0x8d12a197cb00d4747a1fe03395095ce2a5cc6819",
+      "protocol": "EtherDelta (legacy DEX)",
+      "contract_name": "EtherDelta",
+      "is_account": false,
+      "function": "user_auth_intent_order",
+      "reliance": "alternative_exists",
+      "ecdsa_order": "signer_selects_scheme",
+      "confidence": "high"
+    },
+    {
+      "address": "0x8d90113a1e286a5ab3e496fbd1853f265e5913c6",
+      "protocol": "Tokenlon",
+      "contract_name": "PMM (v5, 0x v2 based)",
+      "is_account": false,
+      "function": "user_auth_intent_order",
+      "reliance": "alternative_exists",
+      "ecdsa_order": "ecrecover_first_then_1271",
+      "confidence": "high"
+    },
+    {
+      "address": "0x8f34332dec0c624c3ccf3733d0998d5aee92800f",
+      "protocol": "Polyhedra zkBridge (Optimism block relay)",
+      "contract_name": "OptimisticBlockVerifier1",
+      "is_account": false,
+      "function": "snark_proof_verification",
+      "reliance": "configurable_verifier",
+      "ecdsa_order": "n/a",
+      "confidence": "medium"
+    },
+    {
+      "address": "0x8f870cf6621aeaf6026dffc77f484fdab370c4ba",
+      "protocol": "ZKsync Era / ZK Stack chains",
+      "contract_name": "L1VerifierPlonk",
+      "is_account": false,
+      "function": "snark_proof_verification",
+      "reliance": "configurable_verifier",
+      "ecdsa_order": "n/a",
+      "confidence": "medium"
+    },
+    {
+      "address": "0x8f8ec9608223c0b8d13238950c03f5d42ceebb9b",
+      "protocol": "Linea rollup (Consensys)",
+      "contract_name": "PlonkVerifierMainnetFull",
+      "is_account": false,
+      "function": "snark_proof_verification",
+      "reliance": "configurable_verifier",
+      "ecdsa_order": "n/a",
+      "confidence": "high"
+    },
+    {
+      "address": "0x8fafae7dd957044088b3d0f67359c327c6200d18",
+      "protocol": "LayerZero V2 DVN",
+      "contract_name": "DVN",
+      "is_account": false,
+      "function": "bridge_committee_attestation",
+      "reliance": "key_rotation_only",
+      "ecdsa_order": "ecrecover_only",
+      "confidence": "high"
+    },
+    {
+      "address": "0x9008d19f58aabd9ed0d60971565aa8510560ab41",
+      "protocol": "CoW Protocol",
+      "contract_name": "GPv2Settlement",
+      "is_account": false,
+      "function": "user_auth_intent_order",
+      "reliance": "alternative_exists",
+      "ecdsa_order": "signer_selects_scheme",
+      "confidence": "high"
+    },
+    {
+      "address": "0x9473c37a9fe76fbbc3fd7d3b59e1b550415bd873",
+      "protocol": "Linea rollup",
+      "contract_name": "PlonkVerifierMainnetFull",
+      "is_account": false,
+      "function": "snark_proof_verification",
+      "reliance": "configurable_verifier",
+      "ecdsa_order": "n/a",
+      "confidence": "high"
+    },
+    {
+      "address": "0x949b3b3c098348b879c9e4f15cecc8046d9c8a8c",
+      "protocol": "deBridge",
+      "contract_name": "SignatureVerifier",
+      "is_account": false,
+      "function": "bridge_committee_attestation",
+      "reliance": "key_rotation_only",
+      "ecdsa_order": "ecrecover_only",
+      "confidence": "high"
+    },
+    {
+      "address": "0x957cc1ff4e27b400a53139516b66b6739d4905a8",
+      "protocol": "Shielder (Cardinal Cryptography / zkOS, Aleph Zero team)",
+      "contract_name": "ERC1967Proxy → Shielder",
+      "is_account": false,
+      "function": "snark_proof_verification",
+      "reliance": "sole",
+      "ecdsa_order": "n/a",
+      "confidence": "high"
+    },
+    {
+      "address": "0x95835589f6e03a9a0f3bae95ab41c75122101fc8",
+      "protocol": "Magic Newton airdrop",
+      "contract_name": "NewtonClaim",
+      "is_account": false,
+      "function": "user_auth_permit",
+      "reliance": "sole",
+      "ecdsa_order": "ecrecover_only",
+      "confidence": "high"
+    },
+    {
+      "address": "0x95ca91cea73239b15e5d2e5a74d02d6b5e0ae458",
+      "protocol": "Espresso Network (HotShot light client)",
+      "contract_name": "ERC1967Proxy → LightClientV3",
+      "is_account": false,
+      "function": "snark_proof_verification",
+      "reliance": "sole",
+      "ecdsa_order": "n/a",
+      "confidence": "high"
+    },
+    {
+      "address": "0x96a0ea201f11ff3aad8cf463d438292acd6fb34a",
+      "protocol": "Hinkal (privacy protocol)",
+      "contract_name": "Groth16 Verifier (34 public inputs)",
+      "is_account": false,
+      "function": "snark_proof_verification",
+      "reliance": "configurable_verifier",
+      "ecdsa_order": "n/a",
+      "confidence": "medium"
+    },
+    {
+      "address": "0x96b3597f6e8af2db8ed1c2125eb4da43dfd6c546",
+      "protocol": "Hinkal (privacy protocol)",
+      "contract_name": "Groth16 verifier (29 inputs)",
+      "is_account": false,
+      "function": "snark_proof_verification",
+      "reliance": "configurable_verifier",
+      "ecdsa_order": "n/a",
+      "confidence": "medium"
+    },
+    {
+      "address": "0x96b6a29d7b98519ae66e6398bd27a76b30a5dc3f",
+      "protocol": "Aligned Layer (EigenLayer AVS)",
+      "contract_name": "AlignedLayerServiceManager (ERC1967)",
+      "is_account": false,
+      "function": "bls_aggregate_signature",
+      "reliance": "key_rotation_only",
+      "ecdsa_order": "n/a",
+      "confidence": "medium"
+    },
+    {
+      "address": "0x96c67b143000a60d9162f25c29fa0cf5b8d0e5af",
+      "protocol": "Token distributor (signed vesting/airdrop claims; issuer unidentified)",
+      "contract_name": "Distributor",
+      "is_account": false,
+      "function": "operator_signed_claim_mint_or_voucher",
+      "reliance": "key_rotation_only",
+      "ecdsa_order": "ecrecover_only",
+      "confidence": "medium"
+    },
+    {
+      "address": "0x96f49d0e9724dfd8780fa667ac37a993f005cb94",
+      "protocol": "Safe multisig (v1.4.1)",
+      "contract_name": "GnosisSafeProxy",
+      "is_account": true,
+      "function": "account_owner_auth",
+      "reliance": "alternative_exists",
+      "ecdsa_order": "signer_selects_scheme",
+      "confidence": "high"
+    },
+    {
+      "address": "0x974b08e3ca65406451cb5867c032eb276fcf90b4",
+      "protocol": "Block Street (BSB) airdrop (unverified)",
+      "contract_name": "Airdrop claim contract (unverified)",
+      "is_account": false,
+      "function": "operator_signed_claim_mint_or_voucher",
+      "reliance": "key_rotation_only",
+      "ecdsa_order": "ecrecover_only",
+      "confidence": "low"
+    },
+    {
+      "address": "0x985e89135fb4968bca0db46422dc1ed31b985d52",
+      "protocol": "Polygon CDK Validium (standalone, pre-RollupManager chain)",
+      "contract_name": "FflonkVerifier",
+      "is_account": false,
+      "function": "snark_proof_verification",
+      "reliance": "configurable_verifier",
+      "ecdsa_order": "n/a",
+      "confidence": "medium"
+    },
+    {
+      "address": "0x98c23e9d8f34fefb1b7bd6a91b7ff122f4e16f5c",
+      "protocol": "Aave V3",
+      "contract_name": "AToken aEthUSDC (InitializableImmutableAdminUpgradeabilityProxy)",
+      "is_account": false,
+      "function": "user_auth_permit",
+      "reliance": "sole",
+      "ecdsa_order": "ecrecover_only",
+      "confidence": "high"
+    },
+    {
+      "address": "0x98f3c9e6e3face36baad05fe09d375ef1464288b",
+      "protocol": "Wormhole Core Bridge",
+      "contract_name": "Wormhole (proxy) / Implementation",
+      "is_account": false,
+      "function": "bridge_committee_attestation",
+      "reliance": "key_rotation_only",
+      "ecdsa_order": "ecrecover_only",
+      "confidence": "high"
+    },
+    {
+      "address": "0x99f5bed89c638d8f67f7c132a18da349ac04ed18",
+      "protocol": "Space and Time (Proof of SQL / zkPay)",
+      "contract_name": "PoSQLVerifier",
+      "is_account": false,
+      "function": "snark_proof_verification",
+      "reliance": "configurable_verifier",
+      "ecdsa_order": "n/a",
+      "confidence": "medium"
+    },
+    {
+      "address": "0x9a3152b61420ed4d5e594c0b48bb932ee41b7376",
+      "protocol": "DOP (Data Ownership Protocol, Railgun fork)",
+      "contract_name": "DOPSmartWallet",
+      "is_account": false,
+      "function": "snark_proof_verification",
+      "reliance": "sole",
+      "ecdsa_order": "n/a",
+      "confidence": "high"
+    },
+    {
+      "address": "0x9af2f3c0cd35283e13f7087e2b34b1444b57a44c",
+      "protocol": "Native (RFQ liquidity)",
+      "contract_name": "NativeRFQPool",
+      "is_account": false,
+      "function": "operator_signed_quote_rfq",
+      "reliance": "key_rotation_only",
+      "ecdsa_order": "ecrecover_only",
+      "confidence": "high"
+    },
+    {
+      "address": "0x9b9671db83cfcb4508bf361942488c5ca2b1286d",
+      "protocol": "Polygon zkEVM / CDK rollup (Agglayer RollupManager)",
+      "contract_name": "FflonkVerifier_12",
+      "is_account": false,
+      "function": "snark_proof_verification",
+      "reliance": "configurable_verifier",
+      "ecdsa_order": "n/a",
+      "confidence": "medium"
+    },
+    {
+      "address": "0x9ba0cf1588e1dfa905ec948f7fe5104dd40eda31",
+      "protocol": "Unknown market maker / RFQ maker contract (1inch LOP, UniswapX, 0x, AirSwap)",
+      "contract_name": "unverified (MM ERC-1271 vault)",
+      "is_account": false,
+      "function": "operator_signed_quote_rfq",
+      "reliance": "key_rotation_only",
+      "ecdsa_order": "ecrecover_only",
+      "confidence": "low"
+    },
+    {
+      "address": "0x9cbdbd7fa768ad6e9546ff57238722fa9b925329",
+      "protocol": "SimpleMultiSig (Christian Lundkvist v2.0.1)",
+      "contract_name": "SimpleMultiSig",
+      "is_account": true,
+      "function": "account_owner_auth",
+      "reliance": "sole",
+      "ecdsa_order": "ecrecover_only",
+      "confidence": "high"
+    },
+    {
+      "address": "0x9d39a5de30e57443bff2a8307a4256c8797a3497",
+      "protocol": "Ethena",
+      "contract_name": "StakedUSDeV2 (sUSDe)",
+      "is_account": false,
+      "function": "user_auth_permit",
+      "reliance": "sole",
+      "ecdsa_order": "ecrecover_only",
+      "confidence": "high"
+    },
+    {
+      "address": "0x9e322fc59b8f4a29e6b25c3a166ac1892aa30136",
+      "protocol": "Taiko (based rollup) SGX prover",
+      "contract_name": "ERC1967Proxy → SgxVerifier",
+      "is_account": false,
+      "function": "other",
+      "reliance": "configurable_verifier",
+      "ecdsa_order": "ecrecover_only",
+      "confidence": "high"
+    },
+    {
+      "address": "0x9f452b7cc24e6e6fa690fe77cf5dd2ba3dbf1ed9",
+      "protocol": "Gala Games bridge (GalaChain ↔ Ethereum)",
+      "contract_name": "GalaBridge (Bridge impl)",
+      "is_account": false,
+      "function": "bridge_committee_attestation",
+      "reliance": "key_rotation_only",
+      "ecdsa_order": "ecrecover_only",
+      "confidence": "high"
+    },
+    {
+      "address": "0x9f66505cb1626d06b50ef2597f41de6686e8f79a",
+      "protocol": "Unidentified halo2/snark-verifier rollup verifier (unverified)",
+      "contract_name": "unverified halo2 snark-verifier",
+      "is_account": false,
+      "function": "snark_proof_verification",
+      "reliance": "configurable_verifier",
+      "ecdsa_order": "n/a",
+      "confidence": "low"
+    },
+    {
+      "address": "0x9f954ca511ea6c453fc743d0d9b8fbf17e7d86c0",
+      "protocol": "Unknown token claim/rewards distributor",
+      "contract_name": "unverified",
+      "is_account": false,
+      "function": "operator_signed_claim_mint_or_voucher",
+      "reliance": "key_rotation_only",
+      "ecdsa_order": "ecrecover_only",
+      "confidence": "low"
+    },
+    {
+      "address": "0x9fc3dc011b461664c835f2527fffb1169b3c213e",
+      "protocol": "Safe (Gnosis Safe) multisig",
+      "contract_name": "SafeProxy → Safe 1.4.1 singleton",
+      "is_account": true,
+      "function": "account_owner_auth",
+      "reliance": "alternative_exists",
+      "ecdsa_order": "signer_selects_scheme",
+      "confidence": "high"
+    },
+    {
+      "address": "0xa07b07e4542bea95f38c54f39ec25750ffc3dfcd",
+      "protocol": "BitGo",
+      "contract_name": "WalletSimple (EIP-1167 clone)",
+      "is_account": true,
+      "function": "account_owner_auth",
+      "reliance": "sole",
+      "ecdsa_order": "ecrecover_only",
+      "confidence": "high"
+    },
+    {
+      "address": "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48",
+      "protocol": "Circle USDC",
+      "contract_name": "FiatTokenProxy -> FiatTokenV2_2",
+      "is_account": false,
+      "function": "user_auth_permit",
+      "reliance": "alternative_exists",
+      "ecdsa_order": "code_check_first",
+      "confidence": "high"
+    },
+    {
+      "address": "0xa12e79c375fb0aaddfda597bbe7b4e9a92e9b3de",
+      "protocol": "Linea rollup",
+      "contract_name": "PlonkVerifierMainnetFull (prague)",
+      "is_account": false,
+      "function": "snark_proof_verification",
+      "reliance": "configurable_verifier",
+      "ecdsa_order": "n/a",
+      "confidence": "high"
+    },
+    {
+      "address": "0xa13baf47339d63b743e7da8741db5456dac1e556",
+      "protocol": "Scroll",
+      "contract_name": "TransparentUpgradeableProxy → ScrollChain",
+      "is_account": false,
+      "function": "blob_kzg_opening",
+      "reliance": "sole",
+      "ecdsa_order": "n/a",
+      "confidence": "high"
+    },
+    {
+      "address": "0xa27a057cab1a4798c6242f6ee5b2416b7cd45e5d",
+      "protocol": "Succinct SP1 (via SP1VerifierGateway)",
+      "contract_name": "SP1Verifier (Groth16 v4.0.0-rc.3)",
+      "is_account": false,
+      "function": "snark_proof_verification",
+      "reliance": "configurable_verifier",
+      "ecdsa_order": "n/a",
+      "confidence": "high"
+    },
+    {
+      "address": "0xa38a0df579f9eca29fba560b9885b1113b1df442",
+      "protocol": "ZKsync Era / ZK Stack chains",
+      "contract_name": "L1VerifierFflonk",
+      "is_account": false,
+      "function": "snark_proof_verification",
+      "reliance": "configurable_verifier",
+      "ecdsa_order": "n/a",
+      "confidence": "high"
+    },
+    {
+      "address": "0xa3931d71877c0e7a3148cb7eb4463524fec27fbd",
+      "protocol": "Sky (sUSDS savings token)",
+      "contract_name": "ERC1967Proxy -> SUsds",
+      "is_account": false,
+      "function": "user_auth_permit",
+      "reliance": "alternative_exists",
+      "ecdsa_order": "ecrecover_first_then_1271",
+      "confidence": "high"
+    },
+    {
+      "address": "0xa3f74537f048b893d726c173cb322fd21a28b18a",
+      "protocol": "BitGo multisig wallet",
+      "contract_name": "EIP-1167 clone → WalletSimple 0xe5dc…7ca0",
+      "is_account": true,
+      "function": "account_owner_auth",
+      "reliance": "sole",
+      "ecdsa_order": "ecrecover_only",
+      "confidence": "high"
+    },
+    {
+      "address": "0xa42c9f74ac8cb3d957ec1bd1c96b9ccecc1950aa",
+      "protocol": "Native (RFQ/credit pool)",
+      "contract_name": "NativeRouter",
+      "is_account": false,
+      "function": "operator_signed_quote_rfq",
+      "reliance": "key_rotation_only",
+      "ecdsa_order": "ecrecover_only",
+      "confidence": "high"
+    },
+    {
+      "address": "0xa45aca8604a73d80c551faad6355a5c3a5565ec6",
+      "protocol": "0xbow Privacy Pools",
+      "contract_name": "CommitmentVerifier",
+      "is_account": false,
+      "function": "snark_proof_verification",
+      "reliance": "sole",
+      "ecdsa_order": "n/a",
+      "confidence": "medium"
+    },
+    {
+      "address": "0xa540ec8c73322200d68e1b86c471a5c850854f22",
+      "protocol": "Native (native.org) RFQ",
+      "contract_name": "NativeRouter",
+      "is_account": false,
+      "function": "operator_signed_quote_rfq",
+      "reliance": "key_rotation_only",
+      "ecdsa_order": "ecrecover_only",
+      "confidence": "high"
+    },
+    {
+      "address": "0xa59ba433ac34d2927232918ef5b2eaafcf130ba5",
+      "protocol": "LayerZero v2 DVN (Nethermind)",
+      "contract_name": "DVN",
+      "is_account": false,
+      "function": "bridge_committee_attestation",
+      "reliance": "key_rotation_only",
+      "ecdsa_order": "ecrecover_only",
+      "confidence": "high"
+    },
+    {
+      "address": "0xa68a99c6a80e2acf65d38f64ffac744ae51c8d96",
+      "protocol": "Chainlink CRE / Keystone",
+      "contract_name": "KeystoneForwarder",
+      "is_account": false,
+      "function": "oracle_report_signatures",
+      "reliance": "key_rotation_only",
+      "ecdsa_order": "ecrecover_only",
+      "confidence": "high"
+    },
+    {
+      "address": "0xa6e941eab67569ca4522f70d343714ff51d571c4",
+      "protocol": "Magpie / Fly.trade aggregator",
+      "contract_name": "MagpieRouterV3_1",
+      "is_account": false,
+      "function": "operator_signed_quote_rfq",
+      "reliance": "sole",
+      "ecdsa_order": "ecrecover_only",
+      "confidence": "high"
+    },
+    {
+      "address": "0xa700b4eb416be35b2911fd5dee80678ff64ff6c9",
+      "protocol": "Aave V3",
+      "contract_name": "AToken aEthAAVE (ATokenWithDelegation)",
+      "is_account": false,
+      "function": "user_auth_permit",
+      "reliance": "sole",
+      "ecdsa_order": "ecrecover_only",
+      "confidence": "medium"
+    },
+    {
+      "address": "0xa7b84c346fda049715a0ca9e7310d272545a338b",
+      "protocol": "Safe (Gnosis Safe) multisig",
+      "contract_name": "SafeProxy → Safe 1.4.1 singleton",
+      "is_account": true,
+      "function": "account_owner_auth",
+      "reliance": "alternative_exists",
+      "ecdsa_order": "signer_selects_scheme",
+      "confidence": "high"
+    },
+    {
+      "address": "0xa80f2401c8ae7d95c7995295dc2c0d651f25fd60",
+      "protocol": "EigenLayer AVS finality relayer (FinalityRelayerManager)",
+      "contract_name": "BLSApkRegistry (TransparentUpgradeableProxy)",
+      "is_account": false,
+      "function": "bls_aggregate_signature",
+      "reliance": "key_rotation_only",
+      "ecdsa_order": "n/a",
+      "confidence": "medium"
+    },
+    {
+      "address": "0xa99f29a2fbdcafbf057b3d8efc47cfcee670bb43",
+      "protocol": "Safe multisig (v1.3.0)",
+      "contract_name": "GnosisSafeProxy",
+      "is_account": true,
+      "function": "account_owner_auth",
+      "reliance": "alternative_exists",
+      "ecdsa_order": "signer_selects_scheme",
+      "confidence": "high"
+    },
+    {
+      "address": "0xa9babc55c7da0eb203d082af0e5c1ad2c3f03743",
+      "protocol": "Unidentified Groth16 app",
+      "contract_name": "Verifier",
+      "is_account": false,
+      "function": "snark_proof_verification",
+      "reliance": "sole",
+      "ecdsa_order": "n/a",
+      "confidence": "low"
+    },
+    {
+      "address": "0xab02bf85a7a851b6a379ea3d5bd3b9b4f5dd8461",
+      "protocol": "MegaETH token sale (Sonar)",
+      "contract_name": "MegaSale",
+      "is_account": false,
+      "function": "operator_signed_claim_mint_or_voucher",
+      "reliance": "key_rotation_only",
+      "ecdsa_order": "ecrecover_only",
+      "confidence": "high"
+    },
+    {
+      "address": "0xab3883735707d751291833ebfa7932c4f60a5821",
+      "protocol": "Gonka bridge (Wrapped Gonka, WGNK)",
+      "contract_name": "unverified",
+      "is_account": false,
+      "function": "bridge_committee_attestation",
+      "reliance": "key_rotation_only",
+      "ecdsa_order": "n/a",
+      "confidence": "low"
+    },
+    {
+      "address": "0xac3ce44b6ff4e402858c99d5699ff63131572baa",
+      "protocol": "Lighter (zkLighter rollup)",
+      "contract_name": "Proxy → ZkLighterVerifier",
+      "is_account": false,
+      "function": "snark_proof_verification",
+      "reliance": "sole",
+      "ecdsa_order": "n/a",
+      "confidence": "high"
+    },
+    {
+      "address": "0xacce2d0b77bcb844a1b95c64696b071ab8c7ada3",
+      "protocol": "Safe multisig (v1.3.0)",
+      "contract_name": "GnosisSafeProxy",
+      "is_account": true,
+      "function": "account_owner_auth",
+      "reliance": "alternative_exists",
+      "ecdsa_order": "signer_selects_scheme",
+      "confidence": "high"
+    },
+    {
+      "address": "0xad36ffc4066855aef3bdf6bf03ca427bb084636e",
+      "protocol": "ZKsync (Era / ZK chains) proof verifier",
+      "contract_name": "L1VerifierPlonk",
+      "is_account": false,
+      "function": "snark_proof_verification",
+      "reliance": "configurable_verifier",
+      "ecdsa_order": "n/a",
+      "confidence": "high"
+    },
+    {
+      "address": "0xad61d88f29dd1c598dd683ad69375cdf45fbf769",
+      "protocol": "FOOM lottery (foom.cash)",
+      "contract_name": "Update5G16Verifier",
+      "is_account": false,
+      "function": "snark_proof_verification",
+      "reliance": "sole",
+      "ecdsa_order": "n/a",
+      "confidence": "medium"
+    },
+    {
+      "address": "0xae68b7117be0026cbd4366303f74eecbb19e4042",
+      "protocol": "Bungee (Socket) auction solver",
+      "contract_name": "Solver",
+      "is_account": false,
+      "function": "sequencer_or_relayer_signature",
+      "reliance": "key_rotation_only",
+      "ecdsa_order": "ecrecover_only",
+      "confidence": "high"
+    },
+    {
+      "address": "0xae7ab96520de3a18e5e111b5eaab095312d7fe84",
+      "protocol": "Lido stETH",
+      "contract_name": "AppProxyUpgradeable -> Lido",
+      "is_account": false,
+      "function": "user_auth_permit",
+      "reliance": "alternative_exists",
+      "ecdsa_order": "code_check_first",
+      "confidence": "high"
+    },
+    {
+      "address": "0xb04b7813bf44fa7bb5c8e8cfc38cd770ffb3ca38",
+      "protocol": "Mimic Protocol (smart vaults v2)",
+      "contract_name": "PriceOracle (EIP-1167 clone)",
+      "is_account": false,
+      "function": "oracle_report_signatures",
+      "reliance": "alternative_exists",
+      "ecdsa_order": "ecrecover_only",
+      "confidence": "medium"
+    },
+    {
+      "address": "0xb131f4a55907b10d1f0a50d8ab8fa09ec342cd74",
+      "protocol": "Memeland (MEME token)",
+      "contract_name": "Memecoin",
+      "is_account": false,
+      "function": "user_auth_permit",
+      "reliance": "sole",
+      "ecdsa_order": "ecrecover_only",
+      "confidence": "high"
+    },
+    {
+      "address": "0xb141f554188cf306fde443f6e991949636f80e49",
+      "protocol": "Unidentified cross-chain order/vault router (signer-authorized orders)",
+      "contract_name": "unverified",
+      "is_account": false,
+      "function": "operator_signed_quote_rfq",
+      "reliance": "key_rotation_only",
+      "ecdsa_order": "ecrecover_only",
+      "confidence": "low"
+    },
+    {
+      "address": "0xb203e1170a30e68dc5b20aac08aa42619842c79e",
+      "protocol": "Custom multisig (MultiSigWalletWithPermit by pagefault)",
+      "contract_name": "MultiSigV1 (TransparentUpgradeableProxy)",
+      "is_account": true,
+      "function": "account_owner_auth",
+      "reliance": "alternative_exists",
+      "ecdsa_order": "ecrecover_only",
+      "confidence": "high"
+    },
+    {
+      "address": "0xb2ecfe4e4d61f8790bbb9de2d1259b9e2410cea5",
+      "protocol": "Blur Exchange V2",
+      "contract_name": "BlurExchangeV2",
+      "is_account": false,
+      "function": "user_auth_intent_order",
+      "reliance": "sole",
+      "ecdsa_order": "ecrecover_only",
+      "confidence": "high"
+    },
+    {
+      "address": "0xb3d891c05febd428b782c242bf94dc73613549c9",
+      "protocol": "BitGo custody wallet",
+      "contract_name": "WalletSimple (EIP-1167 clone of 0xe5dcdc13)",
+      "is_account": true,
+      "function": "account_owner_auth",
+      "reliance": "sole",
+      "ecdsa_order": "ecrecover_only",
+      "confidence": "high"
+    },
+    {
+      "address": "0xb40eed68d7d6b3b6d6f4e93de6239b7c53efc786",
+      "protocol": "ApolloX / Aster perp DEX",
+      "contract_name": "ApolloxExchangeTreasury",
+      "is_account": false,
+      "function": "operator_signed_claim_mint_or_voucher",
+      "reliance": "key_rotation_only",
+      "ecdsa_order": "ecrecover_only",
+      "confidence": "high"
+    },
+    {
+      "address": "0xb553c325959c8615d9018f00906aec3799b94200",
+      "protocol": "Payy (RollupV1) — inferred",
+      "contract_name": "unverified Noir/UltraHonk-style verifier",
+      "is_account": false,
+      "function": "snark_proof_verification",
+      "reliance": "configurable_verifier",
+      "ecdsa_order": "n/a",
+      "confidence": "low"
+    },
+    {
+      "address": "0xb5f23a0c92f2f4aee506fa3b1cc2813820d13258",
+      "protocol": "World ID (Worldcoin) identity manager",
+      "contract_name": "Verifier (insertion_b100t30)",
+      "is_account": false,
+      "function": "snark_proof_verification",
+      "reliance": "configurable_verifier",
+      "ecdsa_order": "n/a",
+      "confidence": "high"
+    },
+    {
+      "address": "0xb66410ae75317faf13dba869b6df7b30892d1e46",
+      "protocol": "BitGo custody wallet",
+      "contract_name": "EIP-1167 clone -> WalletSimple (0xe8e847cf)",
+      "is_account": true,
+      "function": "account_owner_auth",
+      "reliance": "sole",
+      "ecdsa_order": "ecrecover_only",
+      "confidence": "high"
+    },
+    {
+      "address": "0xb8a4deb1c30404555ffeaf30e65b24339abbc2d8",
+      "protocol": "Unknown Merkle airdrop with trusted signer",
+      "contract_name": "unverified",
+      "is_account": false,
+      "function": "operator_signed_claim_mint_or_voucher",
+      "reliance": "key_rotation_only",
+      "ecdsa_order": "ecrecover_only",
+      "confidence": "low"
+    },
+    {
+      "address": "0xb964f6fed8e5f6a9b85c95241a1c268fae04de9b",
+      "protocol": "Gonka (decentralized AI network) bridge",
+      "contract_name": "Wrapped Gonka (WGNK, unverified)",
+      "is_account": false,
+      "function": "bridge_committee_attestation",
+      "reliance": "key_rotation_only",
+      "ecdsa_order": "n/a",
+      "confidence": "medium"
+    },
+    {
+      "address": "0xb9b8dca169122421ba123d23bf52175d2be755c0",
+      "protocol": "Layer3 (L3 token)",
+      "contract_name": "L3Distributor",
+      "is_account": false,
+      "function": "operator_signed_claim_mint_or_voucher",
+      "reliance": "key_rotation_only",
+      "ecdsa_order": "ecrecover_only",
+      "confidence": "high"
+    },
+    {
+      "address": "0xba418fa699622de824b258c61eb150ed7a13967b",
+      "protocol": "Biconomy Smart Account v2 ECDSA ownership module (instance by deployer 0xac6a87…)",
+      "contract_name": "EcdsaOwnershipRegistryModule (unverified)",
+      "is_account": false,
+      "function": "account_owner_auth",
+      "reliance": "alternative_exists",
+      "ecdsa_order": "ecrecover_only",
+      "confidence": "medium"
+    },
+    {
+      "address": "0xbafbf3f8f244828caf4e93295c9174fa8b63e032",
+      "protocol": "BitGo custody wallet",
+      "contract_name": "WalletSimple (EIP-1167 clone of 0xe5dcdc13)",
+      "is_account": true,
+      "function": "account_owner_auth",
+      "reliance": "sole",
+      "ecdsa_order": "ecrecover_only",
+      "confidence": "high"
+    },
+    {
+      "address": "0xbb4c20cb237f3629d1afc3ecb3e84148fa426c12",
+      "protocol": "Unidentified LayerZero-settled cross-chain intent escrow",
+      "contract_name": "unverified OApp (deposit/fill/settle/cancel)",
+      "is_account": false,
+      "function": "user_auth_intent_order",
+      "reliance": "sole",
+      "ecdsa_order": "ecrecover_only",
+      "confidence": "low"
+    },
+    {
+      "address": "0xbbbbbbb520d69a9775e85b458c58c648259fad5f",
+      "protocol": "Bebop",
+      "contract_name": "BebopSettlement",
+      "is_account": false,
+      "function": "user_auth_intent_order",
+      "reliance": "alternative_exists",
+      "ecdsa_order": "signer_selects_scheme",
+      "confidence": "high"
+    },
+    {
+      "address": "0xbbbbbbbbbb9cc5e90e3b3af64bdaf62c37eeffcb",
+      "protocol": "Morpho Blue",
+      "contract_name": "Morpho",
+      "is_account": false,
+      "function": "user_auth_permit",
+      "reliance": "sole",
+      "ecdsa_order": "ecrecover_only",
+      "confidence": "high"
+    },
+    {
+      "address": "0xbd02c51150a4ab6ce97b9de2025644594f3e75b8",
+      "protocol": "BitGo",
+      "contract_name": "WalletSimple",
+      "is_account": true,
+      "function": "account_owner_auth",
+      "reliance": "sole",
+      "ecdsa_order": "ecrecover_only",
+      "confidence": "high"
+    },
+    {
+      "address": "0xbda7b85529d70e7c5895bae5cb20cf9bc5a652ca",
+      "protocol": "Unidentified ZK dynamic-fee oracle (FeeManagerV3, AAVE/ETH volatility proof)",
+      "contract_name": "AAVEETHDynamicFeeVerifier6h_2",
+      "is_account": false,
+      "function": "snark_proof_verification",
+      "reliance": "configurable_verifier",
+      "ecdsa_order": "n/a",
+      "confidence": "low"
+    },
+    {
+      "address": "0xbdfa7b7893081b35fb54027489e2bc7a38275129",
+      "protocol": "Aave v3 (aEthweETH)",
+      "contract_name": "AToken (InitializableImmutableAdminUpgradeabilityProxy)",
+      "is_account": false,
+      "function": "user_auth_permit",
+      "reliance": "sole",
+      "ecdsa_order": "ecrecover_only",
+      "confidence": "high"
+    },
+    {
+      "address": "0xbee3211ab312a8d065c4fef0247448e17a8da000",
+      "protocol": "Unknown market-maker / PMM liquidity contract (filled via aggregator routers)",
+      "contract_name": "TransparentUpgradeableProxy (impl 0xe89e1c84 unverified)",
+      "is_account": false,
+      "function": "operator_signed_quote_rfq",
+      "reliance": "key_rotation_only",
+      "ecdsa_order": "ecrecover_only",
+      "confidence": "low"
+    },
+    {
+      "address": "0xbeef01735c132ada46aa9aa4c54623caa92a64cb",
+      "protocol": "Morpho (MetaMorpho vault: Steakhouse USDC)",
+      "contract_name": "MetaMorpho",
+      "is_account": false,
+      "function": "user_auth_permit",
+      "reliance": "sole",
+      "ecdsa_order": "ecrecover_only",
+      "confidence": "high"
+    },
+    {
+      "address": "0xbeefff209270748ddd194831b3fa287a5386f5bc",
+      "protocol": "Morpho MetaMorpho vault (Smokehouse USDC, BBQ/Steakhouse)",
+      "contract_name": "MetaMorpho",
+      "is_account": false,
+      "function": "user_auth_permit",
+      "reliance": "sole",
+      "ecdsa_order": "ecrecover_only",
+      "confidence": "high"
+    },
+    {
+      "address": "0xbf9720de605b7c3886bc151976a5140b1ae8a3e0",
+      "protocol": "Polyhedra zkBridge (BSC→Ethereum light client)",
+      "contract_name": "BscVerifier1",
+      "is_account": false,
+      "function": "snark_proof_verification",
+      "reliance": "configurable_verifier",
+      "ecdsa_order": "n/a",
+      "confidence": "medium"
+    },
+    {
+      "address": "0xbff4a03a355eef7da720bbc7878f9bdbbe81fe6f",
+      "protocol": "Linea rollup",
+      "contract_name": "PlonkVerifierForMultiTypeDataAggregation",
+      "is_account": false,
+      "function": "snark_proof_verification",
+      "reliance": "configurable_verifier",
+      "ecdsa_order": "n/a",
+      "confidence": "medium"
+    },
+    {
+      "address": "0xc043865fb4d542e2bc5ed5ed9a2f0939965671a6",
+      "protocol": "FOOM lottery (zk withdraw)",
+      "contract_name": "WithdrawG16Verifier",
+      "is_account": false,
+      "function": "snark_proof_verification",
+      "reliance": "configurable_verifier",
+      "ecdsa_order": "n/a",
+      "confidence": "low"
+    },
+    {
+      "address": "0xc06145782f31030db1c40b203be6b0fd53410b6d",
+      "protocol": "Safe",
+      "contract_name": "SafeProxy (Safe v1.4.1, 4-of-7)",
+      "is_account": true,
+      "function": "account_owner_auth",
+      "reliance": "alternative_exists",
+      "ecdsa_order": "signer_selects_scheme",
+      "confidence": "high"
+    },
+    {
+      "address": "0xc25d093d3a3f58952252d2e763beaf2559dc9737",
+      "protocol": "Zircuit (OP-stack ZK rollup)",
+      "contract_name": "Verifier proxy → VerifierV2 (halo2/KZG)",
+      "is_account": false,
+      "function": "snark_proof_verification",
+      "reliance": "configurable_verifier",
+      "ecdsa_order": "n/a",
+      "confidence": "medium"
+    },
+    {
+      "address": "0xc2b78104907f722dabac4c69f826a522b2754de4",
+      "protocol": "Daimo p256-verifier (canonical RIP-7212 fallback; used by Coinbase Smart Wallet, Safe passkeys, etc.)",
+      "contract_name": "P256Verifier",
+      "is_account": false,
+      "function": "passkey_webauthn",
+      "reliance": "sole",
+      "ecdsa_order": "n/a",
+      "confidence": "high"
+    },
+    {
+      "address": "0xc3dace2faf78f7bd7eb4c837f73ed81ed5135b88",
+      "protocol": "Unknown (Groth16 verifier, 37 public inputs)",
+      "contract_name": "Groth16 verifier",
+      "is_account": false,
+      "function": "snark_proof_verification",
+      "reliance": "configurable_verifier",
+      "ecdsa_order": "n/a",
+      "confidence": "low"
+    },
+    {
+      "address": "0xc419e67388df0c0cfad15584fc5fc7e67a234c17",
+      "protocol": "Native (native.org) RFQ",
+      "contract_name": "NativeRFQPool",
+      "is_account": false,
+      "function": "operator_signed_quote_rfq",
+      "reliance": "key_rotation_only",
+      "ecdsa_order": "ecrecover_only",
+      "confidence": "high"
+    },
+    {
+      "address": "0xc434c6f25ed88f5365465bd6ff9bf04d1d944500",
+      "protocol": "PrivateDEX (earlier deployment, same deployer)",
+      "contract_name": "unverified PrivateDEX",
+      "is_account": false,
+      "function": "other",
+      "reliance": "sole",
+      "ecdsa_order": "n/a",
+      "confidence": "low"
+    },
+    {
+      "address": "0xc5aea9e1fcc733a36fff56fd17bcd0be615fe225",
+      "protocol": "Trust Wallet Barz smart account",
+      "contract_name": "Barz (EIP-2535 diamond; Secp256r1VerificationFacet)",
+      "is_account": true,
+      "function": "passkey_webauthn",
+      "reliance": "alternative_exists",
+      "ecdsa_order": "n/a",
+      "confidence": "medium"
+    },
+    {
+      "address": "0xc61b9bb3a7a0767e3179713f3a5c7a9aedce193c",
+      "protocol": "Safe (Gnosis Safe) multisig",
+      "contract_name": "SafeProxy → Safe 1.1.1 singleton",
+      "is_account": true,
+      "function": "account_owner_auth",
+      "reliance": "alternative_exists",
+      "ecdsa_order": "signer_selects_scheme",
+      "confidence": "high"
+    },
+    {
+      "address": "0xc662c410c0ecf747543f5ba90660f6abebd9c8c4",
+      "protocol": "Starknet",
+      "contract_name": "Proxy -> Starknet",
+      "is_account": false,
+      "function": "blob_kzg_opening",
+      "reliance": "sole",
+      "ecdsa_order": "n/a",
+      "confidence": "high"
+    },
+    {
+      "address": "0xc6fd8084fb9b6a0768cf943c341049edd1085b82",
+      "protocol": "unidentified (P-256 precompile test/benchmark contract)",
+      "contract_name": "unverified 352-byte contract",
+      "is_account": false,
+      "function": "other",
+      "reliance": "sole",
+      "ecdsa_order": "n/a",
+      "confidence": "low"
+    },
+    {
+      "address": "0xc7bf5248bd4e4e618b01414600d48530e677ca0d",
+      "protocol": "EigenLayer AVS (FinalizerServiceManager)",
+      "contract_name": "BLSSignatureChecker",
+      "is_account": false,
+      "function": "bls_aggregate_signature",
+      "reliance": "key_rotation_only",
+      "ecdsa_order": "n/a",
+      "confidence": "medium"
+    },
+    {
+      "address": "0xc82abe4dfa94b9b5453d31274fb7500459a0d12d",
+      "protocol": "SimpleMultiSig (Christian Lundkvist v2.0.1)",
+      "contract_name": "SimpleMultiSig",
+      "is_account": true,
+      "function": "account_owner_auth",
+      "reliance": "sole",
+      "ecdsa_order": "ecrecover_only",
+      "confidence": "medium"
+    },
+    {
+      "address": "0xc9ca319f6da263910fd9b037ec3d817a814ef3d8",
+      "protocol": "LayerZero V2 DVN (operator unidentified)",
+      "contract_name": "DVN",
+      "is_account": false,
+      "function": "bridge_committee_attestation",
+      "reliance": "key_rotation_only",
+      "ecdsa_order": "ecrecover_only",
+      "confidence": "high"
+    },
+    {
+      "address": "0xcab2fa2eeab7065b45cbcf6e3936dde2506b4f6c",
+      "protocol": "KyberSwap Limit Order (DS limit orders)",
+      "contract_name": "DSLOProtocol",
+      "is_account": false,
+      "function": "user_auth_intent_order",
+      "reliance": "alternative_exists",
+      "ecdsa_order": "ecrecover_first_then_1271",
+      "confidence": "high"
+    },
+    {
+      "address": "0xcc381170112c2b831ad1be361ed385cf2e572b12",
+      "protocol": "Polyhedra zkBridge (BSC block relay)",
+      "contract_name": "BscVerifier1",
+      "is_account": false,
+      "function": "snark_proof_verification",
+      "reliance": "configurable_verifier",
+      "ecdsa_order": "n/a",
+      "confidence": "medium"
+    },
+    {
+      "address": "0xccbd08746816de921ca91611d277a90ab083bc7a",
+      "protocol": "TokenTable (Sign Protocol) airdrop",
+      "contract_name": "FungibleTokenWithFeesECDSADistributor (EIP-1167 clone)",
+      "is_account": false,
+      "function": "operator_signed_claim_mint_or_voucher",
+      "reliance": "alternative_exists",
+      "ecdsa_order": "code_check_first",
+      "confidence": "high"
+    },
+    {
+      "address": "0xcd351d3626dc244730796a3168d315168ebf08be",
+      "protocol": "Chainflip",
+      "contract_name": "KeyManager",
+      "is_account": false,
+      "function": "bridge_committee_attestation",
+      "reliance": "key_rotation_only",
+      "ecdsa_order": "ecrecover_only",
+      "confidence": "high"
+    },
+    {
+      "address": "0xcd5fe23c85820f7b72d0926fc9b05b43e359b7ee",
+      "protocol": "ether.fi weETH",
+      "contract_name": "WeETH (ERC1967 UUPS proxy; impl 0xa6ca0607)",
+      "is_account": false,
+      "function": "user_auth_permit",
+      "reliance": "sole",
+      "ecdsa_order": "ecrecover_only",
+      "confidence": "medium"
+    },
+    {
+      "address": "0xcd6a87d333c9c3bf9302b04ad36928eec5bba587",
+      "protocol": "FOOM Lottery (privacy lottery)",
+      "contract_name": "Update1G16Verifier",
+      "is_account": false,
+      "function": "snark_proof_verification",
+      "reliance": "sole",
+      "ecdsa_order": "n/a",
+      "confidence": "medium"
+    },
+    {
+      "address": "0xcd81502214d405f40ff14884f2b3962a2f822d67",
+      "protocol": "OKX DEX PMM market-maker vault (inferred)",
+      "contract_name": "ERC1967/Transparent proxy → impl 0x2e9f95c5 (unverified)",
+      "is_account": false,
+      "function": "operator_signed_quote_rfq",
+      "reliance": "key_rotation_only",
+      "ecdsa_order": "ecrecover_only",
+      "confidence": "low"
+    },
+    {
+      "address": "0xcde525bd723090284ee2f958c729d83cf117aff9",
+      "protocol": "Safe (Gnosis Safe) multisig",
+      "contract_name": "SafeProxy -> GnosisSafe v1.3.0 (0xd9db270c)",
+      "is_account": true,
+      "function": "account_owner_auth",
+      "reliance": "alternative_exists",
+      "ecdsa_order": "signer_selects_scheme",
+      "confidence": "high"
+    },
+    {
+      "address": "0xce0fc2e05cfff1b719eff7169f7d80af770c8ea2",
+      "protocol": "Zama FHEVM (host chain)",
+      "contract_name": "InputVerifier (ERC1967 UUPS proxy)",
+      "is_account": false,
+      "function": "oracle_report_signatures",
+      "reliance": "key_rotation_only",
+      "ecdsa_order": "ecrecover_only",
+      "confidence": "high"
+    },
+    {
+      "address": "0xce172ce1f20ec0b3728c9965470eaf994a03557a",
+      "protocol": "Tornado Cash (ETH pools)",
+      "contract_name": "Verifier",
+      "is_account": false,
+      "function": "snark_proof_verification",
+      "reliance": "sole",
+      "ecdsa_order": "n/a",
+      "confidence": "high"
+    },
+    {
+      "address": "0xcf068d287b206f20e64e9259f44c4f7130be7297",
+      "protocol": "thirdweb TokenERC1155 (Coingecko X Moonbirds)",
+      "contract_name": "TokenERC1155 (EIP-1167 clone)",
+      "is_account": false,
+      "function": "operator_signed_claim_mint_or_voucher",
+      "reliance": "key_rotation_only",
+      "ecdsa_order": "ecrecover_only",
+      "confidence": "medium"
+    },
+    {
+      "address": "0xd0764fae29e0a6a96ff685f71cfc685456d5636c",
+      "protocol": "Gnosis Chain AMB / OmniBridge (Ethereum side)",
+      "contract_name": "ForeignAMB (EternalStorageProxy)",
+      "is_account": false,
+      "function": "bridge_committee_attestation",
+      "reliance": "key_rotation_only",
+      "ecdsa_order": "ecrecover_only",
+      "confidence": "high"
+    },
+    {
+      "address": "0xd07c7fd3598750fd770c20e89ae005f65f189fe4",
+      "protocol": "BitGo",
+      "contract_name": "WalletSimple (EIP-1167 clone)",
+      "is_account": true,
+      "function": "account_owner_auth",
+      "reliance": "sole",
+      "ecdsa_order": "ecrecover_only",
+      "confidence": "high"
+    },
+    {
+      "address": "0xd1638c0c7bd6bf49d655d855d353ac8b4f949582",
+      "protocol": "Scroll",
+      "contract_name": "plonk verifier (unverified Yul, halo2/OpenVM wrapper)",
+      "is_account": false,
+      "function": "snark_proof_verification",
+      "reliance": "configurable_verifier",
+      "ecdsa_order": "n/a",
+      "confidence": "high"
+    },
+    {
+      "address": "0xd19d4b5d358258f05d7b411e21a1460d11b0876f",
+      "protocol": "Linea rollup",
+      "contract_name": "TransparentUpgradeableProxy → LineaRollup",
+      "is_account": false,
+      "function": "blob_kzg_opening",
+      "reliance": "sole",
+      "ecdsa_order": "n/a",
+      "confidence": "high"
+    },
+    {
+      "address": "0xd324a7c8556a059371b207fb96fd77be24e2042c",
+      "protocol": "ZKsync Era / ZK Stack (Matter Labs)",
+      "contract_name": "L1VerifierFflonk",
+      "is_account": false,
+      "function": "snark_proof_verification",
+      "reliance": "configurable_verifier",
+      "ecdsa_order": "n/a",
+      "confidence": "high"
+    },
+    {
+      "address": "0xd33398d46cb5749c7319ae1fabc498cdeb0f0fc0",
+      "protocol": "Unknown permissioned Uniswap v4 hook (approver-signed swaps)",
+      "contract_name": "unverified v4 hook (ERC1967 UUPS)",
+      "is_account": false,
+      "function": "other",
+      "reliance": "key_rotation_only",
+      "ecdsa_order": "ecrecover_only",
+      "confidence": "low"
+    },
+    {
+      "address": "0xd56e4eab23cb81f43168f9f45211eb027b9ac7cc",
+      "protocol": "LayerZero DVN (Google Cloud, v1 VerifierNetwork)",
+      "contract_name": "VerifierNetwork",
+      "is_account": false,
+      "function": "bridge_committee_attestation",
+      "reliance": "key_rotation_only",
+      "ecdsa_order": "ecrecover_only",
+      "confidence": "high"
+    },
+    {
+      "address": "0xd5dbe903f5382b052317d326fa1a7b63710c6a5b",
+      "protocol": "ZKsync Era / ZK Stack chains",
+      "contract_name": "L1VerifierFflonk",
+      "is_account": false,
+      "function": "snark_proof_verification",
+      "reliance": "configurable_verifier",
+      "ecdsa_order": "n/a",
+      "confidence": "high"
+    },
+    {
+      "address": "0xd63070114470f685b75b74d60eec7c1113d33a3d",
+      "protocol": "Morpho (MetaMorpho vault, MEV Capital Usual Boosted USDC)",
+      "contract_name": "MetaMorpho",
+      "is_account": false,
+      "function": "user_auth_permit",
+      "reliance": "sole",
+      "ecdsa_order": "ecrecover_only",
+      "confidence": "high"
+    },
+    {
+      "address": "0xd67f25ef2399a0c769b1a35634c5ce77166714db",
+      "protocol": "Safe (Gnosis Safe) multisig",
+      "contract_name": "SafeProxy -> Safe v1.4.1 (0x41675c09)",
+      "is_account": true,
+      "function": "account_owner_auth",
+      "reliance": "alternative_exists",
+      "ecdsa_order": "signer_selects_scheme",
+      "confidence": "high"
+    },
+    {
+      "address": "0xd72a6ba4a87ddb33e801b3f1c7750b2d0911fc6c",
+      "protocol": "RedStone push oracle",
+      "contract_name": "EthereumMultiFeedAdapterWithoutRoundsV3 (TransparentUpgradeableProxy)",
+      "is_account": false,
+      "function": "oracle_report_signatures",
+      "reliance": "sole",
+      "ecdsa_order": "ecrecover_only",
+      "confidence": "high"
+    },
+    {
+      "address": "0xd7f86b4b8cae7d942340ff628f82735b7a20893a",
+      "protocol": "Chainlink VRF v2.5",
+      "contract_name": "VRFCoordinatorV2_5",
+      "is_account": false,
+      "function": "randomness_vrf",
+      "reliance": "key_rotation_only",
+      "ecdsa_order": "n/a",
+      "confidence": "high"
+    },
+    {
+      "address": "0xd82e10b9a4107939e55fcca9b53a9ede6cf2fc46",
+      "protocol": "AirSwap",
+      "contract_name": "SwapERC20",
+      "is_account": false,
+      "function": "operator_signed_quote_rfq",
+      "reliance": "alternative_exists",
+      "ecdsa_order": "ecrecover_first_then_1271",
+      "confidence": "high"
+    },
+    {
+      "address": "0xd82fa167727a4dc6d6f55830a2c47abbb4b3a0f8",
+      "protocol": "AirSwap",
+      "contract_name": "SwapERC20 (v4)",
+      "is_account": false,
+      "function": "operator_signed_quote_rfq",
+      "reliance": "sole",
+      "ecdsa_order": "ecrecover_only",
+      "confidence": "high"
+    },
+    {
+      "address": "0xd86193d0aefb386a4f8a6f1d024592f851c579f9",
+      "protocol": "Galxe Earndrop",
+      "contract_name": "VestingEarndrop",
+      "is_account": false,
+      "function": "operator_signed_claim_mint_or_voucher",
+      "reliance": "key_rotation_only",
+      "ecdsa_order": "ecrecover_only",
+      "confidence": "high"
+    },
+    {
+      "address": "0xd941fb73ac5bab219915c170f9355ac2f6ac7947",
+      "protocol": "Polygon zkEVM / CDK rollup (Agglayer RollupManager)",
+      "contract_name": "FflonkVerifier_12",
+      "is_account": false,
+      "function": "snark_proof_verification",
+      "reliance": "configurable_verifier",
+      "ecdsa_order": "n/a",
+      "confidence": "medium"
+    },
+    {
+      "address": "0xda5e1988097297dcdc1f90d4dfe7909e847cbef6",
+      "protocol": "World Liberty Financial (WLFI token)",
+      "contract_name": "TransparentUpgradeableProxy -> WorldLibertyFinancialV4",
+      "is_account": false,
+      "function": "operator_signed_claim_mint_or_voucher",
+      "reliance": "key_rotation_only",
+      "ecdsa_order": "ecrecover_only",
+      "confidence": "medium"
+    },
+    {
+      "address": "0xdb3300726556afa413a11af474a8cfda4d7fc5a5",
+      "protocol": "ZKsync Era / ZK Stack chains",
+      "contract_name": "Verifier",
+      "is_account": false,
+      "function": "snark_proof_verification",
+      "reliance": "configurable_verifier",
+      "ecdsa_order": "n/a",
+      "confidence": "high"
+    },
+    {
+      "address": "0xdb6e9e7390e9acc34619e56efa48ade01cff6f12",
+      "protocol": "Safe",
+      "contract_name": "SafeProxy (Safe v1.4.1, 3-of-5)",
+      "is_account": true,
+      "function": "account_owner_auth",
+      "reliance": "alternative_exists",
+      "ecdsa_order": "signer_selects_scheme",
+      "confidence": "high"
+    },
+    {
+      "address": "0xdbf505b7f76075f699efc66ab0868e6bbce4084c",
+      "protocol": "FOOM lottery (foom.cash)",
+      "contract_name": "Update11G16Verifier",
+      "is_account": false,
+      "function": "snark_proof_verification",
+      "reliance": "sole",
+      "ecdsa_order": "n/a",
+      "confidence": "medium"
+    },
+    {
+      "address": "0xdc035d45d973e3ec169d2276ddab16f1e407384f",
+      "protocol": "Sky (USDS)",
+      "contract_name": "Usds",
+      "is_account": false,
+      "function": "user_auth_permit",
+      "reliance": "alternative_exists",
+      "ecdsa_order": "ecrecover_first_then_1271",
+      "confidence": "high"
+    },
+    {
+      "address": "0xdca6ab9508d28c0eb7b120b8252041edcb56753f",
+      "protocol": "Safe (Gnosis Safe) multisig",
+      "contract_name": "SafeProxy -> GnosisSafe v1.1.1 (0x34cfac64)",
+      "is_account": true,
+      "function": "account_owner_auth",
+      "reliance": "alternative_exists",
+      "ecdsa_order": "signer_selects_scheme",
+      "confidence": "high"
+    },
+    {
+      "address": "0xdcd4cebe3917a8f1728b8af61299085edfd91f44",
+      "protocol": "Gonka ↔ Ethereum bridge (Wrapped GNK)",
+      "contract_name": "Wrapped Gonka (WGNK)",
+      "is_account": false,
+      "function": "bridge_committee_attestation",
+      "reliance": "key_rotation_only",
+      "ecdsa_order": "n/a",
+      "confidence": "low"
+    },
+    {
+      "address": "0xddaac7f0814368d58d40216c6391a5e40a8cd47e",
+      "protocol": "Vara Network ↔ Ethereum bridge (Gear)",
+      "contract_name": "Verifier (gnark Plonk)",
+      "is_account": false,
+      "function": "snark_proof_verification",
+      "reliance": "configurable_verifier",
+      "ecdsa_order": "n/a",
+      "confidence": "high"
+    },
+    {
+      "address": "0xde63b92033aa77b115db1cec612029625d1c8fa5",
+      "protocol": "thirdweb TokenERC1155 (Node Runner Glyphs collection)",
+      "contract_name": "EIP-1167 clone -> TokenERC1155",
+      "is_account": false,
+      "function": "operator_signed_claim_mint_or_voucher",
+      "reliance": "key_rotation_only",
+      "ecdsa_order": "ecrecover_only",
+      "confidence": "high"
+    },
+    {
+      "address": "0xdecc46a4b09162f5369c5c80383aaa9159bcf192",
+      "protocol": "Aave x CoW flash-loan adapters",
+      "contract_name": "AaveV3AdapterFactory",
+      "is_account": false,
+      "function": "user_auth_intent_order",
+      "reliance": "alternative_exists",
+      "ecdsa_order": "code_check_first",
+      "confidence": "high"
+    },
+    {
+      "address": "0xdef1c0ded9bec7f1a1670819833240f027b25eff",
+      "protocol": "0x Protocol v4 Exchange Proxy",
+      "contract_name": "ZeroEx",
+      "is_account": false,
+      "function": "operator_signed_quote_rfq",
+      "reliance": "sole",
+      "ecdsa_order": "ecrecover_only",
+      "confidence": "medium"
+    },
+    {
+      "address": "0xe00a3cbfc45241b33c0a44c78e26168cbc55ec63",
+      "protocol": "Succinct SP1 (via SP1VerifierGateway)",
+      "contract_name": "SP1Verifier (Plonk v4.0.0-rc.3)",
+      "is_account": false,
+      "function": "snark_proof_verification",
+      "reliance": "configurable_verifier",
+      "ecdsa_order": "n/a",
+      "confidence": "high"
+    },
+    {
+      "address": "0xe00c629afaccb0510995a2b95560e446a24c85b9",
+      "protocol": "NEAR Omni Bridge",
+      "contract_name": "OmniBridge (ERC1967Proxy)",
+      "is_account": false,
+      "function": "bridge_committee_attestation",
+      "reliance": "key_rotation_only",
+      "ecdsa_order": "ecrecover_only",
+      "confidence": "high"
+    },
+    {
+      "address": "0xe067e0132137a517c86625e09dba914625e2f557",
+      "protocol": "Linea",
+      "contract_name": "PlonkVerifier (gnark)",
+      "is_account": false,
+      "function": "snark_proof_verification",
+      "reliance": "configurable_verifier",
+      "ecdsa_order": "n/a",
+      "confidence": "high"
+    },
+    {
+      "address": "0xe11be20b572a80e1fb9c5ec852595ad65cf09fe0",
+      "protocol": "Unidentified signed-voucher contract (unverified)",
+      "contract_name": "unverified (EIP-712 signer/operator)",
+      "is_account": false,
+      "function": "operator_signed_claim_mint_or_voucher",
+      "reliance": "key_rotation_only",
+      "ecdsa_order": "ecrecover_only",
+      "confidence": "low"
+    },
+    {
+      "address": "0xe3490297a08d6fc8da46edb7b6142e4f461b62d3",
+      "protocol": "Ethena USDe",
+      "contract_name": "EthenaMinting",
+      "is_account": false,
+      "function": "user_auth_intent_order",
+      "reliance": "alternative_exists",
+      "ecdsa_order": "signer_selects_scheme",
+      "confidence": "high"
+    },
+    {
+      "address": "0xe3743181a4b0a0c1260826105c6bba4b6e18d79d",
+      "protocol": "ZKsync Era / ZK Stack (Matter Labs)",
+      "contract_name": "L1VerifierFflonk",
+      "is_account": false,
+      "function": "snark_proof_verification",
+      "reliance": "configurable_verifier",
+      "ecdsa_order": "n/a",
+      "confidence": "high"
+    },
+    {
+      "address": "0xe3b7fe3ce0fa54c5ac7f48e7ed9e52da045be4d6",
+      "protocol": "DeGate (Loopring-fork zk exchange)",
+      "contract_name": "BlockVerifier",
+      "is_account": false,
+      "function": "snark_proof_verification",
+      "reliance": "configurable_verifier",
+      "ecdsa_order": "n/a",
+      "confidence": "medium"
+    },
+    {
+      "address": "0xe3b83f79fbf01b25659f8a814945ab82186a8ad0",
+      "protocol": "Axelar Network (CGP gateway auth)",
+      "contract_name": "AxelarAuthWeighted",
+      "is_account": false,
+      "function": "bridge_committee_attestation",
+      "reliance": "key_rotation_only",
+      "ecdsa_order": "ecrecover_only",
+      "confidence": "high"
+    },
+    {
+      "address": "0xe40d278afd00e6187db21ff8c96d572359ef03bf",
+      "protocol": "Safe",
+      "contract_name": "GnosisSafeProxy (Safe v1.3.0, 2-of-5)",
+      "is_account": true,
+      "function": "account_owner_auth",
+      "reliance": "alternative_exists",
+      "ecdsa_order": "signer_selects_scheme",
+      "confidence": "high"
+    },
+    {
+      "address": "0xe41677500b425999cb4133950ca3ab79ea7470a6",
+      "protocol": "Chainlink CCIP",
+      "contract_name": "CommitStore",
+      "is_account": false,
+      "function": "bridge_committee_attestation",
+      "reliance": "key_rotation_only",
+      "ecdsa_order": "ecrecover_only",
+      "confidence": "high"
+    },
+    {
+      "address": "0xe44c83b9e1971a24ec698829297a0c4026b0cef9",
+      "protocol": "World ID (Worldcoin) identity manager",
+      "contract_name": "Verifier (insertion_b1200t30)",
+      "is_account": false,
+      "function": "snark_proof_verification",
+      "reliance": "configurable_verifier",
+      "ecdsa_order": "n/a",
+      "confidence": "high"
+    },
+    {
+      "address": "0xe47f07cc96b269c68e4a2a5b9b3bd0e02c6ae698",
+      "protocol": "ZK-proven dynamic fee oracle (FeeManagerV3, AAVE-ETH pool; operator unidentified)",
+      "contract_name": "AAVEETHDynamicFeeVerifier6h",
+      "is_account": false,
+      "function": "snark_proof_verification",
+      "reliance": "configurable_verifier",
+      "ecdsa_order": "n/a",
+      "confidence": "low"
+    },
+    {
+      "address": "0xe57d959aaeba4346b4f73b21fde6d2b9816ef0bf",
+      "protocol": "Polyhedra zkBridge (Sei light client)",
+      "contract_name": "SeiBlockVerifier (Groth16)",
+      "is_account": false,
+      "function": "snark_proof_verification",
+      "reliance": "configurable_verifier",
+      "ecdsa_order": "n/a",
+      "confidence": "medium"
+    },
+    {
+      "address": "0xe6961dca8d597136fad600cf9ae4be2eb6254b30",
+      "protocol": "Caldera (ERA) airdrop",
+      "contract_name": "ERC1967Proxy → CalderaAirdrop",
+      "is_account": false,
+      "function": "operator_signed_claim_mint_or_voucher",
+      "reliance": "sole",
+      "ecdsa_order": "ecrecover_only",
+      "confidence": "high"
+    },
+    {
+      "address": "0xe8bd3eee668089b8d29fcd65b8217733cb60b098",
+      "protocol": "Hyperbridge (Polytope Labs ISMP) SP1 consensus client",
+      "contract_name": "SP1Verifier (Groth16 v4.0.0-rc.3)",
+      "is_account": false,
+      "function": "snark_proof_verification",
+      "reliance": "configurable_verifier",
+      "ecdsa_order": "n/a",
+      "confidence": "high"
+    },
+    {
+      "address": "0xe92b586627cca7a83dc919cc7127196d70f55a06",
+      "protocol": "ParaSwap (Velora) AugustusRFQ",
+      "contract_name": "AugustusRFQ",
+      "is_account": false,
+      "function": "operator_signed_quote_rfq",
+      "reliance": "alternative_exists",
+      "ecdsa_order": "ecrecover_first_then_1271",
+      "confidence": "high"
+    },
+    {
+      "address": "0xea03aa1a0e629c171c9681deba61aae72aa1ed1a",
+      "protocol": "Coinbase Smart Wallet",
+      "contract_name": "CoinbaseSmartWallet (ERC-7760 proxy)",
+      "is_account": true,
+      "function": "passkey_webauthn",
+      "reliance": "alternative_exists",
+      "ecdsa_order": "n/a",
+      "confidence": "high"
+    },
+    {
+      "address": "0xea9f5cc526ad14cf34d6055fb16a43d3cd293712",
+      "protocol": "ZKP token airdrop (AirdropVault)",
+      "contract_name": "TransparentUpgradeableProxy -> AirdropVault (unverified)",
+      "is_account": false,
+      "function": "operator_signed_claim_mint_or_voucher",
+      "reliance": "key_rotation_only",
+      "ecdsa_order": "ecrecover_only",
+      "confidence": "low"
+    },
+    {
+      "address": "0xece9cf6a8f2768a3b8b65060925b646afeaa5167",
+      "protocol": "EYWA",
+      "contract_name": "BridgeV2",
+      "is_account": false,
+      "function": "bls_aggregate_signature",
+      "reliance": "key_rotation_only",
+      "ecdsa_order": "n/a",
+      "confidence": "high"
+    },
+    {
+      "address": "0xed39c0c41a7651006953ab58ecb3039363620995",
+      "protocol": "Linea rollup (Consensys)",
+      "contract_name": "PlonkVerifierMainnetFull",
+      "is_account": false,
+      "function": "snark_proof_verification",
+      "reliance": "configurable_verifier",
+      "ecdsa_order": "n/a",
+      "confidence": "high"
+    },
+    {
+      "address": "0xed69f44448f597f55b3a9f1ad5bf61feee54c14c",
+      "protocol": "Unidentified RISC Zero-based block/light-client prover",
+      "contract_name": "ERC1967Proxy (impl 0x93d20f8b unverified: verifyProof/setImageId)",
+      "is_account": false,
+      "function": "snark_proof_verification",
+      "reliance": "sole",
+      "ecdsa_order": "n/a",
+      "confidence": "low"
+    },
+    {
+      "address": "0xee136c0389733849dd710ac7104e92c6bf497574",
+      "protocol": "Safe (Gnosis Safe) multisig",
+      "contract_name": "SafeProxy -> GnosisSafe v1.3.0 (0xd9db270c)",
+      "is_account": true,
+      "function": "account_owner_auth",
+      "reliance": "alternative_exists",
+      "ecdsa_order": "signer_selects_scheme",
+      "confidence": "high"
+    },
+    {
+      "address": "0xee2707b08f7fc89dad3a78fcaf98294e2d5acf42",
+      "protocol": "Unidentified app-specific rollup/validium (blob batches)",
+      "contract_name": "unverified (postBatch/proveBatch/settleBatch)",
+      "is_account": false,
+      "function": "blob_kzg_opening",
+      "reliance": "sole",
+      "ecdsa_order": "n/a",
+      "confidence": "low"
+    },
+    {
+      "address": "0xee50fafc11baad66d1898d712409866844a8f644",
+      "protocol": "Toki (Datachain LCP light client, ZK-DCAP)",
+      "contract_name": "ERC1967Proxy -> TokiLCPClientZKDCAP",
+      "is_account": false,
+      "function": "bridge_committee_attestation",
+      "reliance": "key_rotation_only",
+      "ecdsa_order": "ecrecover_only",
+      "confidence": "medium"
+    },
+    {
+      "address": "0xef2a435e5ee44b2041100ef8cbc8ae035166606c",
+      "protocol": "Aligned Layer (EigenLayer AVS)",
+      "contract_name": "TransparentUpgradeableProxy → AlignedLayerServiceManager",
+      "is_account": false,
+      "function": "bls_aggregate_signature",
+      "reliance": "sole",
+      "ecdsa_order": "n/a",
+      "confidence": "high"
+    },
+    {
+      "address": "0xef3bba27779c4b08b3b3534407113747d6601180",
+      "protocol": "Gonka bridge",
+      "contract_name": "Wrapped Gonka (WGNK)",
+      "is_account": false,
+      "function": "bridge_committee_attestation",
+      "reliance": "key_rotation_only",
+      "ecdsa_order": "n/a",
+      "confidence": "medium"
+    },
+    {
+      "address": "0xef765c7e05fdb747c9d6a6f4d48e5214d52d4fbb",
+      "protocol": "Coinbase Smart Wallet",
+      "contract_name": "CoinbaseSmartWallet (ERC-7760 proxy)",
+      "is_account": true,
+      "function": "passkey_webauthn",
+      "reliance": "alternative_exists",
+      "ecdsa_order": "signer_selects_scheme",
+      "confidence": "high"
+    },
+    {
+      "address": "0xf0193d6e8fc186e77b6e63af4151db07524f6a7a",
+      "protocol": "EthStorage",
+      "contract_name": "EthStorageContractM2",
+      "is_account": false,
+      "function": "snark_proof_verification",
+      "reliance": "sole",
+      "ecdsa_order": "n/a",
+      "confidence": "medium"
+    },
+    {
+      "address": "0xf0bb20865277abd641a307ece5ee04e79073416c",
+      "protocol": "ether.fi Liquid ETH (Veda BoringVault)",
+      "contract_name": "BoringVault",
+      "is_account": false,
+      "function": "user_auth_permit",
+      "reliance": "sole",
+      "ecdsa_order": "ecrecover_only",
+      "confidence": "medium"
+    },
+    {
+      "address": "0xf1abf110d1b6ff0e2e8c05dd64fbf9eba4d8af98",
+      "protocol": "Socket Data Layer (Bungee/Socket DL)",
+      "contract_name": "SignatureVerifier",
+      "is_account": false,
+      "function": "bridge_committee_attestation",
+      "reliance": "configurable_verifier",
+      "ecdsa_order": "ecrecover_only",
+      "confidence": "high"
+    },
+    {
+      "address": "0xf1c9acdc66974dfb6decb12aa385b9cd01190e38",
+      "protocol": "StakeWise V3",
+      "contract_name": "OsToken (osETH)",
+      "is_account": false,
+      "function": "user_auth_permit",
+      "reliance": "sole",
+      "ecdsa_order": "ecrecover_only",
+      "confidence": "medium"
+    },
+    {
+      "address": "0xf20b338752976878754518183873602902360704",
+      "protocol": "Safe (Gnosis Safe) multisig",
+      "contract_name": "SafeProxy → Safe 1.4.1",
+      "is_account": true,
+      "function": "account_owner_auth",
+      "reliance": "alternative_exists",
+      "ecdsa_order": "signer_selects_scheme",
+      "confidence": "high"
+    },
+    {
+      "address": "0xf31de43cc0cf75245ade63d3dabf58d4332855e9",
+      "protocol": "Taiko (RISC Zero Groth16 verifier, via ProverSet)",
+      "contract_name": "RiscZeroGroth16Verifier",
+      "is_account": false,
+      "function": "snark_proof_verification",
+      "reliance": "configurable_verifier",
+      "ecdsa_order": "n/a",
+      "confidence": "high"
+    },
+    {
+      "address": "0xf338cad020d506e8e3d9b4854986e0ece6c23640",
+      "protocol": "Starknet",
+      "contract_name": "Starknet core (StarkWare Proxy)",
+      "is_account": false,
+      "function": "blob_kzg_opening",
+      "reliance": "sole",
+      "ecdsa_order": "n/a",
+      "confidence": "high"
+    },
+    {
+      "address": "0xf3c2d0d821ec7343160adeddd5559b745bb12be2",
+      "protocol": "Lightec zkBTC bridge",
+      "contract_name": "unverified gnark PLONK verifier",
+      "is_account": false,
+      "function": "snark_proof_verification",
+      "reliance": "configurable_verifier",
+      "ecdsa_order": "n/a",
+      "confidence": "low"
+    },
+    {
+      "address": "0xf49c2c070317a7c1a32f1eacbcff70c5d93f3fe2",
+      "protocol": "Unidentified blob-posting validium/rollup prototype",
+      "contract_name": "unverified (postBatch/exitWithProof)",
+      "is_account": false,
+      "function": "blob_kzg_opening",
+      "reliance": "configurable_verifier",
+      "ecdsa_order": "n/a",
+      "confidence": "low"
+    },
+    {
+      "address": "0xf4bf42c6d6a0e38825785048124dbad6c9eaaac3",
+      "protocol": "Lido V3 stVaults",
+      "contract_name": "PredepositGuarantee (OssifiableProxy)",
+      "is_account": false,
+      "function": "bls_aggregate_signature",
+      "reliance": "sole",
+      "ecdsa_order": "n/a",
+      "confidence": "high"
+    },
+    {
+      "address": "0xf6f4a30eef7cf51ed4ee1415fb3bfdaf3694b0d2",
+      "protocol": "Predicate (EigenLayer AVS)",
+      "contract_name": "TransparentUpgradeableProxy → ServiceManager",
+      "is_account": false,
+      "function": "oracle_report_signatures",
+      "reliance": "key_rotation_only",
+      "ecdsa_order": "ecrecover_only",
+      "confidence": "high"
+    },
+    {
+      "address": "0xf8e0efefaffa31f9c85f175147d64753e4ec8157",
+      "protocol": "Lagrange (LPN — Lagrange Proving Network / ZK coprocessor)",
+      "contract_name": "ERC-7760 proxy → LPNRegistryV1",
+      "is_account": false,
+      "function": "snark_proof_verification",
+      "reliance": "sole",
+      "ecdsa_order": "n/a",
+      "confidence": "medium"
+    },
+    {
+      "address": "0xf95334a86d09a6eec74d69da344efaca424b13a9",
+      "protocol": "Safe (Gnosis Safe) multisig",
+      "contract_name": "SafeProxy → Safe 1.4.1 (0x4167…461a)",
+      "is_account": true,
+      "function": "account_owner_auth",
+      "reliance": "alternative_exists",
+      "ecdsa_order": "signer_selects_scheme",
+      "confidence": "high"
+    },
+    {
+      "address": "0xf955c57f9ea9dc8781965feae0b6a2ace2bad6f3",
+      "protocol": "Injective Peggy bridge",
+      "contract_name": "Peggy (TransparentUpgradeableProxy)",
+      "is_account": false,
+      "function": "bridge_committee_attestation",
+      "reliance": "key_rotation_only",
+      "ecdsa_order": "ecrecover_only",
+      "confidence": "high"
+    },
+    {
+      "address": "0xfa7093cdd9ee6932b4eb2c9e1cde7ce00b1fa4b9",
+      "protocol": "Railgun",
+      "contract_name": "RailgunSmartWallet",
+      "is_account": false,
+      "function": "snark_proof_verification",
+      "reliance": "sole",
+      "ecdsa_order": "n/a",
+      "confidence": "high"
+    },
+    {
+      "address": "0xfa771871d3d5c85e156d3d379e2ff7699c4d6a66",
+      "protocol": "Safe",
+      "contract_name": "GnosisSafeProxy (Safe v1.3.0, 4-of-6)",
+      "is_account": true,
+      "function": "account_owner_auth",
+      "reliance": "alternative_exists",
+      "ecdsa_order": "signer_selects_scheme",
+      "confidence": "high"
+    },
+    {
+      "address": "0xfab3b4b8d97bbce61f2440ff15dc783bbd881db1",
+      "protocol": "ZKsync Era / ZK Stack chains",
+      "contract_name": "ZKsyncOSVerifierPlonk",
+      "is_account": false,
+      "function": "snark_proof_verification",
+      "reliance": "configurable_verifier",
+      "ecdsa_order": "n/a",
+      "confidence": "medium"
+    },
+    {
+      "address": "0xface08781c083588ef0569ec1b497aab67b2a18f",
+      "protocol": "Vara Network (Gear) ↔ Ethereum bridge",
+      "contract_name": "VerifierMainnet",
+      "is_account": false,
+      "function": "snark_proof_verification",
+      "reliance": "configurable_verifier",
+      "ecdsa_order": "n/a",
+      "confidence": "medium"
+    },
+    {
+      "address": "0xfb3ca570a5348fd101e65303eecdb5bf43c5548a",
+      "protocol": "RISC Zero Groth16 verifier (project-specific deployment)",
+      "contract_name": "RiscZeroGroth16Verifier",
+      "is_account": false,
+      "function": "snark_proof_verification",
+      "reliance": "configurable_verifier",
+      "ecdsa_order": "n/a",
+      "confidence": "medium"
+    },
+    {
+      "address": "0xfbeedcfe378866dab6abbafd8b2986f5c1768737",
+      "protocol": "Unknown 1inch market maker / resolver contract",
+      "contract_name": "unverified",
+      "is_account": false,
+      "function": "operator_signed_quote_rfq",
+      "reliance": "key_rotation_only",
+      "ecdsa_order": "ecrecover_only",
+      "confidence": "low"
+    },
+    {
+      "address": "0xfd5d3ea58cce8da4b1606db610c8129eca278ac7",
+      "protocol": "Unknown (gnark Groth16 verifier; consumer proxy 0x428c850b, same deployer)",
+      "contract_name": "unverified Groth16 verifier",
+      "is_account": false,
+      "function": "snark_proof_verification",
+      "reliance": "configurable_verifier",
+      "ecdsa_order": "n/a",
+      "confidence": "low"
+    },
+    {
+      "address": "0xfe5fc40c15c67983694642f9a8711241157fdb0a",
+      "protocol": "TokenTable (Sign Protocol) airdrop distributor",
+      "contract_name": "FungibleTokenWithFeesECDSADistributor (EIP-1167 clone)",
+      "is_account": false,
+      "function": "operator_signed_claim_mint_or_voucher",
+      "reliance": "alternative_exists",
+      "ecdsa_order": "code_check_first",
+      "confidence": "high"
+    },
+    {
+      "address": "0xff5adab685362dc4c33536a65af5873738d1216b",
+      "protocol": "Taiko (SP1 proof verifier for ProverSet/MainnetInbox)",
+      "contract_name": "SP1Verifier (Plonk v5.0.0)",
+      "is_account": false,
+      "function": "snark_proof_verification",
+      "reliance": "configurable_verifier",
+      "ecdsa_order": "n/a",
+      "confidence": "high"
+    },
+    {
+      "address": "0xff68a48e8f7b9cfcf2fb5f418ec9bbfc2203dff7",
+      "protocol": "Unidentified memecoin trading-bot router",
+      "contract_name": "unverified (verifier()/setVerifier/swapEnabled)",
+      "is_account": false,
+      "function": "sequencer_or_relayer_signature",
+      "reliance": "key_rotation_only",
+      "ecdsa_order": "ecrecover_only",
+      "confidence": "low"
+    }
+  ]
+}

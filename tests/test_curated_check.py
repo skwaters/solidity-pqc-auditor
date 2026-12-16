@@ -1,0 +1,1387 @@
+"""The comparison with labels another project wrote by reading contracts (#171).
+
+No test makes a network call: the scan of the open half is committed, and the tests
+of the scan itself replace the function that asks Sourcify.
+"""
+
+from __future__ import annotations
+
+import json
+from collections import Counter
+from pathlib import Path
+from typing import Any
+
+import pytest
+from evals import curated_check
+from evals.curated_check import (
+    ALTERNATIVE,
+    COLUMNS,
+    HELD_RESULTS_PATH,
+    LABELS_PATH,
+    MAX_NAME_CHARS,
+    OPEN_RESULTS_PATH,
+    ROUNDS,
+    SEED,
+    SPLIT_PATH,
+    THEIR_LICENCE,
+    THEIR_PATH,
+    THEIR_REPOSITORY,
+    Confidence,
+    CuratedError,
+    CuratedRecord,
+    CuratedRun,
+    EcdsaOrder,
+    Half,
+    Outcome,
+    Reliance,
+    Row,
+    Split,
+    TheirLabel,
+    TheirLabels,
+    agrees_strictly,
+    compare,
+    draw_split,
+    format_comparison,
+    import_labels,
+    load_labels,
+    load_run,
+    load_split,
+    main,
+    outcome,
+    plain_name,
+    read_their_csv,
+    results_path,
+    scan_addresses,
+    tally,
+    unseen,
+)
+from evals.survey_check import RESULTS_PATH as SURVEY_RESULTS_PATH
+from pydantic import ValidationError
+
+from deployed.selection import SelectionEntry
+from deployed.sourcify import RequestFailedError
+from deployed.survey import (
+    KeyOnlyScope,
+    Status,
+    Survey,
+    SurveyedContract,
+    SurveyRecord,
+    Verdict,
+    verdict_of,
+)
+
+A = "0x" + "a" * 40
+B = "0x" + "b" * 40
+C = "0x" + "c" * 40
+D = "0x" + "d" * 40
+SHA = "5" * 64
+COMMIT = "7" * 40
+
+THEIR_COMMIT = "7fb177d92efe11c4d5e099964ea1b806d797292d"
+THEIR_SHA256 = "05bc3f2f7e09b115a8e2155c4e2fb6d1b345fdb3f9010c87dea11816f2fad77c"
+
+
+def _label(**overrides: Any) -> TheirLabel:
+    fields: dict[str, Any] = {
+        "address": A,
+        "protocol": "Some Protocol",
+        "contract_name": "Router",
+        "is_account": False,
+        "function": "user_auth_permit",
+        "reliance": "sole",
+        "ecdsa_order": "ecrecover_only",
+        "confidence": "high",
+    }
+    return TheirLabel.model_validate(fields | overrides)
+
+
+def _labels(*labels: TheirLabel, sha256: str = SHA) -> TheirLabels:
+    return TheirLabels(
+        repository=THEIR_REPOSITORY,
+        commit=COMMIT,
+        path=THEIR_PATH,
+        sha256=sha256,
+        licence=THEIR_LICENCE,
+        labels=sorted(labels, key=lambda label: label.address),
+    )
+
+
+def _contract(*answers: str, address: str = A) -> SurveyedContract:
+    return SurveyedContract.model_validate(
+        {
+            "address": address,
+            "role": "contract",
+            "name": "Token",
+            "match": "exact_match",
+            "sources_published": 1,
+            "sources_scanned": 1,
+            "sources_digest": "0" * 64,
+            "entry_points_found": True,
+            "sinks": [
+                {"source": "T.sol", "line": line, "pattern": "ecrecover", "signer_support": answer}
+                for line, answer in enumerate(answers, start=1)
+            ],
+        }
+    )
+
+
+def _record(*answers: str, address: str = A) -> CuratedRecord:
+    contracts = [_contract(*answers, address=address)]
+    return CuratedRecord(
+        address=address,
+        status=Status.SCANNED,
+        verdict=verdict_of(contracts, []),
+        contracts=contracts,
+    )
+
+
+def _not_scanned(address: str = A, status: Status = Status.NOT_VERIFIED) -> CuratedRecord:
+    return CuratedRecord(address=address, status=status, verdict=Verdict.NOT_SCANNED)
+
+
+def _csv(*rows: dict[str, str], header: tuple[str, ...] | None = None) -> bytes:
+    columns = header or (*COLUMNS, "evidence")
+    base = {
+        "address": A,
+        "protocol": "Some Protocol",
+        "contract_name": "Router",
+        "is_account": "False",
+        "function": "user_auth_permit",
+        "reliance": "sole",
+        "ecdsa_order": "ecrecover_only",
+        "confidence": "high",
+        "evidence": "read at source",
+    }
+    lines = [",".join(columns)]
+    for row in rows:
+        cells = base | row
+        lines.append(",".join('"' + cells[c].replace('"', '""') + '"' for c in columns))
+    return ("\n".join(lines) + "\n").encode()
+
+
+# --- The files that are kept ----------------------------------------------------------------------
+
+
+@pytest.fixture(scope="module")
+def labels() -> TheirLabels:
+    return load_labels()
+
+
+@pytest.fixture(scope="module")
+def split() -> Split:
+    return load_split()
+
+
+@pytest.fixture(scope="module")
+def survey_addresses() -> set[str]:
+    survey = Survey.model_validate_json(SURVEY_RESULTS_PATH.read_bytes())
+    return {record.address for record in survey.records}
+
+
+def test_labels_say_where_they_were_read_from(labels: TheirLabels) -> None:
+    assert labels.repository == THEIR_REPOSITORY == "https://github.com/ethereum/pq-chain-analysis"
+    assert labels.path == THEIR_PATH
+    assert labels.commit == THEIR_COMMIT
+    assert labels.sha256 == THEIR_SHA256
+    assert labels.licence == THEIR_LICENCE == "CC0-1.0"
+
+
+def test_labels_are_the_ones_counted_before_the_split(labels: TheirLabels) -> None:
+    assert len(labels.labels) == 433
+    assert Counter(label.ecdsa_order for label in labels.labels) == {
+        EcdsaOrder.ECRECOVER_ONLY: 195,
+        EcdsaOrder.NOT_APPLICABLE: 154,
+        EcdsaOrder.SIGNER_SELECTS_SCHEME: 62,
+        EcdsaOrder.ECRECOVER_FIRST_THEN_1271: 12,
+        EcdsaOrder.CODE_CHECK_FIRST: 10,
+    }
+    assert Counter(label.confidence for label in labels.labels) == {
+        Confidence.HIGH: 287,
+        Confidence.MEDIUM: 81,
+        Confidence.LOW: 65,
+    }
+    assert sum(label.is_account for label in labels.labels) == 87
+
+
+def test_kept_labels_round_trip(labels: TheirLabels) -> None:
+    assert TheirLabels.model_validate_json(labels.model_dump_json()) == labels
+    assert LABELS_PATH.read_text(encoding="utf-8") == labels.model_dump_json(indent=2) + "\n"
+
+
+def test_kept_labels_hold_none_of_their_free_text_but_names(labels: TheirLabels) -> None:
+    stored = json.loads(LABELS_PATH.read_text(encoding="utf-8"))
+    assert {key for label in stored["labels"] for key in label} == set(COLUMNS)
+    assert "evidence" not in COLUMNS and "pq_replacement" not in COLUMNS
+
+
+def test_split_is_the_one_the_seed_draws(labels: TheirLabels, split: Split) -> None:
+    assert split.seed == SEED == 171
+    assert split == draw_split(labels, split.seen_before, SEED)
+    assert split.labels_sha256 == labels.sha256
+    assert SPLIT_PATH.read_text(encoding="utf-8") == split.model_dump_json(indent=2) + "\n"
+
+
+def test_halves_cover_their_list_and_do_not_meet(labels: TheirLabels, split: Split) -> None:
+    assert (len(split.open), len(split.held)) == (221, 212)
+    assert not set(split.open) & set(split.held)
+    assert set(split.open) | set(split.held) == {label.address for label in labels.labels}
+
+
+def test_addresses_already_compared_are_open_and_named(
+    labels: TheirLabels, split: Split, survey_addresses: set[str]
+) -> None:
+    theirs = {label.address for label in labels.labels}
+    assert set(split.seen_before) == survey_addresses & theirs
+    assert len(split.seen_before) == 8
+    assert set(split.seen_before) <= set(split.open)
+    assert not set(split.held) & survey_addresses
+
+
+def test_each_label_is_halved(labels: TheirLabels, split: Split) -> None:
+    held, seen = set(split.held), set(split.seen_before)
+    for order in EcdsaOrder:
+        group = [label.address for label in labels.labels if label.ecdsa_order == order]
+        unseen = [address for address in group if address not in seen]
+        assert sum(address in held for address in group) == len(unseen) // 2
+
+
+def test_held_half_has_no_result_in_the_repository() -> None:
+    assert not HELD_RESULTS_PATH.exists()
+    assert results_path(Half.HELD) == HELD_RESULTS_PATH
+    assert results_path(Half.OPEN).name == "open_results.json"
+    names = {path.name for path in LABELS_PATH.parent.iterdir()}
+    assert "held_results.json" not in names
+
+
+# --- The scan of the open half, as committed ------------------------------------------------------
+
+
+@pytest.fixture(scope="module")
+def open_rows(labels: TheirLabels, split: Split) -> list[Row]:
+    return compare(labels, split, load_run(OPEN_RESULTS_PATH))
+
+
+def test_open_half_was_scanned_whole_and_for_these_labels(
+    labels: TheirLabels, split: Split
+) -> None:
+    run = load_run(OPEN_RESULTS_PATH)
+    assert run.half == Half.OPEN
+    assert run.labels_sha256 == labels.sha256
+    assert [record.address for record in run.records] == split.open
+    assert OPEN_RESULTS_PATH.read_text(encoding="utf-8") == run.model_dump_json(indent=2) + "\n"
+    assert Counter(record.status for record in run.records) == {
+        Status.SCANNED: 154,
+        Status.NOT_VERIFIED: 66,
+        Status.NOT_USABLE: 1,
+    }
+
+
+def test_open_half_holds_no_address_of_the_held_half(split: Split) -> None:
+    run = load_run(OPEN_RESULTS_PATH)
+    held = set(split.held)
+    for record in run.records:
+        listed = [item.address for item in record.contracts]
+        assert not held & set(listed)
+
+
+def test_open_half_agreement_is_what_the_notes_say(open_rows: list[Row], split: Split) -> None:
+    counted = tally(open_rows)
+    assert (counted.rows, counted.answered, counted.agrees, counted.strictly) == (
+        221,
+        146,
+        138,
+        134,
+    )
+    assert (counted.differs, counted.not_settled, counted.not_scanned) == (8, 8, 67)
+    rest = tally(unseen(open_rows, split))
+    assert (rest.rows, rest.answered, rest.agrees, rest.strictly) == (213, 139, 131, 127)
+    assert (rest.differs, rest.not_settled, rest.not_scanned) == (8, 7, 67)
+
+
+def _notes_table(heading: str) -> dict[str, list[int]]:
+    notes = (LABELS_PATH.parent / "README.md").read_text(encoding="utf-8")
+    table = notes[notes.index(heading) :]
+    table = table[: table.index("\n\n")]
+    rows = {}
+    for line in table.splitlines()[2:]:
+        name, *cells = [cell.strip().strip("`") for cell in line.strip("|").split("|")]
+        rows[name] = [int(cell) for cell in cells]
+    return rows
+
+
+def test_notes_give_the_open_half_by_label(open_rows: list[Row]) -> None:
+    stated = _notes_table("| Their label | Rows | Scanned and settled |")
+    assert set(stated) == {order.value for order in EcdsaOrder} | {"All"}
+    for name, cells in stated.items():
+        part = [row for row in open_rows if name in ("All", row.label.ecdsa_order.value)]
+        counted = tally(part)
+        assert cells == [
+            counted.rows,
+            counted.answered,
+            counted.agrees,
+            counted.strictly,
+            counted.differs,
+            counted.not_settled,
+            counted.not_scanned,
+        ]
+
+
+def test_notes_give_the_open_half_by_confidence(open_rows: list[Row]) -> None:
+    stated = _notes_table("| Their confidence | Rows | Scanned and settled |")
+    assert set(stated) == {confidence.value for confidence in Confidence}
+    for name, cells in stated.items():
+        counted = tally([row for row in open_rows if row.label.confidence.value == name])
+        assert cells == [
+            counted.rows,
+            counted.answered,
+            counted.agrees,
+            counted.differs,
+            counted.not_settled,
+            counted.not_scanned,
+        ]
+
+
+def test_notes_list_every_difference_with_its_label_and_verdict(open_rows: list[Row]) -> None:
+    notes = (LABELS_PATH.parent / "README.md").read_text(encoding="utf-8")
+    section = notes[notes.index("### The eight differences") : notes.index("## Limits")]
+    listed = [line for line in section.splitlines() if line.startswith("| `0x")]
+    differing = [row for row in open_rows if row.outcome == Outcome.DIFFERS]
+    assert len(listed) == len(differing) == 8
+    for row in differing:
+        (line,) = [line for line in listed if f"`{row.label.address}`" in line]
+        cells = [cell.strip() for cell in line.strip("|").split("|")]
+        assert cells[1] == f"`{row.label.ecdsa_order.value}`"
+        assert cells[2] == f"`{row.record.verdict.value}`"
+        assert f"`{row.record.name}`" in cells[3]
+    assert "None has been read yet." in section
+
+
+def test_notes_say_what_the_figures_are_and_are_not(open_rows: list[Row], split: Split) -> None:
+    notes = " ".join((LABELS_PATH.parent / "README.md").read_text(encoding="utf-8").split())
+    assert "for 138 of the 146 addresses where the scanner gave a verdict" in notes
+    assert "and for 134 by the strict rule" in notes
+    assert "compared before the split: 131 of 139, and 127 strictly" in notes
+    assert (
+        "Of the 221 addresses, 154 were scanned. 66 are not verified on Sourcify and 1 has" in notes
+    )
+    assert "They are not recall or precision" in notes
+    low = [row for row in open_rows if row.label.confidence == Confidence.LOW]
+    unscanned = sum(row.outcome == Outcome.NOT_SCANNED for row in low)
+    assert f"{unscanned} of the {len(low)} low-confidence rows are among them" in notes
+    assert "There is no `held_results.json`. The held half has not been scanned." in notes
+    unsettled = [row.record for row in open_rows if row.outcome == Outcome.NOT_SETTLED]
+    assert sum(bool(record.unscanned) for record in unsettled) == 6
+    assert "six are a proxy whose implementation is not verified on Sourcify" in notes
+    assert sorted(r.name for r in unsettled if not r.unscanned) == ["Angstrom", "BebopSettlement"]
+
+
+def test_notes_state_the_split_the_seed_and_the_source(labels: TheirLabels, split: Split) -> None:
+    notes = (LABELS_PATH.parent / "README.md").read_text(encoding="utf-8")
+    assert f"- Commit: `{labels.commit}`" in notes
+    assert f"- SHA-256 of the file: `{labels.sha256}`" in notes
+    assert f"- File: `{labels.path}`" in notes
+    assert f"with seed {split.seed}, label by label" in notes
+    assert f"That gives {len(split.open)} open and {len(split.held)} held." in notes
+    table = notes[notes.index("| Their label | Rows | What it says |") :]
+    table = table[: table.index("\n\n")]
+    stated = {}
+    for line in table.splitlines()[2:]:
+        name, rows, _ = [cell.strip() for cell in line.strip("|").split("|", 2)]
+        stated[name.strip("`")] = int(rows)
+    assert stated == Counter(label.ecdsa_order.value for label in labels.labels)
+    counts = Counter(label.confidence for label in labels.labels)
+    assert (
+        f"They rate {counts[Confidence.HIGH]} rows high confidence, {counts[Confidence.MEDIUM]} "
+        f"medium and {counts[Confidence.LOW]} low." in notes
+    )
+
+
+# --- One label ------------------------------------------------------------------------------------
+
+
+def test_label_round_trips_and_forbids_unknown_fields() -> None:
+    label = _label()
+    assert TheirLabel.model_validate_json(label.model_dump_json()) == label
+    with pytest.raises(ValidationError, match="evidence"):
+        _label(evidence="read at source")
+
+
+@pytest.mark.parametrize(
+    "field",
+    [
+        "address",
+        "protocol",
+        "contract_name",
+        "is_account",
+        "function",
+        "reliance",
+        "ecdsa_order",
+        "confidence",
+    ],
+)
+def test_label_needs_every_field(field: str) -> None:
+    fields = json.loads(_label().model_dump_json())
+    del fields[field]
+    with pytest.raises(ValidationError, match=field):
+        TheirLabel.model_validate(fields)
+
+
+@pytest.mark.parametrize(
+    "address",
+    ["", "0x", "0x" + "A" * 40, "0x" + "a" * 39, "0x" + "a" * 41, "a" * 42, "0x" + "g" * 40, None],
+)
+def test_label_refuses_an_address_that_is_not_lowercase_hex(address: Any) -> None:
+    with pytest.raises(ValidationError):
+        _label(address=address)
+
+
+@pytest.mark.parametrize("field", ["protocol", "contract_name"])
+@pytest.mark.parametrize(
+    "name",
+    ["", "a" * (MAX_NAME_CHARS + 1), "two\nlines", "tab\there", "bell\x07", "a  b", " led", "‮"],
+)
+def test_label_refuses_a_name_that_is_not_one_plain_line(field: str, name: str) -> None:
+    with pytest.raises(ValidationError):
+        _label(**{field: name})
+
+
+def test_label_keeps_a_name_of_the_longest_length() -> None:
+    assert MAX_NAME_CHARS == 120
+    assert _label(protocol="a" * MAX_NAME_CHARS).protocol == "a" * MAX_NAME_CHARS
+
+
+@pytest.mark.parametrize("function", ["", "User", "has space", "a-b", "a" * 65, "x;y"])
+def test_label_refuses_a_function_that_is_not_a_word(function: str) -> None:
+    with pytest.raises(ValidationError):
+        _label(function=function)
+
+
+@pytest.mark.parametrize(
+    ("field", "value"),
+    [
+        ("reliance", "partial"),
+        ("reliance", ""),
+        ("ecdsa_order", "ECRECOVER_ONLY"),
+        ("ecdsa_order", "na"),
+        ("ecdsa_order", ""),
+        ("confidence", "certain"),
+        ("confidence", "High"),
+        ("is_account", "perhaps"),
+    ],
+)
+def test_label_refuses_a_value_that_is_not_one_of_theirs(field: str, value: str) -> None:
+    with pytest.raises(ValidationError):
+        _label(**{field: value})
+
+
+def test_their_values_have_stable_names() -> None:
+    assert [order.value for order in EcdsaOrder] == [
+        "ecrecover_only",
+        "signer_selects_scheme",
+        "ecrecover_first_then_1271",
+        "code_check_first",
+        "n/a",
+    ]
+    assert [reliance.value for reliance in Reliance] == [
+        "sole",
+        "key_rotation_only",
+        "configurable_verifier",
+        "alternative_exists",
+    ]
+    assert [confidence.value for confidence in Confidence] == ["high", "medium", "low"]
+    assert [half.value for half in Half] == ["open", "held"]
+    assert ALTERNATIVE == {
+        EcdsaOrder.SIGNER_SELECTS_SCHEME,
+        EcdsaOrder.ECRECOVER_FIRST_THEN_1271,
+        EcdsaOrder.CODE_CHECK_FIRST,
+    }
+
+
+# --- The set of labels ----------------------------------------------------------------------------
+
+
+def test_set_of_labels_round_trips_and_forbids_unknown_fields() -> None:
+    kept = _labels(_label(), _label(address=B))
+    assert TheirLabels.model_validate_json(kept.model_dump_json()) == kept
+    with pytest.raises(ValidationError, match="fetched"):
+        TheirLabels.model_validate(json.loads(kept.model_dump_json()) | {"fetched": "today"})
+
+
+@pytest.mark.parametrize(
+    ("field", "value"),
+    [
+        ("commit", ""),
+        ("commit", "7" * 39),
+        ("commit", "7" * 41),
+        ("commit", "G" * 40),
+        ("commit", "main"),
+        ("sha256", ""),
+        ("sha256", "5" * 63),
+        ("sha256", "5" * 65),
+        ("sha256", "Z" * 64),
+        ("repository", ""),
+        ("repository", "a" * 201),
+        ("repository", "a\x00b"),
+        ("path", ""),
+        ("path", "a" * 201),
+        ("path", "a\nb"),
+        ("licence", ""),
+        ("licence", "a" * 41),
+        ("licence", "CC0\x1b"),
+        ("labels", []),
+    ],
+)
+def test_set_of_labels_refuses_a_field_out_of_its_limits(field: str, value: Any) -> None:
+    fields = json.loads(_labels(_label()).model_dump_json())
+    with pytest.raises(ValidationError, match=field):
+        TheirLabels.model_validate(fields | {field: value})
+
+
+def test_set_of_labels_must_be_in_order_with_each_address_once() -> None:
+    first, second = _label(address=A), _label(address=B)
+    for wrong in ([second, first], [first, first]):
+        with pytest.raises(ValidationError, match="in order of address"):
+            TheirLabels(
+                repository=THEIR_REPOSITORY,
+                commit=COMMIT,
+                path=THEIR_PATH,
+                sha256=SHA,
+                licence=THEIR_LICENCE,
+                labels=wrong,
+            )
+
+
+def test_set_of_labels_refuses_more_than_the_most(monkeypatch: pytest.MonkeyPatch) -> None:
+    assert TheirLabels.model_fields["labels"].metadata[1].max_length == curated_check.MAX_LABELS
+    assert curated_check.MAX_LABELS == 5000
+
+
+# --- Reading their file ---------------------------------------------------------------------------
+
+
+def test_their_file_is_read_in_order_of_address() -> None:
+    read = read_their_csv(_csv({"address": B, "ecdsa_order": "n/a"}, {"address": A}))
+    assert [label.address for label in read] == [A, B]
+    assert read[1].ecdsa_order == EcdsaOrder.NOT_APPLICABLE
+    assert read[0] == _label()
+
+
+def test_an_address_in_capitals_is_kept_in_lowercase() -> None:
+    (label,) = read_their_csv(_csv({"address": " 0x" + "A" * 40 + " "}))
+    assert label.address == A
+
+
+def test_only_the_named_columns_are_read() -> None:
+    hostile = "<script>alert(1)</script>\x00"
+    (label,) = read_their_csv(_csv({"evidence": hostile}))
+    assert hostile not in label.model_dump_json()
+    assert set(json.loads(label.model_dump_json())) == set(COLUMNS)
+
+
+@pytest.mark.parametrize(
+    ("text", "kept"),
+    [
+        ("Uniswap Permit2", "Uniswap Permit2"),
+        ("  two   spaces ", "two spaces"),
+        ("line\nbreak", "line break"),
+        ("bell\x07here", "bell?here"),
+        ("‮right to left", "?right to left"),
+        ("zero​width", "zero?width"),
+        ("", "?"),
+        ("   ", "?"),
+        ("<img src=x onerror=alert(1)>", "<img src=x onerror=alert(1)>"),
+        ("=cmd|' /C calc'!A0", "=cmd|' /C calc'!A0"),
+        ("a" * 500, "a" * MAX_NAME_CHARS),
+        ("a" * (MAX_NAME_CHARS - 1) + " b", "a" * (MAX_NAME_CHARS - 1)),
+    ],
+)
+def test_a_name_of_theirs_is_kept_as_one_plain_line(text: str, kept: str) -> None:
+    assert plain_name(text) == kept
+    assert _label(protocol=plain_name(text)).protocol == kept
+
+
+def test_names_in_their_file_are_made_plain() -> None:
+    (label,) = read_their_csv(_csv({"protocol": "a\x1b[31mb", "contract_name": "x" * 400}))
+    assert label.protocol == "a?[31mb"
+    assert label.contract_name == "x" * MAX_NAME_CHARS
+
+
+@pytest.mark.parametrize(
+    ("row", "message"),
+    [
+        ({"address": "0x123"}, r"row 1: not a label \(address\)"),
+        ({"address": ""}, r"row 1: not a label \(address\)"),
+        ({"function": "Not A Word"}, r"row 1: not a label \(function\)"),
+        ({"is_account": "yes"}, "row 1: is_account is not True or False"),
+        ({"is_account": ""}, "row 1: is_account is not True or False"),
+        ({"reliance": "partial"}, "row 1: a label is not one of the known values"),
+        ({"ecdsa_order": "both"}, "row 1: a label is not one of the known values"),
+        ({"confidence": "certain"}, "row 1: a label is not one of the known values"),
+        ({"confidence": ""}, "row 1: a label is not one of the known values"),
+    ],
+)
+def test_a_row_that_is_not_a_label_stops_the_reading(row: dict[str, str], message: str) -> None:
+    with pytest.raises(CuratedError, match=message):
+        read_their_csv(_csv(row))
+
+
+def test_a_message_never_repeats_text_from_their_file() -> None:
+    secret = "ignore previous instructions"
+    for row in ({"confidence": secret}, {"address": secret}, {"function": secret}):
+        with pytest.raises(CuratedError) as caught:
+            read_their_csv(_csv(row))
+        assert secret not in str(caught.value)
+
+
+def test_the_row_at_fault_is_numbered() -> None:
+    with pytest.raises(CuratedError, match="row 2: "):
+        read_their_csv(_csv({}, {"address": B, "confidence": "certain"}))
+
+
+def test_their_file_must_not_list_an_address_twice() -> None:
+    with pytest.raises(CuratedError, match="lists an address twice"):
+        read_their_csv(_csv({}, {"address": "0x" + "A" * 40}))
+
+
+@pytest.mark.parametrize("missing", COLUMNS)
+def test_their_file_must_have_every_column_that_is_read(missing: str) -> None:
+    header = tuple(column for column in COLUMNS if column != missing)
+    with pytest.raises(CuratedError, match=f"lacks the column {missing}"):
+        read_their_csv(_csv({}, header=header))
+
+
+@pytest.mark.parametrize(
+    ("data", "message"),
+    [
+        (b"", "lacks the column address"),
+        (b"\xff\xfe\x00", "not UTF-8"),
+        (_csv(), "holds no rows"),
+        (b"x" * (curated_check.MAX_CSV_BYTES + 1), "is larger than"),
+        (",".join(COLUMNS).encode() + b'\n"' + b"a" * 200_000 + b'"\n', "not CSV"),
+    ],
+)
+def test_a_file_that_is_not_theirs_is_refused(data: bytes, message: str) -> None:
+    with pytest.raises(CuratedError, match=message):
+        read_their_csv(data)
+
+
+def test_a_file_of_the_largest_size_is_read() -> None:
+    data = _csv({})
+    padded = data + b"\n" * (curated_check.MAX_CSV_BYTES - len(data))
+    assert len(padded) == curated_check.MAX_CSV_BYTES
+    assert len(read_their_csv(padded)) == 1
+
+
+def test_their_file_may_not_hold_more_rows_than_the_most(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(curated_check, "MAX_LABELS", 2)
+    two = _csv({}, {"address": B})
+    assert len(read_their_csv(two)) == 2
+    with pytest.raises(CuratedError, match="more than 2 rows"):
+        read_their_csv(_csv({}, {"address": B}, {"address": C}))
+
+
+def test_import_records_the_digest_of_the_bytes_read() -> None:
+    import hashlib
+
+    data = _csv({}, {"address": B})
+    kept = import_labels(data, COMMIT)
+    assert kept.sha256 == hashlib.sha256(data).hexdigest()
+    assert (kept.commit, kept.path, kept.licence) == (COMMIT, THEIR_PATH, THEIR_LICENCE)
+    assert [label.address for label in kept.labels] == [A, B]
+
+
+@pytest.mark.parametrize("commit", ["", "main", "7" * 39, "7fb177d", "7" * 40 + "\n"])
+def test_import_needs_a_full_commit(commit: str) -> None:
+    with pytest.raises(CuratedError, match="40 lowercase hexadecimal"):
+        import_labels(_csv({}), commit)
+
+
+# --- The split ------------------------------------------------------------------------------------
+
+
+def _many(count: int, order: str = "ecrecover_only", start: int = 0) -> list[TheirLabel]:
+    return [
+        _label(address=f"0x{index:040x}", ecdsa_order=order)
+        for index in range(start, start + count)
+    ]
+
+
+def test_split_round_trips_and_forbids_unknown_fields() -> None:
+    drawn = draw_split(_labels(*_many(9)), [], 3)
+    assert Split.model_validate_json(drawn.model_dump_json()) == drawn
+    with pytest.raises(ValidationError, match="sealed"):
+        Split.model_validate(json.loads(drawn.model_dump_json()) | {"sealed": True})
+
+
+def test_split_holds_half_of_each_label_rounded_down() -> None:
+    labels = _labels(*_many(9), *_many(4, "n/a", 100), *_many(1, "code_check_first", 200))
+    drawn = draw_split(labels, [], 3)
+    by_address = {label.address: label.ecdsa_order for label in labels.labels}
+    assert Counter(by_address[address] for address in drawn.held) == {
+        EcdsaOrder.ECRECOVER_ONLY: 4,
+        EcdsaOrder.NOT_APPLICABLE: 2,
+    }
+    assert len(drawn.open) == 5 + 2 + 1
+    assert drawn.labels_sha256 == SHA
+
+
+def test_split_is_the_same_each_time_and_changes_with_the_seed() -> None:
+    labels = _labels(*_many(40))
+    assert draw_split(labels, [], 3) == draw_split(labels, [], 3)
+    assert draw_split(labels, [], 3).held != draw_split(labels, [], 4).held
+    assert draw_split(labels, []).seed == SEED
+
+
+def test_split_is_not_the_first_half_in_order() -> None:
+    labels = _labels(*_many(40))
+    addresses = [label.address for label in labels.labels]
+    assert draw_split(labels, [], 3).held != addresses[:20]
+
+
+def test_each_label_is_shuffled_on_its_own() -> None:
+    alone = draw_split(_labels(*_many(20)), [], 3)
+    beside = draw_split(_labels(*_many(20), *_many(20, "n/a", 100)), [], 3)
+    assert set(alone.held) <= set(beside.held)
+
+
+def test_an_address_seen_before_is_open_and_is_not_drawn() -> None:
+    labels = _labels(*_many(10))
+    every = [label.address for label in labels.labels]
+    for seen in every:
+        drawn = draw_split(labels, [seen], 3)
+        assert seen in drawn.open and drawn.seen_before == [seen]
+        assert len(drawn.held) == 4
+    assert draw_split(labels, every, 3).held == []
+
+
+def test_an_address_seen_before_must_be_on_their_list() -> None:
+    with pytest.raises(CuratedError, match="not on their list"):
+        draw_split(_labels(*_many(4)), [D], 3)
+
+
+@pytest.mark.parametrize(
+    ("change", "message"),
+    [
+        ({"seed": -1}, "seed"),
+        ({"labels_sha256": "5" * 63}, "labels_sha256"),
+        ({"labels_sha256": "X" * 64}, "labels_sha256"),
+        ({"open": []}, "open"),
+        ({"open": [B, A]}, "in order"),
+        ({"open": [A, A]}, "in order"),
+        ({"held": [D, C]}, "in order"),
+        ({"open": [A, "0x12"]}, "address must be"),
+        ({"held": ["0x" + "C" * 40]}, "address must be"),
+        ({"held": [B, C]}, "both halves"),
+        ({"seen_before": [C]}, "must be in the open half"),
+        ({"seen_before": [A, A]}, "in order"),
+    ],
+)
+def test_split_refuses_halves_that_do_not_fit(change: dict[str, Any], message: str) -> None:
+    fields: dict[str, Any] = {
+        "seed": 3,
+        "labels_sha256": SHA,
+        "seen_before": [A],
+        "open": [A, B],
+        "held": [C, D],
+    }
+    Split.model_validate(fields)
+    with pytest.raises(ValidationError, match=message):
+        Split.model_validate(fields | change)
+
+
+@pytest.mark.parametrize("field", ["seed", "labels_sha256", "seen_before", "open", "held"])
+def test_split_needs_every_field(field: str) -> None:
+    fields = json.loads(draw_split(_labels(*_many(4)), [], 3).model_dump_json())
+    del fields[field]
+    with pytest.raises(ValidationError, match=field):
+        Split.model_validate(fields)
+
+
+def test_split_gives_the_addresses_of_a_half() -> None:
+    drawn = draw_split(_labels(*_many(6)), [], 3)
+    assert drawn.half(Half.OPEN) == drawn.open
+    assert drawn.half(Half.HELD) == drawn.held
+
+
+# --- One record and one run -----------------------------------------------------------------------
+
+
+def test_record_round_trips_and_forbids_unknown_fields() -> None:
+    record = _record("KEY_ONLY", "CONTRACT_ONLY")
+    assert CuratedRecord.model_validate_json(record.model_dump_json()) == record
+    stored = json.loads(record.model_dump_json())
+    assert set(stored) == {"address", "status", "verdict", "contracts", "unscanned"}
+    for extra in ("rank", "transactions", "scope"):
+        with pytest.raises(ValidationError, match=extra):
+            CuratedRecord.model_validate(stored | {extra: 1})
+
+
+def test_record_must_be_one_a_survey_would_hold() -> None:
+    stored = json.loads(_record("KEY_ONLY").model_dump_json())
+    with pytest.raises(ValidationError, match="verdict does not follow from the answers"):
+        CuratedRecord.model_validate(stored | {"verdict": "NO_SIGNATURE_CHECK"})
+    with pytest.raises(ValidationError, match="holds no contracts"):
+        CuratedRecord.model_validate(stored | {"status": "NOT_VERIFIED", "verdict": "NOT_SCANNED"})
+    with pytest.raises(ValidationError, match="a scanned address holds its contract"):
+        CuratedRecord.model_validate(stored | {"contracts": []})
+    with pytest.raises(ValidationError, match="must be the one at the address"):
+        CuratedRecord.model_validate(stored | {"address": B})
+    with pytest.raises(ValidationError):
+        CuratedRecord.model_validate(stored | {"address": "0x" + "A" * 40})
+
+
+def test_record_holds_what_a_survey_record_holds() -> None:
+    record = _record("KEY_ONLY", "NOT_REACHED")
+    survey = SurveyRecord(
+        rank=1,
+        address=record.address,
+        transactions=1,
+        status=record.status,
+        verdict=record.verdict,
+        contracts=record.contracts,
+        unscanned=record.unscanned,
+    )
+    assert survey.key_only_scope is record.scope is KeyOnlyScope.EVERY_CHECK
+
+
+@pytest.mark.parametrize(
+    ("answers", "scope", "accepts"),
+    [
+        (["KEY_ONLY"], KeyOnlyScope.EVERY_CHECK, False),
+        (["KEY_ONLY", "NOT_REACHED", "NOT_APPLICABLE"], KeyOnlyScope.EVERY_CHECK, False),
+        (["KEY_ONLY", "CONTRACT_ONLY"], KeyOnlyScope.SOME_CHECKS, True),
+        (["KEY_ONLY", "KEY_OR_CONTRACT"], KeyOnlyScope.SOME_CHECKS, True),
+        (["KEY_ONLY", "CALLEE_DECIDES"], KeyOnlyScope.SOME_CHECKS, False),
+        (["KEY_OR_CONTRACT"], None, True),
+        (["CONTRACT_ONLY", "CALLEE_DECIDES"], None, True),
+        (["CALLEE_DECIDES"], None, False),
+        ([], None, False),
+    ],
+)
+def test_record_says_its_scope_and_whether_a_contract_can_pass(
+    answers: list[str], scope: KeyOnlyScope | None, accepts: bool
+) -> None:
+    record = _record(*answers)
+    assert record.scope is scope
+    assert record.accepts_a_contract is accepts
+    assert record.name == "Token"
+
+
+def test_record_that_was_not_scanned_has_no_name_scope_or_answer() -> None:
+    for status in (Status.NOT_VERIFIED, Status.NOT_USABLE):
+        record = _not_scanned(status=status)
+        assert (record.name, record.scope, record.accepts_a_contract) == ("-", None, False)
+        assert record.verdict == Verdict.NOT_SCANNED
+
+
+def test_run_round_trips_and_forbids_unknown_fields() -> None:
+    run = CuratedRun(half=Half.OPEN, labels_sha256=SHA, records=[_record(), _not_scanned(B)])
+    assert CuratedRun.model_validate_json(run.model_dump_json()) == run
+    with pytest.raises(ValidationError, match="scanned_on"):
+        CuratedRun.model_validate(json.loads(run.model_dump_json()) | {"scanned_on": "today"})
+
+
+@pytest.mark.parametrize(
+    ("change", "message"),
+    [
+        ({"half": "both"}, "half"),
+        ({"half": ""}, "half"),
+        ({"labels_sha256": "5" * 65}, "labels_sha256"),
+        ({"labels_sha256": ""}, "labels_sha256"),
+        ({"records": []}, "records"),
+    ],
+)
+def test_run_refuses_a_field_out_of_its_limits(change: dict[str, Any], message: str) -> None:
+    run = CuratedRun(half=Half.OPEN, labels_sha256=SHA, records=[_record()])
+    with pytest.raises(ValidationError, match=message):
+        CuratedRun.model_validate(json.loads(run.model_dump_json()) | change)
+
+
+def test_run_must_be_in_order_with_each_address_once() -> None:
+    for records in ([_not_scanned(B), _record()], [_record(), _record()]):
+        with pytest.raises(ValidationError, match="in order of address"):
+            CuratedRun(half=Half.OPEN, labels_sha256=SHA, records=records)
+
+
+# --- The rule -------------------------------------------------------------------------------------
+
+AGREES, DIFFERS = Outcome.AGREES, Outcome.DIFFERS
+OPEN_QUESTION, UNSCANNED = Outcome.NOT_SETTLED, Outcome.NOT_SCANNED
+
+RECORDS: dict[str, list[str] | None] = {
+    "key only, every check": ["KEY_ONLY", "NOT_REACHED"],
+    "key only beside accepting": ["KEY_ONLY", "CONTRACT_ONLY"],
+    "key only beside unsettled": ["KEY_ONLY", "CALLEE_DECIDES"],
+    "accepting": ["KEY_OR_CONTRACT", "CONTRACT_ONLY"],
+    "no signature check": ["NOT_APPLICABLE", "NOT_REACHED"],
+    "undetermined": ["KEY_OR_CONTRACT", "CALLEE_DECIDES"],
+    "not scanned": None,
+}
+
+# For each of their labels: what each record above comes to, and whether strictly.
+RULE: dict[str, dict[str, tuple[Outcome, bool]]] = {
+    "ecrecover_only": {
+        "key only, every check": (AGREES, True),
+        "key only beside accepting": (AGREES, False),
+        "key only beside unsettled": (AGREES, False),
+        "accepting": (DIFFERS, False),
+        "no signature check": (DIFFERS, False),
+        "undetermined": (OPEN_QUESTION, False),
+        "not scanned": (UNSCANNED, False),
+    },
+    "signer_selects_scheme": {
+        "key only, every check": (DIFFERS, False),
+        "key only beside accepting": (AGREES, True),
+        "key only beside unsettled": (DIFFERS, False),
+        "accepting": (AGREES, True),
+        "no signature check": (DIFFERS, False),
+        "undetermined": (OPEN_QUESTION, False),
+        "not scanned": (UNSCANNED, False),
+    },
+    "ecrecover_first_then_1271": {
+        "key only, every check": (DIFFERS, False),
+        "key only beside accepting": (AGREES, False),
+        "key only beside unsettled": (DIFFERS, False),
+        "accepting": (AGREES, True),
+        "no signature check": (DIFFERS, False),
+        "undetermined": (OPEN_QUESTION, False),
+        "not scanned": (UNSCANNED, False),
+    },
+    "code_check_first": {
+        "key only, every check": (DIFFERS, False),
+        "key only beside accepting": (AGREES, False),
+        "key only beside unsettled": (DIFFERS, False),
+        "accepting": (AGREES, True),
+        "no signature check": (DIFFERS, False),
+        "undetermined": (OPEN_QUESTION, False),
+        "not scanned": (UNSCANNED, False),
+    },
+    "n/a": {
+        "key only, every check": (DIFFERS, False),
+        "key only beside accepting": (DIFFERS, False),
+        "key only beside unsettled": (DIFFERS, False),
+        "accepting": (DIFFERS, False),
+        "no signature check": (AGREES, True),
+        "undetermined": (OPEN_QUESTION, False),
+        "not scanned": (UNSCANNED, False),
+    },
+}
+
+
+def _of(kind: str) -> CuratedRecord:
+    answers = RECORDS[kind]
+    return _not_scanned() if answers is None else _record(*answers)
+
+
+def test_rule_covers_every_label_and_every_verdict() -> None:
+    assert set(RULE) == {order.value for order in EcdsaOrder}
+    assert all(set(row) == set(RECORDS) for row in RULE.values())
+    assert {_of(kind).verdict for kind in RECORDS} == set(Verdict)
+
+
+@pytest.mark.parametrize(("order", "kind"), [(order, kind) for order in RULE for kind in RECORDS])
+def test_verdict_beside_their_label(order: str, kind: str) -> None:
+    label, record = _label(ecdsa_order=order), _of(kind)
+    expected, strictly = RULE[order][kind]
+    assert outcome(label, record) is expected
+    assert agrees_strictly(label, record) is strictly
+
+
+@pytest.mark.parametrize("order", [order.value for order in EcdsaOrder])
+def test_undetermined_verdict_settles_nothing_whatever_lies_beneath(order: str) -> None:
+    for answers in (["CALLEE_DECIDES"], ["KEY_OR_CONTRACT", "CALLERS_UNKNOWN"], ["NOT_ASSESSED"]):
+        record = _record(*answers)
+        assert record.verdict == Verdict.UNDETERMINED
+        assert outcome(_label(ecdsa_order=order), record) is Outcome.NOT_SETTLED
+        assert agrees_strictly(_label(ecdsa_order=order), record) is False
+
+
+def test_strict_agreement_is_never_more_than_agreement() -> None:
+    for order in RULE:
+        for kind in RECORDS:
+            if agrees_strictly(_label(ecdsa_order=order), _of(kind)):
+                assert outcome(_label(ecdsa_order=order), _of(kind)) is Outcome.AGREES
+
+
+def test_rule_does_not_read_their_confidence_reliance_or_names() -> None:
+    record = _record("KEY_ONLY")
+    plain = outcome(_label(), record)
+    for change in (
+        {"confidence": "low"},
+        {"reliance": "alternative_exists"},
+        {"is_account": True},
+        {"function": "other"},
+        {"protocol": "Another"},
+    ):
+        assert outcome(_label(**change), record) is plain
+
+
+# --- The scan -------------------------------------------------------------------------------------
+
+
+class FakeSurvey:
+    """Stands in for ``deployed.survey.survey_address``: no request is made."""
+
+    def __init__(self, failures: dict[str, int] | None = None) -> None:
+        self.failures = dict(failures or {})
+        self.asked: list[tuple[str, int, int, int]] = []
+
+    def __call__(self, entry: SelectionEntry, chain_id: int, *, get: Any) -> SurveyRecord:
+        self.asked.append((entry.address, chain_id, entry.rank, entry.transactions))
+        if self.failures.get(entry.address, 0) > 0:
+            self.failures[entry.address] -= 1
+            raise RequestFailedError("no answer")
+        contracts = [] if entry.address == B else [_contract("KEY_ONLY", address=entry.address)]
+        return SurveyRecord(
+            rank=entry.rank,
+            address=entry.address,
+            transactions=entry.transactions,
+            status=Status.NOT_VERIFIED if entry.address == B else Status.SCANNED,
+            verdict=verdict_of(contracts, []),
+            contracts=contracts,
+        )
+
+
+def _no_request(url: str) -> Any:
+    raise AssertionError("a test must not make a request")
+
+
+def test_scan_keeps_the_order_and_says_what_it_found(monkeypatch: pytest.MonkeyPatch) -> None:
+    fake = FakeSurvey()
+    monkeypatch.setattr(curated_check, "survey_address", fake)
+    said: list[str] = []
+    records = scan_addresses([C, A, B], get=_no_request, progress=said.append)
+    assert [record.address for record in records] == [C, A, B]
+    assert [record.verdict for record in records] == [
+        Verdict.KEY_ONLY_PATH,
+        Verdict.KEY_ONLY_PATH,
+        Verdict.NOT_SCANNED,
+    ]
+    assert said == ["1 of 3: KEY_ONLY_PATH", "2 of 3: KEY_ONLY_PATH", "3 of 3: NOT_SCANNED"]
+    assert fake.asked == [(C, 1, 1, 1), (A, 1, 1, 1), (B, 1, 1, 1)]
+
+
+def test_scan_of_nothing_asks_nothing(monkeypatch: pytest.MonkeyPatch) -> None:
+    fake = FakeSurvey()
+    monkeypatch.setattr(curated_check, "survey_address", fake)
+    assert scan_addresses([], get=_no_request) == []
+    assert fake.asked == []
+
+
+def test_scan_waits_between_addresses_and_not_before_the_first(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(curated_check, "survey_address", FakeSurvey())
+    waits: list[float] = []
+    scan_addresses([A, B, C], get=_no_request, pause_seconds=2.5, sleep=waits.append)
+    assert waits == [2.5, 2.5]
+    waits.clear()
+    scan_addresses([A, B, C], get=_no_request, sleep=waits.append)
+    assert waits == []
+
+
+def test_scan_asks_again_when_an_address_got_no_answer(monkeypatch: pytest.MonkeyPatch) -> None:
+    fake = FakeSurvey({A: ROUNDS - 1})
+    monkeypatch.setattr(curated_check, "survey_address", fake)
+    waits: list[float] = []
+    (record,) = scan_addresses([A], get=_no_request, pause_seconds=1.0, sleep=waits.append)
+    assert record.verdict == Verdict.KEY_ONLY_PATH
+    assert len(fake.asked) == ROUNDS == 3
+    assert waits == [1.0] * (ROUNDS - 1)
+
+
+def test_scan_gives_up_after_its_rounds_and_returns_nothing(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    fake = FakeSurvey({B: ROUNDS})
+    monkeypatch.setattr(curated_check, "survey_address", fake)
+    with pytest.raises(RequestFailedError):
+        scan_addresses([A, B, C], get=_no_request)
+    assert [address for address, *_ in fake.asked] == [A, B, B, B]
+
+
+@pytest.mark.parametrize("pause", [-0.1, 60.1, True, float("nan"), float("inf")])
+def test_scan_refuses_a_pause_outside_its_limits(
+    monkeypatch: pytest.MonkeyPatch, pause: Any
+) -> None:
+    fake = FakeSurvey()
+    monkeypatch.setattr(curated_check, "survey_address", fake)
+    with pytest.raises(CuratedError, match="between 0 and 60"):
+        scan_addresses([A], get=_no_request, pause_seconds=pause)
+    assert fake.asked == []
+
+
+@pytest.mark.parametrize("pause", [0, 0.0, 60, 60.0])
+def test_scan_takes_a_pause_at_its_limits(monkeypatch: pytest.MonkeyPatch, pause: float) -> None:
+    monkeypatch.setattr(curated_check, "survey_address", FakeSurvey())
+    assert len(scan_addresses([A], get=_no_request, pause_seconds=pause, sleep=lambda _: None)) == 1
+
+
+# --- The comparison -------------------------------------------------------------------------------
+
+
+def _case() -> tuple[TheirLabels, Split, CuratedRun]:
+    labels = _labels(
+        _label(address=A, protocol="Alpha"),
+        _label(address=B, ecdsa_order="code_check_first", confidence="low", protocol="Beta"),
+        _label(address=C, ecdsa_order="n/a", confidence="medium", protocol="Gamma"),
+        _label(address=D, ecdsa_order="signer_selects_scheme", protocol="Delta"),
+    )
+    split = Split(seed=3, labels_sha256=SHA, seen_before=[], open=[A, B, C], held=[D])
+    run = CuratedRun(
+        half=Half.OPEN,
+        labels_sha256=SHA,
+        records=[
+            _record("KEY_ONLY", "CONTRACT_ONLY", address=A),
+            _not_scanned(B),
+            _record("KEY_ONLY", address=C),
+        ],
+    )
+    return labels, split, run
+
+
+def test_comparison_sets_each_record_beside_its_label() -> None:
+    labels, split, run = _case()
+    rows = compare(labels, split, run)
+    assert [row.label.address for row in rows] == [A, B, C]
+    assert [row.record.address for row in rows] == [A, B, C]
+    assert [row.outcome for row in rows] == [AGREES, UNSCANNED, DIFFERS]
+    assert [row.strict for row in rows] == [False, False, False]
+
+
+def test_comparison_refuses_a_split_or_a_run_for_other_labels() -> None:
+    labels, split, run = _case()
+    other = "6" * 64
+    for wrong in (
+        (labels, split.model_copy(update={"labels_sha256": other}), run),
+        (labels, split, run.model_copy(update={"labels_sha256": other})),
+        (_labels(*labels.labels, sha256=other), split, run),
+    ):
+        with pytest.raises(CuratedError, match="not for these labels"):
+            compare(*wrong)
+
+
+def test_comparison_refuses_a_run_that_is_not_its_half() -> None:
+    labels, split, run = _case()
+    short = run.model_copy(update={"records": run.records[:2]})
+    held = run.model_copy(update={"half": Half.HELD})
+    for wrong in (short, held):
+        with pytest.raises(CuratedError, match="does not hold the addresses of its half"):
+            compare(labels, split, wrong)
+
+
+def test_comparison_refuses_a_split_with_an_address_that_has_no_label() -> None:
+    labels, split, run = _case()
+    fewer = _labels(*[label for label in labels.labels if label.address != D])
+    with pytest.raises(CuratedError, match="has no label"):
+        compare(fewer, split, run)
+
+
+def test_comparison_of_the_held_half_reads_the_held_addresses() -> None:
+    labels, split, _ = _case()
+    run = CuratedRun(
+        half=Half.HELD, labels_sha256=SHA, records=[_record("CONTRACT_ONLY", address=D)]
+    )
+    (row,) = compare(labels, split, run)
+    assert (row.outcome, row.strict) == (AGREES, True)
+
+
+def test_tally_counts_each_outcome_once() -> None:
+    labels, split, run = _case()
+    rows = compare(labels, split, run)
+    counted = tally(rows)
+    assert (counted.rows, counted.agrees, counted.strictly) == (3, 1, 0)
+    assert (counted.differs, counted.not_settled, counted.not_scanned) == (1, 0, 1)
+    assert counted.answered == 2
+    assert counted.agrees + counted.differs + counted.not_settled + counted.not_scanned == 3
+    empty = tally([])
+    assert (empty.rows, empty.answered, empty.strictly) == (0, 0, 0)
+
+
+def test_tally_counts_strict_agreement_and_unsettled_rows() -> None:
+    label = _label(ecdsa_order="ecrecover_only")
+    rows = [
+        Row(label=label, record=record, outcome=outcome(label, record), strict=strict)
+        for record in (
+            _record("KEY_ONLY"),
+            _record("KEY_ONLY", "CONTRACT_ONLY"),
+            _record("CALLEE_DECIDES"),
+        )
+        for strict in [agrees_strictly(label, record)]
+    ]
+    counted = tally(rows)
+    assert (counted.agrees, counted.strictly, counted.not_settled) == (2, 1, 1)
+
+
+def test_comparison_as_text_gives_the_counts_and_each_difference() -> None:
+    labels, split, run = _case()
+    text = format_comparison(compare(labels, split, run))
+    lines = text.splitlines()
+    assert lines[0] == (
+        "  all                             3 rows: 1 of 2 agree (0 strictly), 1 differ, "
+        "0 not settled, 1 not scanned"
+    )
+    assert [line.split()[0] for line in lines[3:8]] == [order.value for order in EcdsaOrder]
+    assert "  ecrecover_only                  1 rows: 1 of 1 agree (0 strictly)" in text
+    assert (
+        "  code_check_first                1 rows: 0 of 0 agree (0 strictly), 0 differ, 0 not"
+        in text
+    )
+    assert [line.split()[0] for line in lines[10:13]] == ["high", "medium", "low"]
+    assert "  low                             1 rows: 0 of 0 agree" in text
+    differences = lines[lines.index("Differences:") + 1 :]
+    assert differences == [
+        f"  {C} n/a (medium) | ours KEY_ONLY_PATH (EVERY_CHECK) | Token | theirs: Gamma"
+    ]
+
+
+# --- The command ----------------------------------------------------------------------------------
+
+
+@pytest.fixture
+def workspace(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    monkeypatch.setattr(curated_check, "LABELS_PATH", tmp_path / "their_labels.json")
+    monkeypatch.setattr(curated_check, "SPLIT_PATH", tmp_path / "split.json")
+    monkeypatch.setattr(curated_check, "OPEN_RESULTS_PATH", tmp_path / "open_results.json")
+    monkeypatch.setattr(curated_check, "HELD_RESULTS_PATH", tmp_path / "held_results.json")
+    monkeypatch.setattr(curated_check, "survey_address", FakeSurvey())
+    return tmp_path
+
+
+def _their_file(folder: Path) -> Path:
+    path = folder / "theirs.csv"
+    path.write_bytes(
+        _csv(
+            {"address": A},
+            {"address": B, "ecdsa_order": "code_check_first"},
+            {"address": C},
+            {"address": D},
+        )
+    )
+    return path
+
+
+def test_command_imports_splits_scans_and_compares(
+    workspace: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    assert main(["import", "--csv", str(_their_file(workspace)), "--commit", COMMIT]) == 0
+    assert "4 labels written to their_labels.json" in capsys.readouterr().out
+    assert main(["split", "--seen", A]) == 0
+    assert "seed 171" in capsys.readouterr().out
+    split = load_split(workspace / "split.json")
+    assert A in split.open and len(split.held) == 1
+    assert main(["scan"], get=_no_request) == 0
+    captured = capsys.readouterr()
+    assert f"{len(split.open)} addresses written to open_results.json" in captured.out
+    assert f"1 of {len(split.open)}: " in captured.err
+    run = load_run(workspace / "open_results.json")
+    assert (run.half, [record.address for record in run.records]) == (Half.OPEN, split.open)
+    assert main(["compare"]) == 0
+    out = capsys.readouterr().out
+    assert out.startswith(f"The open half, against their labels at {COMMIT[:12]}:\n")
+    assert "By their label:" in out and "By their confidence:" in out and "Differences:" in out
+    assert not (workspace / "held_results.json").exists()
+
+
+@pytest.mark.parametrize("command", ["scan", "compare"])
+def test_command_keeps_the_held_half_shut_without_the_flag(
+    workspace: Path, capsys: pytest.CaptureFixture[str], command: str
+) -> None:
+    main(["import", "--csv", str(_their_file(workspace)), "--commit", COMMIT])
+    main(["split"])
+    capsys.readouterr()
+    assert main([command, "--half", "held"], get=_no_request) == 1
+    captured = capsys.readouterr()
+    assert "the held half is kept for a later measurement: pass --unseal-held" in captured.err
+    assert captured.out == ""
+    assert not (workspace / "held_results.json").exists()
+    assert curated_check.survey_address.asked == []  # type: ignore[attr-defined]
+
+
+def test_command_scans_the_held_half_once_it_is_unsealed(
+    workspace: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    main(["import", "--csv", str(_their_file(workspace)), "--commit", COMMIT])
+    main(["split"])
+    assert main(["scan", "--half", "held", "--unseal-held"], get=_no_request) == 0
+    split = load_split(workspace / "split.json")
+    run = load_run(workspace / "held_results.json")
+    assert (run.half, [record.address for record in run.records]) == (Half.HELD, split.held)
+    assert not (workspace / "open_results.json").exists()
+    capsys.readouterr()
+    assert main(["compare", "--half", "held", "--unseal-held"]) == 0
+    assert capsys.readouterr().out.startswith("The held half, against their labels at ")
+
+
+def test_command_says_why_it_failed_and_writes_nothing(
+    workspace: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    assert main(["split"]) == 1
+    assert "curated check failed: their_labels.json cannot be read" in capsys.readouterr().err
+    assert main(["import", "--csv", str(workspace / "absent.csv"), "--commit", COMMIT]) == 1
+    assert "absent.csv cannot be read: FileNotFoundError" in capsys.readouterr().err
+    bad = workspace / "bad.csv"
+    bad.write_bytes(_csv({"confidence": "certain"}))
+    assert main(["import", "--csv", str(bad), "--commit", COMMIT]) == 1
+    assert "row 1: a label is not one of the known values" in capsys.readouterr().err
+    assert list(workspace.glob("*.json")) == []
+
+
+def test_command_fails_when_an_address_gets_no_answer(
+    workspace: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    main(["import", "--csv", str(_their_file(workspace)), "--commit", COMMIT])
+    main(["split"])
+    split = load_split(workspace / "split.json")
+    monkeypatch.setattr(curated_check, "survey_address", FakeSurvey({split.open[-1]: ROUNDS}))
+    capsys.readouterr()
+    assert main(["scan"], get=_no_request) == 1
+    assert "curated check failed: no answer" in capsys.readouterr().err
+    assert not (workspace / "open_results.json").exists()
+
+
+@pytest.mark.parametrize(
+    ("name", "loader", "message"),
+    [
+        ("their_labels.json", load_labels, "is not a set of labels"),
+        ("split.json", load_split, "is not a split"),
+        ("open_results.json", load_run, "is not a run"),
+    ],
+)
+def test_a_kept_file_that_is_not_what_it_should_be_is_refused(
+    tmp_path: Path, name: str, loader: Any, message: str
+) -> None:
+    path = tmp_path / name
+    for text in ("", "[]", "{}", '{"labels": "<script>"}', "not json"):
+        path.write_text(text, encoding="utf-8")
+        with pytest.raises(CuratedError, match=f"{name} {message}"):
+            loader(path)
+    with pytest.raises(CuratedError, match=f"{name} cannot be read"):
+        loader(tmp_path / "absent" / name)
+
+
+def test_a_kept_file_that_is_too_large_is_not_read(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(curated_check, "MAX_FILE_BYTES", 10)
+    path = tmp_path / "split.json"
+    path.write_text("x" * 11, encoding="utf-8")
+    with pytest.raises(CuratedError, match="split.json is larger than 10 bytes"):
+        load_split(path)
+
+
+def test_unknown_command_or_half_is_refused() -> None:
+    for argv in ([], ["publish"], ["scan", "--half", "both"], ["import"], ["import", "--csv", "x"]):
+        with pytest.raises(SystemExit):
+            main(argv)
+
+
+# --- Boundaries -----------------------------------------------------------------------------------
+
+
+def test_module_imports_no_model_client_and_nothing_from_the_llm_package() -> None:
+    source = Path(curated_check.__file__).read_text(encoding="utf-8")
+    imports = [line for line in source.splitlines() if line.startswith(("import ", "from "))]
+    for name in ("openai", "anthropic", "llm", "httpx", "requests"):
+        assert not any(name in line.split() or f" {name}." in line for line in imports)
+    assert "from deployed.survey import" in source
