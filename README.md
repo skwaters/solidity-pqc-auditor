@@ -161,6 +161,7 @@ pqc-audit-mcp
 - Imports are followed inside the set, including package imports, using the compiler remappings published with the contract.
 - The signer answer of each finding is given from the deployed contract's own entry points (see [Which signers a check accepts](#which-signers-a-check-accepts)). The summary counts the sinks that the contract's functions do not reach, such as a check in a base contract that is imported for its type and not inherited.
 - When Sourcify reports that the contract is a proxy, each implementation it names is fetched and scanned too, one level deep. `--no-implementations` turns that off. The summary lists an implementation that is not verified.
+- Sourcify does not name an implementation for every contract that runs other code. When a fallback function of the contract, or of one it inherits, reaches a `delegatecall`, and no implementation was scanned or listed, the summary says that the code the calls are handed to was not scanned. The same is said when an implementation forwards in its turn. A contract that forwards from a named function only, or with `call`, is not seen to forward.
 - Only scan-only mode is supported. Full mode checks each citation against a file on disk, and fetched source is never written to disk.
 - The command exits with 5 when the contract is not verified on Sourcify, and with 6 when the request fails or the reply cannot be used.
 

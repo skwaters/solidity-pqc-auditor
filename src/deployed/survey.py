@@ -13,6 +13,12 @@ For an address with a key-only path, ``key_only_scope`` says from the same
 answers whether every check it reaches is key-only. That is worked out when
 asked for and is not kept, so a survey written before it existed still loads.
 
+A contract can hand the calls it does not recognise to other code with
+``delegatecall`` without Sourcify naming an implementation for it. Each scanned
+contract says whether it does (``forwards_calls``), and ``code_not_scanned``
+says whether an address runs code the survey did not read. Such an address is
+never given ``NO_SIGNATURE_CHECK`` or ``CONTRACT_SIGNERS_ACCEPTED``.
+
 A source name can be a path on the machine of whoever verified the contract. Such
 a name is shortened before it is kept (``public_source_name``), so a record never
 carries a home directory or a user name.
@@ -42,6 +48,7 @@ from deployed.audit import (
     NOT_VERIFIED,
     DeployedScan,
     ScannedContract,
+    forwards_to_unscanned_code,
     scan_deployed_contract,
 )
 from deployed.selection import Selection, SelectionEntry
@@ -99,8 +106,8 @@ class Verdict(StrEnum):
       the contract's functions.
     * ``UNDETERMINED``: the scanner could not find the functions of one of the
       contracts, so its answers are for single sources; or no key-only check was
-      found and either an answer is one the scanner could not settle or an
-      implementation was not scanned.
+      found and either an answer is one the scanner could not settle or code the
+      address runs was not scanned (``code_not_scanned``).
     * ``NOT_SCANNED``: the contract is not verified, or its source is not usable.
     """
 
@@ -127,10 +134,10 @@ class KeyOnlyScope(StrEnum):
 
     * ``EVERY_CHECK``: every reached check of an account's signature is key-only.
       No answer accepts a contract signer, none is one the scanner could not
-      settle, and every implementation was scanned.
+      settle, and all the code the address runs was scanned.
     * ``SOME_CHECKS``: a key-only check stands beside a reached check that accepts
-      a contract signer or that the scanner could not settle, or beside an
-      implementation that was not scanned.
+      a contract signer or that the scanner could not settle, or beside code the
+      address runs that was not scanned (``code_not_scanned``).
 
     Neither value says a contract account is shut out. A contract can have a
     route that checks no signature, which the scanner does not look for. And
@@ -231,6 +238,9 @@ class SurveyedContract(StrictAuditModel):
         sources_digest: The digest of the published sources (``sources_digest``).
         entry_points_found: ``False`` when the scanner could not find the
             contract's own functions, so each answer is for one source on its own.
+        forwards_calls: ``True`` when a fallback function of the contract hands
+            the calls it does not recognise to other code with ``delegatecall``.
+            ``False`` in a survey written before this was looked for.
         sinks: What the scanner found.
     """
 
@@ -242,6 +252,7 @@ class SurveyedContract(StrictAuditModel):
     sources_scanned: int = Field(..., ge=1)
     sources_digest: str
     entry_points_found: bool
+    forwards_calls: bool = False
     sinks: list[SurveySink] = Field(default_factory=list, max_length=MAX_UNTRUSTED_FINDINGS)
 
     _address_is_lowercase_hex = field_validator("address")(_check_address)
@@ -288,6 +299,21 @@ class UnscannedImplementation(StrictAuditModel):
         return value
 
 
+def code_not_scanned(
+    contracts: Sequence[SurveyedContract], unscanned: Sequence[UnscannedImplementation]
+) -> bool:
+    """Whether the address runs code that the survey did not read.
+
+    True when an implementation Sourcify names was not scanned, and when a
+    scanned contract hands calls to code that is not among the implementations
+    (``deployed.audit.forwards_to_unscanned_code``): the contract at the address
+    forwards and no implementation was named, or an implementation forwards.
+    """
+    return bool(unscanned) or forwards_to_unscanned_code(
+        [(contract.role, contract.forwards_calls) for contract in contracts], len(unscanned)
+    )
+
+
 def verdict_of(
     contracts: Sequence[SurveyedContract], unscanned: Sequence[UnscannedImplementation]
 ) -> Verdict:
@@ -303,7 +329,7 @@ def verdict_of(
     answers = {sink.signer_support for contract in contracts for sink in contract.sinks}
     if SignerSupport.KEY_ONLY in answers:
         return Verdict.KEY_ONLY_PATH
-    if unscanned or answers & UNSETTLED:
+    if code_not_scanned(contracts, unscanned) or answers & UNSETTLED:
         return Verdict.UNDETERMINED
     if answers & ACCEPTING:
         return Verdict.CONTRACT_SIGNERS_ACCEPTED
@@ -320,7 +346,7 @@ def key_only_scope(
     if verdict_of(contracts, unscanned) != Verdict.KEY_ONLY_PATH:
         return None
     answers = {sink.signer_support for contract in contracts for sink in contract.sinks}
-    if unscanned or answers & (ACCEPTING | UNSETTLED):
+    if code_not_scanned(contracts, unscanned) or answers & (ACCEPTING | UNSETTLED):
         return KeyOnlyScope.SOME_CHECKS
     return KeyOnlyScope.EVERY_CHECK
 
@@ -379,6 +405,11 @@ class SurveyRecord(StrictAuditModel):
     def key_only_scope(self) -> KeyOnlyScope | None:
         """The scope of its key-only path (``key_only_scope``). Worked out, not stored."""
         return key_only_scope(self.contracts, self.unscanned)
+
+    @property
+    def code_not_scanned(self) -> bool:
+        """Whether it runs code the survey did not read (``code_not_scanned``)."""
+        return code_not_scanned(self.contracts, self.unscanned)
 
 
 class SurveySummary(StrictAuditModel):
@@ -454,6 +485,7 @@ def _surveyed(item: ScannedContract) -> SurveyedContract:
         sources_scanned=item.sources_scanned,
         sources_digest=sources_digest(contract.sources),
         entry_points_found=item.entry_points_found,
+        forwards_calls=item.forwards_calls,
         sinks=[
             SurveySink(
                 source=public_source_name(str(sink["file_path"])),

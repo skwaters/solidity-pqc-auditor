@@ -5,12 +5,18 @@ in memory as a set of sources (see ``scanner.source_set``). When the contract is
 proxy, each implementation Sourcify names is fetched and scanned too, one level
 deep: the code a proxy runs is its implementation's.
 
+Sourcify does not name an implementation for every contract that runs other
+code. Each scanned contract therefore also says whether its own fallback
+function hands calls on with ``delegatecall`` (``ScannedContract.forwards_calls``),
+and ``DeployedScan.forwards_to_unscanned_code`` says whether such code was left
+unscanned.
+
 Only the deterministic scanner runs. No model call is made here.
 """
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from typing import Literal
 
@@ -39,6 +45,11 @@ from schemas.audit_schema import AuditReport, CryptographicFinding
 
 NOT_VERIFIED = "not verified on Sourcify"
 NOT_USABLE = "its verified source cannot be used"
+FORWARDS_NOTE = (
+    "A fallback function here hands the calls it does not recognise to other code with "
+    "delegatecall, and that code was not scanned. The sinks listed are those of the contracts "
+    "named above only, so a signature check may run that is not among them."
+)
 
 
 @dataclass(frozen=True)
@@ -57,6 +68,8 @@ class ScannedContract:
         entry_points_found: ``False`` when the signer answers needed the
             contract's own functions and no scanned source declares a contract
             of its name. Each answer is then for one source on its own.
+        forwards_calls: ``True`` when a fallback function of the contract hands
+            the calls it does not recognise to other code with ``delegatecall``.
     """
 
     contract: VerifiedContract
@@ -65,6 +78,7 @@ class ScannedContract:
     sources_scanned: int
     unresolved_imports: int
     entry_points_found: bool = True
+    forwards_calls: bool = False
 
     @property
     def unreached_sinks(self) -> int:
@@ -91,6 +105,35 @@ class DeployedScan:
     @property
     def sink_count(self) -> int:
         return sum(len(item.sinks) for item in self.scanned)
+
+    @property
+    def forwards_to_unscanned_code(self) -> bool:
+        """Whether a scanned contract hands calls to code that was not scanned."""
+        return forwards_to_unscanned_code(
+            [(item.role, item.forwards_calls) for item in self.scanned], len(self.unavailable)
+        )
+
+
+def forwards_to_unscanned_code(
+    scanned: Sequence[tuple[str, bool]], implementations_unscanned: int
+) -> bool:
+    """Whether calls are handed to code that is among neither kind of implementation.
+
+    Args:
+        scanned: The role of each scanned contract and whether it forwards the
+            calls it does not recognise, the contract at the address first.
+        implementations_unscanned: How many named implementations were not scanned.
+
+    True in two cases. The contract at the address forwards and no
+    implementation of it was named, scanned or not, so the code it runs is
+    unknown. Or an implementation forwards in its turn: implementations are
+    followed one level deep, so the code behind it was not fetched.
+    """
+    named = implementations_unscanned + sum(1 for role, _ in scanned if role == "implementation")
+    for role, forwards in scanned:
+        if forwards and (role == "implementation" or named == 0):
+            return True
+    return False
 
 
 def scan_verified_contract(
@@ -138,6 +181,7 @@ def scan_verified_contract(
         sources_scanned=len(chosen),
         unresolved_imports=reach.unresolved,
         entry_points_found=scan.contract_found,
+        forwards_calls=scan.forwards_calls,
     )
 
 
@@ -249,6 +293,7 @@ def build_address_report(scan: DeployedScan) -> AuditReport:
             f"Implementation {address} was not scanned: {reason}."
             for address, reason in scan.unavailable
         ],
+        *([FORWARDS_NOTE] if scan.forwards_to_unscanned_code else []),
     ]
     return AuditReport(findings=findings, summary=" ".join(parts))
 

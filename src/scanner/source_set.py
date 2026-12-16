@@ -48,7 +48,7 @@ from scanner.limits import (
     MAX_SOURCE_SET_FILES,
     ScanLimitError,
 )
-from scanner.signer_support import assess_signer_support_in_set
+from scanner.signer_support import assess_signer_support_in_set, forwards_unknown_calls
 from scanner.sink_scanner import scan_solidity_source
 
 SOLIDITY_SUFFIX = ".sol"
@@ -223,10 +223,16 @@ class DeployedSetScan:
         contract_found: ``False`` when the signer answers needed the contract's
             entry points and no scanned source declares a contract of that name.
             The answers are then those of each source on its own.
+        forwards_calls: ``True`` when a fallback function of the contract hands
+            the calls it does not recognise to other code with ``delegatecall``
+            (``scanner.signer_support.forwards_unknown_calls``). The findings are
+            then those of the forwarding contract and not of the code it runs.
+            ``False`` also when no scanned source declares the contract.
     """
 
     findings: list[dict[str, str | int]]
     contract_found: bool
+    forwards_calls: bool = False
 
 
 def scan_deployed_source_set(
@@ -263,13 +269,14 @@ def scan_deployed_source_set(
         },
         contract_name,
     )
+    forwards = forwards_unknown_calls(prepared, contract_name)
     if answers is None:
-        return DeployedSetScan(findings=findings, contract_found=False)
+        return DeployedSetScan(findings=findings, contract_found=False, forwards_calls=forwards)
     for name, found in by_source.items():
         for finding, answer in zip(found, answers[name], strict=True):
             finding["signer_support"] = answer.support
             finding["signer_note"] = answer.note
-    return DeployedSetScan(findings=findings, contract_found=True)
+    return DeployedSetScan(findings=findings, contract_found=True, forwards_calls=forwards)
 
 
 def scan_solidity_source_set(
