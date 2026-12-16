@@ -704,6 +704,12 @@ def compare(labels: TheirLabels, split: Split, run: CuratedRun) -> list[Row]:
     ]
 
 
+def unseen(rows: Sequence[Row], split: Split) -> list[Row]:
+    """The rows whose label and verdict had not both been seen before the split."""
+    seen = set(split.seen_before)
+    return [row for row in rows if row.label.address not in seen]
+
+
 def _line(name: str, counted: Tally) -> str:
     return (
         f"  {name:28} {counted.rows:>4} rows: {counted.agrees} of {counted.answered} agree "
@@ -851,6 +857,10 @@ def _run(args: argparse.Namespace, get: Callable[[str], Reply]) -> None:
     rows = compare(labels, split, load_run(results_path(half)))
     print(f"The {half.value} half, against their labels at {labels.commit[:12]}:")
     print(format_comparison(rows))
+    if half == Half.OPEN and split.seen_before:
+        print()
+        print("Leaving out the addresses compared before the split:")
+        print(_line("not seen before", tally(unseen(rows, split))))
 
 
 def main(argv: Sequence[str] | None = None, *, get: Callable[[str], Reply] = http_get) -> int:

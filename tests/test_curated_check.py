@@ -19,6 +19,7 @@ from evals.curated_check import (
     HELD_RESULTS_PATH,
     LABELS_PATH,
     MAX_NAME_CHARS,
+    OPEN_RESULTS_PATH,
     ROUNDS,
     SEED,
     SPLIT_PATH,
@@ -52,6 +53,7 @@ from evals.curated_check import (
     results_path,
     scan_addresses,
     tally,
+    unseen,
 )
 from evals.survey_check import RESULTS_PATH as SURVEY_RESULTS_PATH
 from pydantic import ValidationError
@@ -251,6 +253,149 @@ def test_held_half_has_no_result_in_the_repository() -> None:
     assert "held_results.json" not in names
 
 
+# --- The scan of the open half, as committed ------------------------------------------------------
+
+
+@pytest.fixture(scope="module")
+def open_rows(labels: TheirLabels, split: Split) -> list[Row]:
+    return compare(labels, split, load_run(OPEN_RESULTS_PATH))
+
+
+def test_open_half_was_scanned_whole_and_for_these_labels(
+    labels: TheirLabels, split: Split
+) -> None:
+    run = load_run(OPEN_RESULTS_PATH)
+    assert run.half == Half.OPEN
+    assert run.labels_sha256 == labels.sha256
+    assert [record.address for record in run.records] == split.open
+    assert OPEN_RESULTS_PATH.read_text(encoding="utf-8") == run.model_dump_json(indent=2) + "\n"
+    assert Counter(record.status for record in run.records) == {
+        Status.SCANNED: 154,
+        Status.NOT_VERIFIED: 66,
+        Status.NOT_USABLE: 1,
+    }
+
+
+def test_open_half_holds_no_address_of_the_held_half(split: Split) -> None:
+    run = load_run(OPEN_RESULTS_PATH)
+    held = set(split.held)
+    for record in run.records:
+        listed = [item.address for item in record.contracts]
+        assert not held & set(listed)
+
+
+def test_open_half_agreement_is_what_the_notes_say(open_rows: list[Row], split: Split) -> None:
+    counted = tally(open_rows)
+    assert (counted.rows, counted.answered, counted.agrees, counted.strictly) == (
+        221,
+        146,
+        138,
+        134,
+    )
+    assert (counted.differs, counted.not_settled, counted.not_scanned) == (8, 8, 67)
+    rest = tally(unseen(open_rows, split))
+    assert (rest.rows, rest.answered, rest.agrees, rest.strictly) == (213, 139, 131, 127)
+    assert (rest.differs, rest.not_settled, rest.not_scanned) == (8, 7, 67)
+
+
+def _notes_table(heading: str) -> dict[str, list[int]]:
+    notes = (LABELS_PATH.parent / "README.md").read_text(encoding="utf-8")
+    table = notes[notes.index(heading) :]
+    table = table[: table.index("\n\n")]
+    rows = {}
+    for line in table.splitlines()[2:]:
+        name, *cells = [cell.strip().strip("`") for cell in line.strip("|").split("|")]
+        rows[name] = [int(cell) for cell in cells]
+    return rows
+
+
+def test_notes_give_the_open_half_by_label(open_rows: list[Row]) -> None:
+    stated = _notes_table("| Their label | Rows | Scanned and settled |")
+    assert set(stated) == {order.value for order in EcdsaOrder} | {"All"}
+    for name, cells in stated.items():
+        part = [row for row in open_rows if name in ("All", row.label.ecdsa_order.value)]
+        counted = tally(part)
+        assert cells == [
+            counted.rows,
+            counted.answered,
+            counted.agrees,
+            counted.strictly,
+            counted.differs,
+            counted.not_settled,
+            counted.not_scanned,
+        ]
+
+
+def test_notes_give_the_open_half_by_confidence(open_rows: list[Row]) -> None:
+    stated = _notes_table("| Their confidence | Rows | Scanned and settled |")
+    assert set(stated) == {confidence.value for confidence in Confidence}
+    for name, cells in stated.items():
+        counted = tally([row for row in open_rows if row.label.confidence.value == name])
+        assert cells == [
+            counted.rows,
+            counted.answered,
+            counted.agrees,
+            counted.differs,
+            counted.not_settled,
+            counted.not_scanned,
+        ]
+
+
+def test_notes_list_every_difference_with_its_label_and_verdict(open_rows: list[Row]) -> None:
+    notes = (LABELS_PATH.parent / "README.md").read_text(encoding="utf-8")
+    section = notes[notes.index("### The eight differences") : notes.index("## Limits")]
+    listed = [line for line in section.splitlines() if line.startswith("| `0x")]
+    differing = [row for row in open_rows if row.outcome == Outcome.DIFFERS]
+    assert len(listed) == len(differing) == 8
+    for row in differing:
+        (line,) = [line for line in listed if f"`{row.label.address}`" in line]
+        cells = [cell.strip() for cell in line.strip("|").split("|")]
+        assert cells[1] == f"`{row.label.ecdsa_order.value}`"
+        assert cells[2] == f"`{row.record.verdict.value}`"
+        assert f"`{row.record.name}`" in cells[3]
+    assert "None has been read yet." in section
+
+
+def test_notes_say_what_the_figures_are_and_are_not(open_rows: list[Row], split: Split) -> None:
+    notes = " ".join((LABELS_PATH.parent / "README.md").read_text(encoding="utf-8").split())
+    assert "for 138 of the 146 addresses where the scanner gave a verdict" in notes
+    assert "and for 134 by the strict rule" in notes
+    assert "compared before the split: 131 of 139, and 127 strictly" in notes
+    assert (
+        "Of the 221 addresses, 154 were scanned. 66 are not verified on Sourcify and 1 has" in notes
+    )
+    assert "They are not recall or precision" in notes
+    low = [row for row in open_rows if row.label.confidence == Confidence.LOW]
+    unscanned = sum(row.outcome == Outcome.NOT_SCANNED for row in low)
+    assert f"{unscanned} of the {len(low)} low-confidence rows are among them" in notes
+    assert "There is no `held_results.json`. The held half has not been scanned." in notes
+    unsettled = [row.record for row in open_rows if row.outcome == Outcome.NOT_SETTLED]
+    assert sum(bool(record.unscanned) for record in unsettled) == 6
+    assert "six are a proxy whose implementation is not verified on Sourcify" in notes
+    assert sorted(r.name for r in unsettled if not r.unscanned) == ["Angstrom", "BebopSettlement"]
+
+
+def test_notes_state_the_split_the_seed_and_the_source(labels: TheirLabels, split: Split) -> None:
+    notes = (LABELS_PATH.parent / "README.md").read_text(encoding="utf-8")
+    assert f"- Commit: `{labels.commit}`" in notes
+    assert f"- SHA-256 of the file: `{labels.sha256}`" in notes
+    assert f"- File: `{labels.path}`" in notes
+    assert f"with seed {split.seed}, label by label" in notes
+    assert f"That gives {len(split.open)} open and {len(split.held)} held." in notes
+    table = notes[notes.index("| Their label | Rows | What it says |") :]
+    table = table[: table.index("\n\n")]
+    stated = {}
+    for line in table.splitlines()[2:]:
+        name, rows, _ = [cell.strip() for cell in line.strip("|").split("|", 2)]
+        stated[name.strip("`")] = int(rows)
+    assert stated == Counter(label.ecdsa_order.value for label in labels.labels)
+    counts = Counter(label.confidence for label in labels.labels)
+    assert (
+        f"They rate {counts[Confidence.HIGH]} rows high confidence, {counts[Confidence.MEDIUM]} "
+        f"medium and {counts[Confidence.LOW]} low." in notes
+    )
+
+
 # --- One label ------------------------------------------------------------------------------------
 
 
@@ -301,6 +446,7 @@ def test_label_refuses_a_name_that_is_not_one_plain_line(field: str, name: str) 
 
 
 def test_label_keeps_a_name_of_the_longest_length() -> None:
+    assert MAX_NAME_CHARS == 120
     assert _label(protocol="a" * MAX_NAME_CHARS).protocol == "a" * MAX_NAME_CHARS
 
 
