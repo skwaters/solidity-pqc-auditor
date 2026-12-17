@@ -674,7 +674,7 @@
     {
       "address": "0x080bf510fcbf18b91105470639e9561022937712",
       "status": "SCANNED",
-      "verdict": "KEY_ONLY_PATH",
+      "verdict": "CONTRACT_SIGNERS_ACCEPTED",
       "contracts": [
         {
           "address": "0x080bf510fcbf18b91105470639e9561022937712",
@@ -691,15 +691,29 @@
               "source": "Exchange.sol",
               "line": 2581,
               "pattern": "ecrecover",
-              "signer_support": "KEY_ONLY",
-              "note": "Recovers the signer of a secp256k1 signature. Function isValidSignature reaches this line and no ERC-1271 check: a contract account cannot be the signer this line recovers."
+              "signer_support": "KEY_OR_CONTRACT",
+              "note": "Recovers the signer of a secp256k1 signature. Function isValidSignature also reaches an ERC-1271 check (line 2674)."
             },
             {
               "source": "Exchange.sol",
               "line": 2599,
               "pattern": "ecrecover",
-              "signer_support": "KEY_ONLY",
-              "note": "Recovers the signer of a secp256k1 signature. Function isValidSignature reaches this line and no ERC-1271 check: a contract account cannot be the signer this line recovers."
+              "signer_support": "KEY_OR_CONTRACT",
+              "note": "Recovers the signer of a secp256k1 signature. Function isValidSignature also reaches an ERC-1271 check (line 2674)."
+            },
+            {
+              "source": "Exchange.sol",
+              "line": 2674,
+              "pattern": "isValidSignature",
+              "signer_support": "KEY_OR_CONTRACT",
+              "note": "Asks the signer contract through ERC-1271. Every external or public function of Exchange that reaches this line also reaches a key recovery."
+            },
+            {
+              "source": "Exchange.sol",
+              "line": 2745,
+              "pattern": "isValidSignature",
+              "signer_support": "KEY_OR_CONTRACT",
+              "note": "Asks the signer contract through ERC-1271. Every external or public function of Exchange that reaches this line also reaches a key recovery."
             }
           ]
         }
@@ -1544,7 +1558,7 @@
     {
       "address": "0x271682deb8c4e0901d1a1550ad2e64d568e69909",
       "status": "SCANNED",
-      "verdict": "KEY_ONLY_PATH",
+      "verdict": "NO_SIGNATURE_CHECK",
       "contracts": [
         {
           "address": "0x271682deb8c4e0901d1a1550ad2e64d568e69909",
@@ -1568,15 +1582,15 @@
               "source": "src/v0.8/dev/VRF.sol",
               "line": 274,
               "pattern": "ecrecover",
-              "signer_support": "KEY_ONLY",
-              "note": "Recovers the signer of a secp256k1 signature. Function fulfillRandomWords reaches this line and no ERC-1271 check: a contract account cannot be the signer this line recovers."
+              "signer_support": "NOT_APPLICABLE",
+              "note": "Calls ecrecover to do arithmetic on a secp256k1 point: its hash is zero, or its hash or s is worked out with mulmod and not read from a signature. No account's signature is checked on this line."
             },
             {
               "source": "src/v0.8/dev/VRF.sol",
               "line": 439,
               "pattern": "ecrecover",
-              "signer_support": "KEY_ONLY",
-              "note": "Recovers the signer of a secp256k1 signature. Function fulfillRandomWords reaches this line and no ERC-1271 check: a contract account cannot be the signer this line recovers."
+              "signer_support": "NOT_APPLICABLE",
+              "note": "Calls ecrecover to do arithmetic on a secp256k1 point: its hash is zero, or its hash or s is worked out with mulmod and not read from a signature. No account's signature is checked on this line."
             }
           ]
         }
@@ -7093,7 +7107,7 @@
     {
       "address": "0xcd351d3626dc244730796a3168d315168ebf08be",
       "status": "SCANNED",
-      "verdict": "KEY_ONLY_PATH",
+      "verdict": "NO_SIGNATURE_CHECK",
       "contracts": [
         {
           "address": "0xcd351d3626dc244730796a3168d315168ebf08be",
@@ -7110,8 +7124,8 @@
               "source": "SchnorrSECP256K1.sol",
               "line": 137,
               "pattern": "ecrecover",
-              "signer_support": "KEY_ONLY",
-              "note": "Recovers the signer of a secp256k1 signature. Function consumeKeyNonce reaches this line and no ERC-1271 check: a contract account cannot be the signer this line recovers."
+              "signer_support": "NOT_APPLICABLE",
+              "note": "Calls ecrecover to do arithmetic on a secp256k1 point: its hash is zero, or its hash or s is worked out with mulmod and not read from a signature. No account's signature is checked on this line."
             }
           ]
         }
@@ -7557,7 +7571,7 @@
     {
       "address": "0xd7f86b4b8cae7d942340ff628f82735b7a20893a",
       "status": "SCANNED",
-      "verdict": "KEY_ONLY_PATH",
+      "verdict": "NO_SIGNATURE_CHECK",
       "contracts": [
         {
           "address": "0xd7f86b4b8cae7d942340ff628f82735b7a20893a",
@@ -7581,15 +7595,15 @@
               "source": "src/v0.8/vrf/VRF.sol",
               "line": 280,
               "pattern": "ecrecover",
-              "signer_support": "KEY_ONLY",
-              "note": "Recovers the signer of a secp256k1 signature. Function fulfillRandomWords reaches this line and no ERC-1271 check: a contract account cannot be the signer this line recovers."
+              "signer_support": "NOT_APPLICABLE",
+              "note": "Calls ecrecover to do arithmetic on a secp256k1 point: its hash is zero, or its hash or s is worked out with mulmod and not read from a signature. No account's signature is checked on this line."
             },
             {
               "source": "src/v0.8/vrf/VRF.sol",
               "line": 442,
               "pattern": "ecrecover",
-              "signer_support": "KEY_ONLY",
-              "note": "Recovers the signer of a secp256k1 signature. Function fulfillRandomWords reaches this line and no ERC-1271 check: a contract account cannot be the signer this line recovers."
+              "signer_support": "NOT_APPLICABLE",
+              "note": "Calls ecrecover to do arithmetic on a secp256k1 point: its hash is zero, or its hash or s is worked out with mulmod and not read from a signature. No account's signature is checked on this line."
             }
           ]
         }

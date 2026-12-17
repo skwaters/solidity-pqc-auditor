@@ -10,8 +10,9 @@ The [`ethereum/pq-chain-analysis`](https://github.com/ethereum/pq-chain-analysis
 | :--- | :--- |
 | `their_labels.json` | Their labels: address, their names for the protocol and the contract, and five of their fields. Their free text (`evidence` and the like) is not kept. |
 | `split.json` | The two halves, the seed, and the addresses that had been compared before the split. |
-| `open_results.json` | What the scanner found at each address of the open half, in the second scan. No source is kept. |
+| `open_results.json` | What the scanner found at each address of the open half, in the third scan. No source is kept. |
 | `first_scan/open_results.json` | The same for the first scan, kept as it was written. |
+| `second_scan/open_results.json` | The same for the second scan, kept as it was written. |
 
 There is no `held_results.json`. The held half has not been scanned.
 
@@ -64,7 +65,7 @@ An `UNDETERMINED` verdict is counted as not settled, whatever answers lie beneat
 
 ## The open half
 
-The open half has been scanned twice. The first scan is the measurement. The second was made after the eight differences of the first had been read and one cause among them fixed, so it shows what the fix did and is not a blind figure.
+The open half has been scanned three times. The first scan is the measurement. The second was made after the eight differences of the first had been read and one cause among them fixed, so it shows what the fix did and is not a blind figure. The third was made after two more causes were fixed, and is not a blind figure either.
 
 ### First scan
 
@@ -129,6 +130,54 @@ Five addresses changed, and no other. The four forwarding contracts above went f
 
 The four differences that remain are 0x v2, EtherDelta and the two Chainlink coordinators. The fix does not touch them.
 
+### Third scan
+
+Two more changes to the scanner followed from the reading above. It now reads a signature function that is encoded through an interface written around an address, which is how the 0x v2 `Exchange` asks a wallet or a validator contract (#177). And an `ecrecover` call whose hash is a literal zero, or whose hash or `s` is worked out with `mulmod`, is answered as arithmetic on a curve point (`NOT_APPLICABLE`) and no longer as a key recovery (#179). The open half was scanned again with both on 16 December 2026. No source differs from the second scan.
+
+| Their label | Rows | Scanned and settled | Agree | Strictly | Differ | Not settled | Not scanned |
+| :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| `ecrecover_only` | 98 | 54 | 53 | 49 | 1 | 6 | 38 |
+| `signer_selects_scheme` | 33 | 25 | 24 | 24 | 1 | 3 | 5 |
+| `ecrecover_first_then_1271` | 7 | 6 | 6 | 5 | 0 | 1 | 0 |
+| `code_check_first` | 6 | 4 | 4 | 4 | 0 | 1 | 1 |
+| `n/a` | 77 | 53 | 53 | 53 | 0 | 1 | 23 |
+| All | 221 | 142 | 140 | 135 | 2 | 12 | 67 |
+
+The verdict agrees with their label for 140 of the 142 settled addresses, and for 135 strictly. Leaving out the eight addresses compared before the split: 133 of 135, and 128 strictly.
+
+Four addresses changed, and no other. Three differences went and one agreement was lost.
+
+| Address | Their label | Second verdict | Third verdict | Beside their label |
+| :--- | :--- | :--- | :--- | :--- |
+| `0x080bf510fcbf18b91105470639e9561022937712` 0x v2 | `signer_selects_scheme` | `KEY_ONLY_PATH` | `CONTRACT_SIGNERS_ACCEPTED` | Agrees now. The two encoded `isValidSignature` calls (lines 2674 and 2745) are reported, and all four checks are answered `KEY_OR_CONTRACT`. |
+| `0x271682deb8c4e0901d1a1550ad2e64d568e69909` Chainlink VRF v2 | `n/a` | `KEY_ONLY_PATH` | `NO_SIGNATURE_CHECK` | Agrees now. Both `ecrecover` lines are answered `NOT_APPLICABLE`. |
+| `0xd7f86b4b8cae7d942340ff628f82735b7a20893a` Chainlink VRF v2.5 | `n/a` | `KEY_ONLY_PATH` | `NO_SIGNATURE_CHECK` | Agrees now, for the same reason. |
+| `0xcd351d3626dc244730796a3168d315168ebf08be` Chainflip | `ecrecover_only` | `KEY_ONLY_PATH` | `NO_SIGNATURE_CHECK` | Differs now. It agreed before. |
+
+### The agreement that was lost
+
+Chainflip's `KeyManager` was read on 16 December 2026. Its `consumeKeyNonce` (`KeyManager.sol` line 81) passes the signature it is given to `verifySignature` in `SchnorrSECP256K1.sol`, and so does the modifier on `setAggKeyWithAggKey`. That function checks a Schnorr signature made with the protocol's aggregate key, and it does so at line 137 with the arithmetic the VRF uses:
+
+```solidity
+address recoveredAddress = ecrecover(
+    bytes32(Q - mulmod(signingPubKeyX, signature, Q)),
+    (pubKeyYParity == 0) ? 27 : 28,
+    bytes32(signingPubKeyX),
+    bytes32(mulmod(msgChallenge, signingPubKeyX, Q))
+);
+```
+
+This is a signature check, and only the holder of a secp256k1 key can pass it. The scanner cannot tell the line from the VRF's `verifyLinearCombinationWithGenerator`: the two compute the same thing, `c·P + s·G`, and compare its address with one they were given. Their labels tell the two apart by what the result is used for, a signature that authorises a call here and a proof of randomness there.
+
+So #179 moved all three contracts together. Before it, all three had `KEY_ONLY_PATH`, with a note that wrongly said a signer is recovered. After it, all three have `NO_SIGNATURE_CHECK`. Each of the two fits one reading of the question:
+
+- No account is recovered or asked on such a line. The key is passed in, as it is to a P-256 or an RSA verification, which is what `NOT_APPLICABLE` says.
+- A check is made that only the holder of a secp256k1 key can pass, which is what `KEY_ONLY_PATH` is defined to report. That holds for the Chainflip contract, and it holds for the VRF coordinators too: only the oracle's key can produce a proof that passes.
+
+Which of the two the scanner should say is open. Until it is settled, the verdict `NO_SIGNATURE_CHECK` says less about the Chainflip contract than is true of it, and the line is still reported as a secp256k1 finding.
+
+The two differences that remain are EtherDelta and Chainflip.
+
 ## Limits
 
 - A difference is a question, not an error on either side. Their labels are written by agents, and they rate 65 of the 433 low.
@@ -136,6 +185,7 @@ The four differences that remain are 0x v2, EtherDelta and the two Chainlink coo
 - The scanner does not tell `ecrecover_first_then_1271` from `code_check_first`. Both are `KEY_OR_CONTRACT` to it.
 - A verdict of `KEY_ONLY_PATH` is about signature checks. It does not say a contract account is shut out: EtherDelta has a route with no signature at all.
 - A contract that forwards calls from a named function only, or with `call`, is not seen to forward.
+- An `ecrecover` call that does arithmetic on a curve point gets one answer whether it verifies a proof, as in Chainlink's VRF, or a Schnorr signature, as in Chainflip's `KeyManager`.
 - Sourcify does not have every contract. A row they read from bytecode cannot be scanned.
 - The eight addresses seen before the split are in the open half, so its figures are not wholly blind. The held half is.
 

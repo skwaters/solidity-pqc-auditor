@@ -23,6 +23,7 @@ from evals.curated_check import (
     MAX_NAME_CHARS,
     OPEN_RESULTS_PATH,
     ROUNDS,
+    SECOND_OPEN_RESULTS_PATH,
     SEED,
     SPLIT_PATH,
     THEIR_LICENCE,
@@ -255,7 +256,7 @@ def test_held_half_has_no_result_in_the_repository() -> None:
     assert "held_results.json" not in names
 
 
-# --- The two scans of the open half, as committed -------------------------------------------------
+# --- The three scans of the open half, as committed -----------------------------------------------
 
 FIRST_SCAN_SHA256 = "f7e8c5096fa0f035e85a6e744e7c73bee479a9928c7f171945f132cecb88225d"
 """The first scan is the measurement. It is kept as it was written (#171)."""
@@ -270,6 +271,16 @@ FORWARDERS = {
 
 KEEPER = "0x6593c7de001fc8542bb1703532ee1e5aa0d458fd"
 
+SECOND_SCAN_SHA256 = "470d5180f5ee8b78443d4252182fa00b6cec4b4748aa1705aeda2495bc7f594d"
+"""The second scan is kept as it was written (#173)."""
+
+ZERO_EX_V2 = "0x080bf510fcbf18b91105470639e9561022937712"
+VRF_V2 = "0x271682deb8c4e0901d1a1550ad2e64d568e69909"
+VRF_V2_5 = "0xd7f86b4b8cae7d942340ff628f82735b7a20893a"
+CHAINFLIP = "0xcd351d3626dc244730796a3168d315168ebf08be"
+ETHERDELTA = "0x8d12a197cb00d4747a1fe03395095ce2a5cc6819"
+"""The addresses the third scan is about (#177, #179), and the difference it leaves."""
+
 
 @pytest.fixture(scope="module")
 def first_rows(labels: TheirLabels, split: Split) -> list[Row]:
@@ -277,7 +288,13 @@ def first_rows(labels: TheirLabels, split: Split) -> list[Row]:
 
 
 @pytest.fixture(scope="module")
+def second_rows(labels: TheirLabels, split: Split) -> list[Row]:
+    return compare(labels, split, load_run(SECOND_OPEN_RESULTS_PATH))
+
+
+@pytest.fixture(scope="module")
 def open_rows(labels: TheirLabels, split: Split) -> list[Row]:
+    """The third scan, which is the one ``compare`` reads."""
     return compare(labels, split, load_run(OPEN_RESULTS_PATH))
 
 
@@ -295,6 +312,21 @@ def test_first_scan_is_kept_as_it_was_written(labels: TheirLabels, split: Split)
     assert [path.name for path in FIRST_OPEN_RESULTS_PATH.parent.iterdir()] == ["open_results.json"]
 
 
+def test_second_scan_is_kept_as_it_was_written(labels: TheirLabels, split: Split) -> None:
+    assert SECOND_OPEN_RESULTS_PATH.parent.name == "second_scan"
+    assert hashlib.sha256(SECOND_OPEN_RESULTS_PATH.read_bytes()).hexdigest() == SECOND_SCAN_SHA256
+    run = load_run(SECOND_OPEN_RESULTS_PATH)
+    assert run.half == Half.OPEN
+    assert run.labels_sha256 == labels.sha256
+    assert [record.address for record in run.records] == split.open
+    assert CuratedRun.model_validate_json(run.model_dump_json()) == run
+    assert [path.name for path in SECOND_OPEN_RESULTS_PATH.parent.iterdir()] == [
+        "open_results.json"
+    ]
+    assert SECOND_OPEN_RESULTS_PATH.read_bytes() != OPEN_RESULTS_PATH.read_bytes()
+    assert SECOND_OPEN_RESULTS_PATH.read_bytes() != FIRST_OPEN_RESULTS_PATH.read_bytes()
+
+
 def test_open_half_was_scanned_whole_and_for_these_labels(
     labels: TheirLabels, split: Split
 ) -> None:
@@ -310,7 +342,9 @@ def test_open_half_was_scanned_whole_and_for_these_labels(
     }
 
 
-@pytest.mark.parametrize("path", [OPEN_RESULTS_PATH, FIRST_OPEN_RESULTS_PATH])
+@pytest.mark.parametrize(
+    "path", [OPEN_RESULTS_PATH, FIRST_OPEN_RESULTS_PATH, SECOND_OPEN_RESULTS_PATH]
+)
 def test_open_half_holds_no_address_of_the_held_half(split: Split, path: Path) -> None:
     run = load_run(path)
     held = set(split.held)
@@ -333,8 +367,8 @@ def test_first_scan_agreement_is_what_the_notes_say(first_rows: list[Row], split
     assert (rest.differs, rest.not_settled, rest.not_scanned) == (8, 7, 67)
 
 
-def test_second_scan_agreement_is_what_the_notes_say(open_rows: list[Row], split: Split) -> None:
-    counted = tally(open_rows)
+def test_second_scan_agreement_is_what_the_notes_say(second_rows: list[Row], split: Split) -> None:
+    counted = tally(second_rows)
     assert (counted.rows, counted.answered, counted.agrees, counted.strictly) == (
         221,
         142,
@@ -342,9 +376,28 @@ def test_second_scan_agreement_is_what_the_notes_say(open_rows: list[Row], split
         133,
     )
     assert (counted.differs, counted.not_settled, counted.not_scanned) == (4, 12, 67)
-    rest = tally(unseen(open_rows, split))
+    rest = tally(unseen(second_rows, split))
     assert (rest.rows, rest.answered, rest.agrees, rest.strictly) == (213, 135, 131, 126)
     assert (rest.differs, rest.not_settled, rest.not_scanned) == (4, 11, 67)
+
+
+def test_third_scan_agreement_is_what_the_notes_say(open_rows: list[Row], split: Split) -> None:
+    counted = tally(open_rows)
+    assert (counted.rows, counted.answered, counted.agrees, counted.strictly) == (
+        221,
+        142,
+        140,
+        135,
+    )
+    assert (counted.differs, counted.not_settled, counted.not_scanned) == (2, 12, 67)
+    rest = tally(unseen(open_rows, split))
+    assert (rest.rows, rest.answered, rest.agrees, rest.strictly) == (213, 135, 133, 128)
+    assert (rest.differs, rest.not_settled, rest.not_scanned) == (2, 11, 67)
+    notes = " ".join((LABELS_PATH.parent / "README.md").read_text(encoding="utf-8").split())
+    assert "for 140 of the 142 settled addresses, and for 135 strictly" in notes
+    assert "compared before the split: 133 of 135, and 128 strictly" in notes
+    assert "The open half has been scanned three times." in notes
+    assert "The third was made after two more causes were fixed, and is not a blind figure" in notes
 
 
 def _facts(record: CuratedRecord) -> list[tuple[object, ...]]:
@@ -357,10 +410,10 @@ def _facts(record: CuratedRecord) -> list[tuple[object, ...]]:
 
 
 def test_second_scan_differs_from_the_first_only_where_a_contract_forwards(
-    first_rows: list[Row], open_rows: list[Row]
+    first_rows: list[Row], second_rows: list[Row]
 ) -> None:
     changed = {}
-    for before, after in zip(first_rows, open_rows, strict=True):
+    for before, after in zip(first_rows, second_rows, strict=True):
         assert before.label == after.label
         assert before.record.status == after.record.status
         assert _facts(before.record) == _facts(after.record)
@@ -382,6 +435,136 @@ def test_second_scan_differs_from_the_first_only_where_a_contract_forwards(
         Outcome.AGREES,
         Outcome.AGREES,
     )
+
+
+def _sinks(record: CuratedRecord) -> list[tuple[str, int, str, str]]:
+    return [
+        (sink.source.rsplit("/", 1)[-1], sink.line, sink.pattern, sink.signer_support.value)
+        for item in record.contracts
+        for sink in item.sinks
+    ]
+
+
+def test_third_scan_differs_from_the_second_at_four_addresses_and_nowhere_else(
+    second_rows: list[Row], open_rows: list[Row]
+) -> None:
+    changed = {}
+    for before, after in zip(second_rows, open_rows, strict=True):
+        assert before.label == after.label
+        assert before.record.status == after.record.status
+        # No source changed, no contract was added, and none stopped or started forwarding.
+        assert [
+            (item.address, item.role, item.name, item.sources_digest, item.forwards_calls)
+            for item in before.record.contracts
+        ] == [
+            (item.address, item.role, item.name, item.sources_digest, item.forwards_calls)
+            for item in after.record.contracts
+        ]
+        assert before.record.unscanned == after.record.unscanned
+        if before.record != after.record:
+            changed[after.label.address] = (
+                (before.record.verdict, before.record.scope, before.outcome),
+                (after.record.verdict, after.record.scope, after.outcome),
+            )
+    key_only = (Verdict.KEY_ONLY_PATH, KeyOnlyScope.EVERY_CHECK)
+    assert changed == {
+        ZERO_EX_V2: (
+            (*key_only, Outcome.DIFFERS),
+            (Verdict.CONTRACT_SIGNERS_ACCEPTED, None, Outcome.AGREES),
+        ),
+        VRF_V2: ((*key_only, Outcome.DIFFERS), (Verdict.NO_SIGNATURE_CHECK, None, Outcome.AGREES)),
+        VRF_V2_5: (
+            (*key_only, Outcome.DIFFERS),
+            (Verdict.NO_SIGNATURE_CHECK, None, Outcome.AGREES),
+        ),
+        CHAINFLIP: (
+            (*key_only, Outcome.AGREES),
+            (Verdict.NO_SIGNATURE_CHECK, None, Outcome.DIFFERS),
+        ),
+    }
+
+
+def test_third_scan_changed_these_answers_and_added_these_lines(
+    second_rows: list[Row], open_rows: list[Row]
+) -> None:
+    before = {row.label.address: row.record for row in second_rows}
+    after = {row.label.address: row.record for row in open_rows}
+    assert _sinks(before[ZERO_EX_V2]) == [
+        ("Exchange.sol", 2581, "ecrecover", "KEY_ONLY"),
+        ("Exchange.sol", 2599, "ecrecover", "KEY_ONLY"),
+    ]
+    assert _sinks(after[ZERO_EX_V2]) == [
+        ("Exchange.sol", 2581, "ecrecover", "KEY_OR_CONTRACT"),
+        ("Exchange.sol", 2599, "ecrecover", "KEY_OR_CONTRACT"),
+        ("Exchange.sol", 2674, "isValidSignature", "KEY_OR_CONTRACT"),
+        ("Exchange.sol", 2745, "isValidSignature", "KEY_OR_CONTRACT"),
+    ]
+    for address, name, lines in (
+        (VRF_V2, "VRFCoordinatorV2", (274, 439)),
+        (VRF_V2_5, "VRFCoordinatorV2_5", (280, 442)),
+        (CHAINFLIP, "KeyManager", (137,)),
+    ):
+        assert after[address].name == name
+        was = [sink for sink in _sinks(before[address]) if sink[2] == "ecrecover"]
+        now = [sink for sink in _sinks(after[address]) if sink[2] == "ecrecover"]
+        assert [(sink[1], sink[3]) for sink in was] == [(line, "KEY_ONLY") for line in lines]
+        assert [(sink[1], sink[3]) for sink in now] == [(line, "NOT_APPLICABLE") for line in lines]
+        # Every other line of the contract is answered as it was.
+        assert [sink for sink in _sinks(before[address]) if sink[2] != "ecrecover"] == [
+            sink for sink in _sinks(after[address]) if sink[2] != "ecrecover"
+        ]
+    assert [sink[0] for sink in _sinks(after[CHAINFLIP])] == ["SchnorrSECP256K1.sol"]
+
+
+def test_notes_list_each_address_the_third_scan_changed(
+    second_rows: list[Row], open_rows: list[Row]
+) -> None:
+    notes = (LABELS_PATH.parent / "README.md").read_text(encoding="utf-8")
+    section = notes[notes.index("### Third scan") : notes.index("### The agreement that was lost")]
+    listed = [line for line in section.splitlines() if line.startswith("| `0x")]
+    before = {row.label.address: row for row in second_rows}
+    after = {row.label.address: row for row in open_rows}
+    assert len(listed) == 4
+    for address in (ZERO_EX_V2, VRF_V2, VRF_V2_5, CHAINFLIP):
+        (line,) = [line for line in listed if f"`{address}`" in line]
+        cells = [cell.strip() for cell in line.strip("|").split("|")]
+        assert len(cells) == 5
+        assert cells[1] == f"`{after[address].label.ecdsa_order.value}`"
+        assert cells[2] == f"`{before[address].record.verdict.value}`"
+        assert cells[3] == f"`{after[address].record.verdict.value}`"
+        agrees = after[address].outcome == Outcome.AGREES
+        assert cells[4].startswith("Agrees now") is agrees
+        assert cells[4].startswith("Differs now. It agreed before.") is not agrees
+    assert "Four addresses changed, and no other." in section
+    assert "Three differences went and one agreement was lost." in section
+    assert "No source differs from the second scan." in section
+    assert "(lines 2674 and 2745)" in section
+
+
+def test_notes_say_which_agreement_was_lost_and_leave_the_answer_open(
+    open_rows: list[Row],
+) -> None:
+    notes = (LABELS_PATH.parent / "README.md").read_text(encoding="utf-8")
+    section = notes[notes.index("### The agreement that was lost") : notes.index("## Limits")]
+    flat = " ".join(section.split())
+    still = [row for row in open_rows if row.outcome == Outcome.DIFFERS]
+    assert {row.label.address: row.record.name for row in still} == {
+        ETHERDELTA: "EtherDelta",
+        CHAINFLIP: "KeyManager",
+    }
+    assert "The two differences that remain are EtherDelta and Chainflip." in flat
+    assert "`SchnorrSECP256K1.sol`" in flat
+    assert "at line 137" in flat
+    assert "This is a signature check, and only the holder of a secp256k1 key can pass it." in flat
+    assert "The scanner cannot tell the line from the VRF's" in flat
+    assert "So #179 moved all three contracts together." in flat
+    assert "Which of the two the scanner should say is open." in flat
+    assert (
+        "the verdict `NO_SIGNATURE_CHECK` says less about the Chainflip contract than is true"
+        in flat
+    )
+    limits = " ".join(notes[notes.index("## Limits") :].split())
+    assert "gets one answer whether it verifies a proof" in limits
 
 
 def test_each_forwarder_is_recorded_as_one_with_no_implementation(open_rows: list[Row]) -> None:
@@ -427,7 +610,11 @@ def _notes_table(heading: str, section: str) -> dict[str, list[int]]:
 
 @pytest.mark.parametrize(
     ("section", "rows_fixture"),
-    [("### First scan", "first_rows"), ("### Second scan", "open_rows")],
+    [
+        ("### First scan", "first_rows"),
+        ("### Second scan", "second_rows"),
+        ("### Third scan", "open_rows"),
+    ],
 )
 def test_notes_give_each_scan_by_label(
     section: str, rows_fixture: str, request: pytest.FixtureRequest
@@ -456,6 +643,8 @@ def test_notes_have_the_sections_in_order() -> None:
         "### First scan",
         "### The eight differences, read",
         "### Second scan",
+        "### Third scan",
+        "### The agreement that was lost",
         "## Limits",
     ]
     places = [notes.index(heading) for heading in headings]
@@ -479,7 +668,7 @@ def test_notes_give_the_first_scan_by_confidence(first_rows: list[Row]) -> None:
 
 
 def test_notes_list_every_difference_with_its_label_and_verdict(
-    first_rows: list[Row], open_rows: list[Row]
+    first_rows: list[Row], second_rows: list[Row]
 ) -> None:
     notes = (LABELS_PATH.parent / "README.md").read_text(encoding="utf-8")
     section = notes[notes.index("### The eight differences, read") : notes.index("### Second scan")]
@@ -503,7 +692,7 @@ def test_notes_list_every_difference_with_its_label_and_verdict(
     )
     assert "None was found to be an error in their label." in section
     assert "For the first four the label itself was not checked" in section
-    still = [row for row in open_rows if row.outcome == Outcome.DIFFERS]
+    still = [row for row in second_rows if row.outcome == Outcome.DIFFERS]
     assert {row.label.address for row in still} == {
         row.label.address for row in differing if row.label.address not in FORWARDERS
     }
