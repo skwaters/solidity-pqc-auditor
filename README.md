@@ -87,7 +87,7 @@ Each finding also carries `signer_support`: whether the check can be passed by t
 | `CALLERS_UNKNOWN` | No external or public function in the file reaches the line, as in a library scanned on its own. |
 | `NOT_REACHED` | In the sources of a deployed contract, no external or public function of that contract reaches the line. The code is in the published set and the contract does not call it. This is asked first, so it is the answer whatever the line itself would accept. |
 | `CALLEE_DECIDES` | `v`, `r` and `s` are passed to the `permit` of another contract, which decides how to check them. |
-| `NOT_APPLICABLE` | The call works on a key, a proof or a number passed to it: P-256, RSA, pairings and modular exponentiation. No account is recovered or asked. |
+| `NOT_APPLICABLE` | The call works on a key, a proof or a number passed to it: P-256, RSA, pairings and modular exponentiation. No account is recovered or asked. Also an `ecrecover` call that multiplies a curve point and checks no signature: its hash is a literal zero, or its hash or `s` is worked out with `mulmod`, as in Chainlink's VRF. |
 | `NOT_ASSESSED` | The function the line belongs to could not be determined. |
 
 `signer_note` gives the reason in a sentence and names the function. The scanner works the answer out on its own: it finds the function each finding is in, follows calls between the functions of the file, and asks which external and public functions reach the line. In full mode the model is not asked for the answer and cannot change it.

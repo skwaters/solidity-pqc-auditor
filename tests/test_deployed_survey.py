@@ -111,7 +111,7 @@ PRECOMPILE_SOURCE = (
 )
 EMPTY_SOURCE = "contract Empty {\n    function f() external {}\n}\n"
 OUTSIDE_SOURCE = (
-    "contract Odd {\n    address signer = ecrecover(bytes32(0), 27, bytes32(0), bytes32(0));\n}\n"
+    "contract Odd {\n    address signer = ecrecover(HASH, 27, bytes32(0), bytes32(0));\n}\n"
 )
 PROXY_SOURCE = "contract Proxy {\n    fallback() external payable {}\n}\n"
 LOST_SOURCE = (
