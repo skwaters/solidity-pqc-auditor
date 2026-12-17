@@ -14,7 +14,9 @@ recovery beside the call is about someone else.
 The answer is worked out in four steps.
 
 1. What the call on the line accepts, from its label and the line alone
-   (``line_kind``).
+   (``line_kind``). An ``ecrecover`` call that does arithmetic on a curve point
+   and checks no signature is told apart here (``scanner.point_arithmetic``),
+   and is answered as not applicable.
 2. Which function the line belongs to, and which functions call which. A call
    is matched by its name and its number of arguments, inside this one file.
 3. For a key recovery: whether an external or public function of a contract
@@ -58,6 +60,7 @@ from scanner.functions import (
     function_index_at_line,
 )
 from scanner.limits import MAX_NOTE_NAME_CHARS
+from scanner.point_arithmetic import FunctionWrites, does_point_arithmetic
 
 # What the call on one line accepts.
 KEY = "KEY"
@@ -66,6 +69,9 @@ EITHER = "EITHER"
 CALLEE = "CALLEE"
 ASKED = "ASKED"
 NO_ACCOUNT = "NO_ACCOUNT"
+# ``ecrecover`` given numbers it worked out, to multiply a curve point. Decided
+# from the call and its function (``scanner.point_arithmetic``), not from the label.
+POINT = "POINT"
 
 # The answer for a finding. ``schemas.audit_schema.SignerSupport`` has the same values.
 KEY_ONLY = "KEY_ONLY"
@@ -202,6 +208,8 @@ _MAX_SITE_LINES = 100_000
 _SPLIT_SCAN_FACTOR = 8
 _SPLIT_SCAN_FIXED = 1_000_000
 
+# The label a scan gives the builtin.
+_ECRECOVER = "ecrecover"
 _KEY_TEXT = "Recovers the signer of a secp256k1 signature"
 _CONTRACT_TEXT = "Asks the signer contract through ERC-1271"
 _OTHER_CHECK = {KEY: "an ERC-1271 check", CONTRACT: "a key recovery"}
@@ -232,6 +240,12 @@ _DIRECT: dict[str, tuple[str, str]] = {
     NO_ACCOUNT: (
         NOT_APPLICABLE,
         "Works on a key, a proof or a number passed to it. No account is recovered or asked.",
+    ),
+    POINT: (
+        NOT_APPLICABLE,
+        "Calls ecrecover to do arithmetic on a secp256k1 point: its hash is zero, or its "
+        "hash or s is worked out with mulmod and not read from a signature. No account's "
+        "signature is checked on this line.",
     ),
 }
 # How a line whose answer is direct is described when the deployed contract does not reach it.
@@ -405,6 +419,12 @@ def _assess(
     placed: tuple[str, ...] = (KEY, CONTRACT)
     if entry_contract is not None:
         placed = (KEY, CONTRACT, EITHER, CALLEE, ASKED)
+    units: dict[str, _Unit] | None = None
+    if any(_may_be_arithmetic(kinds[name], found) for name, found in findings.items()):
+        # A key recovery is placed below, so the functions are read either way.
+        units = _units(sources)
+        for name, found in findings.items():
+            _set_point_arithmetic(units[name], line_starts[name], found, kinds[name])
     if not any(kind in placed for found in kinds.values() for kind in found):
         return {
             name: [
@@ -413,7 +433,8 @@ def _assess(
             ]
             for name, found in kinds.items()
         }
-    units = _units(sources)
+    if units is None:
+        units = _units(sources)
     functions = [function for unit in units.values() for function in unit.functions]
     if entry_contract is None:
         entries: list[int] | None = [
@@ -475,6 +496,42 @@ def _assess(
                         answer = _apart_answer(kind, owner, functions, apart)
                 answers[name].append(answer)
     return answers
+
+
+def _may_be_arithmetic(kinds: Sequence[str | None], found: Sequence[tuple[int, str]]) -> bool:
+    """Whether a source has a finding that ``_set_point_arithmetic`` looks at."""
+    return any(
+        kind == KEY and pattern == _ECRECOVER
+        for kind, (_line, pattern) in zip(kinds, found, strict=True)
+    )
+
+
+def _set_point_arithmetic(
+    unit: _Unit,
+    line_starts: list[int],
+    found: Sequence[tuple[int, str]],
+    kinds: list[str | None],
+) -> None:
+    """Change the kind of each ``ecrecover`` finding that is point arithmetic to ``POINT``.
+
+    The writes of a function are read once, for the first of its findings, and
+    only in a source that holds the word ``mulmod`` at all.
+    """
+    follow_names = "mulmod" in unit.source
+    writes: dict[int, FunctionWrites] = {}
+    for position, (line_index, pattern) in enumerate(found):
+        if kinds[position] != KEY or pattern != _ECRECOVER:
+            continue
+        start, end = _line_span(unit.source, line_starts, line_index)
+        local = function_index_at_line(unit.functions, unit.starts, start, end)
+        written: FunctionWrites | None = None
+        if follow_names and local is not None:
+            if local not in writes:
+                function = unit.functions[local]
+                writes[local] = FunctionWrites(unit.source, function.body_start, function.body_end)
+            written = writes[local]
+        if does_point_arithmetic(unit.source, start, end, written):
+            kinds[position] = POINT
 
 
 @dataclass(frozen=True)
