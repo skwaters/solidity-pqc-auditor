@@ -421,6 +421,16 @@ The site's [Survey page](https://skwaters.github.io/solidity-pqc-auditor/survey.
 python evals/website_survey.py
 ```
 
+### Compared with labels from another project
+
+The [`ethereum/pq-chain-analysis`](https://github.com/ethereum/pq-chain-analysis) project classified 433 mainnet contracts by hand, and one of its labels says how each checks an ECDSA signature. Nobody who wrote those labels had seen this scanner. `evals/curated_check.py` splits their list in two with a seed, scans the open half from Sourcify and sets each verdict beside its label, by a rule fixed before any of those addresses was scanned. The held half has not been scanned. The method, every scan and every difference are in [the notes of the comparison](evals/curated/README.md).
+
+The site's [Comparison page](https://skwaters.github.io/solidity-pqc-auditor/comparison.html) shows the figures and one row for each open address. It reads `website/data/comparison.json`, which is built from the committed scans. A test fails when the two are out of step. To rebuild it:
+
+```bash
+python evals/website_comparison.py
+```
+
 ### Stored classifications
 
 The stored findings index is built by the scanner alone and is reproducible. What a model says about a finding is not, so it is kept in its own file, `website/data/classified_findings.json`, and the Findings page shows it beside each finding. Each classification names its finding by id and holds a SHA-256 of the source text the finding quotes. When the scanner or a source changes that text, the classification is out of date:
