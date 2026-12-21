@@ -62,9 +62,13 @@ FIRST_OPEN_RESULTS_PATH = CURATED_DIR / "first_scan" / "open_results.json"
 """The first scan of the open half, kept as it was written."""
 SECOND_OPEN_RESULTS_PATH = CURATED_DIR / "second_scan" / "open_results.json"
 """The scan made after the scanner learned to say that a contract forwards its calls
-(#173), kept as it was written. ``OPEN_RESULTS_PATH`` is the third scan, made after the
-scanner learned to read a function encoded through an interface written around an address
-(#177) and to tell ``ecrecover`` used for arithmetic on a curve point (#179)."""
+(#173), kept as it was written."""
+THIRD_OPEN_RESULTS_PATH = CURATED_DIR / "third_scan" / "open_results.json"
+"""The scan made after the scanner learned to read a function encoded through an interface
+written around an address (#177) and to tell ``ecrecover`` used for arithmetic on a curve
+point (#179), kept as it was written. ``OPEN_RESULTS_PATH`` is the fourth scan, made after
+an equation checked with ``ecrecover`` was answered as a key check again (#183) and a line
+that accepts a key holder or a contract signer said which check it tries first (#185)."""
 
 SEED = 171
 """The seed of the split: the number of the issue that asked for it."""
