@@ -1,27 +1,39 @@
-"""Tell ``ecrecover`` used for arithmetic on a curve point from a signature check.
+"""Tell ``ecrecover`` used for arithmetic on a curve point from a key recovery.
 
 ``ecrecover(hash, v, r, s)`` returns the address of the point
-``r⁻¹ · (s · R − hash · G)``, where ``R`` is the point whose x ordinate is ``r``.
-A signature check passes a message hash and the ``r`` and ``s`` of a signature.
-Code that needs to multiply a secp256k1 point, and has no precompile for it,
-passes numbers it worked out instead and compares the address returned with the
-address of the product it expects. Chainlink's VRF does this twice:
+``r⁻¹ · (s · R − hash · G)``, where ``R`` is the point whose x ordinate is ``r``
+and ``G`` is the generator. A signature check passes a message hash and the
+``r`` and ``s`` of a signature. Code that needs arithmetic on secp256k1 points,
+and has no precompile for it, passes numbers it worked out instead and compares
+the address returned with an address it expects. There are two uses, and
+Chainlink's VRF has both.
+
+With a zero hash the call multiplies a point (``MULTIPLIES``):
 
     bytes32 scalarTimesX = bytes32(mulmod(scalar, x, GROUP_ORDER));
     address actual = ecrecover(bytes32(0), v, bytes32(x), scalarTimesX);
+
+This is ``scalar · P``, which anyone can work out. Nothing is proved by it, so
+the question of which signers the line accepts does not apply.
+
+With a hash that was worked out the call combines a point with the generator
+(``COMBINES``):
 
     bytes32 pseudoHash = bytes32(GROUP_ORDER - mulmod(p[0], s, GROUP_ORDER));
     bytes32 pseudoSignature = bytes32(mulmod(c, p[0], GROUP_ORDER));
     address computed = ecrecover(pseudoHash, v, bytes32(p[0]), pseudoSignature);
 
-No account signed anything there, so the question of which signers the line
-accepts does not apply to it. The line still depends on secp256k1 and is still
-reported.
+This is ``c · P + s · G``. Comparing it with a given address is the equation a
+Schnorr signature satisfies, and the one the holder of the private key of ``P``
+proves in a VRF. Chainflip's ``KeyManager`` checks the signature of its key this
+way. Only the holder of that key can produce numbers that pass, so the line is a
+check that needs a key, though no signer is recovered by it.
 
-A call does point arithmetic when it has four arguments and one of these holds:
+Either way the line depends on secp256k1 and is still reported.
 
-* its hash is a literal zero, as in ``bytes32(0)``;
-* its hash, or its ``s``, is worked out with ``mulmod``.
+A call has four arguments. It multiplies when its hash is a literal zero, as in
+``bytes32(0)``. Otherwise it combines when its hash, or its ``s``, is worked out
+with ``mulmod``.
 
 A value is worked out with ``mulmod`` when the argument holds a ``mulmod(...)``
 call, or when it is a plain name, with or without ``bytes32(...)``, ``uint256(...)``
@@ -32,12 +44,13 @@ is ``name = expression;`` with a ``mulmod(...)`` call in the expression, and the
 is at least one. A write of another form (``+=``, ``:=`` in assembly, a tuple on
 the left of ``=``) says nothing about the value, so the name does not count. A
 name that is only a parameter does not count either. So a value that may come
-from a signature on any path keeps the line a signature check.
+from a signature on any path keeps the line an ordinary key recovery.
 
 The match is textual, in source order. It does not follow control flow, values
 passed between functions, or a name that is declared again in an inner block.
-An ``ecrecover`` reached through assembly or through the precompile address is
-not looked at.
+What a combination is compared with is not read, so one that opens a commitment
+and proves no key is taken for a key check all the same. An ``ecrecover`` reached
+through assembly or through the precompile address is not looked at.
 
 Functions here expect prepared source (comments stripped, strings masked).
 Deterministic. Standard library only.
@@ -67,6 +80,11 @@ _WRITE = re.compile(
 )
 _TUPLE_WRITE = re.compile(r"\)\s*=(?![=>])")
 _NEVER = -1
+
+MULTIPLIES = "MULTIPLIES"
+"""The call multiplies a point: its hash is a literal zero."""
+COMBINES = "COMBINES"
+"""The call combines a point with the generator: its hash or ``s`` is worked out."""
 
 
 @dataclass(frozen=True)
@@ -137,10 +155,10 @@ def _sets_with_mulmod(source: str, start: int, body_end: int) -> bool:
     return end != -1 and _MULMOD_CALL.search(source, start, end) is not None
 
 
-def does_point_arithmetic(
+def point_arithmetic(
     source: str, line_start: int, line_end: int, writes: FunctionWrites | None
-) -> bool:
-    """Whether the ``ecrecover`` on a line is arithmetic on a point and no signature check.
+) -> str | None:
+    """Which arithmetic on a point the ``ecrecover`` on a line does, if it does any.
 
     Args:
         source: The prepared source.
@@ -150,28 +168,36 @@ def does_point_arithmetic(
             line is in no function. A name is then never followed.
 
     Returns:
-        ``True`` when the line holds at least one ``ecrecover(...)`` call, every
-        ``ecrecover`` on it is such a call, and each of them does point
-        arithmetic as the module documentation defines it.
+        ``None`` unless the line holds at least one ``ecrecover(...)`` call, every
+        ``ecrecover`` on it is such a call, and each of them does arithmetic as
+        the module documentation defines it. Then ``COMBINES`` when one of them
+        combines a point with the generator, and ``MULTIPLIES`` when every one
+        only multiplies.
     """
     calls = list(_ECRECOVER_CALL.finditer(source, line_start, line_end))
     if not calls or len(calls) != len(_ECRECOVER_WORD.findall(source, line_start, line_end)):
-        return False
-    return all(_is_arithmetic(source, call, writes) for call in calls)
+        return None
+    found = [_arithmetic(source, call, writes) for call in calls]
+    if None in found:
+        return None
+    return COMBINES if COMBINES in found else MULTIPLIES
 
 
-def _is_arithmetic(source: str, call: re.Match[str], writes: FunctionWrites | None) -> bool:
+def _arithmetic(source: str, call: re.Match[str], writes: FunctionWrites | None) -> str | None:
+    """Which arithmetic one call does, or ``None`` for a call that does none."""
     spans = argument_spans(source, call.start("open"))
     if spans is None or len(spans) != _ECRECOVER_ARGUMENTS:
-        return False
+        return None
     digest = _argument(source, *spans[_HASH])
     s_value = _argument(source, *spans[_S])
     if digest is not None and _ZERO.fullmatch(_without_casts(digest)) is not None:
-        return True
-    return any(
+        return MULTIPLIES
+    if any(
         value is not None and _worked_out(value, call.start(), writes)
         for value in (digest, s_value)
-    )
+    ):
+        return COMBINES
+    return None
 
 
 def _argument(source: str, start: int, end: int) -> str | None:
@@ -199,4 +225,4 @@ def _worked_out(value: str, call_start: int, writes: FunctionWrites | None) -> b
     return writes.set_with_mulmod_before(name, call_start)
 
 
-__all__ = ["FunctionWrites", "does_point_arithmetic"]
+__all__ = ["COMBINES", "MULTIPLIES", "FunctionWrites", "point_arithmetic"]

@@ -1,12 +1,16 @@
-"""``ecrecover`` used for arithmetic on a curve point is not a signature check (issue #179).
+"""``ecrecover`` used for arithmetic on a curve point (issues #179 and #183).
 
-Chainlink's VRF coordinators multiply a secp256k1 point by calling ``ecrecover``
-with numbers they worked out, and compare the address returned with the address
-of the product they expect. Both calls were answered as key recoveries, so each
-coordinator was reported as a contract whose every signature check needs a key.
+Chainlink's VRF coordinators call ``ecrecover`` with numbers they worked out, and
+compare the address returned with one they expect. With a zero hash the call
+multiplies a point, which proves nothing, and the line is answered as not
+applicable (#179). With a hash that was worked out it checks the equation a
+Schnorr signature satisfies. Chainflip's ``KeyManager`` checks the signature of
+its key that way, so such a line is a key check and is said to be one in its own
+words (#183).
 
 ``VRF_V2`` and ``VRF_V2_5`` below are reduced copies of the two libraries, which
-differ in the names of their functions. No test makes a network call.
+differ in the names of their functions. ``CHAINFLIP`` is a reduced copy of the
+``KeyManager`` and its Schnorr library. No test makes a network call.
 """
 
 from __future__ import annotations
@@ -25,13 +29,15 @@ from deployed.survey import KeyOnlyScope, Status, Verdict, survey_address
 from scanner import signer_support
 from scanner.lexer import prepare_source_for_scan
 from scanner.limits import MAX_EXPRESSION_CHARS
-from scanner.point_arithmetic import FunctionWrites, does_point_arithmetic
+from scanner.point_arithmetic import COMBINES, MULTIPLIES, FunctionWrites, point_arithmetic
 from scanner.signer_support import (
+    CALLERS_UNKNOWN,
     CONTRACT_ONLY,
     KEY_ONLY,
     KEY_OR_CONTRACT,
     NOT_APPLICABLE,
     NOT_ASSESSED,
+    NOT_REACHED,
     assess_signer_support,
 )
 from scanner.sink_scanner import scan_solidity_source
@@ -42,10 +48,39 @@ TIME_BUDGET_SECONDS = 5.0
 HOSTILE_CHARS = 200_000
 
 POINT_NOTE = (
-    "Calls ecrecover to do arithmetic on a secp256k1 point: its hash is zero, or its hash "
-    "or s is worked out with mulmod and not read from a signature. No account's signature "
-    "is checked on this line."
+    "Calls ecrecover with a zero hash, which multiplies a secp256k1 point. Anyone can work "
+    "that product out, so no signature is checked on this line."
 )
+EQUATION_TEXT = (
+    "Checks an equation on a secp256k1 key with ecrecover, as a Schnorr signature or a proof "
+    "made with that key is verified"
+)
+EQUATION_ALONE = "only the holder of that key can pass this line"
+RECOVERY_TEXT = "Recovers the signer of a secp256k1 signature"
+RECOVERY_ALONE = "a contract account cannot be the signer this line recovers"
+
+# How a finding reads: what its note says the line does, and its answer.
+MULTIPLIED = f"multiplies a point: {NOT_APPLICABLE}"
+EQUATION = f"checks an equation: {KEY_ONLY}"
+RECOVERY = f"recovers a signer: {KEY_ONLY}"
+
+
+def _reading(finding: Mapping[str, str | int]) -> str:
+    support, note = str(finding["signer_support"]), str(finding["signer_note"])
+    if note == POINT_NOTE:
+        return f"multiplies a point: {support}"
+    if note.startswith((f"{EQUATION_TEXT}. ", f"{EQUATION_TEXT} in ")):
+        assert RECOVERY_TEXT not in note and RECOVERY_ALONE not in note
+        return f"checks an equation: {support}"
+    if note.startswith((f"{RECOVERY_TEXT}. ", f"{RECOVERY_TEXT} in ")):
+        assert EQUATION_TEXT not in note and EQUATION_ALONE not in note
+        return f"recovers a signer: {support}"
+    return support
+
+
+def _readings(source: str) -> list[str]:
+    return [_reading(finding) for finding in scan_solidity_source(source)]
+
 
 # --- The two libraries that were misread ----------------------------------------------------------
 
@@ -182,7 +217,7 @@ def _line_of(source: str, text: str) -> int:
 
 
 @pytest.mark.parametrize(("sources", "contract"), LIBRARIES)
-def test_both_calls_of_the_library_are_answered_as_not_applicable(
+def test_the_multiplication_is_not_applicable_and_the_equation_is_a_key_check(
     sources: dict[str, str], contract: str
 ) -> None:
     scan = scan_deployed_source_set(sources, contract)
@@ -193,20 +228,27 @@ def test_both_calls_of_the_library_are_answered_as_not_applicable(
         for item in scan.findings
     ] == [
         (_line_of(library, "ecrecover(bytes32(0)"), "ecrecover", NOT_APPLICABLE),
-        (_line_of(library, "ecrecover(pseudoHash"), "ecrecover", NOT_APPLICABLE),
+        (_line_of(library, "ecrecover(pseudoHash"), "ecrecover", KEY_ONLY),
     ]
-    assert {item["signer_note"] for item in scan.findings} == {POINT_NOTE}
+    assert [item["signer_note"] for item in scan.findings] == [
+        POINT_NOTE,
+        f"{EQUATION_TEXT}. Function fulfillRandomWords reaches this line and no ERC-1271 "
+        f"check: {EQUATION_ALONE}.",
+    ]
 
 
 @pytest.mark.parametrize(("sources", "_contract"), LIBRARIES)
-def test_the_library_on_its_own_is_answered_the_same(
+def test_the_library_on_its_own_has_no_caller_for_its_equation(
     sources: dict[str, str], _contract: str
 ) -> None:
+    """Scanned alone, the multiplication keeps its answer and the equation has no entry point."""
     library = next(text for name, text in sources.items() if name.endswith("VRF.sol"))
     findings = scan_solidity_source(library)
     assert [item["matched_pattern"] for item in findings] == ["ecrecover", "ecrecover"]
-    assert [item["signer_support"] for item in findings] == [NOT_APPLICABLE, NOT_APPLICABLE]
-    assert [item["signer_note"] for item in findings] == [POINT_NOTE, POINT_NOTE]
+    assert [_reading(item) for item in findings] == [
+        MULTIPLIED,
+        f"checks an equation: {CALLERS_UNKNOWN}",
+    ]
 
 
 def test_the_lines_are_still_reported_as_ecrecover_findings() -> None:
@@ -246,22 +288,131 @@ def _survey(sources: dict[str, str], contract: str) -> tuple[Verdict, KeyOnlySco
 
 
 @pytest.mark.parametrize(("sources", "contract"), LIBRARIES)
-def test_the_coordinator_is_no_longer_said_to_check_a_signature_with_a_key(
+def test_the_coordinator_has_a_check_that_needs_a_key(
     sources: dict[str, str], contract: str
 ) -> None:
-    assert _survey(sources, contract) == (Verdict.NO_SIGNATURE_CHECK, None)
+    assert _survey(sources, contract) == (Verdict.KEY_ONLY_PATH, KeyOnlyScope.EVERY_CHECK)
 
 
-def test_the_verdict_it_had_came_from_the_two_calls() -> None:
-    """With a hash and an ``s`` that are not worked out, the same contract needs a key."""
-    plain = _VRF.replace("ecrecover(bytes32(0), v, bytes32(x), scalarTimesX)", "address(0)")
-    plain = plain.replace(
-        "bytes32(GROUP_ORDER - mulmod(p[0], s, GROUP_ORDER))", "bytes32(p[1])"
-    ).replace("bytes32(mulmod(c, p[0], GROUP_ORDER))", "bytes32(s)")
-    sources = {"src/v0.8/VRF.sol": plain, "src/v0.8/VRFCoordinatorV2.sol": _COORDINATOR}
+def test_the_verdict_comes_from_the_equation_and_not_from_the_multiplication() -> None:
+    """With the equation taken out, the multiplication alone is no signature check."""
+    only_multiplies = _VRF.replace(
+        "ecrecover(pseudoHash, v, bytes32(p[0]), pseudoSignature)", "address(0)"
+    )
+    sources = {"src/v0.8/VRF.sol": only_multiplies, "src/v0.8/VRFCoordinatorV2.sol": _COORDINATOR}
+    assert _survey(sources, "VRFCoordinatorV2") == (Verdict.NO_SIGNATURE_CHECK, None)
+    only_equation = _VRF.replace("ecrecover(bytes32(0), v, bytes32(x), scalarTimesX)", "address(0)")
+    sources = {"src/v0.8/VRF.sol": only_equation, "src/v0.8/VRFCoordinatorV2.sol": _COORDINATOR}
     assert _survey(sources, "VRFCoordinatorV2") == (
         Verdict.KEY_ONLY_PATH,
         KeyOnlyScope.EVERY_CHECK,
+    )
+
+
+# --- The Schnorr signature check that was called no signature check (#183) ------------------------
+
+_SCHNORR = """pragma solidity ^0.8.0;
+
+abstract contract SchnorrSECP256K1 {
+    uint256 private constant Q = 0xFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFEBAAEDCE6AF48A03BBFD25E8CD0364141;
+    uint256 private constant HALF_Q = (Q >> 1) + 1;
+
+    function verifySignature(
+        bytes32 msgHash,
+        uint256 signature,
+        uint256 signingPubKeyX,
+        uint8 pubKeyYParity,
+        address nonceTimesGeneratorAddress
+    ) internal pure returns (bool) {
+        require(signingPubKeyX < HALF_Q, "Public-key x >= HALF_Q");
+        require(signature < Q, "Sig must be reduced modulo Q");
+        uint256 msgChallenge = uint256(
+            keccak256(
+                abi.encodePacked(signingPubKeyX, pubKeyYParity, msgHash, nonceTimesGeneratorAddress)
+            )
+        );
+        // Verify msgChallenge * signingPubKey + signature * generator == nonce * generator
+        address recoveredAddress = ecrecover(
+            bytes32(Q - mulmod(signingPubKeyX, signature, Q)),
+            (pubKeyYParity == 0) ? 27 : 28,
+            bytes32(signingPubKeyX),
+            bytes32(mulmod(msgChallenge, signingPubKeyX, Q))
+        );
+        require(recoveredAddress != address(0), "Schnorr: recoveredAddress is 0");
+        return nonceTimesGeneratorAddress == recoveredAddress;
+    }
+}
+"""
+
+_KEY_MANAGER = """pragma solidity ^0.8.0;
+
+import "./SchnorrSECP256K1.sol";
+
+contract KeyManager is SchnorrSECP256K1 {
+    struct Key { uint256 pubKeyX; uint8 pubKeyYParity; }
+    struct SigData { uint256 sig; uint256 nonce; address kTimesGAddress; }
+
+    Key private _aggKey;
+    mapping(uint256 => bool) private _isNonceUsedByAggKey;
+
+    function _consumeKeyNonce(SigData calldata sigData, bytes32 msgHash) internal {
+        Key memory key = _aggKey;
+        require(
+            verifySignature(
+                msgHash, sigData.sig, key.pubKeyX, key.pubKeyYParity, sigData.kTimesGAddress
+            ),
+            "KeyManager: Sig invalid"
+        );
+        require(!_isNonceUsedByAggKey[sigData.nonce], "KeyManager: nonce already used");
+        _isNonceUsedByAggKey[sigData.nonce] = true;
+    }
+
+    function consumeKeyNonce(SigData calldata sigData, bytes32 contractMsgHash) external {
+        bytes32 msgHash = keccak256(
+            abi.encode(contractMsgHash, sigData.nonce, msg.sender, block.chainid, address(this))
+        );
+        _consumeKeyNonce(sigData, msgHash);
+    }
+}
+"""
+
+CHAINFLIP = {"SchnorrSECP256K1.sol": _SCHNORR, "KeyManager.sol": _KEY_MANAGER}
+
+
+def test_the_schnorr_check_is_a_key_check_and_says_what_it_does() -> None:
+    scan = scan_deployed_source_set(CHAINFLIP, "KeyManager")
+    assert scan.contract_found is True
+    assert [
+        (item["file_path"], int(item["line_number"]), item["matched_pattern"])
+        for item in scan.findings
+    ] == [("SchnorrSECP256K1.sol", _line_of(_SCHNORR, "= ecrecover("), "ecrecover")]
+    (finding,) = scan.findings
+    assert finding["signer_support"] == KEY_ONLY
+    assert finding["signer_note"] == (
+        f"{EQUATION_TEXT}. Function consumeKeyNonce reaches this line and no ERC-1271 check: "
+        f"{EQUATION_ALONE}."
+    )
+    assert "signer" not in str(finding["signer_note"])
+
+
+def test_the_key_manager_has_a_key_only_path() -> None:
+    assert _survey(CHAINFLIP, "KeyManager") == (Verdict.KEY_ONLY_PATH, KeyOnlyScope.EVERY_CHECK)
+
+
+def test_the_schnorr_library_on_its_own_has_no_caller() -> None:
+    assert _readings(_SCHNORR) == [f"checks an equation: {CALLERS_UNKNOWN}"]
+
+
+def test_a_key_manager_that_does_not_call_the_check_does_not_reach_it() -> None:
+    unused = _KEY_MANAGER.replace("verifySignature(", "skipSignature(")
+    scan = scan_deployed_source_set(
+        {"SchnorrSECP256K1.sol": _SCHNORR, "KeyManager.sol": unused}, "KeyManager"
+    )
+    (finding,) = scan.findings
+    assert finding["signer_support"] == NOT_REACHED
+    assert finding["signer_note"] == (
+        f"{EQUATION_TEXT} in function verifySignature. No external or public function of "
+        "KeyManager, or of a contract it inherits, reaches it."
     )
 
 
@@ -279,9 +430,10 @@ def _support(source: str) -> list[str]:
 
 
 def _one(body: str, **parts: str) -> str:
-    supports = _support(_function(body, **parts))
-    assert len(supports) == 1, supports
-    return supports[0]
+    """How the one finding of a function with this body reads."""
+    readings = _readings(_function(body, **parts))
+    assert len(readings) == 1, readings
+    return readings[0]
 
 
 @pytest.mark.parametrize(
@@ -297,6 +449,19 @@ def _one(body: str, **parts: str) -> str:
         "address x = ecrecover( bytes32 ( 0 ) , v, r, s);",
         "address x = ecrecover(\n    bytes32(0),\n    v,\n    r,\n    s\n);",
         "address x = ecrecover(bytes32(0x" + "0" * 64 + "), v, r, s);",
+        # A zero hash with an s that is worked out is still a multiplication.
+        "address x = ecrecover(bytes32(0), v, r, bytes32(mulmod(a, b, N)));",
+        "bytes32 t = bytes32(mulmod(a, b, N));\naddress x = ecrecover(bytes32(0), v, r, t);",
+        "bytes32 t = bytes32(mulmod(a, b, N));\naddress x = ecrecover(0, v, bytes32(a), t);",
+    ],
+)
+def test_call_that_multiplies_a_point(body: str) -> None:
+    assert _one(body) == MULTIPLIED
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
         # The hash or s holds a mulmod call.
         "address x = ecrecover(h, v, r, bytes32(mulmod(a, b, N)));",
         "address x = ecrecover(bytes32(N - mulmod(a, b, N)), v, r, s);",
@@ -337,8 +502,8 @@ def _one(body: str, **parts: str) -> str:
         ),
     ],
 )
-def test_call_that_does_point_arithmetic(body: str) -> None:
-    assert _one(body) == NOT_APPLICABLE
+def test_call_that_checks_an_equation(body: str) -> None:
+    assert _one(body) == EQUATION
 
 
 @pytest.mark.parametrize(
@@ -441,8 +606,28 @@ def test_call_that_does_point_arithmetic(body: str) -> None:
         "address x = ecrecover();",
     ],
 )
-def test_call_that_stays_a_signature_check(body: str) -> None:
-    assert _one(body) == KEY_ONLY
+def test_call_that_stays_an_ordinary_key_recovery(body: str) -> None:
+    assert _one(body) == RECOVERY
+
+
+def test_an_ordinary_key_recovery_keeps_its_note_word_for_word() -> None:
+    (finding,) = scan_solidity_source(_function("address x = ecrecover(h, v, r, s);"))
+    assert finding["signer_note"] == (
+        "Recovers the signer of a secp256k1 signature. Function f reaches this line and no "
+        "ERC-1271 check: a contract account cannot be the signer this line recovers."
+    )
+
+
+def test_an_equation_says_what_it_does_and_names_no_signer() -> None:
+    (finding,) = scan_solidity_source(
+        _function("address x = ecrecover(h, v, r, bytes32(mulmod(a, b, N)));")
+    )
+    assert finding["signer_support"] == KEY_ONLY
+    assert finding["signer_note"] == (
+        "Checks an equation on a secp256k1 key with ecrecover, as a Schnorr signature or a proof "
+        "made with that key is verified. Function f reaches this line and no ERC-1271 check: "
+        "only the holder of that key can pass this line."
+    )
 
 
 def test_a_name_set_with_mulmod_in_another_function_does_not_count() -> None:
@@ -450,20 +635,20 @@ def test_a_name_set_with_mulmod_in_another_function_does_not_count() -> None:
         "    function g(uint256 a, uint256 b) internal { bytes32 s = bytes32(mulmod(a, b, N)); }"
     )
     body = "address x = ecrecover(h, v, r, s);"
-    assert _one(body, before=other) == KEY_ONLY
-    assert _one(body, after=other) == KEY_ONLY
+    assert _one(body, before=other) == RECOVERY
+    assert _one(body, after=other) == RECOVERY
 
 
 def test_a_state_variable_set_with_mulmod_does_not_count() -> None:
     state = "    bytes32 t = bytes32(mulmod(1, 2, 3));"
-    assert _one("address x = ecrecover(h, v, r, t);", before=state) == KEY_ONLY
+    assert _one("address x = ecrecover(h, v, r, t);", before=state) == RECOVERY
 
 
 def test_a_name_set_in_the_head_of_the_function_does_not_count() -> None:
     head = (
         "function f(bytes32 h, uint8 v, bytes32 r, bytes32 t) external check(t = mulmod(1, 2, 3))"
     )
-    assert _one("address x = ecrecover(h, v, r, t);", head=head) == KEY_ONLY
+    assert _one("address x = ecrecover(h, v, r, t);", head=head) == RECOVERY
 
 
 def test_a_call_written_in_a_comment_or_a_string_changes_nothing() -> None:
@@ -473,7 +658,7 @@ def test_a_call_written_in_a_comment_or_a_string_changes_nothing() -> None:
         'string memory note = "t = bytes32(mulmod(a, b, N));";\n'
         "address x = ecrecover(h, v, r, t); // ecrecover(bytes32(0), v, r, s)"
     )
-    assert _one(body) == KEY_ONLY
+    assert _one(body) == RECOVERY
 
 
 def test_a_comment_inside_the_expression_does_not_hide_the_mulmod() -> None:
@@ -483,41 +668,73 @@ def test_a_comment_inside_the_expression_does_not_hide_the_mulmod() -> None:
         ");\n"
         "address x = ecrecover(t /* pseudo hash */, v, r, s);"
     )
-    assert _one(body) == NOT_APPLICABLE
+    assert _one(body) == EQUATION
+
+
+_ZERO_CALL = "ecrecover(bytes32(0), v, r, s)"
+_EQUATION_CALL = "ecrecover(h, v, r, bytes32(mulmod(a, b, N)))"
+_PLAIN_CALL = "ecrecover(h, v, r, s)"
 
 
 @pytest.mark.parametrize(
     ("line", "expected"),
     [
-        ("address x = ecrecover(bytes32(0), v, r, s); address y = ecrecover(0, v, r, s);", True),
-        ("address x = ecrecover(bytes32(0), v, r, s); address y = ecrecover(h, v, r, s);", False),
-        ("address x = ecrecover(h, v, r, s); address y = ecrecover(0, v, r, s);", False),
-        ("address x = ecrecover(0, v, r, s); function(bytes32) q = ecrecover;", False),
-        ("address x = lib.ecrecover(bytes32(0), v, r, s);", False),
-        ("address x = ecrecover2(bytes32(0), v, r, s);", False),
-        ("address x = my_ecrecover(bytes32(0), v, r, s);", False),
-        ("address x = ecrecover;", False),
-        ("address x = ecrecover (bytes32(0), v, r, s);", True),
-        ("address x = ecrecover(bytes32(0), v, r, s", False),
-        ("address x = ecrecover(", False),
-        ("address x = 1;", False),
-        ("", False),
+        (f"x = {_ZERO_CALL};", MULTIPLIES),
+        (f"x = {_EQUATION_CALL};", COMBINES),
+        (f"x = {_PLAIN_CALL};", None),
+        # Several calls: every one must be arithmetic, and one equation makes the line one.
+        (f"x = {_ZERO_CALL}; y = ecrecover(0, v, r, s);", MULTIPLIES),
+        (f"x = {_EQUATION_CALL}; y = {_EQUATION_CALL};", COMBINES),
+        (f"x = {_ZERO_CALL}; y = {_EQUATION_CALL};", COMBINES),
+        (f"x = {_EQUATION_CALL}; y = {_ZERO_CALL};", COMBINES),
+        (f"x = {_ZERO_CALL}; y = {_PLAIN_CALL};", None),
+        (f"x = {_PLAIN_CALL}; y = {_ZERO_CALL};", None),
+        (f"x = {_EQUATION_CALL}; y = {_PLAIN_CALL};", None),
+        (f"x = {_PLAIN_CALL}; y = {_EQUATION_CALL};", None),
+        # A zero hash is a multiplication whatever s is, and a worked-out hash is not zero.
+        ("x = ecrecover(0, v, r, bytes32(mulmod(a, b, N)));", MULTIPLIES),
+        ("x = ecrecover(bytes32(mulmod(a, b, N)), v, r, bytes32(0));", COMBINES),
+        ("x = ecrecover(bytes32(0 * mulmod(a, b, N)), v, r, s);", COMBINES),
+        # Not a call of the builtin.
+        (f"x = {_ZERO_CALL}; function(bytes32) q = ecrecover;", None),
+        (f"x = {_EQUATION_CALL}; function(bytes32) q = ecrecover;", None),
+        ("address x = lib.ecrecover(bytes32(0), v, r, s);", None),
+        ("address x = ecrecover2(bytes32(0), v, r, s);", None),
+        ("address x = my_ecrecover(bytes32(0), v, r, s);", None),
+        ("address x = ecrecover;", None),
+        ("address x = ecrecover (bytes32(0), v, r, s);", MULTIPLIES),
+        ("address x = ecrecover (h, v, r, bytes32(mulmod(a, b, N)));", COMBINES),
+        ("address x = ecrecover(bytes32(0), v, r, s", None),
+        ("address x = ecrecover(h, v, r, bytes32(mulmod(a, b, N))", None),
+        ("address x = ecrecover(", None),
+        ("address x = 1;", None),
+        ("", None),
     ],
 )
-def test_every_ecrecover_on_the_line_must_be_a_call_that_does_point_arithmetic(
-    line: str, expected: bool
+def test_arithmetic_of_a_line_is_that_of_every_ecrecover_on_it(
+    line: str, expected: str | None
 ) -> None:
-    assert does_point_arithmetic(line, 0, len(line), None) is expected
+    assert point_arithmetic(line, 0, len(line), None) == expected
+
+
+def test_the_two_kinds_of_arithmetic_have_stable_names() -> None:
+    assert (MULTIPLIES, COMBINES) == ("MULTIPLIES", "COMBINES")
 
 
 def test_only_the_calls_that_open_on_the_line_are_asked() -> None:
-    source = "a = ecrecover(0, v, r, s);\nb = ecrecover(h, v, r, s);\nc = ecrecover(0, v, r, s);\n"
-    first = source.index("\n")
-    second = source.index("\n", first + 1)
-    assert does_point_arithmetic(source, 0, first, None) is True
-    assert does_point_arithmetic(source, first + 1, second, None) is False
-    assert does_point_arithmetic(source, second + 1, len(source), None) is True
-    assert does_point_arithmetic(source, 0, len(source), None) is False
+    source = f"a = {_ZERO_CALL};\nb = {_PLAIN_CALL};\nc = {_EQUATION_CALL};\nd = {_ZERO_CALL};\n"
+    ends = [index for index, character in enumerate(source) if character == "\n"]
+    starts = [0] + [end + 1 for end in ends[:-1]]
+    assert [
+        point_arithmetic(source, start, end, None) for start, end in zip(starts, ends, strict=True)
+    ] == [
+        MULTIPLIES,
+        None,
+        COMBINES,
+        MULTIPLIES,
+    ]
+    assert point_arithmetic(source, 0, len(source), None) is None
+    assert point_arithmetic(source, starts[2], len(source), None) == COMBINES
 
 
 def test_two_calls_in_one_function_are_each_decided_on_their_own() -> None:
@@ -526,7 +743,7 @@ def test_two_calls_in_one_function_are_each_decided_on_their_own() -> None:
         "address x = ecrecover(h, v, r, t);\n"
         "require(ecrecover(h, v, r, s) == owner);"
     )
-    assert _support(_function(body)) == [NOT_APPLICABLE, KEY_ONLY]
+    assert _readings(_function(body)) == [EQUATION, RECOVERY]
 
 
 def test_a_call_outside_any_function_is_decided_from_its_arguments_alone() -> None:
@@ -538,16 +755,16 @@ def test_a_call_outside_any_function_is_decided_from_its_arguments_alone() -> No
         "    address x = ecrecover(H, 27, R, t);\n"
         "}\n"
     )
-    assert _support(zero) == [NOT_APPLICABLE]
-    assert _support(inline) == [NOT_APPLICABLE]
+    assert _readings(zero) == [MULTIPLIED]
+    # An equation is a key check, and a key check outside any function is not placed.
+    assert _support(inline) == [NOT_ASSESSED]
     assert _support(named) == [NOT_ASSESSED]
+    notes = [str(item["signer_note"]) for item in scan_solidity_source(inline)]
+    assert notes == ["The function this line belongs to could not be determined."]
 
 
 def test_other_labels_on_the_same_line_keep_their_answers() -> None:
-    body = (
-        "bytes32 t = bytes32(mulmod(a, b, N));\n"
-        "address x = ecrecover(h, v, r, t); bytes4 m = IERC1271(o).isValidSignature(h, sig);"
-    )
+    body = "address x = ecrecover(0, v, r, s); bytes4 m = IERC1271(o).isValidSignature(h, sig);"
     findings = scan_solidity_source(_function(body))
     assert [(item["matched_pattern"], item["signer_support"]) for item in findings] == [
         ("ecrecover", NOT_APPLICABLE),
@@ -564,6 +781,32 @@ def test_point_arithmetic_is_not_a_key_recovery_for_the_checks_around_it() -> No
     assert _support(_function(f"{recovery}\n{ask}")) == [KEY_OR_CONTRACT, KEY_OR_CONTRACT]
 
 
+def test_an_equation_is_a_key_check_for_the_checks_around_it() -> None:
+    """Beside an ERC-1271 check it is placed as a key recovery is, in its own words."""
+    ask = "require(IERC1271(o).isValidSignature(h, sig) == MAGIC);"
+    equation = "address x = ecrecover(h, v, r, bytes32(mulmod(a, b, N)));"
+    source = _function(f"{equation}\n{ask}")
+    assert _readings(source) == [f"checks an equation: {KEY_OR_CONTRACT}", KEY_OR_CONTRACT]
+    notes = [str(item["signer_note"]) for item in scan_solidity_source(source)]
+    assert notes[0] == f"{EQUATION_TEXT}. Function f also holds an ERC-1271 check (line 5)."
+    assert notes[1] == (
+        "Asks the signer contract through ERC-1271. Function f also holds a key recovery (line 4)."
+    )
+
+
+def test_an_equation_reached_with_a_contract_check_in_a_helper() -> None:
+    helpers = (
+        "    function ask(bytes32 h, bytes memory sig) internal {\n"
+        "        require(IERC1271(o).isValidSignature(h, sig) == MAGIC);\n"
+        "    }\n"
+    )
+    body = "ask(h, sig);\naddress x = ecrecover(h, v, r, bytes32(mulmod(a, b, N)));"
+    assert _readings(_function(body, after=helpers)) == [
+        f"checks an equation: {KEY_OR_CONTRACT}",
+        KEY_OR_CONTRACT,
+    ]
+
+
 def test_point_arithmetic_keeps_its_answer_where_no_entry_point_reaches_it() -> None:
     """The answer does not depend on who calls the function."""
     source = (
@@ -576,6 +819,21 @@ def test_point_arithmetic_keeps_its_answer_where_no_entry_point_reaches_it() -> 
     assert _support(source) == [NOT_APPLICABLE]
     scan = scan_deployed_source_set({"L.sol": source, "C.sol": "contract C {}\n"}, "C")
     assert [item["signer_support"] for item in scan.findings] == [NOT_APPLICABLE]
+
+
+def test_an_equation_no_entry_point_reaches_is_not_reached() -> None:
+    source = (
+        "library L {\n"
+        "    function check(bytes32 h, uint8 v, bytes32 r, uint256 a) internal pure\n"
+        "        returns (address)\n"
+        "    {\n"
+        "        return ecrecover(h, v, r, bytes32(mulmod(a, a, 7)));\n"
+        "    }\n"
+        "}\n"
+    )
+    assert _readings(source) == [f"checks an equation: {CALLERS_UNKNOWN}"]
+    scan = scan_deployed_source_set({"L.sol": source, "C.sol": "contract C {}\n"}, "C")
+    assert [_reading(item) for item in scan.findings] == [f"checks an equation: {NOT_REACHED}"]
 
 
 def test_answer_is_the_same_each_time_and_changes_no_finding() -> None:
@@ -607,6 +865,7 @@ def test_only_the_ecrecover_label_is_looked_at() -> None:
     line = next(i for i, text in enumerate(source.split("\n")) if "ECDSA" in text)
     answers = assess_signer_support(source, [(line, "ECDSA.")])
     assert [answer.support for answer in answers] == [KEY_ONLY]
+    assert answers[0].note.startswith(f"{RECOVERY_TEXT}. ")
 
 
 def test_a_finding_past_the_last_line_is_not_point_arithmetic() -> None:
@@ -668,7 +927,7 @@ def test_expression_length_limit(extra: int, read: bool) -> None:
     expression = " mulmod(a, b, N)".ljust(MAX_EXPRESSION_CHARS + extra - 1)
     body = f"t ={expression};\naddress x = ecrecover(h, v, r, t);"
     assert body.index(";") - body.index("=") == MAX_EXPRESSION_CHARS + extra
-    assert (_one(body) == NOT_APPLICABLE) is read
+    assert _one(body) == (EQUATION if read else RECOVERY)
 
 
 @pytest.mark.parametrize(("extra", "read"), [(-1, True), (0, True), (1, False), (1_000, False)])
@@ -676,23 +935,23 @@ def test_argument_length_limit(extra: int, read: bool) -> None:
     padding = " " * (MAX_EXPRESSION_CHARS + extra - len("bytes32(0)"))
     zero = f"bytes32({padding}0)"
     assert len(zero) == MAX_EXPRESSION_CHARS + extra
-    assert (_one(f"address x = ecrecover({zero}, v, r, s);") == NOT_APPLICABLE) is read
+    assert _one(f"address x = ecrecover({zero}, v, r, s);") == (MULTIPLIED if read else RECOVERY)
     product = f"bytes32({padding[:-14]}mulmod(a, b, N))"
     assert len(product) == MAX_EXPRESSION_CHARS + extra
-    assert (_one(f"address x = ecrecover(h, v, r, {product});") == NOT_APPLICABLE) is read
+    assert _one(f"address x = ecrecover(h, v, r, {product});") == (EQUATION if read else RECOVERY)
 
 
 def test_argument_length_does_not_count_the_space_around_it() -> None:
     wide = " " * 1_000
-    assert _one(f"address x = ecrecover({wide}bytes32(0){wide}, v, r, s);") == NOT_APPLICABLE
+    assert _one(f"address x = ecrecover({wide}bytes32(0){wide}, v, r, s);") == MULTIPLIED
 
 
 def test_one_argument_too_long_to_read_does_not_hide_the_other() -> None:
     long_hash = "h" + " | h" * MAX_EXPRESSION_CHARS
     assert _one(f"address x = ecrecover({long_hash}, v, r, bytes32(mulmod(a, b, N)));") == (
-        NOT_APPLICABLE
+        EQUATION
     )
-    assert _one(f"address x = ecrecover({long_hash}, v, r, s);") == KEY_ONLY
+    assert _one(f"address x = ecrecover({long_hash}, v, r, s);") == RECOVERY
 
 
 @pytest.mark.parametrize(("extra", "read"), [(-1, True), (0, True), (1, False), (1_000, False)])
@@ -705,7 +964,7 @@ def test_tuple_length_limit(extra: int, read: bool) -> None:
         "address x = ecrecover(h, v, r, t);"
     )
     assert body.index(") =") - body.index("(q,") == MAX_EXPRESSION_CHARS + extra
-    assert (_one(body) == NOT_APPLICABLE) is read
+    assert _one(body) == (EQUATION if read else RECOVERY)
 
 
 def test_tuple_too_long_to_read_says_nothing_about_a_call_above_it() -> None:
@@ -716,7 +975,7 @@ def test_tuple_too_long_to_read_says_nothing_about_a_call_above_it() -> None:
         f"({inside}) = split(sig);\n"
         "address y = ecrecover(h, v, r, t);"
     )
-    assert _support(_function(body)) == [NOT_APPLICABLE, KEY_ONLY]
+    assert _readings(_function(body)) == [EQUATION, RECOVERY]
 
 
 def test_tuple_that_opens_before_the_body_is_not_read() -> None:
@@ -793,7 +1052,7 @@ def test_writes_of_a_function_are_read_once_for_all_its_calls(
     calls = "address x = ecrecover(h, v, r, t);\n" * 50
     other = "    function g(bytes32 h) external { require(ecrecover(h, 27, h, h) == o); }"
     source = _function(f"bytes32 t = bytes32(mulmod(a, b, N));\n{calls}", after=other)
-    assert _support(source) == [NOT_APPLICABLE] * 50 + [KEY_ONLY]
+    assert _readings(source) == [EQUATION] * 50 + [RECOVERY]
     assert len(built) == 2
     assert len(set(built)) == 2
 
@@ -813,7 +1072,7 @@ def _numbered(template: str, size: int) -> str:
 HOSTILE_SHAPES: dict[str, tuple[str, str | None]] = {
     "many-calls-in-one-function": (
         _OPEN + _SET + _CALL * (HOSTILE_CHARS // len(_CALL)) + "}}",
-        NOT_APPLICABLE,
+        EQUATION,
     ),
     "many-names-each-set-and-used": (
         _OPEN
@@ -822,14 +1081,14 @@ HOSTILE_SHAPES: dict[str, tuple[str, str | None]] = {
             HOSTILE_CHARS,
         )
         + "}}",
-        NOT_APPLICABLE,
+        EQUATION,
     ),
     "many-writes-of-one-name-then-many-calls": (
         _OPEN
         + "t = bytes32(mulmod(a, b, N));\n" * (HOSTILE_CHARS // 60)
         + _CALL * (HOSTILE_CHARS // 54)
         + "}}",
-        NOT_APPLICABLE,
+        EQUATION,
     ),
     "many-functions-each-with-a-call": (
         "contract C {\n"
@@ -838,15 +1097,15 @@ HOSTILE_SHAPES: dict[str, tuple[str, str | None]] = {
             HOSTILE_CHARS,
         )
         + "}",
-        NOT_APPLICABLE,
+        EQUATION,
     ),
     "many-tuples-holding-the-name": (
         _OPEN + _SET + "(q, t) = g();\n" * (HOSTILE_CHARS // 14) + _CALL + "}}",
-        KEY_ONLY,
+        RECOVERY,
     ),
     "many-long-tuples": (
         _OPEN + _SET + ("(" + "q, " * 200 + "w) = g();\n") * (HOSTILE_CHARS // 610) + _CALL + "}}",
-        KEY_ONLY,
+        RECOVERY,
     ),
     "nested-brackets-before-an-equals-sign": (
         _OPEN
@@ -856,7 +1115,7 @@ HOSTILE_SHAPES: dict[str, tuple[str, str | None]] = {
         + " = 1;\n"
         + _CALL
         + "}}",
-        KEY_ONLY,
+        RECOVERY,
     ),
     "closing-brackets-each-before-an-equals-sign": (
         _OPEN
@@ -866,31 +1125,31 @@ HOSTILE_SHAPES: dict[str, tuple[str, str | None]] = {
         + ";\n"
         + _CALL
         + "}}",
-        KEY_ONLY,
+        RECOVERY,
     ),
     "unclosed-calls": ("x = ecrecover(bytes32(0), " * (HOSTILE_CHARS // 26), None),
     "calls-with-very-many-arguments": (
         _OPEN + "x = ecrecover(" + "bytes32(0), " * (HOSTILE_CHARS // 12) + "s);\n}}",
-        KEY_ONLY,
+        RECOVERY,
     ),
     "one-long-name-written-once": (
         _OPEN + "t" * HOSTILE_CHARS + " = bytes32(mulmod(a, b, N));\n" + _CALL + "}}",
-        KEY_ONLY,
+        RECOVERY,
     ),
     "one-long-run-of-spaces-after-each-name": (
         _OPEN + _SET + ("q" + " " * 99) * (HOSTILE_CHARS // 100) + ";\n" + _CALL + "}}",
-        NOT_APPLICABLE,
+        EQUATION,
     ),
     "casts-nested-deeply-around-a-zero": (
         _OPEN
         + ("x = ecrecover(" + "bytes32(" * 28 + "0" + ")" * 28 + ", v, r, s);\n")
         * (HOSTILE_CHARS // 270)
         + "}}",
-        NOT_APPLICABLE,
+        MULTIPLIED,
     ),
     "one-statement-without-an-end": (
         _OPEN + "t = " + "mulmod(a, b, N) + " * (HOSTILE_CHARS // 18) + "1\n" + _CALL + "}}",
-        KEY_ONLY,
+        RECOVERY,
     ),
 }
 
@@ -907,4 +1166,114 @@ def test_hostile_shape_is_scanned_within_the_time_budget(shape: str) -> None:
     assert elapsed < TIME_BUDGET_SECONDS, f"{shape}: {elapsed:.2f}s for {len(source)} characters"
     assert findings
     if expected is not None:
-        assert {item["signer_support"] for item in findings} == {expected}
+        assert {_reading(item) for item in findings} == {expected}
+
+
+# --- An equation beside other checks, and in a set of sources ------------------------------------
+
+_REGISTRY = (
+    "contract Registry {\n"
+    "    struct Update { address signer; address target; }\n"
+    "    function apply(Update calldata u, bytes32 h, bytes calldata sig, uint8 v, bytes32 r,"
+    " uint256 a, uint256 b) external {\n"
+    "        require(ecrecover(h, v, r, bytes32(mulmod(a, b, N))) == u.signer);\n"
+    "        require(IERC1271(u.target).isValidSignature(h, sig) == MAGIC);\n"
+    "    }\n"
+    "}\n"
+)
+
+
+def test_an_equation_is_told_apart_from_a_contract_check_for_another_name() -> None:
+    """Placed by the rules of a key recovery, and worded as what it is."""
+    findings = scan_solidity_source(_REGISTRY)
+    assert [item["signer_support"] for item in findings] == [KEY_ONLY, CONTRACT_ONLY]
+    assert findings[0]["signer_note"] == (
+        f"{EQUATION_TEXT}. Function apply has this check for u.signer and an ERC-1271 check "
+        f"for u.target, so the two are about different signers: {EQUATION_ALONE}."
+    )
+    assert findings[1]["signer_note"] == (
+        "Asks the signer contract through ERC-1271. Function apply has this check for u.target "
+        "and a key recovery for u.signer, so the two are about different signers: only a "
+        "contract signer can pass this line."
+    )
+
+
+def test_an_ordinary_recovery_told_apart_keeps_its_words() -> None:
+    plain = _REGISTRY.replace("bytes32(mulmod(a, b, N))", "bytes32(a)")
+    (key, _ask) = scan_solidity_source(plain)
+    assert key["signer_note"] == (
+        f"{RECOVERY_TEXT}. Function apply has this check for u.signer and an ERC-1271 check "
+        f"for u.target, so the two are about different signers: {RECOVERY_ALONE}."
+    )
+
+
+_PLAIN_LIBRARY = (
+    "library Plain {\n"
+    "    function signer(bytes32 h, uint8 v, bytes32 r, bytes32 s) internal pure\n"
+    "        returns (address)\n"
+    "    {\n"
+    "        return ecrecover(h, v, r, s);\n"
+    "    }\n"
+    "}\n"
+)
+_EQUATION_LIBRARY = (
+    "library Curve {\n"
+    "    function combined(bytes32 h, uint8 v, bytes32 r, uint256 a) internal pure\n"
+    "        returns (address)\n"
+    "    {\n"
+    "        return ecrecover(h, v, r, bytes32(mulmod(a, a, 7)));\n"
+    "    }\n"
+    "}\n"
+)
+_BOTH_USER = (
+    "contract User {\n"
+    "    function run(bytes32 h, uint8 v, bytes32 r, bytes32 s, uint256 a) external pure {\n"
+    "        require(Plain.signer(h, v, r, s) == Curve.combined(h, v, r, a));\n"
+    "    }\n"
+    "}\n"
+)
+
+
+@pytest.mark.parametrize(
+    ("plain_name", "equation_name"),
+    [("A.sol", "B.sol"), ("B.sol", "A.sol"), ("A.sol", "Z.sol"), ("Z.sol", "A.sol")],
+)
+def test_each_source_of_a_set_keeps_its_own_equations(plain_name: str, equation_name: str) -> None:
+    for names in ([plain_name, equation_name, "M.sol"], ["M.sol", equation_name, plain_name]):
+        texts = {plain_name: _PLAIN_LIBRARY, equation_name: _EQUATION_LIBRARY, "M.sol": _BOTH_USER}
+        scan = scan_deployed_source_set({name: texts[name] for name in names}, "User")
+        readings = {str(item["file_path"]): _reading(item) for item in scan.findings}
+        assert readings == {plain_name: RECOVERY, equation_name: EQUATION}
+
+
+# --- What the README says -------------------------------------------------------------------------
+
+
+def _readme_row(label: str) -> str:
+    readme = (Path(__file__).resolve().parents[1] / "README.md").read_text(encoding="utf-8")
+    (row,) = [line for line in readme.splitlines() if line.startswith(f"| `{label}` |")]
+    return row
+
+
+def test_readme_gives_the_equation_as_a_key_check() -> None:
+    row = _readme_row(KEY_ONLY)
+    assert (
+        "whose hash or `s` is worked out with `mulmod` and whose hash is not a literal zero" in row
+    )
+    assert "Chainflip's `KeyManager` verifies a Schnorr signature" in row
+    assert "names no recovered signer" in row
+
+
+def test_readme_gives_only_the_multiplication_as_not_applicable() -> None:
+    row = _readme_row(NOT_APPLICABLE)
+    assert "an `ecrecover` call whose hash is a literal zero" in row
+    assert "mulmod" not in row
+
+
+def test_readme_no_longer_says_every_ecrecover_is_a_signer_check() -> None:
+    readme = (Path(__file__).resolve().parents[1] / "README.md").read_text(encoding="utf-8")
+    assert "Every `ecrecover` is read as a signer check" not in readme
+    assert "Curve arithmetic done with `ecrecover` is recognised by two shapes only." in readme
+    assert (
+        "it would take the opening of a commitment, which needs no key, for a key check" in readme
+    )
