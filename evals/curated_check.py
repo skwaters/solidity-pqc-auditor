@@ -12,6 +12,8 @@ signature (``ecdsa_order``). Nobody who wrote those labels had seen this scanner
 * ``scan_addresses`` scans a half from Sourcify with ``deployed.survey``.
 * ``outcome`` says whether a verdict agrees with a label, by a rule fixed before
   any address of the split was scanned. ``agrees_strictly`` is a narrower rule.
+* ``order_outcome`` says whether the order of the two checks agrees with a label
+  that names one, by a rule fixed before the held half was scanned.
 
 A difference is a question to read into. Their labels are written by agents, and
 they describe what a contract was seen to do on chain, while a verdict describes
@@ -49,7 +51,7 @@ from deployed.survey import (
     key_only_scope,
     survey_address,
 )
-from schemas.audit_schema import StrictAuditModel
+from schemas.audit_schema import SignerOrder, StrictAuditModel
 
 CURATED_DIR = Path(__file__).resolve().parent / "curated"
 LABELS_PATH = CURATED_DIR / "their_labels.json"
@@ -139,6 +141,12 @@ ALTERNATIVE = frozenset(
     }
 )
 """Their labels that say a contract signer has a way to pass."""
+
+THEIR_ORDER: dict[EcdsaOrder, SignerOrder] = {
+    EcdsaOrder.ECRECOVER_FIRST_THEN_1271: SignerOrder.KEY_FIRST,
+    EcdsaOrder.CODE_CHECK_FIRST: SignerOrder.CODE_FIRST,
+}
+"""Their labels that name which of the two checks comes first, and the order each names."""
 
 
 class Reliance(StrEnum):
@@ -490,6 +498,16 @@ class CuratedRecord(StrictAuditModel):
         )
 
     @property
+    def orders(self) -> frozenset[SignerOrder]:
+        """Each order that was read on a line of the address: none, one or both."""
+        return frozenset(
+            sink.order
+            for contract in self.contracts
+            for sink in contract.sinks
+            if sink.order != SignerOrder.NOT_READ
+        )
+
+    @property
     def name(self) -> str:
         """The name of the contract at the address, or a dash when it was not scanned."""
         return self.contracts[0].name if self.contracts else "-"
@@ -646,14 +664,64 @@ def agrees_strictly(label: TheirLabel, record: CuratedRecord) -> bool:
     return True
 
 
+class OrderOutcome(StrEnum):
+    """How the orders read at an address stand beside a label that names an order.
+
+    * ``AGREES``: their order is among the orders read.
+    * ``DIFFERS``: an order was read, and theirs is not among them.
+    * ``NOT_READ``: the verdict says something, and no line had an order read.
+    * ``NOT_SETTLED``: the verdict is ``UNDETERMINED``.
+    * ``NOT_SCANNED``: the contract is not verified on Sourcify, or not usable.
+    """
+
+    AGREES = "AGREES"
+    DIFFERS = "DIFFERS"
+    NOT_READ = "NOT_READ"
+    NOT_SETTLED = "NOT_SETTLED"
+    NOT_SCANNED = "NOT_SCANNED"
+
+
+def order_outcome(label: TheirLabel, record: CuratedRecord) -> OrderOutcome | None:
+    """Whether the orders read at the address contain the order their label names.
+
+    ``ecrecover_first_then_1271`` names ``KEY_FIRST`` and ``code_check_first``
+    names ``CODE_FIRST``. A contract can hold lines of both orders, so their
+    order has only to be among those read. The verdict is not asked: a line
+    has an order only when it accepts a key holder or a contract signer.
+
+    Returns:
+        ``None`` when their label names no order.
+    """
+    theirs = THEIR_ORDER.get(label.ecdsa_order)
+    if theirs is None:
+        return None
+    if record.verdict == Verdict.NOT_SCANNED:
+        return OrderOutcome.NOT_SCANNED
+    if record.verdict == Verdict.UNDETERMINED:
+        return OrderOutcome.NOT_SETTLED
+    if not record.orders:
+        return OrderOutcome.NOT_READ
+    return OrderOutcome.AGREES if theirs in record.orders else OrderOutcome.DIFFERS
+
+
+def order_agrees_strictly(label: TheirLabel, record: CuratedRecord) -> bool:
+    """Whether the order their label names is the only one read at the address."""
+    return order_outcome(label, record) == OrderOutcome.AGREES and len(record.orders) == 1
+
+
 @dataclass(frozen=True)
 class Row:
-    """One address: their label, the scanner's record, and how they stand."""
+    """One address: their label, the scanner's record, and how they stand.
+
+    ``order`` is ``None`` when their label names no order.
+    """
 
     label: TheirLabel
     record: CuratedRecord
     outcome: Outcome
     strict: bool
+    order: OrderOutcome | None = None
+    order_strict: bool = False
 
 
 @dataclass(frozen=True)
@@ -671,6 +739,39 @@ class Tally:
     def answered(self) -> int:
         """Rows where the scanner gave a verdict that says something."""
         return self.agrees + self.differs
+
+
+@dataclass(frozen=True)
+class OrderTally:
+    """The count of each order outcome among the rows whose label names an order."""
+
+    rows: int
+    agrees: int
+    strictly: int
+    differs: int
+    not_read: int
+    not_settled: int
+    not_scanned: int
+
+    @property
+    def read(self) -> int:
+        """Rows where an order was read."""
+        return self.agrees + self.differs
+
+
+def order_tally(rows: Sequence[Row]) -> OrderTally:
+    """Count the order outcomes of ``rows``. A row whose label names no order is left out."""
+    named = [row for row in rows if row.order is not None]
+    counts = {kind: sum(row.order == kind for row in named) for kind in OrderOutcome}
+    return OrderTally(
+        rows=len(named),
+        agrees=counts[OrderOutcome.AGREES],
+        strictly=sum(row.order_strict for row in named),
+        differs=counts[OrderOutcome.DIFFERS],
+        not_read=counts[OrderOutcome.NOT_READ],
+        not_settled=counts[OrderOutcome.NOT_SETTLED],
+        not_scanned=counts[OrderOutcome.NOT_SCANNED],
+    )
 
 
 def tally(rows: Sequence[Row]) -> Tally:
@@ -706,6 +807,8 @@ def compare(labels: TheirLabels, split: Split, run: CuratedRun) -> list[Row]:
             record=record,
             outcome=outcome(by_address[record.address], record),
             strict=agrees_strictly(by_address[record.address], record),
+            order=order_outcome(by_address[record.address], record),
+            order_strict=order_agrees_strictly(by_address[record.address], record),
         )
         for record in run.records
     ]
@@ -728,6 +831,39 @@ def _line(name: str, counted: Tally) -> str:
 def _ours(record: CuratedRecord) -> str:
     scope = f" ({record.scope.value})" if record.scope is not None else ""
     return f"{record.verdict.value}{scope}"
+
+
+def _order_line(name: str, counted: OrderTally) -> str:
+    return (
+        f"  {name:28} {counted.rows:>4} rows: {counted.agrees} of {counted.read} agree "
+        f"({counted.strictly} strictly), {counted.differs} differ, {counted.not_read} not read, "
+        f"{counted.not_settled} not settled, {counted.not_scanned} not scanned"
+    )
+
+
+def _orders(record: CuratedRecord) -> str:
+    return " and ".join(sorted(order.value for order in record.orders)) or "no order"
+
+
+def format_orders(rows: Sequence[Row]) -> str:
+    """The order of the two checks as text: counts by label, then each row not agreeing.
+
+    Only a row whose verdict says something is listed: one that was not scanned
+    or not settled is counted and not listed.
+    """
+    lines = ["The order of the two checks, for their labels that name one:"]
+    for order in THEIR_ORDER:
+        part = [row for row in rows if row.label.ecdsa_order == order]
+        lines.append(_order_line(order.value, order_tally(part)))
+    lines += ["", "Order not read, or not theirs:"]
+    for row in rows:
+        if row.order in (OrderOutcome.DIFFERS, OrderOutcome.NOT_READ):
+            lines.append(
+                f"  {row.label.address} {row.label.ecdsa_order.value} "
+                f"({row.label.confidence.value}) | ours {_orders(row.record)} | "
+                f"{row.record.name} | theirs: {row.label.protocol}"
+            )
+    return "\n".join(lines)
 
 
 def format_comparison(rows: Sequence[Row]) -> str:
@@ -868,6 +1004,8 @@ def _run(args: argparse.Namespace, get: Callable[[str], Reply]) -> None:
         print()
         print("Leaving out the addresses compared before the split:")
         print(_line("not seen before", tally(unseen(rows, split))))
+    print()
+    print(format_orders(rows))
 
 
 def main(argv: Sequence[str] | None = None, *, get: Callable[[str], Reply] = http_get) -> int:
