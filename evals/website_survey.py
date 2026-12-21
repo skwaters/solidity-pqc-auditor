@@ -3,8 +3,9 @@
 
 The page reads ``website/data/survey.json`` instead of holding numbers in its
 HTML. This module builds that file from the committed survey: the selection,
-the results of all three runs and the labels written by reading. Everything here
-is deterministic; there are no network or LLM calls.
+the results of three of its runs (the current run and the first two) and the
+labels written by reading. Everything here is deterministic; there are no
+network or LLM calls.
 
 The verdicts and the rows are those of the current run. The checks by reading
 were made on the second run, and the scanner was changed afterwards with their
@@ -613,7 +614,10 @@ def build_website_survey(
     first_labels: HandLabels,
     verdict_labels: VerdictLabels,
 ) -> WebsiteSurvey:
-    """The page's data, from the three runs of the survey and the labels written by reading.
+    """The page's data, from three runs of the survey and the labels written by reading.
+
+    The survey has been run more often than that. The runs read here are the
+    current one and the first two, which the labels were written on.
 
     Args:
         survey: The current run.

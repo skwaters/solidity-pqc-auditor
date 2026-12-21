@@ -265,13 +265,15 @@ def compare(labels: HandLabels, survey: Survey) -> Agreement:
                 answers[_position(record.rank, contract, sink).key] = sink
     differences: list[Difference] = []
     for label in labels.labels:
-        sink = answers.get(label.key)
-        if sink is None:
+        answer = answers.get(label.key)
+        if answer is None:
             raise SurveyCheckError(
                 f"the survey holds no sink at rank {label.rank}, line {label.line} of a source"
             )
-        if sink.signer_support != label.expected:
-            differences.append(Difference(label=label, found=sink.signer_support, note=sink.note))
+        if answer.signer_support != label.expected:
+            differences.append(
+                Difference(label=label, found=answer.signer_support, note=answer.note)
+            )
     return Agreement(total=len(labels.labels), differences=tuple(differences))
 
 
