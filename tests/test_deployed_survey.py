@@ -419,7 +419,14 @@ def test_no_source_text_is_kept() -> None:
     assert "feedface" not in stored
     assert "ecrecover(h" not in stored
     assert "import" not in stored
-    assert set(SurveySink.model_fields) == {"source", "line", "pattern", "signer_support", "note"}
+    assert set(SurveySink.model_fields) == {
+        "source",
+        "line",
+        "pattern",
+        "signer_support",
+        "note",
+        "order",
+    }
 
 
 def test_source_name_holding_a_home_directory_is_shortened() -> None:

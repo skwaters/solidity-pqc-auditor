@@ -788,9 +788,14 @@ def test_an_equation_is_a_key_check_for_the_checks_around_it() -> None:
     source = _function(f"{equation}\n{ask}")
     assert _readings(source) == [f"checks an equation: {KEY_OR_CONTRACT}", KEY_OR_CONTRACT]
     notes = [str(item["signer_note"]) for item in scan_solidity_source(source)]
-    assert notes[0] == f"{EQUATION_TEXT}. Function f also holds an ERC-1271 check (line 5)."
+    order = (
+        " Function f tries the key first: the key recovery comes before the ERC-1271 check, "
+        "and no test of an account's code comes before it."
+    )
+    assert notes[0] == f"{EQUATION_TEXT}. Function f also holds an ERC-1271 check (line 5).{order}"
     assert notes[1] == (
-        "Asks the signer contract through ERC-1271. Function f also holds a key recovery (line 4)."
+        "Asks the signer contract through ERC-1271. Function f also holds a key recovery "
+        f"(line 4).{order}"
     )
 
 

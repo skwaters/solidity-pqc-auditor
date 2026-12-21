@@ -52,6 +52,7 @@ from schemas.audit_schema import (
     AuditReport,
     CryptographicFinding,
     PrimitiveType,
+    SignerOrder,
     SignerSupport,
     signer_fields,
 )
@@ -124,11 +125,14 @@ def test_function_that_holds_both_checks_is_key_or_contract() -> None:
         (4, "ecrecover", KEY_OR_CONTRACT),
         (6, "isValidSignature", KEY_OR_CONTRACT),
     ]
+    order = (
+        " Function verify tests an account's code before the key recovery and the ERC-1271 check."
+    )
     assert _notes(source) == [
         "Recovers the signer of a secp256k1 signature. Function verify also holds an "
-        "ERC-1271 check (line 6).",
+        "ERC-1271 check (line 6)." + order,
         "Asks the signer contract through ERC-1271. Function verify also holds a key "
-        "recovery (line 4).",
+        "recovery (line 4)." + order,
     ]
 
 
@@ -274,7 +278,8 @@ def test_function_that_calls_a_helper_holding_the_other_check_is_key_or_contract
     ]
     assert _notes(source)[1] == (
         "Recovers the signer of a secp256k1 signature. Function verify also reaches an "
-        "ERC-1271 check (line 2)."
+        "ERC-1271 check (line 2). Function verify tests an account's code before the key "
+        "recovery and the ERC-1271 check."
     )
 
 
@@ -1011,7 +1016,7 @@ def test_support_values_are_the_schema_values() -> None:
     assert list(SUPPORT_VALUES) == [member.value for member in SignerSupport]
 
 
-def test_scan_keeps_its_five_keys_and_adds_the_two_signer_keys() -> None:
+def test_scan_keeps_its_five_keys_and_adds_the_three_signer_keys() -> None:
     (finding,) = scan_solidity_source(_contract(f"function f() external {{ {RECOVER} }}"))
     assert list(finding) == [
         "file_path",
@@ -1021,6 +1026,7 @@ def test_scan_keeps_its_five_keys_and_adds_the_two_signer_keys() -> None:
         "context_window",
         "signer_support",
         "signer_note",
+        "signer_order",
     ]
 
 
@@ -1224,15 +1230,36 @@ def test_report_with_signer_fields_round_trips() -> None:
     assert AuditReport.model_validate_json(report.model_dump_json()) == report
 
 
-def test_signer_fields_reads_both_keys_of_a_scanner_finding() -> None:
+def test_signer_fields_reads_the_keys_of_a_scanner_finding() -> None:
+    assert signer_fields(
+        {"signer_support": "KEY_OR_CONTRACT", "signer_note": "Why.", "signer_order": "KEY_FIRST"}
+    ) == {
+        "signer_support": SignerSupport.KEY_OR_CONTRACT,
+        "signer_note": "Why.",
+        "signer_order": SignerOrder.KEY_FIRST,
+    }
+
+
+def test_signer_fields_of_a_finding_without_an_order_has_none_read() -> None:
     assert signer_fields({"signer_support": "KEY_ONLY", "signer_note": "Why."}) == {
         "signer_support": SignerSupport.KEY_ONLY,
         "signer_note": "Why.",
+        "signer_order": SignerOrder.NOT_READ,
     }
 
 
 def test_signer_fields_of_a_finding_without_them_is_not_assessed() -> None:
-    assert signer_fields({}) == {"signer_support": SignerSupport.NOT_ASSESSED, "signer_note": ""}
+    assert signer_fields({}) == {
+        "signer_support": SignerSupport.NOT_ASSESSED,
+        "signer_note": "",
+        "signer_order": SignerOrder.NOT_READ,
+    }
+
+
+@pytest.mark.parametrize("value", ["", "key_first", "KEY", "ECDSA_FIRST", None, 3])
+def test_signer_fields_refuses_a_value_that_is_not_a_signer_order(value: object) -> None:
+    with pytest.raises(ValueError, match="SignerOrder"):
+        signer_fields({"signer_support": "KEY_OR_CONTRACT", "signer_order": value})
 
 
 @pytest.mark.parametrize("value", ["", "key_only", "EITHER", None, 3])

@@ -72,6 +72,7 @@ from deployed.survey import (
     Verdict,
     verdict_of,
 )
+from schemas.audit_schema import SignerOrder
 
 A = "0x" + "a" * 40
 B = "0x" + "b" * 40
@@ -334,7 +335,17 @@ def test_open_half_was_scanned_whole_and_for_these_labels(
     assert run.half == Half.OPEN
     assert run.labels_sha256 == labels.sha256
     assert [record.address for record in run.records] == split.open
-    assert OPEN_RESULTS_PATH.read_text(encoding="utf-8") == run.model_dump_json(indent=2) + "\n"
+    # The scan was stored before a sink carried the order of its two checks
+    # (#185), so the file holds no ``order`` and every sink loads without one.
+    stored = OPEN_RESULTS_PATH.read_text(encoding="utf-8")
+    assert '"order"' not in stored
+    assert {
+        sink.order for record in run.records for found in record.contracts for sink in found.sinks
+    } == {SignerOrder.NOT_READ}
+    without_order = {
+        "records": {"__all__": {"contracts": {"__all__": {"sinks": {"__all__": {"order"}}}}}}
+    }
+    assert stored == run.model_dump_json(indent=2, exclude=without_order) + "\n"
     assert Counter(record.status for record in run.records) == {
         Status.SCANNED: 154,
         Status.NOT_VERIFIED: 66,

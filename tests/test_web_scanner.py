@@ -150,6 +150,7 @@ def test_scan_to_json_reports_findings() -> None:
             "Recovers the signer of a secp256k1 signature. Function f reaches this line and "
             "no ERC-1271 check: a contract account cannot be the signer this line recovers."
         ),
+        "signer_order": "NOT_READ",
     }
 
 

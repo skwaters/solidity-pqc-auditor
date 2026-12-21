@@ -103,6 +103,26 @@ What the answer cannot see:
 
 The answer agrees with 68 of 68 hand labels: every finding in the held-out and untouched sources that recovers a key, asks a contract signer or calls a signature checker library (`evals/signer_support_labels.json`). The labels were written by reading each file, and committed, before the answer was first run on those sources. They record what the definition above gives for a file on its own. They do not record whether a contract account can use the deployed system, which depends on code in other files.
 
+### Which check is tried first
+
+A line answered `KEY_OR_CONTRACT` also carries `signer_order`. Two contracts that both accept a key holder or a contract signer can differ in a way that matters for moving off ECDSA.
+
+| Value | Meaning |
+| :--- | :--- |
+| `KEY_FIRST` | The key recovery comes before the ERC-1271 check, and no test of an account's code comes before it. A key holder's signature passes whether or not the address has code. An account that keeps its key after it gets code, as EIP-7702 allows, is still open to that key at this contract. OpenZeppelin's `SignatureChecker` before 5.1 and Seaport are written this way. |
+| `CODE_FIRST` | A test of an account's code comes before both checks, as where an address with code is asked through ERC-1271 and its key is not tried. OpenZeppelin's `SignatureChecker` since 5.1, Solady's `SignatureCheckerLib` and USDC are written this way. |
+| `NOT_READ` | No order was read. Every finding with another answer has this value. |
+
+The order is read in the function where the two checks come together: one with a line that leads to a key recovery and no ERC-1271 check, and another line that leads to an ERC-1271 check and no key recovery. A line that calls such a function gets its order, also through functions that only pass the call on. `signer_note` names the function.
+
+What the order cannot see:
+
+- **What the test guards.** A test of an account's code is `.code.length`, `.codehash`, `extcodesize`, `extcodehash`, `isContract(...)`, or a call to a short function that holds one of these and leads to no check. One written before both checks makes `CODE_FIRST`, whichever account it is about and whatever it decides. A contract that tests the code and still falls back to the key would be read as `CODE_FIRST`.
+- **Two checks on one line**, as in a ternary, are not put in order.
+- **A contract check that comes first with no test of the code**, as where a byte of the signature chooses the check, is `NOT_READ`. The Safe is written this way.
+- **A checker that is not in the sources** leaves the line that calls it `NOT_READ`. A deployed contract's source set holds its libraries, so this is a limit of scanning one file.
+- **A call that can mean many functions** is followed into at most 32 of them.
+
 ### Hostile input
 
 The scanner is written to be safe to run on text from a stranger. It never executes or compiles what it reads, and its running time grows in proportion to the size of the input, whatever the input holds. A 1 MB file of unclosed brackets, nested calls or unterminated statements is scanned in under a second.

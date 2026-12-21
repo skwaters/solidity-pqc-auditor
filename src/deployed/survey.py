@@ -61,7 +61,12 @@ from deployed.sourcify import (
     http_get,
 )
 from scanner.limits import MAX_SOURCE_NAME_CHARS, MAX_UNTRUSTED_FINDINGS
-from schemas.audit_schema import MAX_SIGNER_NOTE_CHARS, SignerSupport, StrictAuditModel
+from schemas.audit_schema import (
+    MAX_SIGNER_NOTE_CHARS,
+    SignerOrder,
+    SignerSupport,
+    StrictAuditModel,
+)
 
 MAX_PATTERN_CHARS = 256
 """Most characters kept of a sink's pattern."""
@@ -209,6 +214,9 @@ class SurveySink(StrictAuditModel):
         pattern: The pattern the scanner matched.
         signer_support: Which signers the check accepts.
         note: The scanner's sentence on how that answer was reached.
+        order: Which check is tried first where the line accepts a key holder or
+            a contract signer. ``NOT_READ`` in a record written before the
+            scanner read it.
     """
 
     source: str = Field(..., min_length=1, max_length=MAX_SOURCE_NAME_CHARS + len(_SHORTENED))
@@ -216,6 +224,7 @@ class SurveySink(StrictAuditModel):
     pattern: str = Field(..., min_length=1, max_length=MAX_PATTERN_CHARS)
     signer_support: SignerSupport
     note: str = Field(default="", max_length=MAX_SIGNER_NOTE_CHARS)
+    order: SignerOrder = SignerOrder.NOT_READ
 
     @field_validator("source", "pattern", "note")
     @classmethod
@@ -493,6 +502,7 @@ def _surveyed(item: ScannedContract) -> SurveyedContract:
                 pattern=str(sink["matched_pattern"])[:MAX_PATTERN_CHARS],
                 signer_support=SignerSupport(str(sink["signer_support"])),
                 note=str(sink["signer_note"]),
+                order=SignerOrder(str(sink["signer_order"])),
             )
             for sink in item.sinks
         ],
