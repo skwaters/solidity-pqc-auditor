@@ -15,8 +15,10 @@ The answer is worked out in four steps.
 
 1. What the call on the line accepts, from its label and the line alone
    (``line_kind``). An ``ecrecover`` call that does arithmetic on a curve point
-   and checks no signature is told apart here (``scanner.point_arithmetic``),
-   and is answered as not applicable.
+   is told apart here (``scanner.point_arithmetic``). One that only multiplies a
+   point is answered as not applicable. One that checks a combination with the
+   generator, as a Schnorr signature is verified, is a check that needs a key:
+   it is placed like a key recovery and described in its own words.
 2. Which function the line belongs to, and which functions call which. A call
    is matched by its name and its number of arguments, inside this one file.
 3. For a key recovery: whether an external or public function of a contract
@@ -60,7 +62,7 @@ from scanner.functions import (
     function_index_at_line,
 )
 from scanner.limits import MAX_NOTE_NAME_CHARS
-from scanner.point_arithmetic import FunctionWrites, does_point_arithmetic
+from scanner.point_arithmetic import COMBINES, MULTIPLIES, FunctionWrites, point_arithmetic
 
 # What the call on one line accepts.
 KEY = "KEY"
@@ -69,8 +71,8 @@ EITHER = "EITHER"
 CALLEE = "CALLEE"
 ASKED = "ASKED"
 NO_ACCOUNT = "NO_ACCOUNT"
-# ``ecrecover`` given numbers it worked out, to multiply a curve point. Decided
-# from the call and its function (``scanner.point_arithmetic``), not from the label.
+# ``ecrecover`` given a zero hash, to multiply a curve point. Decided from the
+# call and its function (``scanner.point_arithmetic``), not from the label.
 POINT = "POINT"
 
 # The answer for a finding. ``schemas.audit_schema.SignerSupport`` has the same values.
@@ -211,6 +213,13 @@ _SPLIT_SCAN_FIXED = 1_000_000
 # The label a scan gives the builtin.
 _ECRECOVER = "ecrecover"
 _KEY_TEXT = "Recovers the signer of a secp256k1 signature"
+# A key check made with arithmetic on a point (``scanner.point_arithmetic.COMBINES``):
+# what the line does, and why it stands alone.
+_EQUATION_TEXT = (
+    "Checks an equation on a secp256k1 key with ecrecover, as a Schnorr signature or a "
+    "proof made with that key is verified"
+)
+_EQUATION_ALONE = "only the holder of that key can pass this line"
 _CONTRACT_TEXT = "Asks the signer contract through ERC-1271"
 _OTHER_CHECK = {KEY: "an ERC-1271 check", CONTRACT: "a key recovery"}
 _NO_OTHER_CHECK = {KEY: "no ERC-1271 check", CONTRACT: "no key recovery"}
@@ -243,9 +252,8 @@ _DIRECT: dict[str, tuple[str, str]] = {
     ),
     POINT: (
         NOT_APPLICABLE,
-        "Calls ecrecover to do arithmetic on a secp256k1 point: its hash is zero, or its "
-        "hash or s is worked out with mulmod and not read from a signature. No account's "
-        "signature is checked on this line.",
+        "Calls ecrecover with a zero hash, which multiplies a secp256k1 point. Anyone can "
+        "work that product out, so no signature is checked on this line.",
     ),
 }
 # How a line whose answer is direct is described when the deployed contract does not reach it.
@@ -420,11 +428,14 @@ def _assess(
     if entry_contract is not None:
         placed = (KEY, CONTRACT, EITHER, CALLEE, ASKED)
     units: dict[str, _Unit] | None = None
+    equations: dict[str, set[int]] = {name: set() for name in findings}
     if any(_may_be_arithmetic(kinds[name], found) for name, found in findings.items()):
         # A key recovery is placed below, so the functions are read either way.
         units = _units(sources)
         for name, found in findings.items():
-            _set_point_arithmetic(units[name], line_starts[name], found, kinds[name])
+            equations[name] = _set_point_arithmetic(
+                units[name], line_starts[name], found, kinds[name]
+            )
     if not any(kind in placed for found in kinds.values() for kind in found):
         return {
             name: [
@@ -473,8 +484,8 @@ def _assess(
     answers: dict[str, list[SignerAnswer]] = {}
     for name in findings:
         answers[name] = []
-        for (line_index, pattern), kind, owner in zip(
-            findings[name], kinds[name], owners[name], strict=True
+        for position, ((line_index, pattern), kind, owner) in enumerate(
+            zip(findings[name], kinds[name], owners[name], strict=True)
         ):
             if kind not in (KEY, CONTRACT):
                 if kind in placed and owner is not None and owner not in reached:
@@ -489,11 +500,12 @@ def _assess(
             elif owner is None:
                 answers[name].append(SignerAnswer(NOT_ASSESSED, _NO_FUNCTION_NOTE))
             else:
-                answer = _path_answer(kind, owner, name, functions, paths[kind], wording)
+                words = _check_words(kind, position in equations[name])
+                answer = _path_answer(kind, owner, name, functions, paths[kind], wording, words)
                 if answer.support == KEY_OR_CONTRACT:
                     apart = split.alone(kind, owner, line_index)
                     if apart is not None:
-                        answer = _apart_answer(kind, owner, functions, apart)
+                        answer = _apart_answer(kind, owner, functions, apart, words)
                 answers[name].append(answer)
     return answers
 
@@ -511,12 +523,17 @@ def _set_point_arithmetic(
     line_starts: list[int],
     found: Sequence[tuple[int, str]],
     kinds: list[str | None],
-) -> None:
-    """Change the kind of each ``ecrecover`` finding that is point arithmetic to ``POINT``.
+) -> set[int]:
+    """Read each ``ecrecover`` finding for arithmetic on a point.
+
+    The kind of a finding that only multiplies a point is changed to ``POINT``.
+    One that checks a combination with the generator stays a key check, and its
+    position among ``found`` is returned so that its note says what it does.
 
     The writes of a function are read once, for the first of its findings, and
     only in a source that holds the word ``mulmod`` at all.
     """
+    equations: set[int] = set()
     follow_names = "mulmod" in unit.source
     writes: dict[int, FunctionWrites] = {}
     for position, (line_index, pattern) in enumerate(found):
@@ -530,8 +547,12 @@ def _set_point_arithmetic(
                 function = unit.functions[local]
                 writes[local] = FunctionWrites(unit.source, function.body_start, function.body_end)
             written = writes[local]
-        if does_point_arithmetic(unit.source, start, end, written):
+        arithmetic = point_arithmetic(unit.source, start, end, written)
+        if arithmetic == MULTIPLIES:
             kinds[position] = POINT
+        elif arithmetic == COMBINES:
+            equations.add(position)
+    return equations
 
 
 @dataclass(frozen=True)
@@ -682,9 +703,13 @@ def _path_answer(
     functions: list[FunctionScope],
     paths: _Paths,
     wording: _Wording,
+    words: tuple[str, str],
 ) -> SignerAnswer:
-    """The answer for a key recovery or an ERC-1271 check inside function ``owner``."""
-    text = _KEY_TEXT if kind == KEY else _CONTRACT_TEXT
+    """The answer for a key recovery or an ERC-1271 check inside function ``owner``.
+
+    ``words`` is how the check is described and why it stands alone (``_check_words``).
+    """
+    text, stands_alone = words
     other = _OTHER_CHECK[kind]
     scope = functions[owner]
     unreached = SignerAnswer(
@@ -707,24 +732,39 @@ def _path_answer(
         return SignerAnswer(
             alone,
             f"{text}. {_sentence_start(_describe(functions[entry]))} reaches this line and "
-            f"{_NO_OTHER_CHECK[kind]}: {_ALONE[kind]}.",
+            f"{_NO_OTHER_CHECK[kind]}: {stands_alone}.",
         )
     if owner in paths.from_entries:
         return SignerAnswer(KEY_OR_CONTRACT, f"{text}. {wording.every} also reaches {other}.")
     return unreached
 
 
+def _check_words(kind: str, equation: bool) -> tuple[str, str]:
+    """How a key or contract check is described, and why it stands alone.
+
+    ``equation`` is true for a key check made with arithmetic on a point, which
+    recovers no signer.
+    """
+    if kind == KEY and equation:
+        return _EQUATION_TEXT, _EQUATION_ALONE
+    return (_KEY_TEXT if kind == KEY else _CONTRACT_TEXT), _ALONE[kind]
+
+
 def _apart_answer(
-    kind: str, owner: int, functions: list[FunctionScope], apart: _Apart
+    kind: str,
+    owner: int,
+    functions: list[FunctionScope],
+    apart: _Apart,
+    words: tuple[str, str],
 ) -> SignerAnswer:
     """The answer for a check that stands alone because the other kind is for another signer."""
-    text = _KEY_TEXT if kind == KEY else _CONTRACT_TEXT
+    text, stands_alone = words
     where = _sentence_start(_describe(functions[apart.function]))
     verb = "has this check" if apart.function == owner else "reaches this line"
     return SignerAnswer(
         KEY_ONLY if kind == KEY else CONTRACT_ONLY,
         f"{text}. {where} {verb} for {_cut(apart.here)} and {_OTHER_CHECK[kind]} for "
-        f"{_cut(apart.there)}, so the two are about different signers: {_ALONE[kind]}.",
+        f"{_cut(apart.there)}, so the two are about different signers: {stands_alone}.",
     )
 
 
