@@ -10,9 +10,10 @@ The [`ethereum/pq-chain-analysis`](https://github.com/ethereum/pq-chain-analysis
 | :--- | :--- |
 | `their_labels.json` | Their labels: address, their names for the protocol and the contract, and five of their fields. Their free text (`evidence` and the like) is not kept. |
 | `split.json` | The two halves, the seed, and the addresses that had been compared before the split. |
-| `open_results.json` | What the scanner found at each address of the open half, in the third scan. No source is kept. |
+| `open_results.json` | What the scanner found at each address of the open half, in the fourth scan. No source is kept. |
 | `first_scan/open_results.json` | The same for the first scan, kept as it was written. |
 | `second_scan/open_results.json` | The same for the second scan, kept as it was written. |
+| `third_scan/open_results.json` | The same for the third scan, kept as it was written. |
 
 There is no `held_results.json`. The held half has not been scanned.
 
@@ -80,7 +81,7 @@ This rule was written on 21 December 2026. It is not a blind rule for the open h
 
 ## The open half
 
-The open half has been scanned three times. The first scan is the measurement. The second was made after the eight differences of the first had been read and one cause among them fixed, so it shows what the fix did and is not a blind figure. The third was made after two more causes were fixed, and is not a blind figure either.
+The open half has been scanned four times. The first scan is the measurement. The second was made after the eight differences of the first had been read and one cause among them fixed, so it shows what the fix did and is not a blind figure. The third was made after two more causes were fixed, and is not a blind figure either. Nor is the fourth, made after one of those two fixes was narrowed and the order of the two checks was added.
 
 ### First scan
 
@@ -189,18 +190,80 @@ So #179 moved all three contracts together. Before it, all three had `KEY_ONLY_P
 - No account is recovered or asked on such a line. The key is passed in, as it is to a P-256 or an RSA verification, which is what `NOT_APPLICABLE` says.
 - A check is made that only the holder of a secp256k1 key can pass, which is what `KEY_ONLY_PATH` is defined to report. That holds for the Chainflip contract, and it holds for the VRF coordinators too: only the oracle's key can produce a proof that passes.
 
-Which of the two the scanner should say is open. Until it is settled, the verdict `NO_SIGNATURE_CHECK` says less about the Chainflip contract than is true of it, and the line is still reported as a secp256k1 finding.
+Which of the two the scanner should say is open. Until it is settled, the verdict `NO_SIGNATURE_CHECK` says less about the Chainflip contract than is true of it, and the line is still reported as a secp256k1 finding. (It was settled after this scan: see the fourth.)
 
 The two differences that remain are EtherDelta and Chainflip.
+
+### Fourth scan
+
+Three changes followed the third scan.
+
+- The question left open above was settled (#183). An `ecrecover` call whose hash or `s` is worked out with `mulmod` checks an equation that only the holder of a secp256k1 key can satisfy. It is answered as a key check again (`KEY_ONLY`), and its note says that an equation is checked, as a Schnorr signature or a proof is verified, where it used to say that a signer is recovered. Only a call whose hash is a literal zero stays `NOT_APPLICABLE`: it multiplies a point, and anyone can work that product out.
+- A finding that accepts a key holder or a contract signer says which check is tried first (#185).
+- The comparison has a rule for that order (#187, [above](#the-order-of-the-two-checks)).
+
+The open half was scanned again on 21 December 2026. No source differs from the third scan.
+
+| Their label | Rows | Scanned and settled | Agree | Strictly | Differ | Not settled | Not scanned |
+| :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| `ecrecover_only` | 98 | 54 | 54 | 50 | 0 | 6 | 38 |
+| `signer_selects_scheme` | 33 | 25 | 24 | 24 | 1 | 3 | 5 |
+| `ecrecover_first_then_1271` | 7 | 6 | 6 | 5 | 0 | 1 | 0 |
+| `code_check_first` | 6 | 4 | 4 | 4 | 0 | 1 | 1 |
+| `n/a` | 77 | 53 | 51 | 51 | 2 | 1 | 23 |
+| All | 221 | 142 | 139 | 134 | 3 | 12 | 67 |
+
+The verdict agrees with their label for 139 of the 142 settled addresses, and for 134 strictly. Leaving out the eight addresses compared before the split: 132 of 135, and 127 strictly.
+
+Three addresses changed, and no other. One difference went and two came back, so the fourth scan agrees at one address fewer than the third.
+
+| Address | Their label | Third verdict | Fourth verdict | Beside their label |
+| :--- | :--- | :--- | :--- | :--- |
+| `0xcd351d3626dc244730796a3168d315168ebf08be` Chainflip | `ecrecover_only` | `NO_SIGNATURE_CHECK` | `KEY_ONLY_PATH` | Agrees again. Line 137 of `SchnorrSECP256K1.sol` is answered `KEY_ONLY`. |
+| `0x271682deb8c4e0901d1a1550ad2e64d568e69909` Chainlink VRF v2 | `n/a` | `NO_SIGNATURE_CHECK` | `KEY_ONLY_PATH` | Differs again. Line 439 of `VRF.sol`, in `verifyLinearCombinationWithGenerator`, is answered `KEY_ONLY`. Line 274, in `ecmulVerify`, stays `NOT_APPLICABLE`. |
+| `0xd7f86b4b8cae7d942340ff628f82735b7a20893a` Chainlink VRF v2.5 | `n/a` | `NO_SIGNATURE_CHECK` | `KEY_ONLY_PATH` | Differs again, for the same reason. Line 442 is answered `KEY_ONLY`, and line 280 stays `NOT_APPLICABLE`. |
+
+### What the fourth scan gave up
+
+The scanner still cannot tell Chainflip's line from the VRF's by its text, so one answer serves for both. #183 chose the answer that is true of both lines: a check that only the holder of a secp256k1 key can pass. For Chainflip that is what their label says. For the two coordinators it is not what their label says. They label them `n/a`, because no account's signature is checked there, and the verdict is `KEY_ONLY_PATH`.
+
+The two answers are to two questions. Their label asks whether an account signs, and at a coordinator an oracle proves a random value. The verdict asks whether a check rests on a secp256k1 key, and this one does: the proof is made with the oracle's key. By the rule of this comparison the two rows still count as differences, and they are counted so. The figure is one lower than the third scan's, and it was lowered by a choice, not by a discovery in the sources.
+
+The three differences that remain are EtherDelta and the two Chainlink coordinators.
+
+### The order of the two checks, in the fourth scan
+
+13 rows of the open half have one of their two labels that name an order.
+
+| Their label | Rows | Order read | Agree | Strictly | Differ | Not read | Not settled | Not scanned |
+| :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| `ecrecover_first_then_1271` | 7 | 6 | 6 | 6 | 0 | 0 | 1 | 0 |
+| `code_check_first` | 6 | 3 | 3 | 3 | 0 | 1 | 1 | 1 |
+| Both | 13 | 9 | 9 | 9 | 0 | 1 | 2 | 1 |
+
+An order was read at nine of the 13 addresses, and at all nine it is the order their label names. Four of the nine are among the eight addresses compared before the split. Leaving those out: five of five. This is not a blind figure, because the reading of the order was built against these sources. The held half is where it will be measured.
+
+The one address where no order was read is Lido stETH (`0xae7ab96520de3a18e5e111b5eaab095312d7fe84`), labelled `code_check_first`. Line 110 of `StETHPermit.sol` is reported as the ERC-1271 check and also calls the function that holds the key recovery. Both checks are then on one line, and the scanner does not put two checks on one line in order.
+
+An order was also read at three addresses whose label names none. All three are labelled `signer_selects_scheme`, and they are not compared. At Angstrom the order is `CODE_FIRST`, from Solady's `SignatureCheckerLib`. At the 0x v2 `Exchange` and at Bebop it is `KEY_FIRST`, and there the word says less than it seems to: a type in the signature chooses the check, and the branch for a key is written before the branch for a contract. What `KEY_FIRST` claims still holds at both, since a key holder's signature passes whether or not the address has code. But the key is not tried first and a contract asked second. The signer chooses, as their label says.
+
+### A wider rule for forwarding, measured and not added
+
+The scanner says a contract forwards when a fallback function reaches a `delegatecall`. Two other shapes had been listed here as a limit: a `delegatecall` that only a named function reaches, and a fallback function that reaches a `call`. Both were measured on 21 December 2026, on the sources of the 187 contracts the fourth scan read: the contract at each of the 154 scanned addresses, and their implementations. The sources were fetched for the measurement and are not kept, so no test holds these counts.
+
+- **A fallback function reaches a `call` and no `delegatecall`** in 4 contracts. Three are Safe singletons, whose fallback function passes the call to a handler contract. The fourth is a router whose fallback function is a swap callback. Code reached with `call` runs as another contract, with its own storage, so a check made there is not a check this contract makes.
+- **A named function reaches a `delegatecall`, and the fallback function does not,** in 19 contracts. Seven do it to upgrade themselves (`upgradeTo`, `upgradeToAndCall`). Five call themselves (`address(this).delegatecall`, as a `multicall` does). Two only simulate a call and revert. Two run an initialiser during an upgrade that their governance approved. The other three are the Safe singletons again, which run a target that the owners signed for or that an enabled module chose.
+
+That is 20 contracts, and none of them hands on a call it does not recognise. 37 rows of the open half rest on them. All 37 are settled, and all 37 agree with their label. Counted as forwarding, 26 of those verdicts would become `UNDETERMINED`, and the other 11, which are `KEY_ONLY_PATH`, could no longer be said to cover every check. None of the 12 verdicts that are not settled today would be settled. So neither shape is counted as forwarding, and the scanner was not changed.
 
 ## Limits
 
 - A difference is a question, not an error on either side. Their labels are written by agents, and they rate 65 of the 433 low.
 - The two do not ask the same thing. Their label describes what a contract was seen to do on chain, for the use that put it on their list. A verdict describes every check the source reaches. A contract labelled `n/a` can hold a reached `ecrecover` that was never called in their window.
-- The scanner does not tell `ecrecover_first_then_1271` from `code_check_first`. Both are `KEY_OR_CONTRACT` to it.
+- The order of the two checks is read from the text. Two checks on one line are not put in order, as at Lido stETH. Where a type in the signature chooses the check, the order read is the order the branches are written in, as at the 0x v2 `Exchange`.
 - A verdict of `KEY_ONLY_PATH` is about signature checks. It does not say a contract account is shut out: EtherDelta has a route with no signature at all.
-- A contract that forwards calls from a named function only, or with `call`, is not seen to forward.
-- An `ecrecover` call that does arithmetic on a curve point gets one answer whether it verifies a proof, as in Chainlink's VRF, or a Schnorr signature, as in Chainflip's `KeyManager`.
+- A contract that runs other code from a named function only, or with `call`, is not counted as forwarding. That is a choice, and the measurement behind it is above.
+- An `ecrecover` call that checks an equation gets one answer, `KEY_ONLY`, whether it verifies a Schnorr signature, as in Chainflip's `KeyManager`, or a proof, as in Chainlink's VRF. Their labels tell the two apart by what the result is used for.
 - Sourcify does not have every contract. A row they read from bytecode cannot be scanned.
 - The eight addresses seen before the split are in the open half, so its figures are not wholly blind. The held half is.
 
