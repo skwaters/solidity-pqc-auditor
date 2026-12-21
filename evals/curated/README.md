@@ -63,6 +63,21 @@ An `UNDETERMINED` verdict is counted as not settled, whatever answers lie beneat
 
 `agrees_strictly` is narrower in two places. For `ecrecover_only` every reached check must be key-only (`EVERY_CHECK`). For `ecrecover_first_then_1271` and `code_check_first` the verdict must be `CONTRACT_SIGNERS_ACCEPTED`, so a key-only check beside the accepting one does not count.
 
+### The order of the two checks
+
+Two of their labels say which check comes first, and a finding that accepts a key holder or a contract signer now says it too (`signer_order`, #185). A second rule compares the two. It is `order_outcome` in `evals/curated_check.py`.
+
+| Their label | The order it names |
+| :--- | :--- |
+| `ecrecover_first_then_1271` | `KEY_FIRST` |
+| `code_check_first` | `CODE_FIRST` |
+
+The order agrees when their order is among the orders read on the lines of the address. A contract can hold lines of both orders, so theirs has only to be one of them. It differs when an order was read and theirs is not among them. When no line had an order read, the row is counted as not read, and neither agrees nor differs. An `UNDETERMINED` verdict is counted as not settled here too, and an address that was not scanned as not scanned. Their other three labels name no order and are not compared.
+
+`order_agrees_strictly` is narrower: their order must be the only one read.
+
+This rule was written on 21 December 2026. It is not a blind rule for the open half: the scanner's reading of the order was built and checked against the sources of open addresses with these two labels. It was written and committed before the held half was scanned, so the held half scores it blind.
+
 ## The open half
 
 The open half has been scanned three times. The first scan is the measurement. The second was made after the eight differences of the first had been read and one cause among them fixed, so it shows what the fix did and is not a blind figure. The third was made after two more causes were fixed, and is not a blind figure either.

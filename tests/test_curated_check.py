@@ -27,6 +27,7 @@ from evals.curated_check import (
     SEED,
     SPLIT_PATH,
     THEIR_LICENCE,
+    THEIR_ORDER,
     THEIR_PATH,
     THEIR_REPOSITORY,
     Confidence,
@@ -35,6 +36,7 @@ from evals.curated_check import (
     CuratedRun,
     EcdsaOrder,
     Half,
+    OrderOutcome,
     Outcome,
     Reliance,
     Row,
@@ -45,11 +47,15 @@ from evals.curated_check import (
     compare,
     draw_split,
     format_comparison,
+    format_orders,
     import_labels,
     load_labels,
     load_run,
     load_split,
     main,
+    order_agrees_strictly,
+    order_outcome,
+    order_tally,
     outcome,
     plain_name,
     read_their_csv,
@@ -1381,6 +1387,353 @@ def test_rule_does_not_read_their_confidence_reliance_or_names() -> None:
         assert outcome(_label(**change), record) is plain
 
 
+# --- The rule for the order of the two checks (#187) ----------------------------------------------
+
+FIRST_THEN, CODE_CHECK = "ecrecover_first_then_1271", "code_check_first"
+
+
+def _ordered(*orders: str, beside: tuple[str, ...] = (), address: str = A) -> CuratedRecord:
+    """A record with one line that accepts a key or a contract for each order given.
+
+    ``beside`` adds lines with other answers, which have no order.
+    """
+    answers = ["KEY_OR_CONTRACT"] * len(orders) + list(beside)
+    stored = json.loads(_contract(*answers, address=address).model_dump_json())
+    for sink, order in zip(stored["sinks"], orders, strict=False):
+        sink["order"] = order
+    contracts = [SurveyedContract.model_validate(stored)]
+    return CuratedRecord(
+        address=address,
+        status=Status.SCANNED,
+        verdict=verdict_of(contracts, []),
+        contracts=contracts,
+    )
+
+
+ORDER_RECORDS: dict[str, CuratedRecord] = {
+    "key first": _ordered("KEY_FIRST"),
+    "code first": _ordered("CODE_FIRST"),
+    "both orders": _ordered("KEY_FIRST", "CODE_FIRST"),
+    "key first twice": _ordered("KEY_FIRST", "KEY_FIRST"),
+    "key first beside a line not read": _ordered("KEY_FIRST", "NOT_READ"),
+    "code first beside a key-only line": _ordered("CODE_FIRST", beside=("KEY_ONLY",)),
+    "accepting, no order read": _ordered("NOT_READ", beside=("CONTRACT_ONLY",)),
+    "key only": _record("KEY_ONLY"),
+    "no signature check": _record("NOT_APPLICABLE"),
+    "not settled, key first beneath": _ordered("KEY_FIRST", beside=("CALLEE_DECIDES",)),
+    "not settled, code first beneath": _ordered("CODE_FIRST", beside=("CALLEE_DECIDES",)),
+    "not scanned": _not_scanned(),
+}
+
+O_AGREES, O_DIFFERS, O_UNREAD = OrderOutcome.AGREES, OrderOutcome.DIFFERS, OrderOutcome.NOT_READ
+O_OPEN, O_UNSCANNED = OrderOutcome.NOT_SETTLED, OrderOutcome.NOT_SCANNED
+
+# For each of their two labels: what each record above comes to, and whether strictly.
+ORDER_RULE: dict[str, dict[str, tuple[OrderOutcome, bool]]] = {
+    FIRST_THEN: {
+        "key first": (O_AGREES, True),
+        "code first": (O_DIFFERS, False),
+        "both orders": (O_AGREES, False),
+        "key first twice": (O_AGREES, True),
+        "key first beside a line not read": (O_AGREES, True),
+        "code first beside a key-only line": (O_DIFFERS, False),
+        "accepting, no order read": (O_UNREAD, False),
+        "key only": (O_UNREAD, False),
+        "no signature check": (O_UNREAD, False),
+        "not settled, key first beneath": (O_OPEN, False),
+        "not settled, code first beneath": (O_OPEN, False),
+        "not scanned": (O_UNSCANNED, False),
+    },
+    CODE_CHECK: {
+        "key first": (O_DIFFERS, False),
+        "code first": (O_AGREES, True),
+        "both orders": (O_AGREES, False),
+        "key first twice": (O_DIFFERS, False),
+        "key first beside a line not read": (O_DIFFERS, False),
+        "code first beside a key-only line": (O_AGREES, True),
+        "accepting, no order read": (O_UNREAD, False),
+        "key only": (O_UNREAD, False),
+        "no signature check": (O_UNREAD, False),
+        "not settled, key first beneath": (O_OPEN, False),
+        "not settled, code first beneath": (O_OPEN, False),
+        "not scanned": (O_UNSCANNED, False),
+    },
+}
+
+
+def test_order_rule_covers_both_labels_every_outcome_and_every_verdict() -> None:
+    assert set(ORDER_RULE) == {order.value for order in THEIR_ORDER}
+    assert all(set(row) == set(ORDER_RECORDS) for row in ORDER_RULE.values())
+    for row in ORDER_RULE.values():
+        assert {expected for expected, _ in row.values()} == set(OrderOutcome)
+    assert {record.verdict for record in ORDER_RECORDS.values()} == set(Verdict)
+    assert ORDER_RECORDS["not settled, key first beneath"].verdict == Verdict.UNDETERMINED
+    assert ORDER_RECORDS["code first beside a key-only line"].verdict == Verdict.KEY_ONLY_PATH
+
+
+@pytest.mark.parametrize(
+    ("order", "kind"), [(order, kind) for order in ORDER_RULE for kind in ORDER_RECORDS]
+)
+def test_order_beside_their_label(order: str, kind: str) -> None:
+    label, record = _label(ecdsa_order=order), ORDER_RECORDS[kind]
+    expected, strictly = ORDER_RULE[order][kind]
+    assert order_outcome(label, record) is expected
+    assert order_agrees_strictly(label, record) is strictly
+
+
+@pytest.mark.parametrize("order", ["ecrecover_only", "signer_selects_scheme", "n/a"])
+def test_a_label_that_names_no_order_gets_no_answer(order: str) -> None:
+    for record in ORDER_RECORDS.values():
+        assert order_outcome(_label(ecdsa_order=order), record) is None
+        assert order_agrees_strictly(_label(ecdsa_order=order), record) is False
+
+
+def test_their_two_labels_name_these_orders() -> None:
+    assert THEIR_ORDER == {
+        EcdsaOrder.ECRECOVER_FIRST_THEN_1271: SignerOrder.KEY_FIRST,
+        EcdsaOrder.CODE_CHECK_FIRST: SignerOrder.CODE_FIRST,
+    }
+    assert set(THEIR_ORDER) < ALTERNATIVE
+    assert SignerOrder.NOT_READ not in THEIR_ORDER.values()
+    assert [kind.value for kind in OrderOutcome] == [
+        "AGREES",
+        "DIFFERS",
+        "NOT_READ",
+        "NOT_SETTLED",
+        "NOT_SCANNED",
+    ]
+
+
+def test_strict_agreement_on_the_order_is_never_more_than_agreement() -> None:
+    for order in ORDER_RULE:
+        for record in ORDER_RECORDS.values():
+            if order_agrees_strictly(_label(ecdsa_order=order), record):
+                assert order_outcome(_label(ecdsa_order=order), record) is OrderOutcome.AGREES
+
+
+def test_order_rule_does_not_read_their_confidence_reliance_or_names() -> None:
+    for record in ORDER_RECORDS.values():
+        plain = order_outcome(_label(ecdsa_order=CODE_CHECK), record)
+        for change in (
+            {"confidence": "low"},
+            {"reliance": "alternative_exists"},
+            {"is_account": True},
+            {"function": "other"},
+            {"protocol": "Another"},
+        ):
+            assert order_outcome(_label(ecdsa_order=CODE_CHECK, **change), record) is plain
+
+
+def test_order_rule_does_not_ask_what_the_verdict_agrees_with() -> None:
+    """A key-only verdict beside a line of their order still agrees on the order."""
+    record = _ordered("KEY_FIRST", beside=("KEY_ONLY",))
+    label = _label(ecdsa_order=FIRST_THEN)
+    assert record.verdict == Verdict.KEY_ONLY_PATH
+    assert (outcome(label, record), agrees_strictly(label, record)) == (AGREES, False)
+    assert (order_outcome(label, record), order_agrees_strictly(label, record)) == (O_AGREES, True)
+
+
+@pytest.mark.parametrize(
+    ("record", "orders"),
+    [
+        (_ordered("KEY_FIRST"), {SignerOrder.KEY_FIRST}),
+        (_ordered("CODE_FIRST", "CODE_FIRST"), {SignerOrder.CODE_FIRST}),
+        (_ordered("CODE_FIRST", "KEY_FIRST"), {SignerOrder.KEY_FIRST, SignerOrder.CODE_FIRST}),
+        (_ordered("NOT_READ", "KEY_FIRST", beside=("KEY_ONLY",)), {SignerOrder.KEY_FIRST}),
+        (_ordered("NOT_READ"), set()),
+        (_ordered(beside=("KEY_ONLY", "CONTRACT_ONLY")), set()),
+        (_record(), set()),
+        (_not_scanned(), set()),
+    ],
+)
+def test_record_says_which_orders_were_read(
+    record: CuratedRecord, orders: set[SignerOrder]
+) -> None:
+    assert record.orders == orders
+    assert isinstance(record.orders, frozenset)
+    # The orders are worked out from the lines and are not a stored field.
+    assert "orders" not in json.loads(record.model_dump_json())
+    assert CuratedRecord.model_validate_json(record.model_dump_json()).orders == orders
+
+
+def test_record_reads_the_orders_of_every_contract_at_the_address() -> None:
+    proxy = json.loads(_contract().model_dump_json())
+    implementation = json.loads(_contract("KEY_OR_CONTRACT", address=B).model_dump_json())
+    implementation["role"] = "implementation"
+    implementation["sinks"][0]["order"] = "CODE_FIRST"
+    contracts = [SurveyedContract.model_validate(item) for item in (proxy, implementation)]
+    record = CuratedRecord(
+        address=A,
+        status=Status.SCANNED,
+        verdict=verdict_of(contracts, []),
+        contracts=contracts,
+    )
+    assert record.orders == {SignerOrder.CODE_FIRST}
+    assert order_outcome(_label(ecdsa_order=CODE_CHECK), record) is O_AGREES
+
+
+@pytest.mark.parametrize("order", ["FIRST", "key_first", "", None, 1])
+def test_record_refuses_an_order_that_is_not_one_of_the_three(order: Any) -> None:
+    stored = json.loads(_ordered("KEY_FIRST").model_dump_json())
+    stored["contracts"][0]["sinks"][0]["order"] = order
+    with pytest.raises(ValidationError, match="order"):
+        CuratedRecord.model_validate(stored)
+
+
+def _order_case() -> tuple[TheirLabels, Split, CuratedRun]:
+    labels = _labels(
+        _label(address=A, ecdsa_order=FIRST_THEN, protocol="Alpha"),
+        _label(address=B, ecdsa_order=CODE_CHECK, confidence="low", protocol="Beta"),
+        _label(address=C, ecdsa_order=CODE_CHECK, confidence="medium", protocol="Gamma"),
+        _label(address=D, ecdsa_order="signer_selects_scheme", protocol="Delta"),
+    )
+    split = Split(seed=3, labels_sha256=SHA, seen_before=[], open=[A, B, C, D], held=[])
+    run = CuratedRun(
+        half=Half.OPEN,
+        labels_sha256=SHA,
+        records=[
+            _ordered("KEY_FIRST", address=A),
+            _ordered("KEY_FIRST", address=B),
+            _ordered("NOT_READ", address=C),
+            _ordered("CODE_FIRST", address=D),
+        ],
+    )
+    return labels, split, run
+
+
+def test_comparison_sets_the_order_beside_each_label_that_names_one() -> None:
+    rows = compare(*_order_case())
+    assert [row.order for row in rows] == [O_AGREES, O_DIFFERS, O_UNREAD, None]
+    assert [row.order_strict for row in rows] == [True, False, False, False]
+    assert [row.outcome for row in rows] == [AGREES] * 4
+
+
+def test_a_row_made_without_an_order_names_none() -> None:
+    label, record = _label(), _record()
+    row = Row(label=label, record=record, outcome=outcome(label, record), strict=True)
+    assert (row.order, row.order_strict) == (None, False)
+    assert order_tally([row]).rows == 0
+
+
+def test_order_tally_counts_each_outcome_once_and_only_rows_that_name_an_order() -> None:
+    label = _label(ecdsa_order=FIRST_THEN)
+    rows = [
+        Row(
+            label=label,
+            record=record,
+            outcome=outcome(label, record),
+            strict=agrees_strictly(label, record),
+            order=order_outcome(label, record),
+            order_strict=order_agrees_strictly(label, record),
+        )
+        for record in ORDER_RECORDS.values()
+    ]
+    counted = order_tally(rows)
+    assert (counted.rows, counted.agrees, counted.strictly, counted.differs) == (12, 4, 3, 2)
+    assert (counted.not_read, counted.not_settled, counted.not_scanned) == (3, 2, 1)
+    assert counted.read == 6
+    assert (
+        counted.agrees
+        + counted.differs
+        + counted.not_read
+        + counted.not_settled
+        + counted.not_scanned
+        == counted.rows
+    )
+    mixed = order_tally(compare(*_order_case()))
+    assert (mixed.rows, mixed.agrees, mixed.strictly, mixed.differs, mixed.not_read) == (
+        3,
+        1,
+        1,
+        1,
+        1,
+    )
+    empty = order_tally([])
+    assert (empty.rows, empty.read, empty.strictly) == (0, 0, 0)
+
+
+def test_orders_as_text_give_the_counts_and_each_row_that_does_not_agree() -> None:
+    text = format_orders(compare(*_order_case()))
+    assert text.splitlines() == [
+        "The order of the two checks, for their labels that name one:",
+        "  ecrecover_first_then_1271       1 rows: 1 of 1 agree (1 strictly), 0 differ, "
+        "0 not read, 0 not settled, 0 not scanned",
+        "  code_check_first                2 rows: 0 of 1 agree (0 strictly), 1 differ, "
+        "1 not read, 0 not settled, 0 not scanned",
+        "",
+        "Order not read, or not theirs:",
+        f"  {B} code_check_first (low) | ours KEY_FIRST | Token | theirs: Beta",
+        f"  {C} code_check_first (medium) | ours no order | Token | theirs: Gamma",
+    ]
+
+
+def test_orders_as_text_name_both_orders_and_leave_out_rows_that_settle_nothing() -> None:
+    labels = _labels(
+        _label(address=A, ecdsa_order=CODE_CHECK),
+        _label(address=B, ecdsa_order=CODE_CHECK),
+        _label(address=C, ecdsa_order=FIRST_THEN),
+    )
+    split = Split(seed=3, labels_sha256=SHA, seen_before=[], open=[A, B, C], held=[])
+    run = CuratedRun(
+        half=Half.OPEN,
+        labels_sha256=SHA,
+        records=[
+            _ordered("KEY_FIRST", "CODE_FIRST", address=A),
+            _not_scanned(B),
+            _ordered("CODE_FIRST", beside=("CALLEE_DECIDES",), address=C),
+        ],
+    )
+    lines = format_orders(compare(labels, split, run)).splitlines()
+    assert lines[1].endswith(
+        "1 rows: 0 of 0 agree (0 strictly), 0 differ, 0 not read, 1 not settled, 0 not scanned"
+    )
+    assert lines[2].endswith(
+        "2 rows: 1 of 1 agree (0 strictly), 0 differ, 0 not read, 0 not settled, 1 not scanned"
+    )
+    assert lines[4:] == ["Order not read, or not theirs:"]
+    mixed = _ordered("KEY_FIRST", "CODE_FIRST", address=A)
+    row = compare(
+        _labels(_label(address=A, ecdsa_order=CODE_CHECK)),
+        Split(seed=3, labels_sha256=SHA, seen_before=[], open=[A], held=[]),
+        CuratedRun(half=Half.OPEN, labels_sha256=SHA, records=[mixed]),
+    )[0]
+    assert (row.order, row.order_strict) == (O_AGREES, False)
+    assert curated_check._orders(mixed) == "CODE_FIRST and KEY_FIRST"
+
+
+@pytest.mark.parametrize(
+    "path", [OPEN_RESULTS_PATH, FIRST_OPEN_RESULTS_PATH, SECOND_OPEN_RESULTS_PATH]
+)
+def test_a_scan_stored_before_the_order_was_read_has_none(
+    labels: TheirLabels, split: Split, path: Path
+) -> None:
+    rows = compare(labels, split, load_run(path))
+    assert all(row.record.orders == frozenset() for row in rows)
+    named = [row for row in rows if row.order is not None]
+    assert Counter(row.label.ecdsa_order.value for row in named) == {FIRST_THEN: 7, CODE_CHECK: 6}
+    assert {row.order for row in named} <= {O_UNREAD, O_OPEN, O_UNSCANNED}
+    counted = order_tally(rows)
+    assert (counted.rows, counted.read, counted.strictly) == (13, 0, 0)
+    assert all(row.order is None for row in rows if row not in named)
+
+
+def test_notes_state_the_rule_for_the_order() -> None:
+    notes = (LABELS_PATH.parent / "README.md").read_text(encoding="utf-8")
+    section = notes[
+        notes.index("### The order of the two checks") : notes.index("## The open half")
+    ]
+    flat = " ".join(section.split())
+    assert "It is `order_outcome` in `evals/curated_check.py`." in flat
+    for theirs, ours in THEIR_ORDER.items():
+        assert f"| `{theirs.value}` | `{ours.value}` |" in section
+    assert "agrees when their order is among the orders read" in flat
+    assert "An `UNDETERMINED` verdict is counted as not settled here too" in flat
+    assert "`order_agrees_strictly` is narrower: their order must be the only one read." in flat
+    assert "It is not a blind rule for the open half" in flat
+    assert "before the held half was scanned" in flat
+    assert notes.index("## The rule") < notes.index("### The order of the two checks")
+
+
 # --- The scan -------------------------------------------------------------------------------------
 
 
@@ -1645,6 +1998,12 @@ def test_command_imports_splits_scans_and_compares(
     out = capsys.readouterr().out
     assert out.startswith(f"The open half, against their labels at {COMMIT[:12]}:\n")
     assert "By their label:" in out and "By their confidence:" in out and "Differences:" in out
+    assert "\n\nThe order of the two checks, for their labels that name one:\n" in out
+    assert out.index("Differences:") < out.index("The order of the two checks")
+    assert out.index("Leaving out the addresses compared before the split:") < out.index(
+        "The order of the two checks"
+    )
+    assert out.endswith("Order not read, or not theirs:\n")
     assert not (workspace / "held_results.json").exists()
 
 
