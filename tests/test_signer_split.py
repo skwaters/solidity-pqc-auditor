@@ -228,11 +228,15 @@ def test_two_names_on_two_lines_are_two_signers() -> None:
 def test_one_name_on_both_lines_is_one_signer() -> None:
     source = _source(KEY_LINE, _ask("u.signer"))
     assert _supports(source) == EITHER
+    order = (
+        " Function apply tries the key first: the key recovery comes before the ERC-1271 "
+        "check, and no test of an account's code comes before it."
+    )
     assert _notes(source) == [
         "Recovers the signer of a secp256k1 signature. Function apply also holds an ERC-1271 "
-        "check (line 5).",
+        "check (line 5)." + order,
         "Asks the signer contract through ERC-1271. Function apply also holds a key recovery "
-        "(line 4).",
+        "(line 4)." + order,
     ]
 
 

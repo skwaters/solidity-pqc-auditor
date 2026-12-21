@@ -276,6 +276,7 @@ def scan_deployed_source_set(
         for finding, answer in zip(found, answers[name], strict=True):
             finding["signer_support"] = answer.support
             finding["signer_note"] = answer.note
+            finding["signer_order"] = answer.order
     return DeployedSetScan(findings=findings, contract_found=True, forwards_calls=forwards)
 
 

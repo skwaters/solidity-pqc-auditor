@@ -284,4 +284,5 @@ def _scan(
     for finding, answer in zip(findings, answers, strict=True):
         finding["signer_support"] = answer.support
         finding["signer_note"] = answer.note
+        finding["signer_order"] = answer.order
     return findings

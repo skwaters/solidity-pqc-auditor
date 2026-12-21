@@ -155,7 +155,8 @@ def test_check_of_the_other_kind_in_another_source_is_not_given_a_line() -> None
     ]
     assert _notes(sources, "Token")[1] == (
         "Recovers the signer of a secp256k1 signature. Function permit also reaches an "
-        "ERC-1271 check in another source."
+        "ERC-1271 check in another source. Function permit tests an account's code before "
+        "the key recovery and the ERC-1271 check."
     )
 
 
@@ -569,11 +570,15 @@ def test_function_holding_both_kinds_that_an_entry_point_reaches_accepts_either(
         ("Both.sol", 3, KEY_OR_CONTRACT),
         ("Both.sol", 4, KEY_OR_CONTRACT),
     ]
+    order = (
+        " Library function ok tries the key first: the key recovery comes before the ERC-1271 "
+        "check, and no test of an account's code comes before it."
+    )
     assert _notes(sources, "Token") == [
         "Recovers the signer of a secp256k1 signature. Library function ok also holds an "
-        "ERC-1271 check (line 4).",
+        "ERC-1271 check (line 4)." + order,
         "Asks the signer contract through ERC-1271. Library function ok also holds a key "
-        "recovery (line 3).",
+        "recovery (line 3)." + order,
     ]
 
 

@@ -112,25 +112,50 @@ class SignerSupport(StrEnum):
     NOT_ASSESSED = "NOT_ASSESSED"
 
 
+class SignerOrder(StrEnum):
+    """Which check a line that accepts a key holder or a contract signer tries first.
+
+    The values are those of ``scanner.check_order``, which says how each is
+    read. No model call takes part.
+
+    * ``KEY_FIRST``: the key recovery comes before the ERC-1271 check, and no test
+      of an account's code comes before it. A key holder's signature passes
+      whether or not the address has code.
+    * ``CODE_FIRST``: a test of an account's code comes before both checks, as
+      where an address with code is asked through ERC-1271 and its key is not tried.
+    * ``NOT_READ``: no order was read. Every finding that is not
+      ``KEY_OR_CONTRACT`` has this value.
+    """
+
+    KEY_FIRST = "KEY_FIRST"
+    CODE_FIRST = "CODE_FIRST"
+    NOT_READ = "NOT_READ"
+
+
 class SignerFields(TypedDict):
-    """The two signer fields of a finding, as keyword arguments for a model."""
+    """The three signer fields of a finding, as keyword arguments for a model."""
 
     signer_support: SignerSupport
     signer_note: str
+    signer_order: SignerOrder
 
 
 def signer_fields(sink: Mapping[str, object]) -> SignerFields:
-    """The ``signer_support`` and ``signer_note`` of a scanner finding, for a model.
+    """The signer fields of a scanner finding, for a model.
 
-    A finding without them, as from an older scanner, is not assessed.
+    A finding without ``signer_support`` and ``signer_note``, as from an older
+    scanner, is not assessed. One without ``signer_order`` has no order read.
 
     Raises:
-        ValueError: ``signer_support`` is not a value of ``SignerSupport``.
+        ValueError: ``signer_support`` is not a value of ``SignerSupport``, or
+            ``signer_order`` is not a value of ``SignerOrder``.
     """
     support = sink.get("signer_support", SignerSupport.NOT_ASSESSED.value)
+    order = sink.get("signer_order", SignerOrder.NOT_READ.value)
     return {
         "signer_support": SignerSupport(str(support)),
         "signer_note": str(sink.get("signer_note", "")),
+        "signer_order": SignerOrder(str(order)),
     }
 
 
@@ -155,6 +180,7 @@ class CryptographicFinding(StrictAuditModel):
     similar_finding_ids: list[str] = Field(default_factory=list)
     signer_support: SignerSupport = SignerSupport.NOT_ASSESSED
     signer_note: str = Field(default="", max_length=MAX_SIGNER_NOTE_CHARS)
+    signer_order: SignerOrder = SignerOrder.NOT_READ
 
     @field_validator("line_number")
     @classmethod

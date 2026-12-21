@@ -47,6 +47,7 @@ from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 
 from scanner.brackets import BracketMap, bracket_map
+from scanner.check_order import CODE_FIRST, KEY_FIRST, NOT_READ, CheckOrders, Reading
 from scanner.functions import (
     CONSTRUCTOR,
     FALLBACK,
@@ -209,6 +210,12 @@ _MAX_SITE_LINES = 100_000
 # character of source, plus a fixed part. Past that, signers are not read.
 _SPLIT_SCAN_FACTOR = 8
 _SPLIT_SCAN_FIXED = 1_000_000
+# The same for reading which of two checks comes first (``scanner.check_order``).
+_ORDER_SCAN_FACTOR = 8
+_ORDER_SCAN_FIXED = 1_000_000
+# A note is kept to this length, so the sentence on the order is left out of a
+# note it would make longer. ``schemas.audit_schema.MAX_SIGNER_NOTE_CHARS`` is the same.
+_MAX_NOTE_CHARS = 600
 
 # The label a scan gives the builtin.
 _ECRECOVER = "ecrecover"
@@ -281,6 +288,14 @@ _LABEL_WORDS: dict[str, tuple[str, str]] = {
         "Passes the signatures of several user operations to an aggregator contract",
     ),
 }
+# What a note adds when the order of the two checks was read, after the function's name.
+_ORDER_TEXT = {
+    KEY_FIRST: (
+        "tries the key first: the key recovery comes before the ERC-1271 check, and no test "
+        "of an account's code comes before it."
+    ),
+    CODE_FIRST: "tests an account's code before the key recovery and the ERC-1271 check.",
+}
 _UNKNOWN_LABEL_NOTE = "This kind of finding has no signer answer."
 _NO_FUNCTION_NOTE = "The function this line belongs to could not be determined."
 
@@ -291,11 +306,15 @@ class SignerAnswer:
 
     Attributes:
         support: One of ``SUPPORT_VALUES``.
-        note: One or two sentences that say what the answer rests on.
+        note: A few sentences that say what the answer rests on.
+        order: For a line that accepts a key holder or a contract signer, which
+            of the two is tried first: one of ``scanner.check_order.ORDER_VALUES``.
+            ``NOT_READ`` for every other answer, and where no order was read.
     """
 
     support: str
     note: str
+    order: str = NOT_READ
 
 
 def line_kind(matched_pattern: str, prepared_line: str) -> str | None:
@@ -458,13 +477,18 @@ def _assess(
     if entries is None:
         return None
     owners: dict[str, list[int | None]] = {}
+    # Where each finding is written: its function, placed or not, and its line's start.
+    holders: dict[str, list[tuple[int, int] | None]] = {}
     sinks: dict[str, dict[int, tuple[str, int]]] = {KEY: {}, CONTRACT: {}}
     marks: dict[int, dict[int, set[str]]] = {}
+    checks: dict[int, list[tuple[int, bool, bool]]] = {}
     for name, found in findings.items():
         unit = units[name]
         owners[name] = []
-        for (line_index, _pattern), kind in zip(found, kinds[name], strict=True):
+        holders[name] = []
+        for (line_index, pattern), kind in zip(found, kinds[name], strict=True):
             owner = None
+            holder = None
             if kind in placed or kind in _NAMING:
                 start, end = _line_span(sources[name], line_starts[name], line_index)
                 local = function_index_at_line(unit.functions, unit.starts, start, end)
@@ -472,14 +496,21 @@ def _assess(
                     marks.setdefault(unit.first + local, {}).setdefault(line_index, set()).add(
                         str(kind)
                     )
+                    holder = (unit.first + local, start)
                     if kind in placed:
                         owner = unit.first + local
                     if kind in sinks:
                         sinks[str(kind)].setdefault(unit.first + local, (name, line_index + 1))
+                        written = sources[name].find(pattern, start, end)
+                        checks.setdefault(unit.first + local, []).append(
+                            (written if written >= 0 else start, kind == KEY, kind == CONTRACT)
+                        )
             owners[name].append(owner)
+            holders[name].append(holder)
     reach = _Reach(units, functions)
     paths = {kind: _Paths(reach, entries, sinks[_other(kind)]) for kind in (KEY, CONTRACT)}
     split = _Split(units, functions, reach, entries, marks, paths)
+    orders = _check_orders(units, functions, reach, paths, checks)
     reached = paths[KEY].from_entries
     answers: dict[str, list[SignerAnswer]] = {}
     for name in findings:
@@ -492,13 +523,11 @@ def _assess(
                     where = (
                         f"{_unreached_start(str(kind), pattern)} in {_describe(functions[owner])}"
                     )
-                    answers[name].append(
-                        SignerAnswer(wording.unreached, f"{where}. {wording.unreached_text}")
-                    )
+                    answer = SignerAnswer(wording.unreached, f"{where}. {wording.unreached_text}")
                 else:
-                    answers[name].append(_direct_answer(kind, pattern))
+                    answer = _direct_answer(kind, pattern)
             elif owner is None:
-                answers[name].append(SignerAnswer(NOT_ASSESSED, _NO_FUNCTION_NOTE))
+                answer = SignerAnswer(NOT_ASSESSED, _NO_FUNCTION_NOTE)
             else:
                 words = _check_words(kind, position in equations[name])
                 answer = _path_answer(kind, owner, name, functions, paths[kind], wording, words)
@@ -506,8 +535,88 @@ def _assess(
                     apart = split.alone(kind, owner, line_index)
                     if apart is not None:
                         answer = _apart_answer(kind, owner, functions, apart, words)
-                answers[name].append(answer)
+            answers[name].append(_with_order(answer, holders[name][position], orders, functions))
     return answers
+
+
+def _check_orders(
+    units: Mapping[str, _Unit],
+    functions: list[FunctionScope],
+    reach: _Reach,
+    paths: Mapping[str, _Paths],
+    checks: Mapping[int, list[tuple[int, bool, bool]]],
+) -> CheckOrders:
+    """What reads which of two checks comes first, over the functions of ``units``.
+
+    ``checks`` holds the key recoveries and ERC-1271 checks found in each
+    function: where each is written, and which of the two it is.
+    """
+    ordered = sorted(units.values(), key=lambda unit: unit.first)
+    firsts = [unit.first for unit in ordered]
+    lines: dict[int, list[int]] = {}
+    last_unit = [-1]
+
+    def unit_of(index: int) -> _Unit:
+        return ordered[bisect_right(firsts, index) - 1]
+
+    def cost_of(index: int) -> int:
+        # As for ``_Split``: turning to another source may build its bracket map again.
+        unit = unit_of(index)
+        function = functions[index]
+        switch = 0 if unit.first == last_unit[0] else len(unit.source)
+        last_unit[0] = unit.first
+        return switch + function.body_end - function.start
+
+    def body_of(index: int) -> tuple[str, int, int]:
+        function = functions[index]
+        return unit_of(index).source, function.body_start, function.body_end
+
+    def line_start_of(index: int, offset: int) -> int:
+        unit = unit_of(index)
+        if unit.first not in lines:
+            lines[unit.first] = _line_starts(unit.source)
+        starts = lines[unit.first]
+        return starts[bisect_right(starts, offset) - 1]
+
+    def calls_of(index: int) -> Iterable[tuple[int, list[int]]]:
+        unit = unit_of(index)
+        for offset, call in reach.written_in(unit, index - unit.first):
+            yield offset, list(reach.targets(call))
+
+    return CheckOrders(
+        Reading(
+            cost_of=cost_of,
+            body_of=body_of,
+            line_start_of=line_start_of,
+            calls_of=calls_of,
+            finds_of=lambda index: checks.get(index, ()),
+            leads_to_key=paths[CONTRACT].reaches_other,
+            leads_to_contract=paths[KEY].reaches_other,
+        ),
+        _ORDER_SCAN_FIXED + _ORDER_SCAN_FACTOR * sum(len(unit.source) for unit in ordered),
+    )
+
+
+def _with_order(
+    answer: SignerAnswer,
+    holder: tuple[int, int] | None,
+    orders: CheckOrders,
+    functions: list[FunctionScope],
+) -> SignerAnswer:
+    """``answer`` with the order of its two checks, when it accepts either and an order is read.
+
+    ``holder`` is the function the finding is written in and the offset its line starts at.
+    """
+    if answer.support != KEY_OR_CONTRACT or holder is None:
+        return answer
+    placed = orders.of_line(*holder)
+    if placed is None:
+        return answer
+    where = _sentence_start(_describe(functions[placed.function]))
+    note = f"{answer.note} {where} {_ORDER_TEXT[placed.order]}"
+    return SignerAnswer(
+        answer.support, note if len(note) <= _MAX_NOTE_CHARS else answer.note, placed.order
+    )
 
 
 def _may_be_arithmetic(kinds: Sequence[str | None], found: Sequence[tuple[int, str]]) -> bool:

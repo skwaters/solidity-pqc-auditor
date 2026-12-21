@@ -473,6 +473,7 @@ def test_finding_matches_a_scan_of_the_one_source() -> None:
         "context_window",
         "signer_support",
         "signer_note",
+        "signer_order",
     }
 
 
