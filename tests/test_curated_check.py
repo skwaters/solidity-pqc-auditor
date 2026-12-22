@@ -256,12 +256,19 @@ def test_each_label_is_halved(labels: TheirLabels, split: Split) -> None:
         assert sum(address in held for address in group) == len(unseen) // 2
 
 
-def test_held_half_has_no_result_in_the_repository() -> None:
-    assert not HELD_RESULTS_PATH.exists()
+def test_each_half_has_its_result_in_the_repository() -> None:
     assert results_path(Half.HELD) == HELD_RESULTS_PATH
     assert results_path(Half.OPEN).name == "open_results.json"
-    names = {path.name for path in LABELS_PATH.parent.iterdir()}
-    assert "held_results.json" not in names
+    assert sorted(path.name for path in LABELS_PATH.parent.iterdir()) == [
+        "README.md",
+        "first_scan",
+        "held_results.json",
+        "open_results.json",
+        "second_scan",
+        "split.json",
+        "their_labels.json",
+        "third_scan",
+    ]
 
 
 # --- The four scans of the open half, as committed ------------------------------------------------
@@ -996,6 +1003,390 @@ def test_notes_give_each_scan_by_label(
         ]
 
 
+# --- The held half, scanned once (#195) -----------------------------------------------------------
+
+HELD_SCAN_SHA256 = "5c3d45a1793c4a320e1518ef83f2a065ddf99db8f3a74ddaa51a08ddd80be7e4"
+"""The held half was scanned once, and the file is kept as that scan wrote it."""
+
+HELD_SCANNER_COMMIT = "753059bbb587ecb1e7f863fb90ca7635c5c120f6"
+HELD_HEADING = "## The held half, scanned once"
+AZTEC = "0x06ef1dcf87e419c48b94a331b252819fadbd63ef"
+AMM_WRAPPER = "0x4a14347083b80e5216ca31350a2d21702ac3650d"
+ETHENA_MINTING = "0xe3490297a08d6fc8da46edb7b6142e4f461b62d3"
+
+
+@pytest.fixture(scope="module")
+def held_rows(labels: TheirLabels, split: Split) -> list[Row]:
+    return compare(labels, split, load_run(HELD_RESULTS_PATH))
+
+
+@pytest.fixture(scope="module")
+def open_digests() -> set[str]:
+    """The digest of each set of sources the fourth scan read in the open half."""
+    run = load_run(OPEN_RESULTS_PATH)
+    return {found.sources_digest for record in run.records for found in record.contracts}
+
+
+def _held_notes() -> str:
+    """The notes on the held half, on one line."""
+    notes = (LABELS_PATH.parent / "README.md").read_text(encoding="utf-8")
+    return " ".join(notes[notes.index(HELD_HEADING) : notes.index("## Limits")].split())
+
+
+def _read_before(row: Row, digests: set[str]) -> bool:
+    """Whether every contract scanned at the address was read in the open half."""
+    return all(found.sources_digest in digests for found in row.record.contracts)
+
+
+def test_held_half_is_kept_as_its_one_scan_wrote_it(labels: TheirLabels, split: Split) -> None:
+    assert hashlib.sha256(HELD_RESULTS_PATH.read_bytes()).hexdigest() == HELD_SCAN_SHA256
+    run = load_run(HELD_RESULTS_PATH)
+    assert run.half == Half.HELD
+    assert run.labels_sha256 == labels.sha256
+    assert [record.address for record in run.records] == split.held
+    stored = HELD_RESULTS_PATH.read_text(encoding="utf-8")
+    assert stored == run.model_dump_json(indent=2) + "\n"
+    assert CuratedRun.model_validate_json(run.model_dump_json()) == run
+    assert Counter(record.status for record in run.records) == {
+        Status.SCANNED: 143,
+        Status.NOT_VERIFIED: 68,
+        Status.NOT_USABLE: 1,
+    }
+    assert Counter(record.verdict for record in run.records) == {
+        Verdict.NOT_SCANNED: 69,
+        Verdict.KEY_ONLY_PATH: 61,
+        Verdict.NO_SIGNATURE_CHECK: 44,
+        Verdict.CONTRACT_SIGNERS_ACCEPTED: 28,
+        Verdict.UNDETERMINED: 10,
+    }
+    assert Counter(
+        sink.order for record in run.records for found in record.contracts for sink in found.sinks
+    ) == {SignerOrder.NOT_READ: 572, SignerOrder.KEY_FIRST: 18, SignerOrder.CODE_FIRST: 4}
+
+
+def test_held_half_keeps_no_source_and_no_path_of_a_developer() -> None:
+    stored = HELD_RESULTS_PATH.read_text(encoding="utf-8")
+    assert "/Users/" not in stored and "/home/" not in stored and ":\\\\" not in stored
+    assert "pragma solidity" not in stored and "SPDX-License-Identifier" not in stored
+    # Each record names its sources by a digest and holds none of their text.
+    keys = {
+        key
+        for record in json.loads(stored)["records"]
+        for found in record["contracts"]
+        for key in found
+    }
+    assert "sources" not in keys and "sources_digest" in keys
+
+
+def test_held_half_holds_no_address_of_the_open_half(split: Split) -> None:
+    opened = set(split.open)
+    for record in load_run(HELD_RESULTS_PATH).records:
+        assert record.address not in opened
+        assert not opened & {found.address for found in record.contracts}
+        assert not opened & {missing.address for missing in record.unscanned}
+
+
+def test_held_scan_agreement_is_what_the_notes_say(
+    held_rows: list[Row], open_rows: list[Row], split: Split
+) -> None:
+    counted = tally(held_rows)
+    assert (counted.rows, counted.answered, counted.agrees, counted.strictly) == (
+        212,
+        133,
+        132,
+        125,
+    )
+    assert (counted.differs, counted.not_settled, counted.not_scanned) == (1, 10, 69)
+    # No address of the held half was compared before the split, so nothing is left out.
+    assert unseen(held_rows, split) == held_rows
+    current = tally(open_rows)
+    flat = _held_notes()
+    assert (
+        "In the held half the verdict agrees with their label for 132 of the 133 settled "
+        "addresses, and for 125 strictly." in flat
+    )
+    assert f"with the same scanner, gave {current.agrees} of {current.answered}." in flat and (
+        current.agrees,
+        current.answered,
+    ) == (139, 142)
+    assert (
+        "Of the 212 addresses, 143 were scanned. 68 are not verified on Sourcify and 1 has "
+        "source the scanner cannot use." in flat
+    )
+
+
+def test_notes_give_the_held_half_by_label(held_rows: list[Row]) -> None:
+    stated = _notes_table("| Their label | Rows | Scanned and settled |", HELD_HEADING)
+    assert set(stated) == {order.value for order in EcdsaOrder} | {"All"}
+    for name, cells in stated.items():
+        counted = tally([row for row in held_rows if name in ("All", row.label.ecdsa_order.value)])
+        assert cells == [
+            counted.rows,
+            counted.answered,
+            counted.agrees,
+            counted.strictly,
+            counted.differs,
+            counted.not_settled,
+            counted.not_scanned,
+        ]
+
+
+def test_notes_give_the_held_half_by_confidence(held_rows: list[Row]) -> None:
+    stated = _notes_table("| Their confidence | Rows | Scanned and settled |", HELD_HEADING)
+    assert set(stated) == {confidence.value for confidence in Confidence}
+    for name, cells in stated.items():
+        counted = tally([row for row in held_rows if row.label.confidence.value == name])
+        assert cells == [
+            counted.rows,
+            counted.answered,
+            counted.agrees,
+            counted.differs,
+            counted.not_settled,
+            counted.not_scanned,
+        ]
+
+
+def test_notes_say_how_the_held_scan_was_made(split: Split) -> None:
+    flat = _held_notes()
+    assert "The held half was scanned on 22 December 2026, once." in flat
+    assert f"at commit `{HELD_SCANNER_COMMIT}`" in flat
+    assert f"Its SHA-256 is `{HELD_SCAN_SHA256}`." in flat
+    assert len(split.open[::7]) == 32
+    assert "every seventh address of the open half, 32 in all, was scanned again" in flat
+    assert "nothing in the scanner and no rule of the comparison was changed" in flat
+    assert "(#195) changes no file under `src/`" in flat
+    assert (
+        "The five changes to the scanner that followed the first scan of the open half (#173, "
+        "#177, #179, #183 and #185) and the rule for the order (#187) were all merged before "
+        "this scan." in flat
+    )
+    notes = " ".join((LABELS_PATH.parent / "README.md").read_text(encoding="utf-8").split())
+    assert (
+        "| `held_results.json` | What the scanner found at each address of the held half" in notes
+    )
+    assert "A change made after that date cannot be scored on it as unseen." in notes
+    assert "The held half is where it is measured, [below]" in notes
+    assert "The held half is where it will be measured" not in notes
+
+
+def test_notes_say_how_much_of_the_held_code_had_been_read(
+    held_rows: list[Row], open_digests: set[str]
+) -> None:
+    scanned = [row for row in held_rows if row.record.contracts]
+    before = [row for row in scanned if _read_before(row, open_digests)]
+    fresh = [row for row in scanned if not _read_before(row, open_digests)]
+    assert (len(scanned), len(before), len(fresh)) == (143, 32, 111)
+    assert Counter(row.outcome for row in before) == {Outcome.AGREES: 30, Outcome.NOT_SETTLED: 2}
+    counted = tally(fresh)
+    assert (counted.answered, counted.agrees, counted.differs, counted.not_settled) == (
+        103,
+        102,
+        1,
+        8,
+    )
+    flat = _held_notes()
+    assert (
+        "Of the 143 held addresses that were scanned, 32 run only contracts whose sources the "
+        "fourth scan had already read at an open address: 30 of those agree and 2 are not "
+        "settled." in flat
+    )
+    assert (
+        "Among those 111, the verdict agrees for 102 of the 103 that are settled, 1 differs and "
+        "8 are not settled." in flat
+    )
+    assert "so 102 of 103 is the figure for contracts not read before and not for lines" in flat
+    # A file of the same name is reported in both halves, as the notes say of ECDSA.sol.
+    for path in (HELD_RESULTS_PATH, OPEN_RESULTS_PATH):
+        run = load_run(path)
+        assert any(
+            sink.source.endswith("/ECDSA.sol")
+            for record in run.records
+            for found in record.contracts
+            for sink in found.sinks
+        )
+    limits = (LABELS_PATH.parent / "README.md").read_text(encoding="utf-8")
+    limits = " ".join(limits[limits.index("## Limits") :].split())
+    assert (
+        "32 of the 143 scanned addresses of the held half run only contracts already read in "
+        "the open half." in limits
+    )
+    assert "cannot be scored on it as a blind figure" in limits
+
+
+def test_notes_read_the_one_difference_of_the_held_half(held_rows: list[Row]) -> None:
+    differing = [row for row in held_rows if row.outcome == Outcome.DIFFERS]
+    assert [row.label.address for row in differing] == [AZTEC]
+    row = differing[0]
+    assert row.label.ecdsa_order == EcdsaOrder.SIGNER_SELECTS_SCHEME
+    assert row.label.confidence == Confidence.HIGH
+    assert row.label.reliance == Reliance.ALTERNATIVE_EXISTS
+    assert (row.record.verdict, row.record.scope) == (
+        Verdict.KEY_ONLY_PATH,
+        KeyOnlyScope.EVERY_CHECK,
+    )
+    assert not row.record.accepts_a_contract
+    (found,) = row.record.contracts
+    assert (found.name, found.sources_published, found.sources_scanned) == (
+        "GovernanceProposer",
+        47,
+        47,
+    )
+    key_only = [
+        (sink.source.rsplit("/", 1)[-1], sink.line)
+        for sink in found.sinks
+        if sink.signer_support.value == "KEY_ONLY"
+    ]
+    assert ("SignatureLib.sol", 25) in key_only
+    assert {sink.signer_support.value for sink in found.sinks} == {"KEY_ONLY", "NOT_APPLICABLE"}
+    notes = (LABELS_PATH.parent / "README.md").read_text(encoding="utf-8")
+    section = notes[notes.index("### The one difference, read after the scan") :]
+    section = section[: section.index("### What was not settled")]
+    assert (
+        f"| `{AZTEC}` Aztec Network L1 governance | `signer_selects_scheme` | `KEY_ONLY_PATH` | "
+        "Contract `GovernanceProposer`, 47 sources." in section
+    )
+    assert "(line 25 of `SignatureLib.sol`)" in section
+    assert section.count("\n| `0x") == 1
+    flat = " ".join(section.split())
+    assert "This reading was done after the scan was stored." in flat
+    assert "It changed nothing in the scanner or in the counts." in flat
+    assert "Whether a proposer at Aztec can be a contract was not checked." in flat
+
+
+def test_notes_say_what_the_held_half_left_unsettled_and_unscanned(held_rows: list[Row]) -> None:
+    unsettled = [row.record for row in held_rows if row.outcome == Outcome.NOT_SETTLED]
+    assert len(unsettled) == 10
+    assert sum(bool(record.unscanned) for record in unsettled) == 7
+    alone = [record for record in unsettled if not record.unscanned]
+    assert [[found.name for found in record.contracts] for record in alone] == [
+        ["Proxy"],
+        ["EternalStorageProxy"],
+        ["Proxy"],
+    ]
+    assert all(record.contracts[0].forwards_calls for record in alone)
+    low = [row for row in held_rows if row.label.confidence == Confidence.LOW]
+    assert len(low) == 33
+    assert sum(row.outcome == Outcome.NOT_SCANNED for row in low) == 26
+    assert sum(row.outcome in (Outcome.AGREES, Outcome.DIFFERS) for row in low) == 2
+    counted = tally(held_rows)
+    assert counted.not_scanned + counted.not_settled == 79
+    flat = _held_notes()
+    assert "Ten verdicts are `UNDETERMINED`. Seven are a proxy whose implementation is not" in flat
+    assert "The other three pass every call on (`Proxy`, `EternalStorageProxy` and `Proxy`)" in flat
+    assert "69 addresses were not scanned, so 79 of the 212 rows give no comparison." in flat
+    assert "26 of the 33 low-confidence rows were not scanned, and only 2 were settled." in flat
+
+
+def test_notes_give_the_order_of_the_two_checks_in_the_held_half(
+    held_rows: list[Row], open_digests: set[str]
+) -> None:
+    heading = "### The order of the two checks, in the held half"
+    stated = _notes_table("| Their label | Rows | Order read |", heading)
+    assert set(stated) == {order.value for order in THEIR_ORDER} | {"Both"}
+    for name, cells in stated.items():
+        counted = order_tally(
+            [row for row in held_rows if name in ("Both", row.label.ecdsa_order.value)]
+        )
+        assert cells == [
+            counted.rows,
+            counted.read,
+            counted.agrees,
+            counted.strictly,
+            counted.differs,
+            counted.not_read,
+            counted.not_settled,
+            counted.not_scanned,
+        ]
+    counted = order_tally(held_rows)
+    assert (counted.rows, counted.read, counted.agrees, counted.strictly) == (9, 7, 7, 7)
+    assert (counted.differs, counted.not_read, counted.not_settled, counted.not_scanned) == (
+        0,
+        0,
+        0,
+        2,
+    )
+    read = [row for row in held_rows if row.order == OrderOutcome.AGREES]
+    missing = [row for row in held_rows if row.order == OrderOutcome.NOT_SCANNED]
+    assert all(row.record.status == Status.NOT_VERIFIED for row in missing)
+    # The contract that holds the check is the last one scanned at each address.
+    assert not any(row.record.contracts[-1].sources_digest in open_digests for row in read)
+    assert sum(row.record.contracts[-1].name == "Permit2" for row in read) == 2
+    behind = [row for row in read if len(row.record.contracts) > 1]
+    assert sorted(row.record.contracts[-1].name for row in behind) == ["SUsds", "Usds"]
+    assert all(row.record.contracts[0].sources_digest in open_digests for row in behind)
+    flat = _held_notes()
+    assert "Nine rows of the held half have one of their two labels that name an order." in flat
+    assert "An order was read at seven of the nine addresses, and at all seven it is the" in flat
+    assert "The other two are not verified on Sourcify." in flat
+    assert "This is the blind figure for the order" in flat
+    assert "Seven rows are few." in flat
+    assert "None of the seven contracts that hold a check had been read before." in flat
+
+
+def test_notes_name_the_orders_read_in_the_held_half_where_their_label_names_none(
+    held_rows: list[Row],
+) -> None:
+    others = {
+        row.label.address: row
+        for row in held_rows
+        if row.record.orders and row.label.ecdsa_order not in THEIR_ORDER
+    }
+    assert sorted(others) == [AMM_WRAPPER, ETHENA_MINTING]
+    for row in others.values():
+        assert row.label.ecdsa_order == EcdsaOrder.SIGNER_SELECTS_SCHEME
+        assert row.record.orders == {SignerOrder.KEY_FIRST}
+        assert row.order is None
+    assert others[AMM_WRAPPER].record.contracts[-1].name == "AMMWrapperWithPath"
+    assert others[ETHENA_MINTING].record.contracts[-1].name == "EthenaMinting"
+    flat = _held_notes()
+    assert f"Tokenlon's `AMMWrapperWithPath` (`{AMM_WRAPPER}`)" in flat
+    assert f"Ethena's `EthenaMinting` (`{ETHENA_MINTING}`)" in flat
+    assert "both were read as `KEY_FIRST`, and neither is compared" in flat
+    assert "Their sources were not read by hand." in flat
+
+
+def test_notes_give_both_halves_together(held_rows: list[Row], open_rows: list[Row]) -> None:
+    stated = _notes_table("| Half | Rows | Scanned and settled |", "### Both halves together")
+    parts = {
+        "Open, fourth scan": open_rows,
+        "Held, its one scan": held_rows,
+        "Both": open_rows + held_rows,
+    }
+    assert list(stated) == list(parts)
+    for name, rows in parts.items():
+        counted = tally(rows)
+        assert stated[name] == [
+            counted.rows,
+            counted.answered,
+            counted.agrees,
+            counted.strictly,
+            counted.differs,
+            counted.not_settled,
+            counted.not_scanned,
+        ]
+    whole = tally(open_rows + held_rows)
+    assert (whole.rows, whole.answered, whole.agrees, whole.differs) == (433, 275, 271, 4)
+    assert whole.not_settled + whole.not_scanned == 158
+    orders = order_tally(open_rows + held_rows)
+    assert (orders.rows, orders.read, orders.agrees) == (22, 16, 16)
+    differing = sorted(
+        row.label.address for row in open_rows + held_rows if row.outcome == Outcome.DIFFERS
+    )
+    assert differing == sorted([AZTEC, ETHERDELTA, VRF_V2, VRF_V2_5])
+    flat = _held_notes()
+    assert "the verdict agrees for 271 of the 275 settled addresses" in flat
+    assert "Only the held row is blind." in flat
+    assert (
+        "The four differences are EtherDelta, Aztec's `GovernanceProposer` and the two "
+        "Chainlink coordinators." in flat
+    )
+    assert "both halves give 16 of 16 read, out of 22 rows that name one" in flat
+    limits = (LABELS_PATH.parent / "README.md").read_text(encoding="utf-8")
+    limits = " ".join(limits[limits.index("## Limits") :].split())
+    assert "271 of 275 says the two seldom contradict each other." in limits
+    assert "158 of the 433 addresses gave no comparison at all" in limits
+
+
 def test_notes_have_the_sections_in_order() -> None:
     notes = (LABELS_PATH.parent / "README.md").read_text(encoding="utf-8")
     headings = [
@@ -1009,6 +1400,12 @@ def test_notes_have_the_sections_in_order() -> None:
         "### What the fourth scan gave up",
         "### The order of the two checks, in the fourth scan",
         "### A wider rule for forwarding, measured and not added",
+        "## The held half, scanned once",
+        "### What is blind in the held figure, and what is not",
+        "### The one difference, read after the scan",
+        "### What was not settled, and what was not scanned",
+        "### The order of the two checks, in the held half",
+        "### Both halves together",
         "## Limits",
     ]
     places = [notes.index(heading) for heading in headings]
@@ -1086,7 +1483,8 @@ def test_notes_say_what_the_figures_are_and_are_not(first_rows: list[Row], split
     low = [row for row in first_rows if row.label.confidence == Confidence.LOW]
     unscanned = sum(row.outcome == Outcome.NOT_SCANNED for row in low)
     assert f"{unscanned} of the {len(low)} low-confidence rows are among them" in notes
-    assert "There is no `held_results.json`. The held half has not been scanned." in notes
+    assert "There is no `held_results.json`" not in notes
+    assert "The held half was scanned once, on 22 December 2026." in notes
     unsettled = [row.record for row in first_rows if row.outcome == Outcome.NOT_SETTLED]
     assert sum(bool(record.unscanned) for record in unsettled) == 6
     assert "six are a proxy whose implementation is not verified on Sourcify" in notes
