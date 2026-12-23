@@ -14,7 +14,6 @@ from llm.classifier import (
 )
 from llm.guidance import with_guidance
 from llm.investigation import InvestigationError, investigate_sink
-from llm.reason import with_reason
 from llm.reference_notes import attach_reference_notes, retrieve_reference_notes
 from llm.tool_classifier import classify_sink_with_tools
 from scanner.citation_guardrails import (
@@ -224,16 +223,13 @@ def classify_sinks_for_full_mode(
     index: FindingsIndex | None = None,
     summary: str = "",
 ) -> AuditReport:
-    """Classify many sinks with the full-mode context path, then write guidance and a reason.
+    """Classify many sinks with the full-mode context path, then write each one's guidance.
 
-    Each is written in a call of its own and replaces what the classification call
-    wrote: the guidance from the scanner's answer and the reference notes
-    (``llm.guidance``), then the reason from the scanner's answer and the matched line
-    (``llm.reason``).
+    The guidance is written in a call of its own, from the scanner's answer and the
+    reference notes (``llm.guidance``), and replaces what the classification call wrote.
 
     Raises:
         GuidanceError: No acceptable guidance came back for a finding.
-        ReasonError: No acceptable reason came back for a finding.
     """
     findings: list[CryptographicFinding] = []
     for sink in sinks:
@@ -253,6 +249,5 @@ def classify_sinks_for_full_mode(
             max_tool_calls=max_tool_calls,
             index=index,
         )
-        guided = with_guidance(finding, client, router=router)
-        findings.append(with_reason(guided, client, router=router))
+        findings.append(with_guidance(finding, client, router=router))
     return AuditReport(findings=findings, summary=summary)

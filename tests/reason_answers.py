@@ -9,14 +9,7 @@ from __future__ import annotations
 import json
 import re
 
-from llm.reason import REASON_PROMPT_OPENING
-
 _WRITTEN = re.compile(r"Name what is called or defined on it, written `([^`]+)`\.")
-
-
-def is_reason_prompt(prompt: str) -> bool:
-    """Return whether a prompt is one of the reason step's."""
-    return prompt.startswith(REASON_PROMPT_OPENING)
 
 
 def reason_for(prompt: str) -> str:

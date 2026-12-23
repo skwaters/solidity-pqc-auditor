@@ -797,3 +797,68 @@ def test_the_reason_module_imports_no_model_client_library() -> None:
     text = (REPO_ROOT / "src" / "llm" / "reason.py").read_text(encoding="utf-8")
     for name in ("openai", "anthropic", "httpx", "requests", "urllib"):
         assert f"import {name}" not in text and f"from {name}" not in text
+
+
+# --- Added after seeded faults -------------------------------------------------------------
+
+
+def test_a_dot_in_the_label_is_a_dot_and_not_any_character() -> None:
+    assert names_the_call("It calls P256.verify here.", "P256.verify") is True
+    assert names_the_call("It calls P256xverify here.", "P256.verify") is False
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "The line is within recover.",
+        "The line is inside recover.",
+        "The line sits in the recover of this library.",
+        "The line sits within the recover of this library.",
+    ],
+)
+def test_each_wording_of_being_in_a_function_is_read_on_its_own(text: str) -> None:
+    assert speaks_of_function(text, "recover") is True
+
+
+def test_a_header_between_two_copies_of_the_line_is_above_it() -> None:
+    window = (
+        "    function first() internal pure {\n" + LIBRARY_LINE + "\n    }\n"
+        "    function second() internal pure {\n" + LIBRARY_LINE + "\n    }\n"
+        "    function second(uint256 x) internal pure {\n    }\n"
+        "    function third() internal pure {\n    }\n"
+    )
+    assert functions_below_the_line(_library_finding(context_window=window)) == ["third"]
+
+
+def test_the_word_function_in_a_comment_below_the_line_names_no_function() -> None:
+    window = LIBRARY_LINE + "\n    // This function later reverts, as any function does.\n"
+    finding = _library_finding(context_window=window)
+    assert functions_below_the_line(finding) == []
+    spaced = LIBRARY_LINE + "\n    function  spaced (uint256 x) internal {\n    }\n"
+    assert functions_below_the_line(_library_finding(context_window=spaced)) == ["spaced"]
+
+
+def test_a_denial_in_one_sentence_does_not_excuse_a_claim_in_another() -> None:
+    assert says_a_signature_is_checked("No hash is given. The line verifies a signature.") is True
+    assert says_a_signature_is_checked("The line verifies a signature. No hash is given.") is True
+    assert says_a_signature_is_checked("No hash is given, so no signature is verified.") is False
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "It multiplies a point without checking a signature.",
+        "It multiplies a point and never recovers a signer.",
+        "Nothing here verifies a signature.",
+        "It can neither verify a signature nor recover a key.",
+    ],
+)
+def test_each_word_of_denial_is_read(text: str) -> None:
+    assert says_a_signature_is_checked(text) is False
+
+
+def test_with_reason_keeps_to_the_number_of_attempts_it_is_given() -> None:
+    client = Scripted(["no json", _answer()])
+    with pytest.raises(ReasonError, match="after 1 attempts"):
+        with_reason(_finding(), client, max_attempts=1)
+    assert len(client.calls) == 1

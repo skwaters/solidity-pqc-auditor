@@ -183,10 +183,6 @@ class StoredClassification(StrictAuditModel):
     ``guidance_prompt_sha256``, which showed it the notes in ``guidance_note_ids``. The
     three are given together. With none of them, the guidance is what the classification
     call wrote.
-
-    Where the reason step has run, ``reason_model`` wrote ``rationale`` from the prompt
-    with the digest ``reason_prompt_sha256``. The two are given together. With neither,
-    the rationale is what the classification call wrote.
     """
 
     finding_id: str = Field(..., min_length=1, max_length=MAX_FINDING_ID_CHARS)
@@ -201,8 +197,6 @@ class StoredClassification(StrictAuditModel):
     guidance_model: str = Field(default="", max_length=MAX_MODEL_NAME_CHARS)
     guidance_prompt_sha256: str = ""
     guidance_note_ids: list[str] = Field(default_factory=list, max_length=MAX_GUIDANCE_NOTES)
-    reason_model: str = Field(default="", max_length=MAX_MODEL_NAME_CHARS)
-    reason_prompt_sha256: str = ""
 
     @field_validator("context_sha256")
     @classmethod
@@ -232,20 +226,6 @@ class StoredClassification(StrictAuditModel):
             raise ValueError("guidance_prompt_sha256 must be 64 lowercase hexadecimal characters")
         if not self.migration_guidance:
             raise ValueError("guidance a model wrote must not be empty")
-        return self
-
-    @model_validator(mode="after")
-    def _reason_fields_go_together(self) -> StoredClassification:
-        if not self.reason_model:
-            if self.reason_prompt_sha256:
-                raise ValueError("the reason fields are given together, or neither is given")
-            return self
-        if _MODEL_NAME_PATTERN.fullmatch(self.reason_model) is None:
-            raise ValueError("reason_model must be a plain model name")
-        if _SHA256_PATTERN.fullmatch(self.reason_prompt_sha256) is None:
-            raise ValueError("reason_prompt_sha256 must be 64 lowercase hexadecimal characters")
-        if not self.rationale:
-            raise ValueError("a reason a model wrote must not be empty")
         return self
 
     @field_validator("rationale", "migration_guidance")

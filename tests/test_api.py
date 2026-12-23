@@ -20,7 +20,6 @@ from scanner.limits import (
     MAX_WINDOW_SIZE,
 )
 from schemas.audit_schema import AuditReport, UsageCategory
-from tests.reason_answers import is_reason_prompt, reason_json
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 ECDSA_PATH = REPO_ROOT / "evals" / "golden_dataset" / "ECDSA.sol"
@@ -43,18 +42,13 @@ class ScriptedClient:
         self.responses = list(responses)
         self.calls: list[tuple[str, str]] = []
         self.guidance_calls: list[tuple[str, str]] = []
-        self.reason_calls: list[tuple[str, str]] = []
 
     def complete(self, prompt: str, *, model: str) -> str:
-        # The guidance step and the reason step each ask once for each classified finding.
-        # Their prompts are kept apart, so the scripted responses stay the classification
-        # calls.
+        # The guidance step asks once for each classified finding. Its prompts are kept
+        # apart, so the scripted responses stay the classification calls.
         if prompt.startswith(GUIDANCE_PROMPT_OPENING):
             self.guidance_calls.append((model, prompt))
             return GUIDANCE_JSON
-        if is_reason_prompt(prompt):
-            self.reason_calls.append((model, prompt))
-            return reason_json(prompt)
         self.calls.append((model, prompt))
         if not self.responses:
             raise AssertionError("ScriptedClient has no responses left")

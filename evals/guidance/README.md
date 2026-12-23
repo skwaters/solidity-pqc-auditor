@@ -81,6 +81,66 @@ answers are weaker evidence than checks written before, which is why they are ma
   - Guidance for a token's own `permit` said to add ERC-1271 and left out that `v, r, s`
     cannot carry a signature of another length. Two notes now say so.
 
+## The reason: measured twice, not shipped
+
+Above the guidance, each finding shows a reason: what the matched line does. The
+classification call writes it, without being told which line was matched or what the scanner
+found. Issue #218 tried to have a later call write it instead. It did not meet the rule set for
+it, so the reasons on the site are still the classification call's.
+
+`expected_reasons.json` lists, for each of the 20 golden findings, the call its reason must
+name and the function the line is in, and for the six proof and number lines a statement it
+must not make: that a signature is verified. It was committed before any call that asks for a
+reason, and each run records its SHA-256.
+
+The rule, fixed in the issue before the first run: the new reasons name more calls and place
+more lines in the right function than the classification call's, place none in a wrong one,
+say nothing they must not, and are written for every finding. If the guidance is written in
+the same call, it must still make 40 of 46 points, every point for 15 findings, and contradict
+nothing.
+
+| Reasons | Call named | Right function | Wrong function | Must-not said | Written |
+| --- | --- | --- | --- | --- | --- |
+| Classification call, as routed | 15 of 20 | 18 | 1 | 0 of 6 | 20 |
+| In the guidance call, gpt-4o-mini | 20 of 20 | 18 | 0 | 0 of 6 | 20 |
+| In the guidance call, gpt-4o | 18 of 20 | 18 | 0 | 0 of 6 | 18 |
+| In a call of its own, gpt-4o-mini | 20 of 20 | 20 | 0 | 6 of 6 | 20 |
+| In a call of its own, gpt-4o | 20 of 20 | 20 | 0 | 5 of 6 | 20 |
+
+- **In the guidance call** (`fifth_run.json`). One call was asked for both texts. gpt-4o, the
+  model that writes the guidance that ships, had its reason refused three times for two
+  findings for mentioning the scanner or the notes, so those two got neither text. Its guidance made
+  36 of 46 points and every point for 12 findings. That is below the floor, so the reason was
+  moved out and the guidance prompt was put back byte for byte.
+- **In a call of its own** (`reason_run.json`, `src/llm/reason.py`). gpt-4o named the call and
+  the right function for all 20. It failed on the must-not check for 5 of the 6 lines.
+
+Read by hand, none of those five says a signature is verified. Each denies it: "without
+checking an account's signature". The pattern cannot tell a denial from a claim, which is a
+flaw in the check and not in the texts. It was written before the run and is left as it was.
+
+The same reading found a real defect that no check counts. The prompt states as fact that such
+a line checks no account's signature, and gpt-4o repeated it at the end of 10 of its 20
+reasons, as in "to perform a cryptographic operation, likely for the verification of a proof,
+without checking an account's signature". For two lines it said little more than that a call is
+made. A reader gains nothing from that tail.
+
+The issue allowed one more measurement after the first, and no third. So nothing was switched
+on: full mode and the stored answers are as they were.
+
+What the checks written for this are still good for: `check_reason` runs over the stored
+reasons without a call. Of the 65 reasons the site shows, it refuses 25 today. 17 do not name
+what the scanner matched, 7 place the line in a function that starts below it, and 1 says a
+signature is verified where the scanner found a point multiplication.
+
+Print the scores of both runs. No call is made:
+
+```bash
+python evals/reason_quality.py
+```
+
+The two runs cost $0.1494 in 88 calls: $0.099612 and $0.049750.
+
 ## What this does and does not show
 
 - It is a keyword check. It shows that a text raises a point in one of the wordings foreseen.

@@ -6,9 +6,14 @@ line the scanner matched or what the scanner found, and its reasons named the wr
 call, placed the line in the function that follows its own, or said a signature was
 verified where the scanner found a point multiplication.
 
-Asking for the reason inside the guidance call was tried and measured, and made the
-guidance worse (``evals/guidance/README.md``). So this step asks for the reason alone,
-after classification and guidance. The model is given:
+**Full mode does not use this step yet.** It was measured twice against a rule fixed
+beforehand and did not meet it either time (``evals/guidance/README.md``), so the
+reason a finding carries is still the classification call's. The step and its checks
+are kept here because the measure runs them, and because ``check_reason`` can be run
+over the stored reasons at no cost to count the ones it refuses.
+
+Asking for the reason inside the guidance call was tried first and made the guidance
+worse. So this step asks for the reason alone. The model is given:
 
 * what the scanner found about the signer, stated as fact,
 * the usage label, marked as something that can be wrong,
@@ -159,7 +164,7 @@ def functions_below_the_line(finding: CryptographicFinding) -> list[str]:
     at = [index for index, line in enumerate(lines) if line == finding.sink_line]
     if not at:
         return []
-    above = set(_FUNCTION_HEADER.findall("\n".join(lines[: at[-1] + 1])))
+    above = set(_FUNCTION_HEADER.findall("\n".join(lines[: at[-1]])))
     used = set(_IDENTIFIER.findall(finding.sink_line))
     below = _FUNCTION_HEADER.findall("\n".join(lines[at[-1] + 1 :]))
     return sorted(set(below) - above - used)
