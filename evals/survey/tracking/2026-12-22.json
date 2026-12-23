@@ -1,0 +1,2842 @@
+{
+  "selection": {
+    "chain_id": 1,
+    "first_block": 26566100,
+    "last_block": 26616000,
+    "step": 100,
+    "blocks_sampled": 500,
+    "transactions_counted": 140530,
+    "code_block": 26616250,
+    "skipped_without_code": 12,
+    "skipped_delegations": 2,
+    "entries": [
+      {
+        "rank": 1,
+        "address": "0xdac17f958d2ee523a2206206994597c13d831ec7",
+        "transactions": 23552
+      },
+      {
+        "rank": 2,
+        "address": "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48",
+        "transactions": 12288
+      },
+      {
+        "rank": 3,
+        "address": "0x66a9893cc07d91d95644aedd05d03f95e1dba8af",
+        "transactions": 1912
+      },
+      {
+        "rank": 4,
+        "address": "0x0000000071727de22e5e9d8baf0edac6f37da032",
+        "transactions": 1284
+      },
+      {
+        "rank": 5,
+        "address": "0x278d858f05b94576c1e6f73285886876ff6ef8d2",
+        "transactions": 1141
+      },
+      {
+        "rank": 6,
+        "address": "0x51c72848c68a965f66fa7a88855f9f7784502a7f",
+        "transactions": 845
+      },
+      {
+        "rank": 7,
+        "address": "0x23617e59a5925b2a4bf75d73ff6711cd0b29de85",
+        "transactions": 709
+      },
+      {
+        "rank": 8,
+        "address": "0x4cd00e387622c35bddb9b4c962c136462338bc31",
+        "transactions": 662
+      },
+      {
+        "rank": 9,
+        "address": "0xfeeeeee44046c3f61a8cc081e0918ef0de0a7ffc",
+        "transactions": 653
+      },
+      {
+        "rank": 10,
+        "address": "0x68b3465833fb72a70ecdf485e0e4c7bd8665fc45",
+        "transactions": 611
+      },
+      {
+        "rank": 11,
+        "address": "0xeff6cb8b614999d130e537751ee99724d01aa167",
+        "transactions": 575
+      },
+      {
+        "rank": 12,
+        "address": "0x7a250d5630b4cf539739df2c5dacb4c659f2488d",
+        "transactions": 525
+      },
+      {
+        "rank": 13,
+        "address": "0x3fe0acebc6df928bc480f1a24811c4c216b95a59",
+        "transactions": 489
+      },
+      {
+        "rank": 14,
+        "address": "0x9008d19f58aabd9ed0d60971565aa8510560ab41",
+        "transactions": 403
+      },
+      {
+        "rank": 15,
+        "address": "0x3bfd45d8b30948beea1610f8338a4076c88cba62",
+        "transactions": 357
+      },
+      {
+        "rank": 16,
+        "address": "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2",
+        "transactions": 344
+      },
+      {
+        "rank": 17,
+        "address": "0x4337084d9e255ff0702461cf8895ce9e3b5ff108",
+        "transactions": 338
+      },
+      {
+        "rank": 18,
+        "address": "0xda7afeed021eafc1c1af9c362de477dad0396b81",
+        "transactions": 329
+      },
+      {
+        "rank": 19,
+        "address": "0x4313c378cc91ea583c91387b9216e2c03096b27f",
+        "transactions": 322
+      },
+      {
+        "rank": 20,
+        "address": "0x6c3ea9036406852006290770bedfcaba0e23a0e8",
+        "transactions": 321
+      },
+      {
+        "rank": 21,
+        "address": "0xe844701934d9c6085b292e428f41b911cc0b3872",
+        "transactions": 309
+      },
+      {
+        "rank": 22,
+        "address": "0x93c30e6e09f698cfea99b09b5166ed90cfaedd17",
+        "transactions": 302
+      },
+      {
+        "rank": 23,
+        "address": "0xc1d13492285eb664951e201bf7c80c7c6318a1b5",
+        "transactions": 295
+      },
+      {
+        "rank": 24,
+        "address": "0xa9d1e08c7793af67e9d92fe308d5697fb81d3e43",
+        "transactions": 285
+      },
+      {
+        "rank": 25,
+        "address": "0xce43851485f437005ef3c1821e250c4d3c53b946",
+        "transactions": 285
+      },
+      {
+        "rank": 26,
+        "address": "0x5ff137d4b0fdcd49dca30c7cf57e578a026d2789",
+        "transactions": 280
+      },
+      {
+        "rank": 27,
+        "address": "0xee39678386f5bfc68df2c65656ec8e23f60063b5",
+        "transactions": 280
+      },
+      {
+        "rank": 28,
+        "address": "0x881d40237659c251811cec9c364ef91dc08d300c",
+        "transactions": 273
+      },
+      {
+        "rank": 29,
+        "address": "0x8feab81d36e7576107d5de0758c1b839be31b4f6",
+        "transactions": 268
+      },
+      {
+        "rank": 30,
+        "address": "0x2744dfd9898f0babbc570cc594bbbc84b487a22b",
+        "transactions": 264
+      },
+      {
+        "rank": 31,
+        "address": "0x514910771af9ca656af840dff83e8264ecf986ca",
+        "transactions": 260
+      },
+      {
+        "rank": 32,
+        "address": "0x5567954cd026cebfe486062cb75848e0f1c12e58",
+        "transactions": 260
+      },
+      {
+        "rank": 33,
+        "address": "0xca11bde05977b3631167028862be2a173976ca11",
+        "transactions": 260
+      },
+      {
+        "rank": 34,
+        "address": "0x111111125421ca6dc452d289314280a0f8842a65",
+        "transactions": 257
+      },
+      {
+        "rank": 35,
+        "address": "0x0000000000000068f116a894984e2db1123eb395",
+        "transactions": 255
+      },
+      {
+        "rank": 36,
+        "address": "0x77eb52e44db06777bce478159f25c0d55a295314",
+        "transactions": 237
+      },
+      {
+        "rank": 37,
+        "address": "0xe41698520e4817b55c1841859a36847d50f0c82f",
+        "transactions": 237
+      },
+      {
+        "rank": 38,
+        "address": "0x00fe78205f5f0e63b8ad2b2ae5337f538a610e04",
+        "transactions": 223
+      },
+      {
+        "rank": 39,
+        "address": "0xa399f856128f18bde50f9ae41f06fb5e21837086",
+        "transactions": 222
+      },
+      {
+        "rank": 40,
+        "address": "0x5c7bcd6e7de5423a257d81b442095a1a6ced35c5",
+        "transactions": 219
+      },
+      {
+        "rank": 41,
+        "address": "0xbd216513d74c8cf14cf4747e6aaa6420ff64ee9e",
+        "transactions": 215
+      },
+      {
+        "rank": 42,
+        "address": "0xe73d53e3a982ab2750a0b76f9012e18b256cc243",
+        "transactions": 207
+      },
+      {
+        "rank": 43,
+        "address": "0x0439e60f02a8900a951603950d8d4527f400c3f1",
+        "transactions": 205
+      },
+      {
+        "rank": 44,
+        "address": "0xa5e5d8239144c7dff50a5e75c414b9ac79c44b8f",
+        "transactions": 205
+      },
+      {
+        "rank": 45,
+        "address": "0xb693196446db5f5a95b9a1887e8a4c51a17ea86d",
+        "transactions": 203
+      },
+      {
+        "rank": 46,
+        "address": "0x69460570c93f9de5e2edbc3052bf10125f0ca22d",
+        "transactions": 200
+      },
+      {
+        "rank": 47,
+        "address": "0x0000000aa232009084bd71a5797d089aa4edfad4",
+        "transactions": 199
+      },
+      {
+        "rank": 48,
+        "address": "0x0729e2a4716d9f7dd17858d5d504426d228697f7",
+        "transactions": 199
+      },
+      {
+        "rank": 49,
+        "address": "0xe957ea0b072910f508dd2009f4acb7238c308e29",
+        "transactions": 198
+      },
+      {
+        "rank": 50,
+        "address": "0xcab2fa2eeab7065b45cbcf6e3936dde2506b4f6c",
+        "transactions": 194
+      }
+    ]
+  },
+  "records": [
+    {
+      "rank": 1,
+      "address": "0xdac17f958d2ee523a2206206994597c13d831ec7",
+      "transactions": 23552,
+      "status": "SCANNED",
+      "verdict": "NO_SIGNATURE_CHECK",
+      "contracts": [
+        {
+          "address": "0xdac17f958d2ee523a2206206994597c13d831ec7",
+          "role": "contract",
+          "name": "TetherToken",
+          "match": "match",
+          "sources_published": 1,
+          "sources_scanned": 1,
+          "sources_digest": "8475204bf26fea116951979be5be42b19bab845f3bfbc1d65231a5d5793e9862",
+          "entry_points_found": true,
+          "forwards_calls": false,
+          "sinks": []
+        }
+      ],
+      "unscanned": []
+    },
+    {
+      "rank": 2,
+      "address": "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48",
+      "transactions": 12288,
+      "status": "SCANNED",
+      "verdict": "CONTRACT_SIGNERS_ACCEPTED",
+      "contracts": [
+        {
+          "address": "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48",
+          "role": "contract",
+          "name": "FiatTokenProxy",
+          "match": "match",
+          "sources_published": 1,
+          "sources_scanned": 1,
+          "sources_digest": "7db25f2019bda8903c2fa33fcfeff74c3aa9504e32e62b8863200bc9f588582a",
+          "entry_points_found": true,
+          "forwards_calls": true,
+          "sinks": []
+        },
+        {
+          "address": "0x43506849d7c04f9138d1a2050bbf3a0c054402dd",
+          "role": "implementation",
+          "name": "FiatTokenV2_2",
+          "match": "match",
+          "sources_published": 23,
+          "sources_scanned": 23,
+          "sources_digest": "862de96192716f0bbb30d6f14926afb067b07249090deb68e269409c5feeeb17",
+          "entry_points_found": true,
+          "forwards_calls": false,
+          "sinks": [
+            {
+              "source": ".../contracts/util/ECRecover.sol",
+              "line": 63,
+              "pattern": "ecrecover",
+              "signer_support": "KEY_OR_CONTRACT",
+              "note": "Recovers the signer of a secp256k1 signature. Every external or public function of FiatTokenV2_2 that reaches this line also reaches an ERC-1271 check.",
+              "order": "NOT_READ"
+            },
+            {
+              "source": ".../contracts/util/SignatureChecker.sol",
+              "line": 64,
+              "pattern": "isValidSignature",
+              "signer_support": "KEY_OR_CONTRACT",
+              "note": "Asks the signer contract through ERC-1271. Every external or public function of FiatTokenV2_2 that reaches this line also reaches a key recovery.",
+              "order": "NOT_READ"
+            },
+            {
+              "source": ".../contracts/v2/EIP2612.sol",
+              "line": 103,
+              "pattern": "SignatureChecker.",
+              "signer_support": "KEY_OR_CONTRACT",
+              "note": "The called code accepts a secp256k1 signature from a key holder, or asks a contract signer through ERC-1271. Library function isValidSignatureNow tests an account's code before the key recovery and the ERC-1271 check.",
+              "order": "CODE_FIRST"
+            },
+            {
+              "source": ".../contracts/v2/EIP3009.sol",
+              "line": 282,
+              "pattern": "SignatureChecker.",
+              "signer_support": "KEY_OR_CONTRACT",
+              "note": "The called code accepts a secp256k1 signature from a key holder, or asks a contract signer through ERC-1271. Library function isValidSignatureNow tests an account's code before the key recovery and the ERC-1271 check.",
+              "order": "CODE_FIRST"
+            }
+          ]
+        }
+      ],
+      "unscanned": []
+    },
+    {
+      "rank": 3,
+      "address": "0x66a9893cc07d91d95644aedd05d03f95e1dba8af",
+      "transactions": 1912,
+      "status": "SCANNED",
+      "verdict": "CONTRACT_SIGNERS_ACCEPTED",
+      "contracts": [
+        {
+          "address": "0x66a9893cc07d91d95644aedd05d03f95e1dba8af",
+          "role": "contract",
+          "name": "UniversalRouter",
+          "match": "match",
+          "sources_published": 93,
+          "sources_scanned": 93,
+          "sources_digest": "a338d03ea2a05f4e492d9e7c6b031f3369e1754abd5c291360016dd9402cb5d6",
+          "entry_points_found": true,
+          "forwards_calls": false,
+          "sinks": [
+            {
+              "source": "src/pkgs/universal-router/contracts/base/Dispatcher.sol",
+              "line": 109,
+              "pattern": "Permit2.",
+              "signer_support": "KEY_OR_CONTRACT",
+              "note": "The called code accepts a secp256k1 signature from a key holder, or asks a contract signer through ERC-1271.",
+              "order": "NOT_READ"
+            },
+            {
+              "source": "src/pkgs/universal-router/contracts/base/Dispatcher.sol",
+              "line": 195,
+              "pattern": "Permit2.",
+              "signer_support": "KEY_OR_CONTRACT",
+              "note": "The called code accepts a secp256k1 signature from a key holder, or asks a contract signer through ERC-1271.",
+              "order": "NOT_READ"
+            },
+            {
+              "source": "src/pkgs/universal-router/lib/solmate/src/tokens/ERC20.sol",
+              "line": 130,
+              "pattern": "ecrecover",
+              "signer_support": "NOT_REACHED",
+              "note": "Recovers the signer of a secp256k1 signature in function permit. No external or public function of UniversalRouter, or of a contract it inherits, reaches it.",
+              "order": "NOT_READ"
+            }
+          ]
+        }
+      ],
+      "unscanned": []
+    },
+    {
+      "rank": 4,
+      "address": "0x0000000071727de22e5e9d8baf0edac6f37da032",
+      "transactions": 1284,
+      "status": "SCANNED",
+      "verdict": "UNDETERMINED",
+      "contracts": [
+        {
+          "address": "0x0000000071727de22e5e9d8baf0edac6f37da032",
+          "role": "contract",
+          "name": "EntryPoint",
+          "match": "exact_match",
+          "sources_published": 18,
+          "sources_scanned": 18,
+          "sources_digest": "fc00d2e0cdf8bd6bd6748e6ec69885d4566498a6e6b7a0bbf59c92f01df9069a",
+          "entry_points_found": true,
+          "forwards_calls": false,
+          "sinks": [
+            {
+              "source": "contracts/core/EntryPoint.sol",
+              "line": 228,
+              "pattern": "validateSignatures",
+              "signer_support": "CALLEE_DECIDES",
+              "note": "Passes the signatures of several user operations to an aggregator contract (ERC-4337), which decides how to check them.",
+              "order": "NOT_READ"
+            },
+            {
+              "source": "contracts/core/EntryPoint.sol",
+              "line": 490,
+              "pattern": "validateUserOp",
+              "signer_support": "CONTRACT_ONLY",
+              "note": "Asks the account contract to approve its own user operation (ERC-4337). Only a contract can answer: an address with no code cannot be this signer.",
+              "order": "NOT_READ"
+            },
+            {
+              "source": "contracts/core/EntryPoint.sol",
+              "line": 538,
+              "pattern": "validatePaymasterUserOp",
+              "signer_support": "CONTRACT_ONLY",
+              "note": "Asks the paymaster contract to approve paying for a user operation (ERC-4337). Only a contract can answer: an address with no code cannot be this party.",
+              "order": "NOT_READ"
+            }
+          ]
+        }
+      ],
+      "unscanned": []
+    },
+    {
+      "rank": 5,
+      "address": "0x278d858f05b94576c1e6f73285886876ff6ef8d2",
+      "transactions": 1141,
+      "status": "SCANNED",
+      "verdict": "UNDETERMINED",
+      "contracts": [
+        {
+          "address": "0x278d858f05b94576c1e6f73285886876ff6ef8d2",
+          "role": "contract",
+          "name": "OwnedProxy",
+          "match": "match",
+          "sources_published": 1,
+          "sources_scanned": 1,
+          "sources_digest": "e2a2d181d24ea4d1c3e18e5cd29701eecae5fc4d3ed8ef37d66e705d37bface4",
+          "entry_points_found": true,
+          "forwards_calls": true,
+          "sinks": []
+        }
+      ],
+      "unscanned": []
+    },
+    {
+      "rank": 6,
+      "address": "0x51c72848c68a965f66fa7a88855f9f7784502a7f",
+      "transactions": 845,
+      "status": "SCANNED",
+      "verdict": "KEY_ONLY_PATH",
+      "contracts": [
+        {
+          "address": "0x51c72848c68a965f66fa7a88855f9f7784502a7f",
+          "role": "contract",
+          "name": "Bot",
+          "match": "match",
+          "sources_published": 8,
+          "sources_scanned": 8,
+          "sources_digest": "1b1293ae86eb1106d34db3bfdd82fed41e92980cf75a4d9bf2ed7f38ede615bf",
+          "entry_points_found": true,
+          "forwards_calls": false,
+          "sinks": [
+            {
+              "source": "lib/oz-v4.7.3/contracts/token/ERC20/utils/SafeERC20.sol",
+              "line": 94,
+              "pattern": "permit",
+              "signer_support": "NOT_REACHED",
+              "note": "Passes v, r and s to another contract in library function safePermit. No external or public function of Bot, or of a contract it inherits, reaches it.",
+              "order": "NOT_READ"
+            },
+            {
+              "source": "lib/oz-v4.7.3/contracts/utils/cryptography/ECDSA.sol",
+              "line": 157,
+              "pattern": "ecrecover",
+              "signer_support": "KEY_ONLY",
+              "note": "Recovers the signer of a secp256k1 signature. Function isValidSignature reaches this line and no ERC-1271 check: a contract account cannot be the signer this line recovers.",
+              "order": "NOT_READ"
+            },
+            {
+              "source": "src/Bot.sol",
+              "line": 697,
+              "pattern": "ECDSA.",
+              "signer_support": "KEY_ONLY",
+              "note": "Recovers the signer of a secp256k1 signature. Function isValidSignature reaches this line and no ERC-1271 check: a contract account cannot be the signer this line recovers.",
+              "order": "NOT_READ"
+            }
+          ]
+        }
+      ],
+      "unscanned": []
+    },
+    {
+      "rank": 7,
+      "address": "0x23617e59a5925b2a4bf75d73ff6711cd0b29de85",
+      "transactions": 709,
+      "status": "SCANNED",
+      "verdict": "KEY_ONLY_PATH",
+      "contracts": [
+        {
+          "address": "0x23617e59a5925b2a4bf75d73ff6711cd0b29de85",
+          "role": "contract",
+          "name": "UniversalRouter",
+          "match": "match",
+          "sources_published": 110,
+          "sources_scanned": 110,
+          "sources_digest": "d6ae5cbc98ddc4242a54b91b1084dc12b73d88df4c78480b22a424e347222c42",
+          "entry_points_found": true,
+          "forwards_calls": false,
+          "sinks": [
+            {
+              "source": "contracts/base/Dispatcher.sol",
+              "line": 121,
+              "pattern": "Permit2.",
+              "signer_support": "KEY_OR_CONTRACT",
+              "note": "The called code accepts a secp256k1 signature from a key holder, or asks a contract signer through ERC-1271.",
+              "order": "NOT_READ"
+            },
+            {
+              "source": "contracts/base/Dispatcher.sol",
+              "line": 220,
+              "pattern": "Permit2.",
+              "signer_support": "KEY_OR_CONTRACT",
+              "note": "The called code accepts a secp256k1 signature from a key holder, or asks a contract signer through ERC-1271.",
+              "order": "NOT_READ"
+            },
+            {
+              "source": "contracts/base/RouteSigner.sol",
+              "line": 63,
+              "pattern": "ECDSA.",
+              "signer_support": "KEY_ONLY",
+              "note": "Recovers the signer of a secp256k1 signature. Function executeSigned reaches this line and no ERC-1271 check: a contract account cannot be the signer this line recovers.",
+              "order": "NOT_READ"
+            },
+            {
+              "source": "lib/solmate/src/tokens/ERC20.sol",
+              "line": 130,
+              "pattern": "ecrecover",
+              "signer_support": "NOT_REACHED",
+              "note": "Recovers the signer of a secp256k1 signature in function permit. No external or public function of UniversalRouter, or of a contract it inherits, reaches it.",
+              "order": "NOT_READ"
+            },
+            {
+              "source": "lib/v4-periphery/lib/v4-core/lib/openzeppelin-contracts/contracts/utils/cryptography/ECDSA.sol",
+              "line": 142,
+              "pattern": "ecrecover",
+              "signer_support": "KEY_ONLY",
+              "note": "Recovers the signer of a secp256k1 signature. Function executeSigned reaches this line and no ERC-1271 check: a contract account cannot be the signer this line recovers.",
+              "order": "NOT_READ"
+            }
+          ]
+        }
+      ],
+      "unscanned": []
+    },
+    {
+      "rank": 8,
+      "address": "0x4cd00e387622c35bddb9b4c962c136462338bc31",
+      "transactions": 662,
+      "status": "SCANNED",
+      "verdict": "CONTRACT_SIGNERS_ACCEPTED",
+      "contracts": [
+        {
+          "address": "0x4cd00e387622c35bddb9b4c962c136462338bc31",
+          "role": "contract",
+          "name": "RelayDepository",
+          "match": "match",
+          "sources_published": 7,
+          "sources_scanned": 7,
+          "sources_digest": "356df9ccdd26f2b180e81fc7a39649c2c2075306d00a06b32f1591b5ff80f0d7",
+          "entry_points_found": true,
+          "forwards_calls": false,
+          "sinks": [
+            {
+              "source": "lib/solady/src/tokens/ERC20.sol",
+              "line": 448,
+              "pattern": "0x01",
+              "signer_support": "NOT_REACHED",
+              "note": "Recovers the signer of a secp256k1 signature in function permit. No external or public function of RelayDepository, or of a contract it inherits, reaches it.",
+              "order": "NOT_READ"
+            },
+            {
+              "source": "lib/solady/src/utils/SafeTransferLib.sol",
+              "line": 508,
+              "pattern": "permit",
+              "signer_support": "NOT_REACHED",
+              "note": "Passes v, r and s to another contract in library function permit2. No external or public function of RelayDepository, or of a contract it inherits, reaches it.",
+              "order": "NOT_READ"
+            },
+            {
+              "source": "lib/solady/src/utils/SafeTransferLib.sol",
+              "line": 516,
+              "pattern": "permit",
+              "signer_support": "NOT_REACHED",
+              "note": "Passes v, r and s to another contract in library function permit2. No external or public function of RelayDepository, or of a contract it inherits, reaches it.",
+              "order": "NOT_READ"
+            },
+            {
+              "source": "lib/solady/src/utils/SafeTransferLib.sol",
+              "line": 569,
+              "pattern": "Permit2.",
+              "signer_support": "NOT_REACHED",
+              "note": "Calls a checker that accepts a key holder or a contract signer in library function simplePermit2. No external or public function of RelayDepository, or of a contract it inherits, reaches it.",
+              "order": "NOT_READ"
+            },
+            {
+              "source": "lib/solady/src/utils/SignatureCheckerLib.sol",
+              "line": 56,
+              "pattern": "0x01",
+              "signer_support": "KEY_OR_CONTRACT",
+              "note": "Recovers the signer of a secp256k1 signature. Library function isValidSignatureNow also holds an ERC-1271 check (line 70). Library function isValidSignatureNow tests an account's code before the key recovery and the ERC-1271 check.",
+              "order": "CODE_FIRST"
+            },
+            {
+              "source": "lib/solady/src/utils/SignatureCheckerLib.sol",
+              "line": 70,
+              "pattern": "isValidSignature",
+              "signer_support": "KEY_OR_CONTRACT",
+              "note": "Asks the signer contract through ERC-1271. Library function isValidSignatureNow also holds a key recovery (line 56). Library function isValidSignatureNow tests an account's code before the key recovery and the ERC-1271 check.",
+              "order": "CODE_FIRST"
+            },
+            {
+              "source": "lib/solady/src/utils/SignatureCheckerLib.sol",
+              "line": 104,
+              "pattern": "0x01",
+              "signer_support": "NOT_REACHED",
+              "note": "Recovers the signer of a secp256k1 signature in library function isValidSignatureNowCalldata. No external or public function of RelayDepository, or of a contract it inherits, reaches it.",
+              "order": "NOT_READ"
+            },
+            {
+              "source": "lib/solady/src/utils/SignatureCheckerLib.sol",
+              "line": 118,
+              "pattern": "isValidSignature",
+              "signer_support": "NOT_REACHED",
+              "note": "Asks the signer contract through ERC-1271 in library function isValidSignatureNowCalldata. No external or public function of RelayDepository, or of a contract it inherits, reaches it.",
+              "order": "NOT_READ"
+            },
+            {
+              "source": "lib/solady/src/utils/SignatureCheckerLib.sol",
+              "line": 143,
+              "pattern": "0x01",
+              "signer_support": "NOT_REACHED",
+              "note": "Recovers the signer of a secp256k1 signature in library function isValidSignatureNow. No external or public function of RelayDepository, or of a contract it inherits, reaches it.",
+              "order": "NOT_READ"
+            },
+            {
+              "source": "lib/solady/src/utils/SignatureCheckerLib.sol",
+              "line": 158,
+              "pattern": "isValidSignature",
+              "signer_support": "NOT_REACHED",
+              "note": "Asks the signer contract through ERC-1271 in library function isValidSignatureNow. No external or public function of RelayDepository, or of a contract it inherits, reaches it.",
+              "order": "NOT_READ"
+            },
+            {
+              "source": "lib/solady/src/utils/SignatureCheckerLib.sol",
+              "line": 183,
+              "pattern": "0x01",
+              "signer_support": "NOT_REACHED",
+              "note": "Recovers the signer of a secp256k1 signature in library function isValidSignatureNow. No external or public function of RelayDepository, or of a contract it inherits, reaches it.",
+              "order": "NOT_READ"
+            },
+            {
+              "source": "lib/solady/src/utils/SignatureCheckerLib.sol",
+              "line": 198,
+              "pattern": "isValidSignature",
+              "signer_support": "NOT_REACHED",
+              "note": "Asks the signer contract through ERC-1271 in library function isValidSignatureNow. No external or public function of RelayDepository, or of a contract it inherits, reaches it.",
+              "order": "NOT_READ"
+            },
+            {
+              "source": "lib/solady/src/utils/SignatureCheckerLib.sol",
+              "line": 228,
+              "pattern": "isValidSignature",
+              "signer_support": "NOT_REACHED",
+              "note": "Asks the signer contract through ERC-1271 in library function isValidERC1271SignatureNow. No external or public function of RelayDepository, or of a contract it inherits, reaches it.",
+              "order": "NOT_READ"
+            },
+            {
+              "source": "lib/solady/src/utils/SignatureCheckerLib.sol",
+              "line": 250,
+              "pattern": "isValidSignature",
+              "signer_support": "NOT_REACHED",
+              "note": "Asks the signer contract through ERC-1271 in library function isValidERC1271SignatureNowCalldata. No external or public function of RelayDepository, or of a contract it inherits, reaches it.",
+              "order": "NOT_READ"
+            },
+            {
+              "source": "lib/solady/src/utils/SignatureCheckerLib.sol",
+              "line": 274,
+              "pattern": "isValidSignature",
+              "signer_support": "NOT_REACHED",
+              "note": "Asks the signer contract through ERC-1271 in library function isValidERC1271SignatureNow. No external or public function of RelayDepository, or of a contract it inherits, reaches it.",
+              "order": "NOT_READ"
+            },
+            {
+              "source": "lib/solady/src/utils/SignatureCheckerLib.sol",
+              "line": 298,
+              "pattern": "isValidSignature",
+              "signer_support": "NOT_REACHED",
+              "note": "Asks the signer contract through ERC-1271 in library function isValidERC1271SignatureNow. No external or public function of RelayDepository, or of a contract it inherits, reaches it.",
+              "order": "NOT_READ"
+            },
+            {
+              "source": "lib/solady/src/utils/SignatureCheckerLib.sol",
+              "line": 335,
+              "pattern": "isValidSignature",
+              "signer_support": "NOT_REACHED",
+              "note": "Asks the signer contract through ERC-1271 in library function isValidERC6492SignatureNowAllowSideEffects. No external or public function of RelayDepository, or of a contract it inherits, reaches it.",
+              "order": "NOT_READ"
+            },
+            {
+              "source": "lib/solady/src/utils/SignatureCheckerLib.sol",
+              "line": 383,
+              "pattern": "0x01",
+              "signer_support": "NOT_REACHED",
+              "note": "Recovers the signer of a secp256k1 signature in library function isValidERC6492SignatureNowAllowSideEffects. No external or public function of RelayDepository, or of a contract it inherits, reaches it.",
+              "order": "NOT_READ"
+            },
+            {
+              "source": "lib/solady/src/utils/SignatureCheckerLib.sol",
+              "line": 415,
+              "pattern": "isValidSignature",
+              "signer_support": "NOT_REACHED",
+              "note": "Asks the signer contract through ERC-1271 in library function isValidERC6492SignatureNow. No external or public function of RelayDepository, or of a contract it inherits, reaches it.",
+              "order": "NOT_READ"
+            },
+            {
+              "source": "lib/solady/src/utils/SignatureCheckerLib.sol",
+              "line": 462,
+              "pattern": "0x01",
+              "signer_support": "NOT_REACHED",
+              "note": "Recovers the signer of a secp256k1 signature in library function isValidERC6492SignatureNow. No external or public function of RelayDepository, or of a contract it inherits, reaches it.",
+              "order": "NOT_READ"
+            },
+            {
+              "source": "src/RelayDepository.sol",
+              "line": 167,
+              "pattern": "SignatureCheckerLib.",
+              "signer_support": "KEY_OR_CONTRACT",
+              "note": "The called code accepts a secp256k1 signature from a key holder, or asks a contract signer through ERC-1271. Library function isValidSignatureNow tests an account's code before the key recovery and the ERC-1271 check.",
+              "order": "CODE_FIRST"
+            }
+          ]
+        }
+      ],
+      "unscanned": []
+    },
+    {
+      "rank": 9,
+      "address": "0xfeeeeee44046c3f61a8cc081e0918ef0de0a7ffc",
+      "transactions": 653,
+      "status": "NOT_VERIFIED",
+      "verdict": "NOT_SCANNED",
+      "contracts": [],
+      "unscanned": []
+    },
+    {
+      "rank": 10,
+      "address": "0x68b3465833fb72a70ecdf485e0e4c7bd8665fc45",
+      "transactions": 611,
+      "status": "SCANNED",
+      "verdict": "UNDETERMINED",
+      "contracts": [
+        {
+          "address": "0x68b3465833fb72a70ecdf485e0e4c7bd8665fc45",
+          "role": "contract",
+          "name": "SwapRouter02",
+          "match": "match",
+          "sources_published": 236,
+          "sources_scanned": 63,
+          "sources_digest": "15173354fb7471826f401bbb8134ec60b25ad126c3f4b2b6dad5d18f9ef99f98",
+          "entry_points_found": true,
+          "forwards_calls": false,
+          "sinks": [
+            {
+              "source": "@uniswap/v3-periphery/contracts/base/SelfPermit.sol",
+              "line": 24,
+              "pattern": "permit",
+              "signer_support": "CALLEE_DECIDES",
+              "note": "Passes v, r and s to another contract, which decides how to check them. The three values hold one 65-byte signature.",
+              "order": "NOT_READ"
+            },
+            {
+              "source": "@uniswap/v3-periphery/contracts/base/SelfPermit.sol",
+              "line": 48,
+              "pattern": "permit",
+              "signer_support": "CALLEE_DECIDES",
+              "note": "Passes v, r and s to another contract, which decides how to check them. The three values hold one 65-byte signature.",
+              "order": "NOT_READ"
+            }
+          ]
+        }
+      ],
+      "unscanned": []
+    },
+    {
+      "rank": 11,
+      "address": "0xeff6cb8b614999d130e537751ee99724d01aa167",
+      "transactions": 575,
+      "status": "SCANNED",
+      "verdict": "NO_SIGNATURE_CHECK",
+      "contracts": [
+        {
+          "address": "0xeff6cb8b614999d130e537751ee99724d01aa167",
+          "role": "contract",
+          "name": "Router",
+          "match": "match",
+          "sources_published": 1,
+          "sources_scanned": 1,
+          "sources_digest": "1acc1e4c1665c63ed0ce8cf786e5b595ba6d10deba6ba67482e7a1afd2346e08",
+          "entry_points_found": true,
+          "forwards_calls": false,
+          "sinks": []
+        }
+      ],
+      "unscanned": []
+    },
+    {
+      "rank": 12,
+      "address": "0x7a250d5630b4cf539739df2c5dacb4c659f2488d",
+      "transactions": 525,
+      "status": "SCANNED",
+      "verdict": "UNDETERMINED",
+      "contracts": [
+        {
+          "address": "0x7a250d5630b4cf539739df2c5dacb4c659f2488d",
+          "role": "contract",
+          "name": "UniswapV2Router02",
+          "match": "match",
+          "sources_published": 1,
+          "sources_scanned": 1,
+          "sources_digest": "0db07727f2cfde7e486fd2ffd15eb7a294f1b6032827e8de17c20f530938a787",
+          "entry_points_found": true,
+          "forwards_calls": false,
+          "sinks": [
+            {
+              "source": "UniswapV2Router02.sol",
+              "line": 368,
+              "pattern": "permit",
+              "signer_support": "CALLEE_DECIDES",
+              "note": "Passes v, r and s to another contract, which decides how to check them. The three values hold one 65-byte signature.",
+              "order": "NOT_READ"
+            },
+            {
+              "source": "UniswapV2Router02.sol",
+              "line": 382,
+              "pattern": "permit",
+              "signer_support": "CALLEE_DECIDES",
+              "note": "Passes v, r and s to another contract, which decides how to check them. The three values hold one 65-byte signature.",
+              "order": "NOT_READ"
+            },
+            {
+              "source": "UniswapV2Router02.sol",
+              "line": 419,
+              "pattern": "permit",
+              "signer_support": "CALLEE_DECIDES",
+              "note": "Passes v, r and s to another contract, which decides how to check them. The three values hold one 65-byte signature.",
+              "order": "NOT_READ"
+            }
+          ]
+        }
+      ],
+      "unscanned": []
+    },
+    {
+      "rank": 13,
+      "address": "0x3fe0acebc6df928bc480f1a24811c4c216b95a59",
+      "transactions": 489,
+      "status": "SCANNED",
+      "verdict": "NO_SIGNATURE_CHECK",
+      "contracts": [
+        {
+          "address": "0x3fe0acebc6df928bc480f1a24811c4c216b95a59",
+          "role": "contract",
+          "name": "QVault721",
+          "match": "exact_match",
+          "sources_published": 1,
+          "sources_scanned": 1,
+          "sources_digest": "596156f28b67cd3312731eacd58921d11448911aa65e470204148fdc8852e9ba",
+          "entry_points_found": true,
+          "forwards_calls": false,
+          "sinks": []
+        }
+      ],
+      "unscanned": []
+    },
+    {
+      "rank": 14,
+      "address": "0x9008d19f58aabd9ed0d60971565aa8510560ab41",
+      "transactions": 403,
+      "status": "SCANNED",
+      "verdict": "CONTRACT_SIGNERS_ACCEPTED",
+      "contracts": [
+        {
+          "address": "0x9008d19f58aabd9ed0d60971565aa8510560ab41",
+          "role": "contract",
+          "name": "GPv2Settlement",
+          "match": "exact_match",
+          "sources_published": 16,
+          "sources_scanned": 16,
+          "sources_digest": "62693b44ffee59c0fd9b408987de8e0f1ba5d1eea5d926fe27c4100011dcd726",
+          "entry_points_found": true,
+          "forwards_calls": false,
+          "sinks": [
+            {
+              "source": "src/contracts/mixins/GPv2Signing.sol",
+              "line": 198,
+              "pattern": "ecrecover",
+              "signer_support": "KEY_OR_CONTRACT",
+              "note": "Recovers the signer of a secp256k1 signature. Every external or public function of GPv2Settlement that reaches this line also reaches an ERC-1271 check.",
+              "order": "NOT_READ"
+            },
+            {
+              "source": "src/contracts/mixins/GPv2Signing.sol",
+              "line": 294,
+              "pattern": "isValidSignature",
+              "signer_support": "KEY_OR_CONTRACT",
+              "note": "Asks the signer contract through ERC-1271. Every external or public function of GPv2Settlement that reaches this line also reaches a key recovery.",
+              "order": "NOT_READ"
+            }
+          ]
+        }
+      ],
+      "unscanned": []
+    },
+    {
+      "rank": 15,
+      "address": "0x3bfd45d8b30948beea1610f8338a4076c88cba62",
+      "transactions": 357,
+      "status": "NOT_VERIFIED",
+      "verdict": "NOT_SCANNED",
+      "contracts": [],
+      "unscanned": []
+    },
+    {
+      "rank": 16,
+      "address": "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2",
+      "transactions": 344,
+      "status": "SCANNED",
+      "verdict": "NO_SIGNATURE_CHECK",
+      "contracts": [
+        {
+          "address": "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2",
+          "role": "contract",
+          "name": "WETH9",
+          "match": "match",
+          "sources_published": 1,
+          "sources_scanned": 1,
+          "sources_digest": "e3e8ac57a7109b5ccc2b6cfdd423f5f5075806b2d8a0b30720c66aa67b62bc30",
+          "entry_points_found": true,
+          "forwards_calls": false,
+          "sinks": []
+        }
+      ],
+      "unscanned": []
+    },
+    {
+      "rank": 17,
+      "address": "0x4337084d9e255ff0702461cf8895ce9e3b5ff108",
+      "transactions": 338,
+      "status": "SCANNED",
+      "verdict": "UNDETERMINED",
+      "contracts": [
+        {
+          "address": "0x4337084d9e255ff0702461cf8895ce9e3b5ff108",
+          "role": "contract",
+          "name": "EntryPoint",
+          "match": "exact_match",
+          "sources_published": 31,
+          "sources_scanned": 31,
+          "sources_digest": "a50baaf754950ae45e18b41aa071ab8a63a21665d8cf2fe29e69504fd632e532",
+          "entry_points_found": true,
+          "forwards_calls": false,
+          "sinks": [
+            {
+              "source": "@openzeppelin/contracts/utils/math/Math.sol",
+              "line": 358,
+              "pattern": "0x05",
+              "signer_support": "NOT_APPLICABLE",
+              "note": "Works on a key, a proof or a number passed to it. No account is recovered or asked.",
+              "order": "NOT_READ"
+            },
+            {
+              "source": "@openzeppelin/contracts/utils/math/Math.sol",
+              "line": 392,
+              "pattern": "0x05",
+              "signer_support": "NOT_APPLICABLE",
+              "note": "Works on a key, a proof or a number passed to it. No account is recovered or asked.",
+              "order": "NOT_READ"
+            },
+            {
+              "source": "contracts/core/EntryPoint.sol",
+              "line": 100,
+              "pattern": "validateSignatures",
+              "signer_support": "CALLEE_DECIDES",
+              "note": "Passes the signatures of several user operations to an aggregator contract (ERC-4337), which decides how to check them.",
+              "order": "NOT_READ"
+            },
+            {
+              "source": "contracts/core/EntryPoint.sol",
+              "line": 583,
+              "pattern": "validateUserOp",
+              "signer_support": "CONTRACT_ONLY",
+              "note": "Asks the account contract to approve its own user operation (ERC-4337). Only a contract can answer: an address with no code cannot be this signer.",
+              "order": "NOT_READ"
+            },
+            {
+              "source": "contracts/core/EntryPoint.sol",
+              "line": 643,
+              "pattern": "validatePaymasterUserOp",
+              "signer_support": "CONTRACT_ONLY",
+              "note": "Asks the paymaster contract to approve paying for a user operation (ERC-4337). Only a contract can answer: an address with no code cannot be this party.",
+              "order": "NOT_READ"
+            }
+          ]
+        }
+      ],
+      "unscanned": []
+    },
+    {
+      "rank": 18,
+      "address": "0xda7afeed021eafc1c1af9c362de477dad0396b81",
+      "transactions": 329,
+      "status": "SCANNED",
+      "verdict": "KEY_ONLY_PATH",
+      "contracts": [
+        {
+          "address": "0xda7afeed021eafc1c1af9c362de477dad0396b81",
+          "role": "contract",
+          "name": "PrioUpdateRegistry",
+          "match": "exact_match",
+          "sources_published": 4,
+          "sources_scanned": 4,
+          "sources_digest": "a4e7965d38cb1656170687bb06717a87b9db1f21822d0c6a749b27de94d70bd9",
+          "entry_points_found": true,
+          "forwards_calls": false,
+          "sinks": [
+            {
+              "source": "lib/solady/src/utils/ECDSA.sol",
+              "line": 70,
+              "pattern": "0x01",
+              "signer_support": "NOT_REACHED",
+              "note": "Recovers the signer of a secp256k1 signature in library function recover. No external or public function of PrioUpdateRegistry, or of a contract it inherits, reaches it.",
+              "order": "NOT_READ"
+            },
+            {
+              "source": "lib/solady/src/utils/ECDSA.sol",
+              "line": 104,
+              "pattern": "0x01",
+              "signer_support": "KEY_ONLY",
+              "note": "Recovers the signer of a secp256k1 signature. Function batchUpdateStateWithSignature reaches this line for u.signer and an ERC-1271 check for u.target, so the two are about different signers: a contract account cannot be the signer this line recovers.",
+              "order": "NOT_READ"
+            },
+            {
+              "source": "lib/solady/src/utils/ECDSA.sol",
+              "line": 123,
+              "pattern": "0x01",
+              "signer_support": "NOT_REACHED",
+              "note": "Recovers the signer of a secp256k1 signature in library function recover. No external or public function of PrioUpdateRegistry, or of a contract it inherits, reaches it.",
+              "order": "NOT_READ"
+            },
+            {
+              "source": "lib/solady/src/utils/ECDSA.sol",
+              "line": 148,
+              "pattern": "0x01",
+              "signer_support": "NOT_REACHED",
+              "note": "Recovers the signer of a secp256k1 signature in library function recover. No external or public function of PrioUpdateRegistry, or of a contract it inherits, reaches it.",
+              "order": "NOT_READ"
+            },
+            {
+              "source": "lib/solady/src/utils/ECDSA.sol",
+              "line": 191,
+              "pattern": "0x01",
+              "signer_support": "NOT_REACHED",
+              "note": "Recovers the signer of a secp256k1 signature in library function tryRecover. No external or public function of PrioUpdateRegistry, or of a contract it inherits, reaches it.",
+              "order": "NOT_READ"
+            },
+            {
+              "source": "lib/solady/src/utils/ECDSA.sol",
+              "line": 223,
+              "pattern": "0x01",
+              "signer_support": "NOT_REACHED",
+              "note": "Recovers the signer of a secp256k1 signature in library function tryRecoverCalldata. No external or public function of PrioUpdateRegistry, or of a contract it inherits, reaches it.",
+              "order": "NOT_READ"
+            },
+            {
+              "source": "lib/solady/src/utils/ECDSA.sol",
+              "line": 247,
+              "pattern": "0x01",
+              "signer_support": "NOT_REACHED",
+              "note": "Recovers the signer of a secp256k1 signature in library function tryRecover. No external or public function of PrioUpdateRegistry, or of a contract it inherits, reaches it.",
+              "order": "NOT_READ"
+            },
+            {
+              "source": "lib/solady/src/utils/ECDSA.sol",
+              "line": 269,
+              "pattern": "0x01",
+              "signer_support": "NOT_REACHED",
+              "note": "Recovers the signer of a secp256k1 signature in library function tryRecover. No external or public function of PrioUpdateRegistry, or of a contract it inherits, reaches it.",
+              "order": "NOT_READ"
+            },
+            {
+              "source": "lib/solady/src/utils/SignatureCheckerLib.sol",
+              "line": 56,
+              "pattern": "0x01",
+              "signer_support": "NOT_REACHED",
+              "note": "Recovers the signer of a secp256k1 signature in library function isValidSignatureNow. No external or public function of PrioUpdateRegistry, or of a contract it inherits, reaches it.",
+              "order": "NOT_READ"
+            },
+            {
+              "source": "lib/solady/src/utils/SignatureCheckerLib.sol",
+              "line": 70,
+              "pattern": "isValidSignature",
+              "signer_support": "NOT_REACHED",
+              "note": "Asks the signer contract through ERC-1271 in library function isValidSignatureNow. No external or public function of PrioUpdateRegistry, or of a contract it inherits, reaches it.",
+              "order": "NOT_READ"
+            },
+            {
+              "source": "lib/solady/src/utils/SignatureCheckerLib.sol",
+              "line": 104,
+              "pattern": "0x01",
+              "signer_support": "NOT_REACHED",
+              "note": "Recovers the signer of a secp256k1 signature in library function isValidSignatureNowCalldata. No external or public function of PrioUpdateRegistry, or of a contract it inherits, reaches it.",
+              "order": "NOT_READ"
+            },
+            {
+              "source": "lib/solady/src/utils/SignatureCheckerLib.sol",
+              "line": 118,
+              "pattern": "isValidSignature",
+              "signer_support": "NOT_REACHED",
+              "note": "Asks the signer contract through ERC-1271 in library function isValidSignatureNowCalldata. No external or public function of PrioUpdateRegistry, or of a contract it inherits, reaches it.",
+              "order": "NOT_READ"
+            },
+            {
+              "source": "lib/solady/src/utils/SignatureCheckerLib.sol",
+              "line": 143,
+              "pattern": "0x01",
+              "signer_support": "NOT_REACHED",
+              "note": "Recovers the signer of a secp256k1 signature in library function isValidSignatureNow. No external or public function of PrioUpdateRegistry, or of a contract it inherits, reaches it.",
+              "order": "NOT_READ"
+            },
+            {
+              "source": "lib/solady/src/utils/SignatureCheckerLib.sol",
+              "line": 158,
+              "pattern": "isValidSignature",
+              "signer_support": "NOT_REACHED",
+              "note": "Asks the signer contract through ERC-1271 in library function isValidSignatureNow. No external or public function of PrioUpdateRegistry, or of a contract it inherits, reaches it.",
+              "order": "NOT_READ"
+            },
+            {
+              "source": "lib/solady/src/utils/SignatureCheckerLib.sol",
+              "line": 183,
+              "pattern": "0x01",
+              "signer_support": "NOT_REACHED",
+              "note": "Recovers the signer of a secp256k1 signature in library function isValidSignatureNow. No external or public function of PrioUpdateRegistry, or of a contract it inherits, reaches it.",
+              "order": "NOT_READ"
+            },
+            {
+              "source": "lib/solady/src/utils/SignatureCheckerLib.sol",
+              "line": 198,
+              "pattern": "isValidSignature",
+              "signer_support": "NOT_REACHED",
+              "note": "Asks the signer contract through ERC-1271 in library function isValidSignatureNow. No external or public function of PrioUpdateRegistry, or of a contract it inherits, reaches it.",
+              "order": "NOT_READ"
+            },
+            {
+              "source": "lib/solady/src/utils/SignatureCheckerLib.sol",
+              "line": 228,
+              "pattern": "isValidSignature",
+              "signer_support": "NOT_REACHED",
+              "note": "Asks the signer contract through ERC-1271 in library function isValidERC1271SignatureNow. No external or public function of PrioUpdateRegistry, or of a contract it inherits, reaches it.",
+              "order": "NOT_READ"
+            },
+            {
+              "source": "lib/solady/src/utils/SignatureCheckerLib.sol",
+              "line": 250,
+              "pattern": "isValidSignature",
+              "signer_support": "CONTRACT_ONLY",
+              "note": "Asks the signer contract through ERC-1271. Function batchUpdateStateWithSignature reaches this line for u.target and a key recovery for u.signer, so the two are about different signers: only a contract signer can pass this line.",
+              "order": "NOT_READ"
+            },
+            {
+              "source": "lib/solady/src/utils/SignatureCheckerLib.sol",
+              "line": 274,
+              "pattern": "isValidSignature",
+              "signer_support": "NOT_REACHED",
+              "note": "Asks the signer contract through ERC-1271 in library function isValidERC1271SignatureNow. No external or public function of PrioUpdateRegistry, or of a contract it inherits, reaches it.",
+              "order": "NOT_READ"
+            },
+            {
+              "source": "lib/solady/src/utils/SignatureCheckerLib.sol",
+              "line": 298,
+              "pattern": "isValidSignature",
+              "signer_support": "NOT_REACHED",
+              "note": "Asks the signer contract through ERC-1271 in library function isValidERC1271SignatureNow. No external or public function of PrioUpdateRegistry, or of a contract it inherits, reaches it.",
+              "order": "NOT_READ"
+            },
+            {
+              "source": "lib/solady/src/utils/SignatureCheckerLib.sol",
+              "line": 335,
+              "pattern": "isValidSignature",
+              "signer_support": "NOT_REACHED",
+              "note": "Asks the signer contract through ERC-1271 in library function isValidERC6492SignatureNowAllowSideEffects. No external or public function of PrioUpdateRegistry, or of a contract it inherits, reaches it.",
+              "order": "NOT_READ"
+            },
+            {
+              "source": "lib/solady/src/utils/SignatureCheckerLib.sol",
+              "line": 383,
+              "pattern": "0x01",
+              "signer_support": "NOT_REACHED",
+              "note": "Recovers the signer of a secp256k1 signature in library function isValidERC6492SignatureNowAllowSideEffects. No external or public function of PrioUpdateRegistry, or of a contract it inherits, reaches it.",
+              "order": "NOT_READ"
+            },
+            {
+              "source": "lib/solady/src/utils/SignatureCheckerLib.sol",
+              "line": 415,
+              "pattern": "isValidSignature",
+              "signer_support": "NOT_REACHED",
+              "note": "Asks the signer contract through ERC-1271 in library function isValidERC6492SignatureNow. No external or public function of PrioUpdateRegistry, or of a contract it inherits, reaches it.",
+              "order": "NOT_READ"
+            },
+            {
+              "source": "lib/solady/src/utils/SignatureCheckerLib.sol",
+              "line": 462,
+              "pattern": "0x01",
+              "signer_support": "NOT_REACHED",
+              "note": "Recovers the signer of a secp256k1 signature in library function isValidERC6492SignatureNow. No external or public function of PrioUpdateRegistry, or of a contract it inherits, reaches it.",
+              "order": "NOT_READ"
+            },
+            {
+              "source": "src/PrioUpdateRegistry.sol",
+              "line": 251,
+              "pattern": "SignatureCheckerLib.",
+              "signer_support": "CONTRACT_ONLY",
+              "note": "Asks the signer contract through ERC-1271. Function batchUpdateStateWithSignature has this check for u.target and a key recovery for u.signer, so the two are about different signers: only a contract signer can pass this line.",
+              "order": "NOT_READ"
+            },
+            {
+              "source": "src/PrioUpdateRegistry.sol",
+              "line": 256,
+              "pattern": "ECDSA.",
+              "signer_support": "KEY_ONLY",
+              "note": "Recovers the signer of a secp256k1 signature. Function batchUpdateStateWithSignature has this check for u.signer and an ERC-1271 check for u.target, so the two are about different signers: a contract account cannot be the signer this line recovers.",
+              "order": "NOT_READ"
+            }
+          ]
+        }
+      ],
+      "unscanned": []
+    },
+    {
+      "rank": 19,
+      "address": "0x4313c378cc91ea583c91387b9216e2c03096b27f",
+      "transactions": 322,
+      "status": "SCANNED",
+      "verdict": "UNDETERMINED",
+      "contracts": [
+        {
+          "address": "0x4313c378cc91ea583c91387b9216e2c03096b27f",
+          "role": "contract",
+          "name": "TransparentUpgradeableProxy",
+          "match": "exact_match",
+          "sources_published": 14,
+          "sources_scanned": 9,
+          "sources_digest": "cf3270f1d3ab5873f473452d6ff730cf8c57fae66c6ef43796706e20f184aa92",
+          "entry_points_found": true,
+          "forwards_calls": true,
+          "sinks": []
+        }
+      ],
+      "unscanned": [
+        {
+          "address": "0x97e428ad163270ed1188c12d6a8b451c43abe312",
+          "status": "NOT_VERIFIED"
+        }
+      ]
+    },
+    {
+      "rank": 20,
+      "address": "0x6c3ea9036406852006290770bedfcaba0e23a0e8",
+      "transactions": 321,
+      "status": "SCANNED",
+      "verdict": "CONTRACT_SIGNERS_ACCEPTED",
+      "contracts": [
+        {
+          "address": "0x6c3ea9036406852006290770bedfcaba0e23a0e8",
+          "role": "contract",
+          "name": "AdminUpgradeabilityProxy",
+          "match": "match",
+          "sources_published": 1,
+          "sources_scanned": 1,
+          "sources_digest": "64e11a8c8463dedcb8bf70dbe162b81d04936f62e15a4b7cb2a91167ce10bfaa",
+          "entry_points_found": true,
+          "forwards_calls": true,
+          "sinks": []
+        },
+        {
+          "address": "0x8c35caa5fd5bdc64b6b11344ad57594a3676256a",
+          "role": "implementation",
+          "name": "PYUSD",
+          "match": "exact_match",
+          "sources_published": 44,
+          "sources_scanned": 44,
+          "sources_digest": "be834df1a7987f42e118fcb5f699f02742a5d52809fdd8167ede4013fabc7142",
+          "entry_points_found": true,
+          "forwards_calls": false,
+          "sinks": [
+            {
+              "source": "@openzeppelin/contracts/utils/cryptography/ECDSA.sol",
+              "line": 139,
+              "pattern": "ecrecover",
+              "signer_support": "KEY_OR_CONTRACT",
+              "note": "Recovers the signer of a secp256k1 signature. Every external or public function of PYUSD that reaches this line also reaches an ERC-1271 check.",
+              "order": "NOT_READ"
+            },
+            {
+              "source": "@openzeppelin/contracts/utils/cryptography/SignatureChecker.sol",
+              "line": 25,
+              "pattern": "ECDSA.",
+              "signer_support": "KEY_OR_CONTRACT",
+              "note": "Recovers the signer of a secp256k1 signature. Library function isValidSignatureNow also reaches an ERC-1271 check (line 43). Library function isValidSignatureNow tries the key first: the key recovery comes before the ERC-1271 check, and no test of an account's code comes before it.",
+              "order": "KEY_FIRST"
+            },
+            {
+              "source": "@openzeppelin/contracts/utils/cryptography/SignatureChecker.sol",
+              "line": 43,
+              "pattern": "isValidSignature",
+              "signer_support": "KEY_OR_CONTRACT",
+              "note": "Asks the signer contract through ERC-1271. Every external or public function of PYUSD that reaches this line also reaches a key recovery.",
+              "order": "NOT_READ"
+            },
+            {
+              "source": "contracts/lib/EIP2612.sol",
+              "line": 93,
+              "pattern": "SignatureChecker.",
+              "signer_support": "KEY_OR_CONTRACT",
+              "note": "The called code accepts a secp256k1 signature from a key holder, or asks a contract signer through ERC-1271. Library function isValidSignatureNow tries the key first: the key recovery comes before the ERC-1271 check, and no test of an account's code comes before it.",
+              "order": "KEY_FIRST"
+            },
+            {
+              "source": "contracts/lib/EIP3009.sol",
+              "line": 336,
+              "pattern": "SignatureChecker.",
+              "signer_support": "KEY_OR_CONTRACT",
+              "note": "The called code accepts a secp256k1 signature from a key holder, or asks a contract signer through ERC-1271. Library function isValidSignatureNow tries the key first: the key recovery comes before the ERC-1271 check, and no test of an account's code comes before it.",
+              "order": "KEY_FIRST"
+            },
+            {
+              "source": "contracts/lib/EIP3009.sol",
+              "line": 378,
+              "pattern": "SignatureChecker.",
+              "signer_support": "KEY_OR_CONTRACT",
+              "note": "The called code accepts a secp256k1 signature from a key holder, or asks a contract signer through ERC-1271. Library function isValidSignatureNow tries the key first: the key recovery comes before the ERC-1271 check, and no test of an account's code comes before it.",
+              "order": "KEY_FIRST"
+            }
+          ]
+        }
+      ],
+      "unscanned": []
+    },
+    {
+      "rank": 21,
+      "address": "0xe844701934d9c6085b292e428f41b911cc0b3872",
+      "transactions": 309,
+      "status": "SCANNED",
+      "verdict": "KEY_ONLY_PATH",
+      "contracts": [
+        {
+          "address": "0xe844701934d9c6085b292e428f41b911cc0b3872",
+          "role": "contract",
+          "name": "CompressedOracleV1",
+          "match": "match",
+          "sources_published": 21,
+          "sources_scanned": 21,
+          "sources_digest": "5539cfc6b9f49ce57a4933ab5113d42ecdca8d93b44279524422eed6a065e7cd",
+          "entry_points_found": true,
+          "forwards_calls": false,
+          "sinks": [
+            {
+              "source": "contracts/oracles/compressed/CompressedOracle.sol",
+              "line": 240,
+              "pattern": "ECDSA.",
+              "signer_support": "KEY_ONLY",
+              "note": "Recovers the signer of a secp256k1 signature. Function allowPushers reaches this line and no ERC-1271 check: a contract account cannot be the signer this line recovers.",
+              "order": "NOT_READ"
+            },
+            {
+              "source": "contracts/oracles/compressed/CompressedOracle.sol",
+              "line": 344,
+              "pattern": "ECDSA.",
+              "signer_support": "KEY_ONLY",
+              "note": "Recovers the signer of a secp256k1 signature. Function updateBySignature reaches this line and no ERC-1271 check: a contract account cannot be the signer this line recovers.",
+              "order": "NOT_READ"
+            },
+            {
+              "source": "lib/openzeppelin-contracts/contracts/utils/cryptography/ECDSA.sol",
+              "line": 148,
+              "pattern": "ecrecover",
+              "signer_support": "KEY_ONLY",
+              "note": "Recovers the signer of a secp256k1 signature. Function allowPushers reaches this line and no ERC-1271 check: a contract account cannot be the signer this line recovers.",
+              "order": "NOT_READ"
+            },
+            {
+              "source": "lib/openzeppelin-contracts/contracts/utils/math/Math.sol",
+              "line": 430,
+              "pattern": "0x05",
+              "signer_support": "NOT_APPLICABLE",
+              "note": "Works on a key, a proof or a number passed to it. No account is recovered or asked.",
+              "order": "NOT_READ"
+            },
+            {
+              "source": "lib/openzeppelin-contracts/contracts/utils/math/Math.sol",
+              "line": 464,
+              "pattern": "0x05",
+              "signer_support": "NOT_APPLICABLE",
+              "note": "Works on a key, a proof or a number passed to it. No account is recovered or asked.",
+              "order": "NOT_READ"
+            }
+          ]
+        }
+      ],
+      "unscanned": []
+    },
+    {
+      "rank": 22,
+      "address": "0x93c30e6e09f698cfea99b09b5166ed90cfaedd17",
+      "transactions": 302,
+      "status": "NOT_VERIFIED",
+      "verdict": "NOT_SCANNED",
+      "contracts": [],
+      "unscanned": []
+    },
+    {
+      "rank": 23,
+      "address": "0xc1d13492285eb664951e201bf7c80c7c6318a1b5",
+      "transactions": 295,
+      "status": "SCANNED",
+      "verdict": "NO_SIGNATURE_CHECK",
+      "contracts": [
+        {
+          "address": "0xc1d13492285eb664951e201bf7c80c7c6318a1b5",
+          "role": "contract",
+          "name": "SwftSwap",
+          "match": "match",
+          "sources_published": 7,
+          "sources_scanned": 7,
+          "sources_digest": "c8f6e6c804df11ab0bf83070a8ed2541a0791d2f8df8b233ea8d26cd33cc538b",
+          "entry_points_found": true,
+          "forwards_calls": false,
+          "sinks": []
+        }
+      ],
+      "unscanned": []
+    },
+    {
+      "rank": 24,
+      "address": "0xa9d1e08c7793af67e9d92fe308d5697fb81d3e43",
+      "transactions": 285,
+      "status": "SCANNED",
+      "verdict": "NO_SIGNATURE_CHECK",
+      "contracts": [
+        {
+          "address": "0xa9d1e08c7793af67e9d92fe308d5697fb81d3e43",
+          "role": "contract",
+          "name": "HotWallet",
+          "match": "match",
+          "sources_published": 2,
+          "sources_scanned": 2,
+          "sources_digest": "9b394020b224f8b2c9e06fb0bd423408b72d3a151cce1240e0ce9fa0f007ecc0",
+          "entry_points_found": true,
+          "forwards_calls": false,
+          "sinks": []
+        }
+      ],
+      "unscanned": []
+    },
+    {
+      "rank": 25,
+      "address": "0xce43851485f437005ef3c1821e250c4d3c53b946",
+      "transactions": 285,
+      "status": "SCANNED",
+      "verdict": "CONTRACT_SIGNERS_ACCEPTED",
+      "contracts": [
+        {
+          "address": "0xce43851485f437005ef3c1821e250c4d3c53b946",
+          "role": "contract",
+          "name": "ERC1967Proxy",
+          "match": "match",
+          "sources_published": 8,
+          "sources_scanned": 8,
+          "sources_digest": "737566c721bd2cc0fcdfbfa1e14f0c500fa3cd09f6e59f1d091707faa6c5f77c",
+          "entry_points_found": true,
+          "forwards_calls": true,
+          "sinks": []
+        },
+        {
+          "address": "0xd206ac7fef53d83ed4563e770b28dba90d0d9ec8",
+          "role": "implementation",
+          "name": "SingleOwnerMSCA",
+          "match": "exact_match",
+          "sources_published": 68,
+          "sources_scanned": 58,
+          "sources_digest": "bef90ee4bca456cbbe0b84a9d0292a4ce50bb2a907aa20f3abaacde7a039284b",
+          "entry_points_found": true,
+          "forwards_calls": false,
+          "sinks": [
+            {
+              "source": "node_modules/@openzeppelin/contracts/utils/cryptography/ECDSA.sol",
+              "line": 139,
+              "pattern": "ecrecover",
+              "signer_support": "KEY_OR_CONTRACT",
+              "note": "Recovers the signer of a secp256k1 signature. Every external or public function of SingleOwnerMSCA that reaches this line also reaches an ERC-1271 check.",
+              "order": "NOT_READ"
+            },
+            {
+              "source": "node_modules/@openzeppelin/contracts/utils/cryptography/SignatureChecker.sol",
+              "line": 25,
+              "pattern": "ECDSA.",
+              "signer_support": "KEY_OR_CONTRACT",
+              "note": "Recovers the signer of a secp256k1 signature. Library function isValidSignatureNow also reaches an ERC-1271 check (line 43). Library function isValidSignatureNow tries the key first: the key recovery comes before the ERC-1271 check, and no test of an account's code comes before it.",
+              "order": "KEY_FIRST"
+            },
+            {
+              "source": "node_modules/@openzeppelin/contracts/utils/cryptography/SignatureChecker.sol",
+              "line": 43,
+              "pattern": "isValidSignature",
+              "signer_support": "KEY_OR_CONTRACT",
+              "note": "Asks the signer contract through ERC-1271. Every external or public function of SingleOwnerMSCA that reaches this line also reaches a key recovery.",
+              "order": "NOT_READ"
+            },
+            {
+              "source": "src/msca/6900/v0.7/account/semi/SingleOwnerMSCA.sol",
+              "line": 125,
+              "pattern": "isValidSignature",
+              "signer_support": "CONTRACT_ONLY",
+              "note": "Asks the signer contract through ERC-1271. Function isValidSignature has this check for executionDetail.plugin and a key recovery for owner, so the two are about different signers: only a contract signer can pass this line.",
+              "order": "NOT_READ"
+            },
+            {
+              "source": "src/msca/6900/v0.7/account/semi/SingleOwnerMSCA.sol",
+              "line": 133,
+              "pattern": "SignatureChecker.",
+              "signer_support": "KEY_OR_CONTRACT",
+              "note": "The called code accepts a secp256k1 signature from a key holder, or asks a contract signer through ERC-1271. Library function isValidSignatureNow tries the key first: the key recovery comes before the ERC-1271 check, and no test of an account's code comes before it.",
+              "order": "KEY_FIRST"
+            },
+            {
+              "source": "src/msca/6900/v0.7/account/semi/SingleOwnerMSCA.sol",
+              "line": 243,
+              "pattern": "SignatureChecker.",
+              "signer_support": "KEY_OR_CONTRACT",
+              "note": "The called code accepts a secp256k1 signature from a key holder, or asks a contract signer through ERC-1271. Library function isValidSignatureNow tries the key first: the key recovery comes before the ERC-1271 check, and no test of an account's code comes before it.",
+              "order": "KEY_FIRST"
+            }
+          ]
+        }
+      ],
+      "unscanned": []
+    },
+    {
+      "rank": 26,
+      "address": "0x5ff137d4b0fdcd49dca30c7cf57e578a026d2789",
+      "transactions": 280,
+      "status": "SCANNED",
+      "verdict": "UNDETERMINED",
+      "contracts": [
+        {
+          "address": "0x5ff137d4b0fdcd49dca30c7cf57e578a026d2789",
+          "role": "contract",
+          "name": "EntryPoint",
+          "match": "exact_match",
+          "sources_published": 14,
+          "sources_scanned": 14,
+          "sources_digest": "11aaa326963f676880d61dd8aa6281fd3148cc5df43f9070aaf531a3dcac9bf7",
+          "entry_points_found": true,
+          "forwards_calls": false,
+          "sinks": [
+            {
+              "source": "contracts/core/EntryPoint.sol",
+              "line": 137,
+              "pattern": "validateSignatures",
+              "signer_support": "CALLEE_DECIDES",
+              "note": "Passes the signatures of several user operations to an aggregator contract (ERC-4337), which decides how to check them.",
+              "order": "NOT_READ"
+            },
+            {
+              "source": "contracts/core/EntryPoint.sol",
+              "line": 410,
+              "pattern": "validateUserOp",
+              "signer_support": "CONTRACT_ONLY",
+              "note": "Asks the account contract to approve its own user operation (ERC-4337). Only a contract can answer: an address with no code cannot be this signer.",
+              "order": "NOT_READ"
+            },
+            {
+              "source": "contracts/core/EntryPoint.sol",
+              "line": 452,
+              "pattern": "validatePaymasterUserOp",
+              "signer_support": "CONTRACT_ONLY",
+              "note": "Asks the paymaster contract to approve paying for a user operation (ERC-4337). Only a contract can answer: an address with no code cannot be this party.",
+              "order": "NOT_READ"
+            }
+          ]
+        }
+      ],
+      "unscanned": []
+    },
+    {
+      "rank": 27,
+      "address": "0xee39678386f5bfc68df2c65656ec8e23f60063b5",
+      "transactions": 280,
+      "status": "SCANNED",
+      "verdict": "UNDETERMINED",
+      "contracts": [
+        {
+          "address": "0xee39678386f5bfc68df2c65656ec8e23f60063b5",
+          "role": "contract",
+          "name": "ERC1967Proxy",
+          "match": "match",
+          "sources_published": 24,
+          "sources_scanned": 8,
+          "sources_digest": "f094f7db5cea6d7cef9fdbfb7f25ba8fc315e942d0fb84318c54a9e515614c0e",
+          "entry_points_found": true,
+          "forwards_calls": true,
+          "sinks": []
+        }
+      ],
+      "unscanned": [
+        {
+          "address": "0xaea61a825fac9e925a8bc34b762ee0094f7e4986",
+          "status": "NOT_VERIFIED"
+        }
+      ]
+    },
+    {
+      "rank": 28,
+      "address": "0x881d40237659c251811cec9c364ef91dc08d300c",
+      "transactions": 273,
+      "status": "SCANNED",
+      "verdict": "NO_SIGNATURE_CHECK",
+      "contracts": [
+        {
+          "address": "0x881d40237659c251811cec9c364ef91dc08d300c",
+          "role": "contract",
+          "name": "MetaSwap",
+          "match": "match",
+          "sources_published": 12,
+          "sources_scanned": 12,
+          "sources_digest": "1e579a147e69af15b28e2019de0c46bb31d9b2252aa8e8319e679fbde04cc8e5",
+          "entry_points_found": true,
+          "forwards_calls": false,
+          "sinks": []
+        }
+      ],
+      "unscanned": []
+    },
+    {
+      "rank": 29,
+      "address": "0x8feab81d36e7576107d5de0758c1b839be31b4f6",
+      "transactions": 268,
+      "status": "SCANNED",
+      "verdict": "CONTRACT_SIGNERS_ACCEPTED",
+      "contracts": [
+        {
+          "address": "0x8feab81d36e7576107d5de0758c1b839be31b4f6",
+          "role": "contract",
+          "name": "DexRouter",
+          "match": "match",
+          "sources_published": 37,
+          "sources_scanned": 37,
+          "sources_digest": "a16ff1ecfe1b9edf0f6a6c56a766fd0570bb133c790c9667041ff84ca5d99db2",
+          "entry_points_found": true,
+          "forwards_calls": false,
+          "sinks": [
+            {
+              "source": "contracts/8/libraries/TransferLib.sol",
+              "line": 174,
+              "pattern": "Permit2.",
+              "signer_support": "KEY_OR_CONTRACT",
+              "note": "The called code accepts a secp256k1 signature from a key holder, or asks a contract signer through ERC-1271.",
+              "order": "NOT_READ"
+            }
+          ]
+        }
+      ],
+      "unscanned": []
+    },
+    {
+      "rank": 30,
+      "address": "0x2744dfd9898f0babbc570cc594bbbc84b487a22b",
+      "transactions": 264,
+      "status": "SCANNED",
+      "verdict": "CONTRACT_SIGNERS_ACCEPTED",
+      "contracts": [
+        {
+          "address": "0x2744dfd9898f0babbc570cc594bbbc84b487a22b",
+          "role": "contract",
+          "name": "ERC1967Proxy",
+          "match": "exact_match",
+          "sources_published": 15,
+          "sources_scanned": 8,
+          "sources_digest": "42a3250a79f508a59a2a406b43db89b4c92d6aeb7031771225526dec8dcdfe47",
+          "entry_points_found": true,
+          "forwards_calls": true,
+          "sinks": []
+        },
+        {
+          "address": "0xd206ac7fef53d83ed4563e770b28dba90d0d9ec8",
+          "role": "implementation",
+          "name": "SingleOwnerMSCA",
+          "match": "exact_match",
+          "sources_published": 68,
+          "sources_scanned": 58,
+          "sources_digest": "bef90ee4bca456cbbe0b84a9d0292a4ce50bb2a907aa20f3abaacde7a039284b",
+          "entry_points_found": true,
+          "forwards_calls": false,
+          "sinks": [
+            {
+              "source": "node_modules/@openzeppelin/contracts/utils/cryptography/ECDSA.sol",
+              "line": 139,
+              "pattern": "ecrecover",
+              "signer_support": "KEY_OR_CONTRACT",
+              "note": "Recovers the signer of a secp256k1 signature. Every external or public function of SingleOwnerMSCA that reaches this line also reaches an ERC-1271 check.",
+              "order": "NOT_READ"
+            },
+            {
+              "source": "node_modules/@openzeppelin/contracts/utils/cryptography/SignatureChecker.sol",
+              "line": 25,
+              "pattern": "ECDSA.",
+              "signer_support": "KEY_OR_CONTRACT",
+              "note": "Recovers the signer of a secp256k1 signature. Library function isValidSignatureNow also reaches an ERC-1271 check (line 43). Library function isValidSignatureNow tries the key first: the key recovery comes before the ERC-1271 check, and no test of an account's code comes before it.",
+              "order": "KEY_FIRST"
+            },
+            {
+              "source": "node_modules/@openzeppelin/contracts/utils/cryptography/SignatureChecker.sol",
+              "line": 43,
+              "pattern": "isValidSignature",
+              "signer_support": "KEY_OR_CONTRACT",
+              "note": "Asks the signer contract through ERC-1271. Every external or public function of SingleOwnerMSCA that reaches this line also reaches a key recovery.",
+              "order": "NOT_READ"
+            },
+            {
+              "source": "src/msca/6900/v0.7/account/semi/SingleOwnerMSCA.sol",
+              "line": 125,
+              "pattern": "isValidSignature",
+              "signer_support": "CONTRACT_ONLY",
+              "note": "Asks the signer contract through ERC-1271. Function isValidSignature has this check for executionDetail.plugin and a key recovery for owner, so the two are about different signers: only a contract signer can pass this line.",
+              "order": "NOT_READ"
+            },
+            {
+              "source": "src/msca/6900/v0.7/account/semi/SingleOwnerMSCA.sol",
+              "line": 133,
+              "pattern": "SignatureChecker.",
+              "signer_support": "KEY_OR_CONTRACT",
+              "note": "The called code accepts a secp256k1 signature from a key holder, or asks a contract signer through ERC-1271. Library function isValidSignatureNow tries the key first: the key recovery comes before the ERC-1271 check, and no test of an account's code comes before it.",
+              "order": "KEY_FIRST"
+            },
+            {
+              "source": "src/msca/6900/v0.7/account/semi/SingleOwnerMSCA.sol",
+              "line": 243,
+              "pattern": "SignatureChecker.",
+              "signer_support": "KEY_OR_CONTRACT",
+              "note": "The called code accepts a secp256k1 signature from a key holder, or asks a contract signer through ERC-1271. Library function isValidSignatureNow tries the key first: the key recovery comes before the ERC-1271 check, and no test of an account's code comes before it.",
+              "order": "KEY_FIRST"
+            }
+          ]
+        }
+      ],
+      "unscanned": []
+    },
+    {
+      "rank": 31,
+      "address": "0x514910771af9ca656af840dff83e8264ecf986ca",
+      "transactions": 260,
+      "status": "SCANNED",
+      "verdict": "NO_SIGNATURE_CHECK",
+      "contracts": [
+        {
+          "address": "0x514910771af9ca656af840dff83e8264ecf986ca",
+          "role": "contract",
+          "name": "LinkToken",
+          "match": "match",
+          "sources_published": 1,
+          "sources_scanned": 1,
+          "sources_digest": "384fd48ceed80d0f79e5a29f6eebde34a0a195b6fb09d3298ef2bbe886220c32",
+          "entry_points_found": true,
+          "forwards_calls": false,
+          "sinks": []
+        }
+      ],
+      "unscanned": []
+    },
+    {
+      "rank": 32,
+      "address": "0x5567954cd026cebfe486062cb75848e0f1c12e58",
+      "transactions": 260,
+      "status": "SCANNED",
+      "verdict": "UNDETERMINED",
+      "contracts": [
+        {
+          "address": "0x5567954cd026cebfe486062cb75848e0f1c12e58",
+          "role": "contract",
+          "name": "RelayApprovalProxy",
+          "match": "match",
+          "sources_published": 17,
+          "sources_scanned": 17,
+          "sources_digest": "c2c8b0a8abad1bf8439445d766b8a91b8efa91e89e53a98f9497d2326b0bad38",
+          "entry_points_found": true,
+          "forwards_calls": false,
+          "sinks": [
+            {
+              "source": "lib/solady/src/utils/SignatureCheckerLib.sol",
+              "line": 49,
+              "pattern": "0x01",
+              "signer_support": "NOT_REACHED",
+              "note": "Recovers the signer of a secp256k1 signature in library function isValidSignatureNow. No external or public function of RelayApprovalProxy, or of a contract it inherits, reaches it.",
+              "order": "NOT_READ"
+            },
+            {
+              "source": "lib/solady/src/utils/SignatureCheckerLib.sol",
+              "line": 69,
+              "pattern": "0x01",
+              "signer_support": "NOT_REACHED",
+              "note": "Recovers the signer of a secp256k1 signature in library function isValidSignatureNow. No external or public function of RelayApprovalProxy, or of a contract it inherits, reaches it.",
+              "order": "NOT_READ"
+            },
+            {
+              "source": "lib/solady/src/utils/SignatureCheckerLib.sol",
+              "line": 103,
+              "pattern": "isValidSignature",
+              "signer_support": "NOT_REACHED",
+              "note": "Asks the signer contract through ERC-1271 in library function isValidSignatureNow. No external or public function of RelayApprovalProxy, or of a contract it inherits, reaches it.",
+              "order": "NOT_READ"
+            },
+            {
+              "source": "lib/solady/src/utils/SignatureCheckerLib.sol",
+              "line": 137,
+              "pattern": "0x01",
+              "signer_support": "KEY_OR_CONTRACT",
+              "note": "Recovers the signer of a secp256k1 signature. Library function isValidSignatureNowCalldata also holds an ERC-1271 check (line 191). Library function isValidSignatureNowCalldata tries the key first: the key recovery comes before the ERC-1271 check, and no test of an account's code comes before it.",
+              "order": "KEY_FIRST"
+            },
+            {
+              "source": "lib/solady/src/utils/SignatureCheckerLib.sol",
+              "line": 157,
+              "pattern": "0x01",
+              "signer_support": "KEY_OR_CONTRACT",
+              "note": "Recovers the signer of a secp256k1 signature. Library function isValidSignatureNowCalldata also holds an ERC-1271 check (line 191). Library function isValidSignatureNowCalldata tries the key first: the key recovery comes before the ERC-1271 check, and no test of an account's code comes before it.",
+              "order": "KEY_FIRST"
+            },
+            {
+              "source": "lib/solady/src/utils/SignatureCheckerLib.sol",
+              "line": 191,
+              "pattern": "isValidSignature",
+              "signer_support": "KEY_OR_CONTRACT",
+              "note": "Asks the signer contract through ERC-1271. Library function isValidSignatureNowCalldata also holds a key recovery (line 137). Library function isValidSignatureNowCalldata tries the key first: the key recovery comes before the ERC-1271 check, and no test of an account's code comes before it.",
+              "order": "KEY_FIRST"
+            },
+            {
+              "source": "lib/solady/src/utils/SignatureCheckerLib.sol",
+              "line": 223,
+              "pattern": "0x01",
+              "signer_support": "NOT_REACHED",
+              "note": "Recovers the signer of a secp256k1 signature in library function isValidSignatureNow. No external or public function of RelayApprovalProxy, or of a contract it inherits, reaches it.",
+              "order": "NOT_READ"
+            },
+            {
+              "source": "lib/solady/src/utils/SignatureCheckerLib.sol",
+              "line": 255,
+              "pattern": "isValidSignature",
+              "signer_support": "NOT_REACHED",
+              "note": "Asks the signer contract through ERC-1271 in library function isValidSignatureNow. No external or public function of RelayApprovalProxy, or of a contract it inherits, reaches it.",
+              "order": "NOT_READ"
+            },
+            {
+              "source": "lib/solady/src/utils/SignatureCheckerLib.sol",
+              "line": 289,
+              "pattern": "0x01",
+              "signer_support": "NOT_REACHED",
+              "note": "Recovers the signer of a secp256k1 signature in library function isValidSignatureNow. No external or public function of RelayApprovalProxy, or of a contract it inherits, reaches it.",
+              "order": "NOT_READ"
+            },
+            {
+              "source": "lib/solady/src/utils/SignatureCheckerLib.sol",
+              "line": 321,
+              "pattern": "isValidSignature",
+              "signer_support": "NOT_REACHED",
+              "note": "Asks the signer contract through ERC-1271 in library function isValidSignatureNow. No external or public function of RelayApprovalProxy, or of a contract it inherits, reaches it.",
+              "order": "NOT_READ"
+            },
+            {
+              "source": "lib/solady/src/utils/SignatureCheckerLib.sol",
+              "line": 369,
+              "pattern": "isValidSignature",
+              "signer_support": "NOT_REACHED",
+              "note": "Asks the signer contract through ERC-1271 in library function isValidERC1271SignatureNow. No external or public function of RelayApprovalProxy, or of a contract it inherits, reaches it.",
+              "order": "NOT_READ"
+            },
+            {
+              "source": "lib/solady/src/utils/SignatureCheckerLib.sol",
+              "line": 405,
+              "pattern": "isValidSignature",
+              "signer_support": "NOT_REACHED",
+              "note": "Asks the signer contract through ERC-1271 in library function isValidERC1271SignatureNowCalldata. No external or public function of RelayApprovalProxy, or of a contract it inherits, reaches it.",
+              "order": "NOT_READ"
+            },
+            {
+              "source": "lib/solady/src/utils/SignatureCheckerLib.sol",
+              "line": 443,
+              "pattern": "isValidSignature",
+              "signer_support": "NOT_REACHED",
+              "note": "Asks the signer contract through ERC-1271 in library function isValidERC1271SignatureNow. No external or public function of RelayApprovalProxy, or of a contract it inherits, reaches it.",
+              "order": "NOT_READ"
+            },
+            {
+              "source": "lib/solady/src/utils/SignatureCheckerLib.sol",
+              "line": 481,
+              "pattern": "isValidSignature",
+              "signer_support": "NOT_REACHED",
+              "note": "Asks the signer contract through ERC-1271 in library function isValidERC1271SignatureNow. No external or public function of RelayApprovalProxy, or of a contract it inherits, reaches it.",
+              "order": "NOT_READ"
+            },
+            {
+              "source": "lib/solady/src/utils/SignatureCheckerLib.sol",
+              "line": 525,
+              "pattern": "isValidSignature",
+              "signer_support": "NOT_REACHED",
+              "note": "Asks the signer contract through ERC-1271 in library function isValidERC6492SignatureNowAllowSideEffects. No external or public function of RelayApprovalProxy, or of a contract it inherits, reaches it.",
+              "order": "NOT_READ"
+            },
+            {
+              "source": "lib/solady/src/utils/SignatureCheckerLib.sol",
+              "line": 578,
+              "pattern": "isValidSignature",
+              "signer_support": "NOT_REACHED",
+              "note": "Asks the signer contract through ERC-1271 in library function isValidERC6492SignatureNow. No external or public function of RelayApprovalProxy, or of a contract it inherits, reaches it.",
+              "order": "NOT_READ"
+            },
+            {
+              "source": "lib/trustlessPermit/TrustlessPermit.sol",
+              "line": 18,
+              "pattern": "permit",
+              "signer_support": "CALLEE_DECIDES",
+              "note": "Passes v, r and s to another contract, which decides how to check them. The three values hold one 65-byte signature.",
+              "order": "NOT_READ"
+            },
+            {
+              "source": "src/RelayApprovalProxy.sol",
+              "line": 420,
+              "pattern": "SignatureCheckerLib.",
+              "signer_support": "KEY_OR_CONTRACT",
+              "note": "The called code accepts a secp256k1 signature from a key holder, or asks a contract signer through ERC-1271. Library function isValidSignatureNowCalldata tries the key first: the key recovery comes before the ERC-1271 check, and no test of an account's code comes before it.",
+              "order": "KEY_FIRST"
+            },
+            {
+              "source": "src/RelayApprovalProxy.sol",
+              "line": 633,
+              "pattern": "Permit2.",
+              "signer_support": "KEY_OR_CONTRACT",
+              "note": "The called code accepts a secp256k1 signature from a key holder, or asks a contract signer through ERC-1271.",
+              "order": "NOT_READ"
+            }
+          ]
+        }
+      ],
+      "unscanned": []
+    },
+    {
+      "rank": 33,
+      "address": "0xca11bde05977b3631167028862be2a173976ca11",
+      "transactions": 260,
+      "status": "SCANNED",
+      "verdict": "NO_SIGNATURE_CHECK",
+      "contracts": [
+        {
+          "address": "0xca11bde05977b3631167028862be2a173976ca11",
+          "role": "contract",
+          "name": "Multicall3",
+          "match": "exact_match",
+          "sources_published": 1,
+          "sources_scanned": 1,
+          "sources_digest": "eb0c004a1ea47fbf6cc6acb0c03571477b27537178e0b086dabdb67e585ed22d",
+          "entry_points_found": true,
+          "forwards_calls": false,
+          "sinks": []
+        }
+      ],
+      "unscanned": []
+    },
+    {
+      "rank": 34,
+      "address": "0x111111125421ca6dc452d289314280a0f8842a65",
+      "transactions": 257,
+      "status": "SCANNED",
+      "verdict": "KEY_ONLY_PATH",
+      "contracts": [
+        {
+          "address": "0x111111125421ca6dc452d289314280a0f8842a65",
+          "role": "contract",
+          "name": "AggregationRouterV6",
+          "match": "exact_match",
+          "sources_published": 1,
+          "sources_scanned": 1,
+          "sources_digest": "67603d0e2f4d652855280e45a631a4946a04b1b7f27cf715bfbe9b019fa266de",
+          "entry_points_found": true,
+          "forwards_calls": false,
+          "sinks": [
+            {
+              "source": "contracts/networks/AggregationRouterV6.mainnet.sol",
+              "line": 976,
+              "pattern": "0x01",
+              "signer_support": "NOT_REACHED",
+              "note": "Recovers the signer of a secp256k1 signature in library function recover. No external or public function of AggregationRouterV6, or of a contract it inherits, reaches it.",
+              "order": "NOT_READ"
+            },
+            {
+              "source": "contracts/networks/AggregationRouterV6.mainnet.sol",
+              "line": 997,
+              "pattern": "0x01",
+              "signer_support": "KEY_ONLY",
+              "note": "Recovers the signer of a secp256k1 signature. Function fillOrder reaches this line and no ERC-1271 check: a contract account cannot be the signer this line recovers.",
+              "order": "NOT_READ"
+            },
+            {
+              "source": "contracts/networks/AggregationRouterV6.mainnet.sol",
+              "line": 1038,
+              "pattern": "0x01",
+              "signer_support": "NOT_REACHED",
+              "note": "Recovers the signer of a secp256k1 signature in library function recover. No external or public function of AggregationRouterV6, or of a contract it inherits, reaches it.",
+              "order": "NOT_READ"
+            },
+            {
+              "source": "contracts/networks/AggregationRouterV6.mainnet.sol",
+              "line": 1113,
+              "pattern": "isValidSignature",
+              "signer_support": "CONTRACT_ONLY",
+              "note": "Asks the signer contract through ERC-1271. Function fillContractOrder reaches this line and no key recovery: only a contract signer can pass this line.",
+              "order": "NOT_READ"
+            },
+            {
+              "source": "contracts/networks/AggregationRouterV6.mainnet.sol",
+              "line": 1137,
+              "pattern": "isValidSignature",
+              "signer_support": "NOT_REACHED",
+              "note": "Asks the signer contract through ERC-1271 in library function isValidSignature. No external or public function of AggregationRouterV6, or of a contract it inherits, reaches it.",
+              "order": "NOT_READ"
+            },
+            {
+              "source": "contracts/networks/AggregationRouterV6.mainnet.sol",
+              "line": 1161,
+              "pattern": "isValidSignature",
+              "signer_support": "NOT_REACHED",
+              "note": "Asks the signer contract through ERC-1271 in library function isValidSignature. No external or public function of AggregationRouterV6, or of a contract it inherits, reaches it.",
+              "order": "NOT_READ"
+            },
+            {
+              "source": "contracts/networks/AggregationRouterV6.mainnet.sol",
+              "line": 1186,
+              "pattern": "isValidSignature",
+              "signer_support": "NOT_REACHED",
+              "note": "Asks the signer contract through ERC-1271 in library function isValidSignature65. No external or public function of AggregationRouterV6, or of a contract it inherits, reaches it.",
+              "order": "NOT_READ"
+            },
+            {
+              "source": "contracts/networks/AggregationRouterV6.mainnet.sol",
+              "line": 3814,
+              "pattern": "ECDSA.",
+              "signer_support": "KEY_ONLY",
+              "note": "Recovers the signer of a secp256k1 signature. Function fillOrder reaches this line and no ERC-1271 check: a contract account cannot be the signer this line recovers.",
+              "order": "NOT_READ"
+            },
+            {
+              "source": "contracts/networks/AggregationRouterV6.mainnet.sol",
+              "line": 3875,
+              "pattern": "isValidSignature",
+              "signer_support": "CONTRACT_ONLY",
+              "note": "Asks the signer contract through ERC-1271. Function fillContractOrder reaches this line and no key recovery: only a contract signer can pass this line.",
+              "order": "NOT_READ"
+            }
+          ]
+        }
+      ],
+      "unscanned": []
+    },
+    {
+      "rank": 35,
+      "address": "0x0000000000000068f116a894984e2db1123eb395",
+      "transactions": 255,
+      "status": "SCANNED",
+      "verdict": "CONTRACT_SIGNERS_ACCEPTED",
+      "contracts": [
+        {
+          "address": "0x0000000000000068f116a894984e2db1123eb395",
+          "role": "contract",
+          "name": "Seaport",
+          "match": "match",
+          "sources_published": 62,
+          "sources_scanned": 42,
+          "sources_digest": "3d87ba5670bf043c2175e5c2f360a94c9d1dd63a25e9e685ccaf05a40b7a6f03",
+          "entry_points_found": true,
+          "forwards_calls": false,
+          "sinks": [
+            {
+              "source": "src/lib/SignatureVerification.sol",
+              "line": 147,
+              "pattern": "0x01",
+              "signer_support": "KEY_OR_CONTRACT",
+              "note": "Recovers the signer of a secp256k1 signature. Function _assertValidSignature also holds an ERC-1271 check (line 223). Function _assertValidSignature tries the key first: the key recovery comes before the ERC-1271 check, and no test of an account's code comes before it.",
+              "order": "KEY_FIRST"
+            },
+            {
+              "source": "src/lib/SignatureVerification.sol",
+              "line": 223,
+              "pattern": "isValidSignature",
+              "signer_support": "KEY_OR_CONTRACT",
+              "note": "Asks the signer contract through ERC-1271. Function _assertValidSignature also holds a key recovery (line 147). Function _assertValidSignature tries the key first: the key recovery comes before the ERC-1271 check, and no test of an account's code comes before it.",
+              "order": "KEY_FIRST"
+            }
+          ]
+        }
+      ],
+      "unscanned": []
+    },
+    {
+      "rank": 36,
+      "address": "0x77eb52e44db06777bce478159f25c0d55a295314",
+      "transactions": 237,
+      "status": "NOT_VERIFIED",
+      "verdict": "NOT_SCANNED",
+      "contracts": [],
+      "unscanned": []
+    },
+    {
+      "rank": 37,
+      "address": "0xe41698520e4817b55c1841859a36847d50f0c82f",
+      "transactions": 237,
+      "status": "SCANNED",
+      "verdict": "UNDETERMINED",
+      "contracts": [
+        {
+          "address": "0xe41698520e4817b55c1841859a36847d50f0c82f",
+          "role": "contract",
+          "name": "Bot",
+          "match": "match",
+          "sources_published": 1,
+          "sources_scanned": 1,
+          "sources_digest": "90f723a00e60cbc83da4afe074649797718d3bf842794671b9c1e22bb6d1b0d2",
+          "entry_points_found": true,
+          "forwards_calls": true,
+          "sinks": []
+        }
+      ],
+      "unscanned": []
+    },
+    {
+      "rank": 38,
+      "address": "0x00fe78205f5f0e63b8ad2b2ae5337f538a610e04",
+      "transactions": 223,
+      "status": "SCANNED",
+      "verdict": "NO_SIGNATURE_CHECK",
+      "contracts": [
+        {
+          "address": "0x00fe78205f5f0e63b8ad2b2ae5337f538a610e04",
+          "role": "contract",
+          "name": "Poisoner",
+          "match": "match",
+          "sources_published": 1,
+          "sources_scanned": 1,
+          "sources_digest": "654821a745b43a4dfb9e17ac7d6d66f925cf390552f8e90cefb973de4d256fd1",
+          "entry_points_found": true,
+          "forwards_calls": false,
+          "sinks": []
+        }
+      ],
+      "unscanned": []
+    },
+    {
+      "rank": 39,
+      "address": "0xa399f856128f18bde50f9ae41f06fb5e21837086",
+      "transactions": 222,
+      "status": "NOT_VERIFIED",
+      "verdict": "NOT_SCANNED",
+      "contracts": [],
+      "unscanned": []
+    },
+    {
+      "rank": 40,
+      "address": "0x5c7bcd6e7de5423a257d81b442095a1a6ced35c5",
+      "transactions": 219,
+      "status": "SCANNED",
+      "verdict": "CONTRACT_SIGNERS_ACCEPTED",
+      "contracts": [
+        {
+          "address": "0x5c7bcd6e7de5423a257d81b442095a1a6ced35c5",
+          "role": "contract",
+          "name": "ERC1967Proxy",
+          "match": "exact_match",
+          "sources_published": 68,
+          "sources_scanned": 6,
+          "sources_digest": "d93fb8d365c13fa195ddc33996839bedf2a3d589ff1867a2320c33b190313f2a",
+          "entry_points_found": true,
+          "forwards_calls": true,
+          "sinks": []
+        },
+        {
+          "address": "0x456ac26e5ec083ee9889eba0d1a0a582502b8e84",
+          "role": "implementation",
+          "name": "Ethereum_SpokePool",
+          "match": "exact_match",
+          "sources_published": 55,
+          "sources_scanned": 55,
+          "sources_digest": "f23b6413d0aefa4fb62f89565cbea029231bc4e6b6d08e6665620a385843975c",
+          "entry_points_found": true,
+          "forwards_calls": false,
+          "sinks": [
+            {
+              "source": "contracts/spoke-pools/SpokePool.sol",
+              "line": 1605,
+              "pattern": "SignatureChecker.",
+              "signer_support": "KEY_OR_CONTRACT",
+              "note": "The called code accepts a secp256k1 signature from a key holder, or asks a contract signer through ERC-1271. Library function isValidSignatureNow tries the key first: the key recovery comes before the ERC-1271 check, and no test of an account's code comes before it.",
+              "order": "KEY_FIRST"
+            },
+            {
+              "source": "node_modules/@openzeppelin/contracts-upgradeable-v4/token/ERC20/utils/SafeERC20Upgradeable.sol",
+              "line": 106,
+              "pattern": "permit",
+              "signer_support": "NOT_REACHED",
+              "note": "Passes v, r and s to another contract in library function safePermit. No external or public function of Ethereum_SpokePool, or of a contract it inherits, reaches it.",
+              "order": "NOT_READ"
+            },
+            {
+              "source": "node_modules/@openzeppelin/contracts-upgradeable-v4/utils/cryptography/ECDSAUpgradeable.sol",
+              "line": 139,
+              "pattern": "ecrecover",
+              "signer_support": "NOT_REACHED",
+              "note": "Recovers the signer of a secp256k1 signature in library function tryRecover. No external or public function of Ethereum_SpokePool, or of a contract it inherits, reaches it.",
+              "order": "NOT_READ"
+            },
+            {
+              "source": "node_modules/@openzeppelin/contracts-v4/token/ERC20/utils/SafeERC20.sol",
+              "line": 106,
+              "pattern": "permit",
+              "signer_support": "NOT_REACHED",
+              "note": "Passes v, r and s to another contract in library function safePermit. No external or public function of Ethereum_SpokePool, or of a contract it inherits, reaches it.",
+              "order": "NOT_READ"
+            },
+            {
+              "source": "node_modules/@openzeppelin/contracts-v4/utils/cryptography/ECDSA.sol",
+              "line": 139,
+              "pattern": "ecrecover",
+              "signer_support": "KEY_OR_CONTRACT",
+              "note": "Recovers the signer of a secp256k1 signature. Every external or public function of Ethereum_SpokePool that reaches this line also reaches an ERC-1271 check.",
+              "order": "NOT_READ"
+            },
+            {
+              "source": "node_modules/@openzeppelin/contracts-v4/utils/cryptography/SignatureChecker.sol",
+              "line": 25,
+              "pattern": "ECDSA.",
+              "signer_support": "KEY_OR_CONTRACT",
+              "note": "Recovers the signer of a secp256k1 signature. Library function isValidSignatureNow also reaches an ERC-1271 check (line 43). Library function isValidSignatureNow tries the key first: the key recovery comes before the ERC-1271 check, and no test of an account's code comes before it.",
+              "order": "KEY_FIRST"
+            },
+            {
+              "source": "node_modules/@openzeppelin/contracts-v4/utils/cryptography/SignatureChecker.sol",
+              "line": 43,
+              "pattern": "isValidSignature",
+              "signer_support": "KEY_OR_CONTRACT",
+              "note": "Asks the signer contract through ERC-1271. Every external or public function of Ethereum_SpokePool that reaches this line also reaches a key recovery.",
+              "order": "NOT_READ"
+            }
+          ]
+        }
+      ],
+      "unscanned": []
+    },
+    {
+      "rank": 41,
+      "address": "0xbd216513d74c8cf14cf4747e6aaa6420ff64ee9e",
+      "transactions": 215,
+      "status": "SCANNED",
+      "verdict": "CONTRACT_SIGNERS_ACCEPTED",
+      "contracts": [
+        {
+          "address": "0xbd216513d74c8cf14cf4747e6aaa6420ff64ee9e",
+          "role": "contract",
+          "name": "PositionManager",
+          "match": "match",
+          "sources_published": 231,
+          "sources_scanned": 69,
+          "sources_digest": "564771fb6740350b42a21f4d1cd21376bd22ceea68f2b807db33f6b551c973e5",
+          "entry_points_found": true,
+          "forwards_calls": false,
+          "sinks": [
+            {
+              "source": "lib/permit2/src/libraries/SignatureVerification.sol",
+              "line": 39,
+              "pattern": "ecrecover",
+              "signer_support": "KEY_OR_CONTRACT",
+              "note": "Recovers the signer of a secp256k1 signature. Library function verify also holds an ERC-1271 check (line 43). Library function verify tests an account's code before the key recovery and the ERC-1271 check.",
+              "order": "CODE_FIRST"
+            },
+            {
+              "source": "lib/permit2/src/libraries/SignatureVerification.sol",
+              "line": 43,
+              "pattern": "isValidSignature",
+              "signer_support": "KEY_OR_CONTRACT",
+              "note": "Asks the signer contract through ERC-1271. Library function verify also holds a key recovery (line 39). Library function verify tests an account's code before the key recovery and the ERC-1271 check.",
+              "order": "CODE_FIRST"
+            },
+            {
+              "source": "src/base/Permit2Forwarder.sol",
+              "line": 23,
+              "pattern": "Permit2.",
+              "signer_support": "KEY_OR_CONTRACT",
+              "note": "The called code accepts a secp256k1 signature from a key holder, or asks a contract signer through ERC-1271.",
+              "order": "NOT_READ"
+            },
+            {
+              "source": "src/base/Permit2Forwarder.sol",
+              "line": 36,
+              "pattern": "Permit2.",
+              "signer_support": "KEY_OR_CONTRACT",
+              "note": "The called code accepts a secp256k1 signature from a key holder, or asks a contract signer through ERC-1271.",
+              "order": "NOT_READ"
+            }
+          ]
+        }
+      ],
+      "unscanned": []
+    },
+    {
+      "rank": 42,
+      "address": "0xe73d53e3a982ab2750a0b76f9012e18b256cc243",
+      "transactions": 207,
+      "status": "SCANNED",
+      "verdict": "NO_SIGNATURE_CHECK",
+      "contracts": [
+        {
+          "address": "0xe73d53e3a982ab2750a0b76f9012e18b256cc243",
+          "role": "contract",
+          "name": "N",
+          "match": "exact_match",
+          "sources_published": 1,
+          "sources_scanned": 1,
+          "sources_digest": "264a13f8234850d0286340f07f0aa85e3c12ea52d84c4a7a8110a820a1ecad7e",
+          "entry_points_found": true,
+          "forwards_calls": false,
+          "sinks": []
+        }
+      ],
+      "unscanned": []
+    },
+    {
+      "rank": 43,
+      "address": "0x0439e60f02a8900a951603950d8d4527f400c3f1",
+      "transactions": 205,
+      "status": "SCANNED",
+      "verdict": "NO_SIGNATURE_CHECK",
+      "contracts": [
+        {
+          "address": "0x0439e60f02a8900a951603950d8d4527f400c3f1",
+          "role": "contract",
+          "name": "MetaBridge",
+          "match": "exact_match",
+          "sources_published": 16,
+          "sources_scanned": 16,
+          "sources_digest": "fd08262c9a7812f8d24474eb720cbc8c3a7727ffe9dfffa3db5de1dc17a6f142",
+          "entry_points_found": true,
+          "forwards_calls": false,
+          "sinks": [
+            {
+              "source": "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol",
+              "line": 106,
+              "pattern": "permit",
+              "signer_support": "NOT_REACHED",
+              "note": "Passes v, r and s to another contract in library function safePermit. No external or public function of MetaBridge, or of a contract it inherits, reaches it.",
+              "order": "NOT_READ"
+            }
+          ]
+        }
+      ],
+      "unscanned": []
+    },
+    {
+      "rank": 44,
+      "address": "0xa5e5d8239144c7dff50a5e75c414b9ac79c44b8f",
+      "transactions": 205,
+      "status": "NOT_VERIFIED",
+      "verdict": "NOT_SCANNED",
+      "contracts": [],
+      "unscanned": []
+    },
+    {
+      "rank": 45,
+      "address": "0xb693196446db5f5a95b9a1887e8a4c51a17ea86d",
+      "transactions": 203,
+      "status": "SCANNED",
+      "verdict": "NO_SIGNATURE_CHECK",
+      "contracts": [
+        {
+          "address": "0xb693196446db5f5a95b9a1887e8a4c51a17ea86d",
+          "role": "contract",
+          "name": "TA",
+          "match": "exact_match",
+          "sources_published": 6,
+          "sources_scanned": 6,
+          "sources_digest": "e2b0602b1c50031aa1197eb220e41ecc27732ea7307ea1a361285b21b82b08ca",
+          "entry_points_found": true,
+          "forwards_calls": false,
+          "sinks": []
+        }
+      ],
+      "unscanned": []
+    },
+    {
+      "rank": 46,
+      "address": "0x69460570c93f9de5e2edbc3052bf10125f0ca22d",
+      "transactions": 200,
+      "status": "NOT_USABLE",
+      "verdict": "NOT_SCANNED",
+      "contracts": [],
+      "unscanned": []
+    },
+    {
+      "rank": 47,
+      "address": "0x0000000aa232009084bd71a5797d089aa4edfad4",
+      "transactions": 199,
+      "status": "SCANNED",
+      "verdict": "UNDETERMINED",
+      "contracts": [
+        {
+          "address": "0x0000000aa232009084bd71a5797d089aa4edfad4",
+          "role": "contract",
+          "name": "Angstrom",
+          "match": "match",
+          "sources_published": 70,
+          "sources_scanned": 70,
+          "sources_digest": "84982ac0d0a27ebdc24f0250e10f4c0f40608cc373bd7c68d1c29ad99cf85964",
+          "entry_points_found": true,
+          "forwards_calls": false,
+          "sinks": [
+            {
+              "source": "lib/solady/src/utils/SafeTransferLib.sol",
+              "line": 508,
+              "pattern": "permit",
+              "signer_support": "NOT_REACHED",
+              "note": "Passes v, r and s to another contract in library function permit2. No external or public function of Angstrom, or of a contract it inherits, reaches it.",
+              "order": "NOT_READ"
+            },
+            {
+              "source": "lib/solady/src/utils/SafeTransferLib.sol",
+              "line": 516,
+              "pattern": "permit",
+              "signer_support": "NOT_REACHED",
+              "note": "Passes v, r and s to another contract in library function permit2. No external or public function of Angstrom, or of a contract it inherits, reaches it.",
+              "order": "NOT_READ"
+            },
+            {
+              "source": "lib/solady/src/utils/SafeTransferLib.sol",
+              "line": 569,
+              "pattern": "Permit2.",
+              "signer_support": "NOT_REACHED",
+              "note": "Calls a checker that accepts a key holder or a contract signer in library function simplePermit2. No external or public function of Angstrom, or of a contract it inherits, reaches it.",
+              "order": "NOT_READ"
+            },
+            {
+              "source": "lib/solady/src/utils/SignatureCheckerLib.sol",
+              "line": 56,
+              "pattern": "0x01",
+              "signer_support": "NOT_REACHED",
+              "note": "Recovers the signer of a secp256k1 signature in library function isValidSignatureNow. No external or public function of Angstrom, or of a contract it inherits, reaches it.",
+              "order": "NOT_READ"
+            },
+            {
+              "source": "lib/solady/src/utils/SignatureCheckerLib.sol",
+              "line": 70,
+              "pattern": "isValidSignature",
+              "signer_support": "NOT_REACHED",
+              "note": "Asks the signer contract through ERC-1271 in library function isValidSignatureNow. No external or public function of Angstrom, or of a contract it inherits, reaches it.",
+              "order": "NOT_READ"
+            },
+            {
+              "source": "lib/solady/src/utils/SignatureCheckerLib.sol",
+              "line": 104,
+              "pattern": "0x01",
+              "signer_support": "KEY_OR_CONTRACT",
+              "note": "Recovers the signer of a secp256k1 signature. Library function isValidSignatureNowCalldata also holds an ERC-1271 check (line 118). Library function isValidSignatureNowCalldata tests an account's code before the key recovery and the ERC-1271 check.",
+              "order": "CODE_FIRST"
+            },
+            {
+              "source": "lib/solady/src/utils/SignatureCheckerLib.sol",
+              "line": 118,
+              "pattern": "isValidSignature",
+              "signer_support": "KEY_OR_CONTRACT",
+              "note": "Asks the signer contract through ERC-1271. Library function isValidSignatureNowCalldata also holds a key recovery (line 104). Library function isValidSignatureNowCalldata tests an account's code before the key recovery and the ERC-1271 check.",
+              "order": "CODE_FIRST"
+            },
+            {
+              "source": "lib/solady/src/utils/SignatureCheckerLib.sol",
+              "line": 143,
+              "pattern": "0x01",
+              "signer_support": "NOT_REACHED",
+              "note": "Recovers the signer of a secp256k1 signature in library function isValidSignatureNow. No external or public function of Angstrom, or of a contract it inherits, reaches it.",
+              "order": "NOT_READ"
+            },
+            {
+              "source": "lib/solady/src/utils/SignatureCheckerLib.sol",
+              "line": 158,
+              "pattern": "isValidSignature",
+              "signer_support": "NOT_REACHED",
+              "note": "Asks the signer contract through ERC-1271 in library function isValidSignatureNow. No external or public function of Angstrom, or of a contract it inherits, reaches it.",
+              "order": "NOT_READ"
+            },
+            {
+              "source": "lib/solady/src/utils/SignatureCheckerLib.sol",
+              "line": 183,
+              "pattern": "0x01",
+              "signer_support": "NOT_REACHED",
+              "note": "Recovers the signer of a secp256k1 signature in library function isValidSignatureNow. No external or public function of Angstrom, or of a contract it inherits, reaches it.",
+              "order": "NOT_READ"
+            },
+            {
+              "source": "lib/solady/src/utils/SignatureCheckerLib.sol",
+              "line": 198,
+              "pattern": "isValidSignature",
+              "signer_support": "NOT_REACHED",
+              "note": "Asks the signer contract through ERC-1271 in library function isValidSignatureNow. No external or public function of Angstrom, or of a contract it inherits, reaches it.",
+              "order": "NOT_READ"
+            },
+            {
+              "source": "lib/solady/src/utils/SignatureCheckerLib.sol",
+              "line": 228,
+              "pattern": "isValidSignature",
+              "signer_support": "NOT_REACHED",
+              "note": "Asks the signer contract through ERC-1271 in library function isValidERC1271SignatureNow. No external or public function of Angstrom, or of a contract it inherits, reaches it.",
+              "order": "NOT_READ"
+            },
+            {
+              "source": "lib/solady/src/utils/SignatureCheckerLib.sol",
+              "line": 250,
+              "pattern": "isValidSignature",
+              "signer_support": "KEY_OR_CONTRACT",
+              "note": "Asks the signer contract through ERC-1271. Every external or public function of Angstrom that reaches this line also reaches a key recovery.",
+              "order": "NOT_READ"
+            },
+            {
+              "source": "lib/solady/src/utils/SignatureCheckerLib.sol",
+              "line": 274,
+              "pattern": "isValidSignature",
+              "signer_support": "NOT_REACHED",
+              "note": "Asks the signer contract through ERC-1271 in library function isValidERC1271SignatureNow. No external or public function of Angstrom, or of a contract it inherits, reaches it.",
+              "order": "NOT_READ"
+            },
+            {
+              "source": "lib/solady/src/utils/SignatureCheckerLib.sol",
+              "line": 298,
+              "pattern": "isValidSignature",
+              "signer_support": "NOT_REACHED",
+              "note": "Asks the signer contract through ERC-1271 in library function isValidERC1271SignatureNow. No external or public function of Angstrom, or of a contract it inherits, reaches it.",
+              "order": "NOT_READ"
+            },
+            {
+              "source": "lib/solady/src/utils/SignatureCheckerLib.sol",
+              "line": 335,
+              "pattern": "isValidSignature",
+              "signer_support": "NOT_REACHED",
+              "note": "Asks the signer contract through ERC-1271 in library function isValidERC6492SignatureNowAllowSideEffects. No external or public function of Angstrom, or of a contract it inherits, reaches it.",
+              "order": "NOT_READ"
+            },
+            {
+              "source": "lib/solady/src/utils/SignatureCheckerLib.sol",
+              "line": 383,
+              "pattern": "0x01",
+              "signer_support": "NOT_REACHED",
+              "note": "Recovers the signer of a secp256k1 signature in library function isValidERC6492SignatureNowAllowSideEffects. No external or public function of Angstrom, or of a contract it inherits, reaches it.",
+              "order": "NOT_READ"
+            },
+            {
+              "source": "lib/solady/src/utils/SignatureCheckerLib.sol",
+              "line": 415,
+              "pattern": "isValidSignature",
+              "signer_support": "NOT_REACHED",
+              "note": "Asks the signer contract through ERC-1271 in library function isValidERC6492SignatureNow. No external or public function of Angstrom, or of a contract it inherits, reaches it.",
+              "order": "NOT_READ"
+            },
+            {
+              "source": "lib/solady/src/utils/SignatureCheckerLib.sol",
+              "line": 462,
+              "pattern": "0x01",
+              "signer_support": "NOT_REACHED",
+              "note": "Recovers the signer of a secp256k1 signature in library function isValidERC6492SignatureNow. No external or public function of Angstrom, or of a contract it inherits, reaches it.",
+              "order": "NOT_READ"
+            },
+            {
+              "source": "src/libraries/SignatureLib.sol",
+              "line": 28,
+              "pattern": "0x01",
+              "signer_support": "KEY_OR_CONTRACT",
+              "note": "Recovers the signer of a secp256k1 signature. Every external or public function of Angstrom that reaches this line also reaches an ERC-1271 check.",
+              "order": "NOT_READ"
+            },
+            {
+              "source": "src/libraries/SignatureLib.sol",
+              "line": 46,
+              "pattern": "SignatureCheckerLib.",
+              "signer_support": "KEY_OR_CONTRACT",
+              "note": "Asks the signer contract through ERC-1271. Every external or public function of Angstrom that reaches this line also reaches a key recovery.",
+              "order": "NOT_READ"
+            },
+            {
+              "source": "src/modules/PermitSubmitterHook.sol",
+              "line": 35,
+              "pattern": "permit",
+              "signer_support": "CALLEE_DECIDES",
+              "note": "Passes v, r and s to another contract, which decides how to check them. The three values hold one 65-byte signature.",
+              "order": "NOT_READ"
+            },
+            {
+              "source": "src/modules/PermitSubmitterHook.sol",
+              "line": 51,
+              "pattern": "permit",
+              "signer_support": "CALLEE_DECIDES",
+              "note": "Passes v, r and s to another contract, which decides how to check them. The three values hold one 65-byte signature.",
+              "order": "NOT_READ"
+            },
+            {
+              "source": "src/modules/PermitSubmitterHook.sol",
+              "line": 65,
+              "pattern": "permit",
+              "signer_support": "CALLEE_DECIDES",
+              "note": "Passes v, r and s to another contract, which decides how to check them. The three values hold one 65-byte signature.",
+              "order": "NOT_READ"
+            },
+            {
+              "source": "src/modules/TopLevelAuth.sol",
+              "line": 206,
+              "pattern": "SignatureCheckerLib.",
+              "signer_support": "KEY_OR_CONTRACT",
+              "note": "The called code accepts a secp256k1 signature from a key holder, or asks a contract signer through ERC-1271. Library function isValidSignatureNowCalldata tests an account's code before the key recovery and the ERC-1271 check.",
+              "order": "CODE_FIRST"
+            }
+          ]
+        }
+      ],
+      "unscanned": []
+    },
+    {
+      "rank": 48,
+      "address": "0x0729e2a4716d9f7dd17858d5d504426d228697f7",
+      "transactions": 199,
+      "status": "SCANNED",
+      "verdict": "NO_SIGNATURE_CHECK",
+      "contracts": [
+        {
+          "address": "0x0729e2a4716d9f7dd17858d5d504426d228697f7",
+          "role": "contract",
+          "name": "RelayRouter",
+          "match": "match",
+          "sources_published": 8,
+          "sources_scanned": 8,
+          "sources_digest": "d46b637347c4adb9748a950d9a0a5b9af729bb0d8859391238309ea92555f2ff",
+          "entry_points_found": true,
+          "forwards_calls": false,
+          "sinks": [
+            {
+              "source": "lib/solady/src/utils/SafeTransferLib.sol",
+              "line": 493,
+              "pattern": "permit",
+              "signer_support": "NOT_REACHED",
+              "note": "Passes v, r and s to another contract in library function permit2. No external or public function of RelayRouter, or of a contract it inherits, reaches it.",
+              "order": "NOT_READ"
+            },
+            {
+              "source": "lib/solady/src/utils/SafeTransferLib.sol",
+              "line": 501,
+              "pattern": "permit",
+              "signer_support": "NOT_REACHED",
+              "note": "Passes v, r and s to another contract in library function permit2. No external or public function of RelayRouter, or of a contract it inherits, reaches it.",
+              "order": "NOT_READ"
+            },
+            {
+              "source": "lib/solady/src/utils/SafeTransferLib.sol",
+              "line": 553,
+              "pattern": "Permit2.",
+              "signer_support": "NOT_REACHED",
+              "note": "Calls a checker that accepts a key holder or a contract signer in library function simplePermit2. No external or public function of RelayRouter, or of a contract it inherits, reaches it.",
+              "order": "NOT_READ"
+            }
+          ]
+        }
+      ],
+      "unscanned": []
+    },
+    {
+      "rank": 49,
+      "address": "0xe957ea0b072910f508dd2009f4acb7238c308e29",
+      "transactions": 198,
+      "status": "SCANNED",
+      "verdict": "NO_SIGNATURE_CHECK",
+      "contracts": [
+        {
+          "address": "0xe957ea0b072910f508dd2009f4acb7238c308e29",
+          "role": "contract",
+          "name": "EthcoinProxy",
+          "match": "exact_match",
+          "sources_published": 7,
+          "sources_scanned": 7,
+          "sources_digest": "a3dfaa881c8557241af910075ff3a54708f113822f099e589d4448fa27cfdba7",
+          "entry_points_found": true,
+          "forwards_calls": true,
+          "sinks": []
+        },
+        {
+          "address": "0x0cfce463b72476808662fad25817b2883eca9a6d",
+          "role": "implementation",
+          "name": "Ethcoin",
+          "match": "exact_match",
+          "sources_published": 15,
+          "sources_scanned": 15,
+          "sources_digest": "3e59b09e372d7b4621abc54f957f520ad24ec31f3e4362e942d332e1c6030a70",
+          "entry_points_found": true,
+          "forwards_calls": false,
+          "sinks": []
+        }
+      ],
+      "unscanned": []
+    },
+    {
+      "rank": 50,
+      "address": "0xcab2fa2eeab7065b45cbcf6e3936dde2506b4f6c",
+      "transactions": 194,
+      "status": "SCANNED",
+      "verdict": "CONTRACT_SIGNERS_ACCEPTED",
+      "contracts": [
+        {
+          "address": "0xcab2fa2eeab7065b45cbcf6e3936dde2506b4f6c",
+          "role": "contract",
+          "name": "DSLOProtocol",
+          "match": "match",
+          "sources_published": 1,
+          "sources_scanned": 1,
+          "sources_digest": "422af3e59268c6889be858829e339e96f87922586effc66835cb08d8af0739f9",
+          "entry_points_found": true,
+          "forwards_calls": false,
+          "sinks": [
+            {
+              "source": "DSLOProtocol.sol",
+              "line": 186,
+              "pattern": "ecrecover",
+              "signer_support": "KEY_OR_CONTRACT",
+              "note": "Recovers the signer of a secp256k1 signature. Every external or public function of DSLOProtocol that reaches this line also reaches an ERC-1271 check.",
+              "order": "NOT_READ"
+            },
+            {
+              "source": "DSLOProtocol.sol",
+              "line": 593,
+              "pattern": "ECDSA.",
+              "signer_support": "KEY_OR_CONTRACT",
+              "note": "Recovers the signer of a secp256k1 signature. Library function isValidSignatureNow also holds an ERC-1271 check (line 598). Library function isValidSignatureNow tries the key first: the key recovery comes before the ERC-1271 check, and no test of an account's code comes before it.",
+              "order": "KEY_FIRST"
+            },
+            {
+              "source": "DSLOProtocol.sol",
+              "line": 598,
+              "pattern": "isValidSignature",
+              "signer_support": "KEY_OR_CONTRACT",
+              "note": "Asks the signer contract through ERC-1271. Library function isValidSignatureNow also holds a key recovery (line 593). Library function isValidSignatureNow tries the key first: the key recovery comes before the ERC-1271 check, and no test of an account's code comes before it.",
+              "order": "KEY_FIRST"
+            },
+            {
+              "source": "DSLOProtocol.sol",
+              "line": 1383,
+              "pattern": "SignatureChecker.",
+              "signer_support": "KEY_OR_CONTRACT",
+              "note": "The called code accepts a secp256k1 signature from a key holder, or asks a contract signer through ERC-1271. Library function isValidSignatureNow tries the key first: the key recovery comes before the ERC-1271 check, and no test of an account's code comes before it.",
+              "order": "KEY_FIRST"
+            },
+            {
+              "source": "DSLOProtocol.sol",
+              "line": 1404,
+              "pattern": "SignatureChecker.",
+              "signer_support": "KEY_OR_CONTRACT",
+              "note": "The called code accepts a secp256k1 signature from a key holder, or asks a contract signer through ERC-1271. Library function isValidSignatureNow tries the key first: the key recovery comes before the ERC-1271 check, and no test of an account's code comes before it.",
+              "order": "KEY_FIRST"
+            }
+          ]
+        }
+      ],
+      "unscanned": []
+    }
+  ],
+  "summary": {
+    "addresses": 50,
+    "statuses": {
+      "SCANNED": 43,
+      "NOT_VERIFIED": 6,
+      "NOT_USABLE": 1
+    },
+    "verdicts": {
+      "KEY_ONLY_PATH": 5,
+      "CONTRACT_SIGNERS_ACCEPTED": 12,
+      "NO_SIGNATURE_CHECK": 15,
+      "UNDETERMINED": 11,
+      "NOT_SCANNED": 7
+    },
+    "sinks": 179,
+    "signer_answers": {
+      "KEY_ONLY": 11,
+      "CONTRACT_ONLY": 12,
+      "KEY_OR_CONTRACT": 56,
+      "CALLERS_UNKNOWN": 0,
+      "NOT_REACHED": 84,
+      "CALLEE_DECIDES": 12,
+      "NOT_APPLICABLE": 4,
+      "NOT_ASSESSED": 0
+    }
+  }
+}
