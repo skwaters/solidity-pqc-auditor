@@ -122,6 +122,7 @@ What the order cannot see:
 - **What the test guards.** A test of an account's code is `.code.length`, `.codehash`, `extcodesize`, `extcodehash`, `isContract(...)`, or a call to a short function that holds one of these and leads to no check. One written before both checks makes `CODE_FIRST`, whichever account it is about and whatever it decides. A contract that tests the code and still falls back to the key would be read as `CODE_FIRST`.
 - **Two checks on one line**, as in a ternary, are not put in order.
 - **A contract check that comes first with no test of the code**, as where a byte of the signature chooses the check, is `NOT_READ`. The Safe is written this way.
+- **A check chosen by a byte of the signature is read by the order its branches are written in.** Where the signature says which check runs, as in `if (kind == 1) { ...ecrecover... } else if (kind == 2) { ...isValidSignature... }`, neither check is tried before the other. The scanner still answers `KEY_FIRST` when the key branch is written first, and `NOT_READ` when the contract branch is. What `KEY_FIRST` warns of holds for such code: a key holder's signature passes whether or not the address has code. The words of the note, "tries the key first", do not describe it.
 - **A checker that is not in the sources** leaves the line that calls it `NOT_READ`. A deployed contract's source set holds its libraries, so this is a limit of scanning one file.
 - **A call that can mean many functions** is followed into at most 32 of them.
 
