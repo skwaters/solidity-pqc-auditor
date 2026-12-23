@@ -93,6 +93,9 @@ function flattenFindings(index) {
 // a GitHub repository, or one line of a file at a full commit id. A name that is "." or
 // "..", or a repository name that ends in ".git", is refused. The index is built with the
 // same rule (src/corpus/upstream.py).
+// The shapes of the stored values that name who wrote the guidance, and when.
+const MODEL_NAME_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,99}$/;
+const ISO_DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 const REPOSITORY_PATTERN =
   /^https:\/\/github\.com\/[A-Za-z0-9][A-Za-z0-9-]{0,38}\/(?!\.{1,2}$)(?!.*\.git$)[A-Za-z0-9._-]{1,100}$/;
 const LINE_URL_PATTERN =
@@ -241,6 +244,30 @@ function showClassification(answer) {
   setText("#i-rationale", answer ? String(answer.rationale || "") : "");
   setText("#i-guidance", answer ? String(answer.migration_guidance || "") : "");
   setText("#i-model", answer ? String(answer.model || "") : "");
+  setText("#i-guidance-model", guidanceBy(answer));
+}
+
+// The model that wrote a stored answer's guidance in a call of its own. It is "" when
+// the guidance is the classification call's, or the name is not a plain model name.
+function guidanceBy(answer) {
+  const name = answer ? answer.guidance_model : "";
+  return typeof name === "string" && MODEL_NAME_PATTERN.test(name) ? name : "";
+}
+
+// What the note under the table says about the guidance, or "" when no stored answer
+// has guidance from the guidance step.
+function describeGuidance(classified, answers) {
+  const day = classified.guidance_written_on;
+  const models = Array.from(new Set(answers.map(guidanceBy).filter(Boolean))).sort();
+  if (typeof day !== "string" || !ISO_DATE_PATTERN.test(day) || models.length === 0) return "";
+  return (
+    " The guidance was written on " +
+    day +
+    " by " +
+    models.join(" and ") +
+    ", in a call of its own. That call is told what the scanner found, and it may name" +
+    " a standard or a scheme only where one of the project's sourced notes does."
+  );
 }
 
 function describeClassified(classified, shown, total, settled) {
@@ -392,6 +419,7 @@ function renderFindingsPage(index, classified) {
       settledByScanner(answers.get(finding.finding_id))
     ).length;
     note.textContent = describeClassified(classified, shown, rows.length, settled);
+    note.textContent += describeGuidance(classified, Array.from(answers.values()));
     note.dataset.classifiedCount = String(shown);
     note.dataset.settledCount = String(settled);
     note.hidden = false;

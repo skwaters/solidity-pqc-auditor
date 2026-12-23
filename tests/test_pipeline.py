@@ -8,6 +8,8 @@ from pathlib import Path
 import pytest
 
 from llm.classifier import ClassificationError, map_matched_pattern_to_primitive
+from llm.guidance import GUIDANCE_PROMPT_OPENING, GuidanceError
+from llm.reference_notes import notes_for_finding
 from pipeline.audit import (
     AuditMode,
     PipelineError,
@@ -37,7 +39,17 @@ from schemas.audit_schema import (
 REPO_ROOT = Path(__file__).resolve().parents[1]
 GOLDEN_DIR = REPO_ROOT / "evals" / "golden_dataset"
 ECDSA_PATH = GOLDEN_DIR / "ECDSA.sol"
+SAFE_PATH = GOLDEN_DIR / "Safe.sol"
 ERC20_PATH = GOLDEN_DIR / "ERC20.sol"
+
+
+GUIDANCE_JSON = json.dumps(
+    {
+        "migration_guidance": (
+            "Signers move to an account contract that is asked through ERC-1271, on another scheme."
+        )
+    }
+)
 
 
 class ScriptedClient:
@@ -46,8 +58,14 @@ class ScriptedClient:
     def __init__(self, responses: list[str]) -> None:
         self.responses = list(responses)
         self.calls: list[tuple[str, str]] = []
+        self.guidance_calls: list[tuple[str, str]] = []
 
     def complete(self, prompt: str, *, model: str) -> str:
+        # The guidance step asks once for each classified finding. Its prompts are kept
+        # apart, so the scripted responses stay the classification calls.
+        if prompt.startswith(GUIDANCE_PROMPT_OPENING):
+            self.guidance_calls.append((model, prompt))
+            return GUIDANCE_JSON
         self.calls.append((model, prompt))
         if not self.responses:
             raise AssertionError("ScriptedClient has no responses left")
@@ -227,6 +245,76 @@ def test_run_audit_full_with_mocked_client() -> None:
     for finding, sink in zip(report.findings, sinks, strict=True):
         assert finding.line_number == int(sink["line_number"])
         assert finding.sink_line == str(sink["sink_line"])
+
+
+def test_full_mode_writes_each_finding_s_guidance_in_a_call_of_its_own() -> None:
+    sinks = scan_solidity_file(str(SAFE_PATH))
+    assert len(sinks) >= 3
+    client = ScriptedClient([_valid_llm_json(migration_guidance="Replace the check.")] * 40)
+    report = run_audit(SAFE_PATH, mode=AuditMode.FULL, client=client)
+    # One guidance call for each finding, to the reasoning model, after its classification.
+    assert len(client.guidance_calls) == report.finding_count == len(sinks)
+    assert {model for model, _ in client.guidance_calls} == {"gpt-4o"}
+    wrote = json.loads(GUIDANCE_JSON)["migration_guidance"]
+    for finding, (_, prompt) in zip(report.findings, client.guidance_calls, strict=True):
+        # The classification call's guidance is replaced, and is not shown to the step.
+        assert finding.migration_guidance == wrote
+        assert "Replace the check." not in prompt
+        assert f"`{finding.matched_pattern}` on line {finding.line_number}." in prompt
+        assert finding.context_window in prompt
+        expected = notes_for_finding(
+            finding.primitive_type, finding.usage_category, finding.signer_support
+        )
+        assert finding.reference_note_ids == [note.note_id for note in expected]
+        assert finding.notes_attached is True
+        assert all(note.text in prompt for note in expected)
+    # What the scanner settled is stated to the step as fact.
+    low = [f for f in report.findings if f.migration_difficulty is MigrationDifficulty.LOW]
+    assert low and all(settled_difficulty(f.signer_support) for f in low)
+    assert sum("No. This code does not have to change." in p for _, p in client.guidance_calls) == (
+        len(low)
+    )
+
+
+def test_full_mode_fails_when_no_guidance_is_accepted() -> None:
+    class Contradicts(ScriptedClient):
+        def complete(self, prompt: str, *, model: str) -> str:
+            if prompt.startswith(GUIDANCE_PROMPT_OPENING):
+                self.guidance_calls.append((model, prompt))
+                return json.dumps(
+                    {"migration_guidance": "This code has to change. Replace the whole check now."}
+                )
+            return super().complete(prompt, model=model)
+
+    client = Contradicts([_valid_llm_json()] * 40)
+    # Safe.sol's first finding accepts a contract signer, so the scanner settles LOW.
+    with pytest.raises(GuidanceError, match="it says this code has to change, and it does not"):
+        run_audit(SAFE_PATH, mode=AuditMode.FULL, client=client)
+    assert len(client.guidance_calls) == 3
+
+
+def test_cli_full_reports_guidance_that_was_not_accepted(
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    class NoGuidance(ScriptedClient):
+        def complete(self, prompt: str, *, model: str) -> str:
+            if prompt.startswith(GUIDANCE_PROMPT_OPENING):
+                return "not json"
+            return super().complete(prompt, model=model)
+
+    client = NoGuidance([_valid_llm_json()] * 40)
+    monkeypatch.setattr("pipeline.audit.resolve_llm_client", lambda _client=None: client)
+    assert run_cli([str(ECDSA_PATH), "--mode", "full"]) == 3
+    captured = capsys.readouterr()
+    assert "classification failed: no acceptable guidance after 3 attempts" in captured.err
+    assert captured.out == ""
+
+
+def test_scan_only_asks_for_no_guidance() -> None:
+    report = run_audit(SAFE_PATH, mode=AuditMode.SCAN_ONLY)
+    assert report.finding_count >= 3
+    assert all(finding.migration_guidance == "" for finding in report.findings)
 
 
 def test_run_audit_full_without_client_requires_api_key(

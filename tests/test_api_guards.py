@@ -583,6 +583,9 @@ def test_run_source_audit_refuses_source_that_is_not_unicode_text(source: str) -
 def test_run_source_audit_reports_the_display_name_in_full_mode() -> None:
     class Scripted:
         def complete(self, prompt: str, *, model: str) -> str:
+            if prompt.startswith("You are writing migration guidance"):
+                text = "Signers move to an account contract that verifies a scheme it chooses."
+                return json.dumps({"migration_guidance": text})
             return json.dumps(
                 {
                     "usage_category": "AUTH_SIGNER_CHECK",

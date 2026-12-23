@@ -1,0 +1,529 @@
+{
+  "run_on": "2026-12-23",
+  "usage_from": "third_run.json",
+  "usage_prompts_sha256": "7989316226c29238b6e5cbd2afa97bae8b0c61e703b8e4fa996ee8ed1c050889",
+  "arms": [
+    {
+      "model": "gpt-4o-mini",
+      "calls": 20,
+      "prompt_tokens": 17787,
+      "completion_tokens": 1380,
+      "cost_usd": 0.003496,
+      "answers": [
+        {
+          "file": "BLS12Verifier.sol",
+          "line_number": 6,
+          "matched_pattern": "0x0b",
+          "routed": false,
+          "migration_guidance": "This code has to change. The function verifyPairing uses the BLS12-381 precompiles, which rely on an elliptic curve vulnerable to quantum attacks. You need to find out what proof system or signature scheme to use as a replacement based on your specific use case.",
+          "note_ids": [
+            "note-bls12-general"
+          ],
+          "prompt_sha256": "72259f8e9b8ed32af1ce9886495468e849eea6986696fb7fa81d1e73e4c4cb9c",
+          "failure": ""
+        },
+        {
+          "file": "BLS12Verifier.sol",
+          "line_number": 7,
+          "matched_pattern": "0x10",
+          "routed": false,
+          "migration_guidance": "This code may need to change depending on its use. The function verifyPairing uses a line that relies on cryptography vulnerable to quantum attacks, specifically the call to address 0x10. You need to find out what proof system or signature scheme should replace it.",
+          "note_ids": [
+            "note-bls12-general"
+          ],
+          "prompt_sha256": "9277b2ca4caf409dc12685acb7abeadc882a6a4240c98cf36cd59e98f53b88b7",
+          "failure": ""
+        },
+        {
+          "file": "CompatibilityFallbackHandler.sol",
+          "line_number": 9,
+          "matched_pattern": "ecrecover",
+          "routed": true,
+          "migration_guidance": "This code has to change. The ecrecover check must be replaced to accept contract signers, either by implementing ERC-1271 or using a library like OpenZeppelin SignatureChecker. Signers will need to move to accounts that the new validation method accepts.",
+          "note_ids": [
+            "note-ecrecover-auth",
+            "note-ecrecover-general",
+            "note-signer-key-only",
+            "note-account-migration-plan"
+          ],
+          "prompt_sha256": "91728becfc9fce63a26aca993e1e89f29e6107f14f2e3166e2050588a85c8aad",
+          "failure": ""
+        },
+        {
+          "file": "ECDSA.sol",
+          "line_number": 148,
+          "matched_pattern": "ecrecover",
+          "routed": true,
+          "migration_guidance": "This code does not have to change, but you need to check the calling functions to determine if they rely solely on ecrecover for signature verification. If they do, you should modify those functions to support contract signers using ERC-1271 or a library like OpenZeppelin SignatureChecker to allow for more flexible signing schemes.",
+          "note_ids": [
+            "note-ecrecover-auth",
+            "note-ecrecover-general",
+            "note-signer-callers-unknown"
+          ],
+          "prompt_sha256": "3c575798b1565daba0cb8e657694bb43669577a59d83e2866373cbbcc71f4f45",
+          "failure": ""
+        },
+        {
+          "file": "ERC20Permit.sol",
+          "line_number": 15,
+          "matched_pattern": "ECDSA.",
+          "routed": true,
+          "migration_guidance": "This code has to change. The permit function must be updated to use a method that allows contract accounts to be signers, such as the OpenZeppelin SignatureChecker, which supports ERC-1271. Additionally, signers will need to move to accounts that the new check can accept.",
+          "note_ids": [
+            "note-ecdsa-general",
+            "note-signer-key-only",
+            "note-account-migration-plan"
+          ],
+          "prompt_sha256": "8b8baf463bae9ba7b0f97c1acc8a5f3556ac83575f50cbd2ce3315b71ed3d45b",
+          "failure": ""
+        },
+        {
+          "file": "Groth16Verifier.sol",
+          "line_number": 6,
+          "matched_pattern": "0x06",
+          "routed": false,
+          "migration_guidance": "This code does not have to change. However, the verification of the proof in the verifyProof function must be replaced with a verifier for another proof system, such as STARK proofs, which are based on hash functions instead of elliptic curves. You will need to find a suitable new prover to match the new verifier.",
+          "note_ids": [
+            "note-bn254-general"
+          ],
+          "prompt_sha256": "cd15a4438b225bdcd2605131e2fd21abac4e3afb2438c2675ea24ad7c831e064",
+          "failure": ""
+        },
+        {
+          "file": "Groth16Verifier.sol",
+          "line_number": 7,
+          "matched_pattern": "0x07",
+          "routed": false,
+          "migration_guidance": "This code may need to change depending on its use. The function verifyProof() relies on elliptic-curve operations that can be broken by quantum computers. You will need to replace the verification mechanism with one based on a different proof system, such as STARK proofs, which use hash functions instead.",
+          "note_ids": [
+            "note-bn254-general"
+          ],
+          "prompt_sha256": "52521617d6b7123697b5bf447491db13f9c3165cb8d912ca29c6907f458f5677",
+          "failure": ""
+        },
+        {
+          "file": "Groth16Verifier.sol",
+          "line_number": 8,
+          "matched_pattern": "0x08",
+          "routed": false,
+          "migration_guidance": "This code does not have to change. However, you need to replace the verification method used in the verifyProof function, as it relies on a proof system that can be compromised by quantum computers. You should find a new proof system that does not depend on elliptic curves, such as STARK proofs, and implement it accordingly.",
+          "note_ids": [
+            "note-bn254-general"
+          ],
+          "prompt_sha256": "8d9af9fd139c6e345bee1470b528bed275c04344e48fa91c815bf074907a6ea8",
+          "failure": ""
+        },
+        {
+          "file": "Modexp.sol",
+          "line_number": 6,
+          "matched_pattern": "0x05",
+          "routed": false,
+          "migration_guidance": "This code does not have to change. However, you need to determine how the result of the call to the modexp precompile at 0x05 is used. If it is part of an RSA verification process, you will need to replace that logic accordingly, potentially in the 'raise' function.",
+          "note_ids": [
+            "note-modexp-general"
+          ],
+          "prompt_sha256": "469b472675e7ef50e1aab9c4113c450abbdba30a24c00627b9fc6604a3b34a36",
+          "failure": ""
+        },
+        {
+          "file": "P256.sol",
+          "line_number": 61,
+          "matched_pattern": "P256.verify",
+          "routed": true,
+          "migration_guidance": "This code does not have to change. However, the account contract that calls the P256.verify function must be updated to check another scheme, and its key holders will need new keys. You will need to determine which new scheme to implement for the verification process.",
+          "note_ids": [
+            "note-p256-general"
+          ],
+          "prompt_sha256": "0e6e8ddbe25f271d8496415f1effd697272c8853b7e0fbacffe3f680250a21ec",
+          "failure": ""
+        },
+        {
+          "file": "P256.sol",
+          "line_number": 63,
+          "matched_pattern": "verifySolidity",
+          "routed": true,
+          "migration_guidance": "This code does not have to change. However, the account contract that calls the verify function must be updated to check a different signature scheme, as the current implementation relies on secp256r1, which is vulnerable to quantum attacks. Ensure that the key holders for the new scheme have new keys.",
+          "note_ids": [
+            "note-p256-general"
+          ],
+          "prompt_sha256": "418b541494f9f4f674a4e790cd8a91aab6365eaf9fe786e9a801e87764bc0f66",
+          "failure": ""
+        },
+        {
+          "file": "P256.sol",
+          "line_number": 72,
+          "matched_pattern": "verifyNative",
+          "routed": true,
+          "migration_guidance": "This code does not have to change. However, the account contract that calls the verifyNative function must be updated to check a different signature scheme, as the current elliptic curve used is vulnerable to quantum attacks. Ensure that the key holders for this new scheme generate new keys.",
+          "note_ids": [
+            "note-p256-general"
+          ],
+          "prompt_sha256": "477e5cc94ac32d536634b30530a76b185d9b1756498ac679485aa38589f7d773",
+          "failure": ""
+        },
+        {
+          "file": "P256.sol",
+          "line_number": 95,
+          "matched_pattern": "0x100",
+          "routed": false,
+          "migration_guidance": "This code does not have to change. However, the account contract that calls the verification function must be updated to check a different scheme, as the current elliptic curve used is vulnerable to quantum attacks. The key holders will need to generate new keys that are compatible with the new scheme.",
+          "note_ids": [
+            "note-p256-general"
+          ],
+          "prompt_sha256": "8997f73cab40d67759556e9d37fa0267b669ac22ce7c9a8170f4f3a70634a1f1",
+          "failure": ""
+        },
+        {
+          "file": "P256.sol",
+          "line_number": 102,
+          "matched_pattern": "verifySolidity",
+          "routed": false,
+          "migration_guidance": "This code does not have to change. However, the account contract that calls the verifySolidity function must be updated to check a different scheme, as the current elliptic curve is vulnerable to quantum attacks. Ensure that the key holders for the new scheme have new keys.",
+          "note_ids": [
+            "note-p256-general"
+          ],
+          "prompt_sha256": "a12e25f7c54c07b0e4985b9bca19f9d9345b250238919d63bed9afc0fa6787f6",
+          "failure": ""
+        },
+        {
+          "file": "P256.sol",
+          "line_number": 126,
+          "matched_pattern": "P256.recovery",
+          "routed": true,
+          "migration_guidance": "This code does not have to change. However, the account contract that calls the recovery function must be updated to check against a different signature scheme, as the current elliptic curve is vulnerable to quantum attacks. Ensure that the key holders for the new scheme have new keys.",
+          "note_ids": [
+            "note-p256-general"
+          ],
+          "prompt_sha256": "22b72a61b5c6aac27cc6b696dcb00836de3b2917c16452e4585287fdea01e3ab",
+          "failure": ""
+        },
+        {
+          "file": "RSA.sol",
+          "line_number": 20,
+          "matched_pattern": "RSA.",
+          "routed": true,
+          "migration_guidance": "This code has to change. The RSA verification must be replaced with a check of another signature scheme, such as ML-DSA or SLH-DSA. You will need to implement a new function to handle the verification process using the new signature scheme and ensure that the signers generate new keys.",
+          "note_ids": [
+            "note-rsa-general"
+          ],
+          "prompt_sha256": "e85cf2ba022589fa9b0677e5efdcaed10919c9468ab45aed928416df23f27c24",
+          "failure": ""
+        },
+        {
+          "file": "Safe.sol",
+          "line_number": 315,
+          "matched_pattern": "isValidSignature",
+          "routed": false,
+          "migration_guidance": "This code does not have to change. However, you need to move the signers to contracts that verify post-quantum schemes, such as ML-DSA or SLH-DSA, since the current implementation relies on secp256k1 keys. Ensure that the function checkNSignatures is updated accordingly to accommodate the new signer contracts.",
+          "note_ids": [
+            "note-erc1271-general",
+            "note-signer-key-or-contract"
+          ],
+          "prompt_sha256": "1cee55b51bfcfabd7682d2d904f5b923a71491dad8420a399905e688cca8d821",
+          "failure": ""
+        },
+        {
+          "file": "Safe.sol",
+          "line_number": 325,
+          "matched_pattern": "ecrecover",
+          "routed": false,
+          "migration_guidance": "This code does not have to change. However, you should move signers to an account contract that verifies a different signature scheme, such as ML-DSA or SLH-DSA, to enhance security against quantum threats. The function to look at for this transition is checkNSignatures, which includes an ERC-1271 check.",
+          "note_ids": [
+            "note-ecrecover-general",
+            "note-signer-key-or-contract"
+          ],
+          "prompt_sha256": "ad587b56b0c55ebf3c59810db887f0a5aed841e1d8619d1c91138eb322b9ca89",
+          "failure": ""
+        },
+        {
+          "file": "Safe.sol",
+          "line_number": 329,
+          "matched_pattern": "ecrecover",
+          "routed": true,
+          "migration_guidance": "This code does not have to change. However, you should move signers to a contract that verifies a different signature scheme, such as ML-DSA or SLH-DSA, to enhance security against quantum threats. The function 'checkNSignatures' already accommodates contract signers through ERC-1271, so ensure that your implementation aligns with this approach.",
+          "note_ids": [
+            "note-ecrecover-auth",
+            "note-ecrecover-general",
+            "note-signer-key-or-contract"
+          ],
+          "prompt_sha256": "e9f2826a3407ba5da3d580f9b22d17d7055954398fed162ae519b88559c76ed9",
+          "failure": ""
+        },
+        {
+          "file": "SignatureChecker.sol",
+          "line_number": 20,
+          "matched_pattern": "SignatureChecker.",
+          "routed": true,
+          "migration_guidance": "This code does not have to change. However, you need to move signers to account contracts that can verify other schemes, such as ML-DSA or SLH-DSA. Ensure that the function 'allowed' continues to work with the new signer implementations.",
+          "note_ids": [
+            "note-signature-checker",
+            "note-signer-key-or-contract"
+          ],
+          "prompt_sha256": "6fe4df260a191063d1835e5eef67d521cb88804dfcc8b53e88345ff2c961287a",
+          "failure": ""
+        }
+      ]
+    },
+    {
+      "model": "gpt-4o",
+      "calls": 20,
+      "prompt_tokens": 17787,
+      "completion_tokens": 1762,
+      "cost_usd": 0.062088,
+      "answers": [
+        {
+          "file": "BLS12Verifier.sol",
+          "line_number": 6,
+          "matched_pattern": "0x0b",
+          "routed": true,
+          "migration_guidance": "This code has to change because it relies on the BLS12-381 precompile at 0x0b, which is vulnerable to quantum attacks. Since the line is used for verification of a proof, you need to determine the specific use case and replace it with a verifier for another proof system, such as a hash-based STARK, along with a new prover. Update the 'verifyPairing' function accordingly to ensure security against quantum threats.",
+          "note_ids": [
+            "note-bls12-general"
+          ],
+          "prompt_sha256": "72259f8e9b8ed32af1ce9886495468e849eea6986696fb7fa81d1e73e4c4cb9c",
+          "failure": ""
+        },
+        {
+          "file": "BLS12Verifier.sol",
+          "line_number": 7,
+          "matched_pattern": "0x10",
+          "routed": true,
+          "migration_guidance": "This code has to change because it uses the BLS12-381 precompile at address 0x10, which is vulnerable to quantum attacks. Since the line is used for verification of a proof, you need to find out the specific use case and replace it with a verifier for another proof system, such as a hash-based STARK, along with a new prover.",
+          "note_ids": [
+            "note-bls12-general"
+          ],
+          "prompt_sha256": "9277b2ca4caf409dc12685acb7abeadc882a6a4240c98cf36cd59e98f53b88b7",
+          "failure": ""
+        },
+        {
+          "file": "CompatibilityFallbackHandler.sol",
+          "line_number": 9,
+          "matched_pattern": "ecrecover",
+          "routed": false,
+          "migration_guidance": "Yes, this code has to change. The isValidSignature function currently uses ecrecover, which only verifies signatures from secp256k1 key holders. To support signers using other schemes, modify the function to validate signatures through ERC-1271 or use a library like OpenZeppelin SignatureChecker. This allows contract accounts to be recognized as valid signers. If the contract cannot be upgraded, a new deployment is necessary, and signers must migrate to accounts that the new validation method accepts.",
+          "note_ids": [
+            "note-ecrecover-auth",
+            "note-ecrecover-general",
+            "note-signer-key-only",
+            "note-account-migration-plan"
+          ],
+          "prompt_sha256": "91728becfc9fce63a26aca993e1e89f29e6107f14f2e3166e2050588a85c8aad",
+          "failure": ""
+        },
+        {
+          "file": "ECDSA.sol",
+          "line_number": 148,
+          "matched_pattern": "ecrecover",
+          "routed": false,
+          "migration_guidance": "Whether this code has to change depends on its callers, which are not in this file. If a caller relies solely on ecrecover, it must change to accept contract signers through ERC-1271 or use a library like OpenZeppelin SignatureChecker. Identify the callers and determine if they already support contract signers or need modification.",
+          "note_ids": [
+            "note-ecrecover-auth",
+            "note-ecrecover-general",
+            "note-signer-callers-unknown"
+          ],
+          "prompt_sha256": "3c575798b1565daba0cb8e657694bb43669577a59d83e2866373cbbcc71f4f45",
+          "failure": ""
+        },
+        {
+          "file": "ERC20Permit.sol",
+          "line_number": 15,
+          "matched_pattern": "ECDSA.",
+          "routed": false,
+          "migration_guidance": "Yes, this code has to change. The ECDSA.recover function in the permit function only accepts secp256k1 key holders, which is vulnerable to quantum attacks. To support contract accounts as signers, update the code to use a library like OpenZeppelin SignatureChecker that supports ERC-1271. If the contract cannot be upgraded, a new deployment is necessary, and signers must move to accounts that the new check accepts.",
+          "note_ids": [
+            "note-ecdsa-general",
+            "note-signer-key-only",
+            "note-account-migration-plan"
+          ],
+          "prompt_sha256": "8b8baf463bae9ba7b0f97c1acc8a5f3556ac83575f50cbd2ce3315b71ed3d45b",
+          "failure": ""
+        },
+        {
+          "file": "Groth16Verifier.sol",
+          "line_number": 6,
+          "matched_pattern": "0x06",
+          "routed": true,
+          "migration_guidance": "This code has to change because it uses the alt_bn128 precompiles, which are vulnerable to quantum attacks. The Groth16Verifier contract's verifyProof function relies on elliptic-curve operations that Shor's algorithm can break. You need to replace the verifier with one that uses a quantum-resistant proof system, such as STARK proofs, which are based on hash functions instead of elliptic curves. Ensure that a new prover is implemented to match the updated verifier.",
+          "note_ids": [
+            "note-bn254-general"
+          ],
+          "prompt_sha256": "cd15a4438b225bdcd2605131e2fd21abac4e3afb2438c2675ea24ad7c831e064",
+          "failure": ""
+        },
+        {
+          "file": "Groth16Verifier.sol",
+          "line_number": 7,
+          "matched_pattern": "0x07",
+          "routed": true,
+          "migration_guidance": "This code has to change because it uses the alt_bn128 precompiles, which are vulnerable to quantum attacks. The Groth16Verifier contract's verifyProof function relies on elliptic-curve operations that Shor's algorithm can break. You need to replace the verifier with one that uses a quantum-resistant proof system, such as STARK proofs, which are based on hash functions instead of elliptic curves. Ensure that a compatible prover is also implemented to match the new verifier.",
+          "note_ids": [
+            "note-bn254-general"
+          ],
+          "prompt_sha256": "52521617d6b7123697b5bf447491db13f9c3165cb8d912ca29c6907f458f5677",
+          "failure": ""
+        },
+        {
+          "file": "Groth16Verifier.sol",
+          "line_number": 8,
+          "matched_pattern": "0x08",
+          "routed": true,
+          "migration_guidance": "This code has to change because it uses the pairing check at 0x08, which is vulnerable to quantum attacks. The Groth16Verifier function verifyProof relies on elliptic-curve operations that can be broken by Shor's algorithm. You need to replace this verifier with one that uses a different proof system, such as STARK proofs, which are based on hash functions and are not vulnerable to the same quantum threats.",
+          "note_ids": [
+            "note-bn254-general"
+          ],
+          "prompt_sha256": "8d9af9fd139c6e345bee1470b528bed275c04344e48fa91c815bf074907a6ea8",
+          "failure": ""
+        },
+        {
+          "file": "Modexp.sol",
+          "line_number": 6,
+          "matched_pattern": "0x05",
+          "routed": true,
+          "migration_guidance": "Whether this code has to change depends on what the result of the modular exponentiation is used for. If the result is used for RSA verification, the code must be updated to replace RSA with a quantum-resistant scheme. If the result is used for plain arithmetic, no change is needed. Determine the use of the result to decide the necessary action.",
+          "note_ids": [
+            "note-modexp-general"
+          ],
+          "prompt_sha256": "469b472675e7ef50e1aab9c4113c450abbdba30a24c00627b9fc6604a3b34a36",
+          "failure": ""
+        },
+        {
+          "file": "P256.sol",
+          "line_number": 61,
+          "matched_pattern": "P256.verify",
+          "routed": false,
+          "migration_guidance": "This code may need to change depending on its use. Since P-256 is vulnerable to quantum attacks, the account contract that calls the P256.verify function must be updated to check another scheme, and its key holders need new keys. The contracts that call that account do not need to change.",
+          "note_ids": [
+            "note-p256-general"
+          ],
+          "prompt_sha256": "0e6e8ddbe25f271d8496415f1effd697272c8853b7e0fbacffe3f680250a21ec",
+          "failure": ""
+        },
+        {
+          "file": "P256.sol",
+          "line_number": 63,
+          "matched_pattern": "verifySolidity",
+          "routed": false,
+          "migration_guidance": "The code may need to change depending on its use. The 'verifySolidity' function on line 63 relies on P-256, which is vulnerable to quantum attacks. If this function is used for signature verification, the account contract that calls it must be updated to check another scheme, and key holders will need new keys. Determine if this function is used for signature verification to decide on necessary changes.",
+          "note_ids": [
+            "note-p256-general"
+          ],
+          "prompt_sha256": "418b541494f9f4f674a4e790cd8a91aab6365eaf9fe786e9a801e87764bc0f66",
+          "failure": ""
+        },
+        {
+          "file": "P256.sol",
+          "line_number": 72,
+          "matched_pattern": "verifyNative",
+          "routed": false,
+          "migration_guidance": "The code may need to change depending on its use. If the verifyNative function is used for P-256 verification, the account contract that calls it must be updated to check another scheme, and key holders will need new keys. Determine if verifyNative is used for P-256 verification to decide on necessary changes.",
+          "note_ids": [
+            "note-p256-general"
+          ],
+          "prompt_sha256": "477e5cc94ac32d536634b30530a76b185d9b1756498ac679485aa38589f7d773",
+          "failure": ""
+        },
+        {
+          "file": "P256.sol",
+          "line_number": 95,
+          "matched_pattern": "0x100",
+          "routed": true,
+          "migration_guidance": "This code has to change because it uses the P-256 curve, which is vulnerable to quantum attacks. The function _tryVerifyNative relies on the P256VERIFY precompile at 0x100, which cannot be adapted to another scheme. The account contract that calls this function must be updated to check a different cryptographic scheme, and its key holders will need new keys. Determine which alternative cryptographic scheme to use before making these changes.",
+          "note_ids": [
+            "note-p256-general"
+          ],
+          "prompt_sha256": "8997f73cab40d67759556e9d37fa0267b669ac22ce7c9a8170f4f3a70634a1f1",
+          "failure": ""
+        },
+        {
+          "file": "P256.sol",
+          "line_number": 102,
+          "matched_pattern": "verifySolidity",
+          "routed": true,
+          "migration_guidance": "The need for code changes depends on its use. If the verifySolidity function is used for P-256 verification, the account contract that calls it must be updated to check another scheme, and key holders will need new keys. Determine if this function is used for P-256 verification to decide on necessary changes.",
+          "note_ids": [
+            "note-p256-general"
+          ],
+          "prompt_sha256": "a12e25f7c54c07b0e4985b9bca19f9d9345b250238919d63bed9afc0fa6787f6",
+          "failure": ""
+        },
+        {
+          "file": "P256.sol",
+          "line_number": 126,
+          "matched_pattern": "P256.recovery",
+          "routed": false,
+          "migration_guidance": "This code may need to change depending on its use. The P256.recovery function relies on the P-256 elliptic curve, which is vulnerable to quantum attacks. If this function is used for signature verification, the account contract that calls it must be updated to check another scheme, and key holders will need new keys. Determine if this function is used for verification and plan accordingly.",
+          "note_ids": [
+            "note-p256-general"
+          ],
+          "prompt_sha256": "22b72a61b5c6aac27cc6b696dcb00836de3b2917c16452e4585287fdea01e3ab",
+          "failure": ""
+        },
+        {
+          "file": "RSA.sol",
+          "line_number": 20,
+          "matched_pattern": "RSA.",
+          "routed": false,
+          "migration_guidance": "This code has to change because RSA verification is vulnerable to quantum attacks. Replace the RSA check in the 'verify' function with a different signature scheme. Consider using ML-DSA or SLH-DSA, as these are standardized alternatives that are not susceptible to quantum attacks. Ensure that all signers generate new keys compatible with the chosen scheme.",
+          "note_ids": [
+            "note-rsa-general"
+          ],
+          "prompt_sha256": "e85cf2ba022589fa9b0677e5efdcaed10919c9468ab45aed928416df23f27c24",
+          "failure": ""
+        },
+        {
+          "file": "Safe.sol",
+          "line_number": 315,
+          "matched_pattern": "isValidSignature",
+          "routed": true,
+          "migration_guidance": "This code does not have to change. The focus should be on moving signers to account contracts that verify post-quantum schemes, such as ML-DSA or SLH-DSA, as the current code already supports contract signers through ERC-1271. Until a precompile for a post-quantum signature is live on Ethereum mainnet, ensure the signer contracts verify these schemes in their own code.",
+          "note_ids": [
+            "note-erc1271-general",
+            "note-signer-key-or-contract"
+          ],
+          "prompt_sha256": "1cee55b51bfcfabd7682d2d904f5b923a71491dad8420a399905e688cca8d821",
+          "failure": ""
+        },
+        {
+          "file": "Safe.sol",
+          "line_number": 325,
+          "matched_pattern": "ecrecover",
+          "routed": true,
+          "migration_guidance": "This code does not have to change. Signers should move to an account contract that verifies a post-quantum scheme, as the current ecrecover function only supports secp256k1 keys, which are vulnerable to quantum attacks. Until a precompile for a post-quantum signature is available on Ethereum mainnet, implement signature verification within the contract code.",
+          "note_ids": [
+            "note-ecrecover-general",
+            "note-signer-key-or-contract"
+          ],
+          "prompt_sha256": "ad587b56b0c55ebf3c59810db887f0a5aed841e1d8619d1c91138eb322b9ca89",
+          "failure": ""
+        },
+        {
+          "file": "Safe.sol",
+          "line_number": 329,
+          "matched_pattern": "ecrecover",
+          "routed": false,
+          "migration_guidance": "This code does not have to change. Signers should move to an account contract that verifies another scheme, such as ML-DSA or SLH-DSA, to protect against quantum threats. Ensure that the contract can verify these signatures, as no precompile for a post-quantum signature is live on Ethereum mainnet yet.",
+          "note_ids": [
+            "note-ecrecover-auth",
+            "note-ecrecover-general",
+            "note-signer-key-or-contract"
+          ],
+          "prompt_sha256": "e9f2826a3407ba5da3d580f9b22d17d7055954398fed162ae519b88559c76ed9",
+          "failure": ""
+        },
+        {
+          "file": "SignatureChecker.sol",
+          "line_number": 20,
+          "matched_pattern": "SignatureChecker.",
+          "routed": false,
+          "migration_guidance": "This code does not have to change. Signers using plain secp256k1 keys should move to account contracts that verify signatures with another scheme, such as ML-DSA or SLH-DSA, to ensure security against quantum threats. The function 'allowed' in the 'PermitGate' contract will continue to work without modification, as it already supports contract signers through ERC-1271.",
+          "note_ids": [
+            "note-signature-checker",
+            "note-signer-key-or-contract"
+          ],
+          "prompt_sha256": "6fe4df260a191063d1835e5eef67d521cb88804dfcc8b53e88345ff2c961287a",
+          "failure": ""
+        }
+      ]
+    }
+  ]
+}

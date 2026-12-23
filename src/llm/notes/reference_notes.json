@@ -3,90 +3,294 @@
     "note_id": "note-ecrecover-auth",
     "primitive": "ECRECOVER",
     "usage_category": "AUTH_SIGNER_CHECK",
-    "text": "ecrecover recovers a secp256k1 signer. Authentication checks should plan a post-quantum account or signature verifier."
+    "signer_support": null,
+    "text": "An ecrecover check proves that the holder of a secp256k1 key signed. A contract account has no such key, so it can never be the recovered signer. To let signers move to another scheme, the check has to accept a contract signer: ask the signer's contract through ERC-1271, or use a library that does both, such as OpenZeppelin SignatureChecker.",
+    "sources": [
+      "https://eips.ethereum.org/EIPS/eip-1271",
+      "https://docs.openzeppelin.com/contracts/5.x/api/utils/cryptography"
+    ],
+    "checked_on": "2026-12-23"
   },
   {
     "note_id": "note-ecrecover-general",
     "primitive": "ECRECOVER",
     "usage_category": null,
-    "text": "ecrecover is quantum-vulnerable because it depends on secp256k1 discrete logarithms."
+    "signer_support": null,
+    "text": "ecrecover recovers the address of the secp256k1 key that made an ECDSA signature. A large quantum computer running Shor's algorithm could break elliptic curves, so the key behind any signature it has seen could be forged. ecrecover verifies no other scheme, and code that calls it accepts key holders only.",
+    "sources": [
+      "https://starkware.co/blog/is-starknet-post-quantum-secure/",
+      "https://csrc.nist.gov/projects/post-quantum-cryptography"
+    ],
+    "checked_on": "2026-12-23"
   },
   {
     "note_id": "note-ecdsa-general",
     "primitive": "ECDSA",
     "usage_category": null,
-    "text": "OpenZeppelin ECDSA helpers wrap secp256k1 recovery and inherit the same quantum risk."
+    "signer_support": null,
+    "text": "The OpenZeppelin ECDSA library returns the address that signed a hash, by ecrecover, so it accepts secp256k1 key holders only and has the same quantum exposure. OpenZeppelin SignatureChecker is the library that also accepts a contract signer: it asks a signer that has code through ERC-1271 and uses ECDSA recovery otherwise.",
+    "sources": [
+      "https://docs.openzeppelin.com/contracts/5.x/api/utils/cryptography",
+      "https://eips.ethereum.org/EIPS/eip-1271"
+    ],
+    "checked_on": "2026-12-23"
   },
   {
     "note_id": "note-signature-checker",
     "primitive": "SIGNATURE_CHECKER",
     "usage_category": null,
-    "text": "SignatureChecker validates EOA signatures and ERC-1271 contract signatures that may still depend on classical keys."
+    "signer_support": null,
+    "text": "OpenZeppelin SignatureChecker asks a signer that has code through ERC-1271 and uses ECDSA recovery for one that has none. So a signer that is a contract chooses its own scheme, and this call needs no change for it. A signer that stays a plain key is still checked with secp256k1 ECDSA. The library also has a form for keys with no address, checked by an ERC-7913 verifier contract; the verifiers it listed when checked were for P-256, RSA and WebAuthn, with none for a post-quantum scheme.",
+    "sources": [
+      "https://docs.openzeppelin.com/contracts/5.x/api/utils/cryptography",
+      "https://eips.ethereum.org/EIPS/eip-1271",
+      "https://eips.ethereum.org/EIPS/eip-7913"
+    ],
+    "checked_on": "2026-12-23"
   },
   {
     "note_id": "note-p256-general",
     "primitive": "P256",
     "usage_category": null,
-    "text": "P256 / secp256r1 verification is asymmetric and remains vulnerable to Shor-style attacks."
+    "signer_support": null,
+    "text": "P-256 (secp256r1) is the curve of passkeys and WebAuthn. It is an elliptic curve, so Shor's algorithm breaks it as it breaks secp256k1, and moving to another curve does not help. Verification runs in the P256VERIFY precompile at 0x100 or in contract code. A P-256 verifier cannot be turned into a verifier for another scheme. What has to change is the account contract that calls it: it has to check another scheme, and its key holders need new keys. The contracts that call that account do not change.",
+    "sources": [
+      "https://eips.ethereum.org/EIPS/eip-7951",
+      "https://github.com/ethereum/RIPs/blob/master/RIPS/rip-7212.md",
+      "https://starkware.co/blog/is-starknet-post-quantum-secure/"
+    ],
+    "checked_on": "2026-12-23"
   },
   {
     "note_id": "note-rsa-general",
     "primitive": "RSA",
     "usage_category": null,
-    "text": "RSA verification depends on integer factorization and needs a post-quantum replacement."
+    "signer_support": null,
+    "text": "RSA verification rests on the difficulty of factoring, which a large quantum computer would break. On Ethereum it is computed with the modexp precompile at 0x05. An RSA check cannot be kept: it has to be replaced by a check of another signature scheme, and the signers need new keys. The standardised schemes are ML-DSA (FIPS 204) and SLH-DSA (FIPS 205).",
+    "sources": [
+      "https://eips.ethereum.org/EIPS/eip-198",
+      "https://csrc.nist.gov/pubs/fips/204/final",
+      "https://csrc.nist.gov/pubs/fips/205/final",
+      "https://csrc.nist.gov/projects/post-quantum-cryptography"
+    ],
+    "checked_on": "2026-12-23"
   },
   {
     "note_id": "note-bn254-general",
     "primitive": "BN254_PRECOMPILE",
     "usage_category": null,
-    "text": "BN254 pairing precompiles support classical elliptic-curve proofs and need a post-quantum proof path."
+    "signer_support": null,
+    "text": "The alt_bn128 (BN254) precompiles are point addition at 0x06, scalar multiplication at 0x07 and the pairing check at 0x08. Pairing-based proof verifiers such as Groth16 are built on them. They are elliptic-curve operations, which Shor's algorithm breaks, so such a proof could be forged. No signer and no key is involved. A verifier built on these calls cannot be kept: it has to be replaced by a verifier for another proof system, with a new prover to match. STARK proofs are built on hash functions and not on elliptic curves.",
+    "sources": [
+      "https://eips.ethereum.org/EIPS/eip-196",
+      "https://eips.ethereum.org/EIPS/eip-197",
+      "https://starkware.co/blog/is-starknet-post-quantum-secure/"
+    ],
+    "checked_on": "2026-12-23"
   },
   {
     "note_id": "note-bls12-general",
     "primitive": "BLS12_PRECOMPILE",
     "usage_category": null,
-    "text": "BLS12-381 precompiles rely on pairing assumptions that quantum computers can break."
+    "signer_support": null,
+    "text": "The BLS12-381 precompiles are at 0x0b to 0x11. They serve BLS signatures and pairing-based proofs, and both rest on an elliptic curve that Shor's algorithm breaks, so code built on these calls cannot be kept as it is. What replaces it depends on the use, which has to be found out first: a proof verifier needs a verifier for another proof system, such as a hash-based STARK, with a new prover, and a BLS signature check needs another signature scheme and new signer keys.",
+    "sources": [
+      "https://eips.ethereum.org/EIPS/eip-2537",
+      "https://starkware.co/blog/is-starknet-post-quantum-secure/"
+    ],
+    "checked_on": "2026-12-23"
   },
   {
     "note_id": "note-modexp-general",
     "primitive": "MODEXP_PRECOMPILE",
     "usage_category": null,
-    "text": "modexp is commonly used for RSA-style arithmetic and should be reviewed for quantum-vulnerable use."
+    "signer_support": null,
+    "text": "The modexp precompile at 0x05 is big-integer modular exponentiation. The arithmetic is not broken by a quantum computer; a scheme built on it may be. RSA verification is, because it rests on factoring. Whether this code has to change depends on what the result is used for, which has to be found out first: a use that is plain arithmetic needs no change, and an RSA check has to be replaced.",
+    "sources": [
+      "https://eips.ethereum.org/EIPS/eip-198",
+      "https://csrc.nist.gov/projects/post-quantum-cryptography"
+    ],
+    "checked_on": "2026-12-23"
   },
   {
     "note_id": "note-erc1271-general",
     "primitive": "ERC1271",
     "usage_category": null,
-    "text": "An ERC-1271 call delegates signature validation to the signer contract, so the signer chooses the scheme and the caller does not. Exposure depends on what that contract verifies, which today is usually secp256k1 owner keys. The call site itself needs no change to accept a post-quantum scheme once signer contracts adopt one."
+    "signer_support": null,
+    "text": "An ERC-1271 call asks the signer's contract isValidSignature(hash, signature) and accepts the magic value 0x1626ba7e. The signer contract chooses the scheme and the caller does not. Exposure depends on what that contract verifies, which today is usually secp256k1 owner keys. The call site needs no change to accept a post-quantum scheme once the signer contract verifies one.",
+    "sources": [
+      "https://eips.ethereum.org/EIPS/eip-1271"
+    ],
+    "checked_on": "2026-12-23"
   },
   {
     "note_id": "note-erc2612-permit-general",
     "primitive": "ERC2612_PERMIT",
     "usage_category": null,
-    "text": "An ERC-2612 permit call relies on the token verifying a secp256k1 ECDSA signature from the owner. The DAI-style permit that predates ERC-2612 works the same way. The caller cannot change that scheme. Migration needs an approval path that does not depend on ECDSA, such as an on-chain approve or a token whose permit accepts contract signatures."
+    "signer_support": null,
+    "text": "An ERC-2612 permit is permit(owner, spender, value, deadline, v, r, s): the interface carries a secp256k1 ECDSA signature from the owner, and the token verifies it. The DAI-style permit that predates ERC-2612 works the same way. The caller cannot change that scheme. Migration needs an approval that does not depend on ECDSA: an on-chain approve, or a token whose permit takes the signature as bytes and accepts a contract signer.",
+    "sources": [
+      "https://eips.ethereum.org/EIPS/eip-2612"
+    ],
+    "checked_on": "2026-12-23"
   },
   {
     "note_id": "note-erc721-permit-general",
     "primitive": "ERC721_PERMIT",
     "usage_category": null,
-    "text": "An ERC-721 permit call of the Uniswap v3 kind passes v, r and s, so the interface carries a secp256k1 ECDSA signature from the token owner. The token contract verifies it, and the caller cannot change the scheme. Some tokens, including Uniswap v3 positions, also accept an ERC-1271 check when the owner is a contract. Migration needs an on-chain approve, or a token whose permit takes the signature as bytes."
+    "signer_support": null,
+    "text": "An ERC-721 permit of the Uniswap v3 kind passes v, r and s, as permit(spender, tokenId, deadline, v, r, s), so the interface carries a secp256k1 ECDSA signature from the token owner. The token verifies it, and the caller cannot change the scheme. Uniswap v3 positions ask an owner that is a contract through ERC-1271 and use ecrecover otherwise. Migration needs an on-chain approve, or a token whose permit takes the signature as bytes.",
+    "sources": [
+      "https://raw.githubusercontent.com/Uniswap/v3-periphery/main/contracts/base/ERC721Permit.sol",
+      "https://eips.ethereum.org/EIPS/eip-1271"
+    ],
+    "checked_on": "2026-12-23"
   },
   {
     "note_id": "note-permit2-general",
     "primitive": "PERMIT2",
     "usage_category": null,
-    "text": "A Permit2 call passes the owner's signature as bytes. Permit2 verifies it with ecrecover when the owner is an externally owned account and through ERC-1271 when the owner is a contract. Permit2 cannot be upgraded, so an externally owned account stays on secp256k1 ECDSA. A smart account can move to another scheme with no change at the call site."
+    "signer_support": null,
+    "text": "A Permit2 call passes the owner's signature as bytes. Permit2 verifies it with ecrecover when the owner has no code and through ERC-1271 when the owner is a contract. The caller cannot change how Permit2 verifies, so an owner that is a plain key stays on secp256k1 ECDSA. An owner that is a contract account can move to another scheme with no change at the call site.",
+    "sources": [
+      "https://raw.githubusercontent.com/Uniswap/permit2/main/src/libraries/SignatureVerification.sol",
+      "https://eips.ethereum.org/EIPS/eip-1271"
+    ],
+    "checked_on": "2026-12-23"
   },
   {
     "note_id": "note-erc4337-validation-general",
     "primitive": "ERC4337_VALIDATION",
     "usage_category": null,
-    "text": "An ERC-4337 validation call hands a user operation to the sender account, or to a paymaster, and the contract called decides whether to approve it. The caller, usually an EntryPoint, fixes no signature scheme, so exposure is that of the contract called, which today usually checks a secp256k1 owner key. The call site needs no change for a post-quantum scheme: an account that verifies one in validateUserOp is approved in the same way."
+    "signer_support": null,
+    "text": "An ERC-4337 validation call hands a user operation to the sender account, or to a paymaster, and the contract called decides whether to approve it. The use of the signature field is defined by the account and not by the protocol, so the caller, usually an EntryPoint, fixes no scheme. Exposure is that of the contract called, which today usually checks a secp256k1 owner key. The call site needs no change for a post-quantum scheme: an account that verifies one in validateUserOp is approved in the same way.",
+    "sources": [
+      "https://eips.ethereum.org/EIPS/eip-4337"
+    ],
+    "checked_on": "2026-12-23"
   },
   {
     "note_id": "note-erc4337-aggregator-general",
     "primitive": "ERC4337_AGGREGATOR",
     "usage_category": null,
-    "text": "An ERC-4337 aggregator call passes the signatures of several user operations to an aggregator contract, which checks them together with a scheme of its own. Each account names its aggregator, and the caller fixes no scheme. Exposure depends on the aggregator: the sample aggregator of the reference implementation checks BLS signatures, which rest on elliptic-curve pairings and are also quantum-vulnerable. The call site needs no change when accounts name an aggregator with a post-quantum scheme."
+    "signer_support": null,
+    "text": "An ERC-4337 aggregator call, validateSignatures, passes the signatures of several user operations to an aggregator contract, which checks them together with a scheme of its own. Each account names its aggregator, and the caller fixes no scheme. Exposure depends on the aggregator: the sample aggregator of the reference implementation checks BLS signatures, which rest on elliptic-curve pairings and are also quantum-vulnerable. The call site needs no change when accounts name an aggregator with a post-quantum scheme. The standard that describes aggregation, ERC-7766, is withdrawn for lack of adoption.",
+    "sources": [
+      "https://eips.ethereum.org/EIPS/eip-7766",
+      "https://raw.githubusercontent.com/eth-infinitism/account-abstraction/v0.7.0/contracts/samples/bls/BLSSignatureAggregator.sol"
+    ],
+    "checked_on": "2026-12-23"
+  },
+  {
+    "note_id": "note-signer-key-or-contract",
+    "primitive": null,
+    "usage_category": null,
+    "signer_support": "KEY_OR_CONTRACT",
+    "text": "This check accepts a contract as the signer through ERC-1271, as well as a key holder. A signer can therefore move to an account contract that verifies another scheme, such as ML-DSA (FIPS 204) or SLH-DSA (FIPS 205), and this code does not change. A signer that stays a plain secp256k1 key remains exposed, so the work is moving the signers, not editing this check. No precompile for a post-quantum signature is live on Ethereum mainnet: EIP-8051 (ML-DSA) and EIP-8052 (Falcon) are drafts. Until one is, a contract verifies such a signature in its own code.",
+    "sources": [
+      "https://eips.ethereum.org/EIPS/eip-1271",
+      "https://csrc.nist.gov/pubs/fips/204/final",
+      "https://csrc.nist.gov/pubs/fips/205/final",
+      "https://eips.ethereum.org/EIPS/eip-8051",
+      "https://eips.ethereum.org/EIPS/eip-8052"
+    ],
+    "checked_on": "2026-12-23"
+  },
+  {
+    "note_id": "note-signer-contract-only",
+    "primitive": null,
+    "usage_category": null,
+    "signer_support": "CONTRACT_ONLY",
+    "text": "This check asks the signer's contract through ERC-1271 and recovers no key. The signer contract chooses the scheme, so this code does not change: the signer contract is what has to verify another scheme, such as ML-DSA (FIPS 204) or SLH-DSA (FIPS 205). No precompile for a post-quantum signature is live on Ethereum mainnet: EIP-8051 (ML-DSA) and EIP-8052 (Falcon) are drafts. Until one is, a contract verifies such a signature in its own code.",
+    "sources": [
+      "https://eips.ethereum.org/EIPS/eip-1271",
+      "https://csrc.nist.gov/pubs/fips/204/final",
+      "https://csrc.nist.gov/pubs/fips/205/final",
+      "https://eips.ethereum.org/EIPS/eip-8051",
+      "https://eips.ethereum.org/EIPS/eip-8052"
+    ],
+    "checked_on": "2026-12-23"
+  },
+  {
+    "note_id": "note-signer-key-only",
+    "primitive": null,
+    "usage_category": null,
+    "signer_support": "KEY_ONLY",
+    "text": "Only the holder of a secp256k1 key can pass this check, and a contract account cannot. To accept signers on another scheme the check itself has to change: validate through ERC-1271, or through a library that does both such as OpenZeppelin SignatureChecker, so that a signer can be an account contract. A contract that cannot be upgraded needs a new deployment. The signers then have to move to accounts the new check accepts.",
+    "sources": [
+      "https://eips.ethereum.org/EIPS/eip-1271",
+      "https://docs.openzeppelin.com/contracts/5.x/api/utils/cryptography"
+    ],
+    "checked_on": "2026-12-23"
+  },
+  {
+    "note_id": "note-signer-callee-decides",
+    "primitive": null,
+    "usage_category": null,
+    "signer_support": "CALLEE_DECIDES",
+    "text": "This code passes v, r, s to another contract, which verifies them. The interface itself carries a secp256k1 ECDSA signature, so changing this code alone achieves nothing: the contract called needs a function that takes the signature as bytes and accepts a contract signer through ERC-1271, and this code has to call it. Until then the route that does not depend on ECDSA is an on-chain call by the owner, such as approve.",
+    "sources": [
+      "https://eips.ethereum.org/EIPS/eip-2612",
+      "https://eips.ethereum.org/EIPS/eip-1271"
+    ],
+    "checked_on": "2026-12-23"
+  },
+  {
+    "note_id": "note-signer-callers-unknown",
+    "primitive": null,
+    "usage_category": null,
+    "signer_support": "CALLERS_UNKNOWN",
+    "text": "No external or public function in this file reaches the line: it is in a library or an internal function. Whether anything has to change is decided where it is called. A caller that relies on the signature of a secp256k1 key alone accepts key holders only and has to change. A caller that also asks a contract signer through ERC-1271 already lets signers move to another scheme.",
+    "sources": [
+      "https://eips.ethereum.org/EIPS/eip-1271"
+    ],
+    "checked_on": "2026-12-23"
+  },
+  {
+    "note_id": "note-account-migration-plan",
+    "primitive": null,
+    "usage_category": null,
+    "signer_support": "KEY_ONLY",
+    "text": "The Ethereum Foundation's post-quantum plan works at the level of accounts: frame transactions (EIP-8141), scheduled for the Hegota upgrade, let each account set its own validation rules. The plan page, a review draft when checked, lists no change to existing contracts. A check that recovers a secp256k1 key cannot accept an account that validates another way, so it is the contract's own code that has to be ready for such accounts.",
+    "sources": [
+      "https://pq.ethereum.org/plan/"
+    ],
+    "checked_on": "2026-12-23"
+  },
+  {
+    "note_id": "note-ecrecover-permit",
+    "primitive": "ECRECOVER",
+    "usage_category": "TOKEN_PERMIT",
+    "signer_support": null,
+    "text": "In a token's own ERC-2612 permit function, changing the check to ERC-1271 or to OpenZeppelin SignatureChecker is not enough by itself. The function takes the signature as v, r and s: three fixed-size values, 65 bytes in all, the form of a secp256k1 ECDSA signature, which cannot carry a signature of any other length. ERC-2612 defines no permit that takes a signature as bytes, so the token also needs a new permit function that takes the signature as bytes. Until it has one, an owner that is a contract account approves on-chain with approve, which needs no signature.",
+    "sources": [
+      "https://eips.ethereum.org/EIPS/eip-2612",
+      "https://eips.ethereum.org/EIPS/eip-1271"
+    ],
+    "checked_on": "2026-12-23"
+  },
+  {
+    "note_id": "note-ecdsa-permit",
+    "primitive": "ECDSA",
+    "usage_category": "TOKEN_PERMIT",
+    "signer_support": null,
+    "text": "In a token's own ERC-2612 permit function, changing the check to ERC-1271 or to OpenZeppelin SignatureChecker is not enough by itself. The function takes the signature as v, r and s: three fixed-size values, 65 bytes in all, the form of a secp256k1 ECDSA signature, which cannot carry a signature of any other length. ERC-2612 defines no permit that takes a signature as bytes, so the token also needs a new permit function that takes the signature as bytes. Until it has one, an owner that is a contract account approves on-chain with approve, which needs no signature.",
+    "sources": [
+      "https://eips.ethereum.org/EIPS/eip-2612",
+      "https://eips.ethereum.org/EIPS/eip-1271"
+    ],
+    "checked_on": "2026-12-23"
+  },
+  {
+    "note_id": "note-ecrecover-point-multiplication",
+    "primitive": "ECRECOVER",
+    "usage_category": null,
+    "signer_support": "NOT_APPLICABLE",
+    "text": "ecrecover called with a zero hash multiplies a secp256k1 point by a number: a known way to get elliptic-curve multiplication from the precompile, which returns the address of the product. No account's signature is checked, so contract signers and ERC-1271 do not apply to this line, and no signer has to move. The line is one step of a larger check built on secp256k1, such as the proof of a verifiable random function. Shor's algorithm breaks that curve, so the larger check has to be replaced as a whole, together with the code off-chain that produces what it checks. What to replace it with has to be found out first.",
+    "sources": [
+      "https://ethresear.ch/t/you-can-kinda-abuse-ecrecover-to-do-ecmul-in-secp256k1-today/2384",
+      "https://starkware.co/blog/is-starknet-post-quantum-secure/"
+    ],
+    "checked_on": "2026-12-23"
   }
 ]

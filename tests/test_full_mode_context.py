@@ -8,12 +8,14 @@ from pathlib import Path
 import pytest
 
 from corpus.index import scan_corpus, write_findings_index
-from llm.classifier import ClassificationError
+from llm.classifier import ClassificationError, ModelRouterConfig
 from llm.full_classifier import (
     classify_sink_with_tools_and_citations,
+    classify_sinks_for_full_mode,
     is_ambiguous_finding,
     load_retrieval_index,
 )
+from llm.guidance import GUIDANCE_PROMPT_OPENING
 from pipeline.audit import AuditMode, PipelineError, run_audit
 from pipeline.cli import run_cli
 from scanner.citation_guardrails import CitationGuardrailError
@@ -31,14 +33,29 @@ ECDSA_PATH = REPO_ROOT / "evals" / "golden_dataset" / "ECDSA.sol"
 SEED = REPO_ROOT / "corpus" / "seed_manifest.json"
 
 
+GUIDANCE_JSON = json.dumps(
+    {
+        "migration_guidance": (
+            "Signers move to an account contract that is asked through ERC-1271, on another scheme."
+        )
+    }
+)
+
+
 class ScriptedClient:
     """Deterministic mock LLM client for full-mode context tests."""
 
     def __init__(self, responses: list[str]) -> None:
         self.responses = list(responses)
         self.calls: list[tuple[str, str]] = []
+        self.guidance_calls: list[tuple[str, str]] = []
 
     def complete(self, prompt: str, *, model: str) -> str:
+        # The guidance step asks once for each classified finding. Its prompts are kept
+        # apart, so the scripted responses stay the classification calls.
+        if prompt.startswith(GUIDANCE_PROMPT_OPENING):
+            self.guidance_calls.append((model, prompt))
+            return GUIDANCE_JSON
         self.calls.append((model, prompt))
         if not self.responses:
             raise AssertionError("ScriptedClient has no responses left")
@@ -247,3 +264,14 @@ def test_citation_failure_exhaustion_raises() -> None:
             source_text=source,
             max_citation_attempts=2,
         )
+
+
+def test_full_mode_writes_guidance_with_the_reasoning_model_of_the_router_it_is_given() -> None:
+    sinks = scan_solidity_file(str(ECDSA_PATH))
+    client = ScriptedClient([_valid_llm_json() for _ in sinks])
+    router = ModelRouterConfig(fast_model="small-model", reasoning_model="large-model")
+    report = classify_sinks_for_full_mode(
+        [{**sink, "file_path": str(ECDSA_PATH)} for sink in sinks], client, router=router
+    )
+    assert report.finding_count == len(sinks) == len(client.guidance_calls)
+    assert {model for model, _ in client.guidance_calls} == {"large-model"}

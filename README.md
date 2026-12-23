@@ -219,7 +219,7 @@ Sample files show a stored scan-only result until the first scan, and when the r
 - A sample that has not been edited also shows a stored model answer: usage, the model's reason and guidance, and the model's difficulty estimate where the scanner settles none. The answers are in `website/data/sample_classifications.json`. The page shows one only when the SHA-256 of the source its own scan quotes equals the one stored with the answer.
 - Pasted or edited source gets no model answer. Its usage reads "Needs full mode", and so does its migration where the scanner settles none.
 
-13 of the 20 sample findings are also findings of the tracked corpus, in files with the same bytes. Those take the answer already stored for the Findings page, so the two pages say the same about the same line. The other 7 were classified on 23 December 2026 in 10 calls for $0.0098. After a change to a sample, the scanner or the corpus answers, bring the file up to date (no call is made), and a test fails until that is done:
+13 of the 20 sample findings are also findings of the tracked corpus, in files with the same bytes. Those take the answer already stored for the Findings page, so the two pages say the same about the same line. The other 7 were classified on 23 December 2026 in 10 calls for $0.0098. Their guidance was written the same day in 9 more calls for $0.0267. After a change to a sample, the scanner or the corpus answers, bring the file up to date (no call is made), and a test fails until that is done:
 
 ```bash
 python -m llm.sample_classifier --refresh
@@ -231,7 +231,7 @@ A finding left without an answer needs a metered run, behind the same two switch
 PQC_LIVE_LLM_CLASSIFY=1 python -m llm.sample_classifier --live --budget-usd 0.25
 ```
 
-The model's guidance is shown as the model gave it. Beside a difficulty the scanner settled as low it can read as if the code must change; the scanner's line is the one the project stands behind.
+The guidance shown is written by the guidance step, which is told the scanner's answer (see [Migration guidance](#migration-guidance)). It is still a model's writing: where it and the scanner's line differ, the scanner's line is the one the project stands behind.
 
 ### HTTP API examples
 
@@ -380,6 +380,17 @@ The scanner settles 7 of the 20 golden findings and 28 of the 45 stored classifi
 
 The set is small and several of its fixtures are stubs. The labels were written by an AI model after it had read one run's answers, and nobody else has checked them. The settling rule is a rule the project chose and is not measured against anything. The three runs cost $0.3453 for 290 calls. Every answer, the labels and the limits are in [the notes of the measurement](evals/classification/README.md).
 
+### Migration guidance
+
+Full mode writes two or three sentences of migration guidance for each finding. The classification call used to write them. That call is not told what the scanner found, so beside a line the scanner had settled needs no change it told the developer to replace the check. Telling it the scanner's answer made its usage labels much worse (the second run above), so its prompt is left alone and the guidance is written in a call of its own, `src/llm/guidance.py`.
+
+- **What the call is given.** The quoted source, marked as data. What the scanner found, stated as fact: who can sign at the line, and whether the code has to change where the scanner settles that. And the notes for the finding from `src/llm/notes/reference_notes.json`: 24 short notes on the standards involved, each with the pages it was checked against on 23 December 2026.
+- **What is refused.** Guidance that names a standard (an EIP, ERC, RIP or FIPS number) or a signature or proof scheme that the notes it was shown do not name. Guidance that says the opposite of a difficulty the scanner settled. Guidance that speaks of the scanner, uses an internal label or holds a web address: the quoted source is a stranger's text, and it must not be able to talk the model into repeating a link. A refused answer is asked for again, three attempts in all, and a finding with no accepted guidance fails the audit.
+- **Which model.** The router's reasoning model (`gpt-4o` by default), whichever model classified the line.
+- **Arithmetic.** One more call per finding. On the golden findings it cost $0.0031 a call at $2.50 / $10.00 per million tokens (20 calls for $0.0624), so about $0.06 for 20 findings, and at most three times that if every attempt is used. In the 228 calls made for this work, one answer was refused and asked for again.
+
+`evals/guidance_quality.py` scores guidance on the 20 golden findings against 46 points written before any call to the step. Guidance from the classification call made 2 of the 46 and contradicted the scanner or itself on 4 findings. Guidance from the step, written by `gpt-4o`, made 41 and contradicted neither on any. The measure is a keyword check: it shows that a point is raised, and it cannot tell a true sentence from a false one that uses the same words. The first of four runs passed the measure as first written and was rejected on a hand read, and a hand read of the stored guidance later found a wrong text that no check would have caught. [evals/guidance/README.md](evals/guidance/README.md) gives every run, what changed between them, and what the measure does not show.
+
 ### Pilot survey of deployed contracts
 
 A contract account can verify any signature scheme, so its owner can move to a post-quantum scheme without waiting for a protocol change. That only helps where the contracts the account uses ask it for its answer (ERC-1271) and do not recover a secp256k1 key. The pilot asks how often that holds for contracts in heavy use. It is a small sample, run five times. The first run found two defects in the scanner, the second found a limit and the third a missing pattern, and each was fixed before the next run. After the fourth, a comparison with another project's labels (`evals/curated/`) found a verdict given for contracts whose code had not been read, which was fixed before the fifth. The verdicts below are from the fifth run. The checks by reading were made on the second run and are reported as they were found then, with what the fifth run gives for the same labels beside them.
@@ -508,11 +519,12 @@ PQC_LIVE_LLM_CLASSIFY=1 python -m llm.corpus_classifier --live --budget-usd 2.00
 - **Budget.** The default is 2.00 US dollars and the most a run accepts is 5.00. Before each call the worst cost of that call is reserved: every byte of the prompt counted as an input token, and the full output cap of 400 tokens. A call that could pass the budget is not made. A model with no recorded price is refused.
 - **Arithmetic.** At $0.15 / $0.60 per million tokens for `gpt-4o-mini` and $2.50 / $10.00 for `gpt-4o`, one call for each of the 45 stored findings is about $0.10. With every retry used (25 calls a finding) the ceiling is about $4.70, which is why the budget is enforced in code.
 - **What is sent.** Repository-relative paths and the public source text around each finding. A path of the local machine in a prompt stops the run.
-- **What is stored.** The usage category, the migration difficulty, a reason and guidance as one plain line each, and the model that gave them. `difficulty_by` says whether the scanner settled the difficulty or the model estimated it, and for a settled one `difficulty_reason` holds the scanner's sentence. The file also records the calls, tokens and cost of every run that wrote it.
+- **What is stored.** The usage category, the migration difficulty, a reason and guidance as one plain line each, and the model that gave them. For the guidance: the model that wrote it, the SHA-256 of the prompt it was written from, and the ids of the notes it was shown. `difficulty_by` says whether the scanner settled the difficulty or the model estimated it, and for a settled one `difficulty_reason` holds the scanner's sentence. The file also records the calls, tokens and cost of every run that wrote it.
 - **Settling.** `python -m llm.corpus_classifier --settle` applies the scanner's rule to the stored file again, after the rule or the scanner changes. It makes no call.
 - **Resuming.** The file is written after every finding. A later run classifies only the findings that have no current classification; `--all` starts again.
+- **Guidance.** A classification run stores what the classification call wrote. `python -m llm.stored_guidance` then writes the guidance with the guidance step, for this file and for the Auditor page's samples, and leaves the labels alone. It prints an estimate and makes no call; `PQC_LIVE_LLM_GUIDANCE=1 python -m llm.stored_guidance --live --budget-usd 0.50` runs it. Stored guidance is out of date when the prompt it was written from has changed (the source, the scanner's answer, the usage label or a note) or when its text no longer passes the step's checks. Only out-of-date guidance is written, and a test fails while any is out of date. Writing it for the 52 stored findings cost $0.2268 in 68 calls on 23 December 2026, 16 of them to rewrite texts after a hand read.
 
-The usage category, the reason and the guidance are a model's judgement and can be wrong. The line number and the quoted source always come from the scanner, and so does the migration difficulty where `difficulty_by` is `SCANNER`.
+The usage category, the reason and the guidance are a model's writing and can be wrong. The line number and the quoted source always come from the scanner, and so does the migration difficulty where `difficulty_by` is `SCANNER`.
 
 ## Documentation & Decisions
 

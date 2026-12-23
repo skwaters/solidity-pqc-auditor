@@ -1,0 +1,957 @@
+"""Scoring migration guidance against points written beforehand, with a fake model."""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+import pytest
+from evals.classification_accuracy import THIRD_RUN_PATH, AccuracyRun, load_run, prompts_digest
+from evals.guidance_quality import (
+    DEFAULT_GUIDANCE_BUDGET_USD,
+    FIRST_RUN_PATH,
+    FOURTH_RUN_PATH,
+    LIVE_FLAG,
+    MAX_POINTS,
+    POINTS_PATH,
+    SECOND_RUN_PATH,
+    STORED_RUNS,
+    THIRD_RUN_PATH_GUIDANCE,
+    ExpectedPoints,
+    GuidanceAnswer,
+    GuidanceArm,
+    GuidanceQualityError,
+    GuidanceRun,
+    GuidanceScore,
+    LocatedGroup,
+    Point,
+    PointGroup,
+    check_points_cover,
+    classifier_guidance,
+    format_scores,
+    golden_findings,
+    is_better,
+    load_guidance_run,
+    load_points,
+    main,
+    out_of_date,
+    points_digest,
+    render_run,
+    run_guidance,
+    score_texts,
+    step_guidance,
+)
+from pydantic import ValidationError
+
+from llm.classifier import Completion, ModelRouterConfig
+from llm.guidance import GUIDANCE_PROMPT_OPENING, MAX_GUIDANCE_CHARS, check_guidance
+from llm.metered import BudgetExceededError
+from llm.reference_notes import notes_for_finding
+
+REPO_ROOT = Path(__file__).resolve().parents[1]
+README = REPO_ROOT / "evals" / "guidance" / "README.md"
+DIGEST = "c" * 64
+NEUTRAL = "Signers move to an account contract that is asked for its own check, on another scheme."
+
+
+class FakeTransport:
+    """Answer every guidance prompt with one text and record what was sent."""
+
+    def __init__(self, text: str = NEUTRAL, *, prompt_tokens: int = 1_000) -> None:
+        self.text = text
+        self.prompt_tokens = prompt_tokens
+        self.calls: list[tuple[str, str]] = []
+
+    def complete_with_usage(
+        self, prompt: str, *, model: str, max_output_tokens: int | None = None
+    ) -> Completion:
+        self.calls.append((model, prompt))
+        return Completion(
+            text=json.dumps({"migration_guidance": self.text}),
+            prompt_tokens=self.prompt_tokens,
+            completion_tokens=100,
+        )
+
+
+@pytest.fixture(scope="module")
+def points() -> ExpectedPoints:
+    return load_points()
+
+
+@pytest.fixture(scope="module")
+def usage_run() -> AccuracyRun:
+    return load_run(THIRD_RUN_PATH)
+
+
+@pytest.fixture(scope="module")
+def readme() -> str:
+    return " ".join(README.read_text(encoding="utf-8").split())
+
+
+# --- Points ------------------------------------------------------------------------------
+
+
+def _point(**overrides: object) -> dict[str, object]:
+    payload: dict[str, object] = {"says": "It names ERC-1271.", "pattern": r"ERC-?1271"}
+    payload.update(overrides)
+    return payload
+
+
+def _group(**overrides: object) -> dict[str, object]:
+    payload: dict[str, object] = {
+        "name": "KEY_ONLY",
+        "about": "Only a key holder can sign.",
+        "points": [_point()],
+        "must_not": [_point(says="It says no change.", pattern="no change")],
+    }
+    payload.update(overrides)
+    return payload
+
+
+def _located(**overrides: object) -> dict[str, object]:
+    payload: dict[str, object] = {
+        "file": "Demo.sol",
+        "line_number": 5,
+        "matched_pattern": "ecrecover",
+        "group": "KEY_ONLY",
+    }
+    payload.update(overrides)
+    return payload
+
+
+def _points(**overrides: object) -> dict[str, object]:
+    payload: dict[str, object] = {
+        "written_on": "2026-12-23",
+        "written_before_any_guidance_call": True,
+        "groups": [_group()],
+        "findings": [_located()],
+    }
+    payload.update(overrides)
+    return payload
+
+
+def test_a_point_is_found_without_regard_to_case() -> None:
+    point = Point.model_validate(_point())
+    assert point.found_in("ask through erc1271") and point.found_in("ERC-1271")
+    assert not point.found_in("ERC-2612") and not point.found_in("")
+    assert point.added_after_first_run is False
+
+
+@pytest.mark.parametrize(
+    "overrides",
+    [
+        {"says": ""},
+        {"says": "s" * 201},
+        {"says": None},
+        {"pattern": ""},
+        {"pattern": "p" * 601},
+        {"pattern": "(unclosed"},
+        {"pattern": "[a-"},
+        {"pattern": None},
+        {"added_after_first_run": "later"},
+        {"weight": 2},
+    ],
+)
+def test_a_bad_point_is_refused(overrides: dict[str, object]) -> None:
+    with pytest.raises(ValidationError):
+        Point.model_validate(_point(**overrides))
+
+
+def test_a_group_gives_its_checks_with_or_without_the_later_ones() -> None:
+    later = _point(says="Later check.", pattern="later", added_after_first_run=True)
+    group = PointGroup.model_validate(_group(must_not=[_point(), later]))
+    assert len(group.checks(as_first_written=False)) == 2
+    assert [point.says for point in group.checks(as_first_written=True)] == ["It names ERC-1271."]
+    assert PointGroup.model_validate(_group(must_not=[])).checks(as_first_written=False) == []
+
+
+@pytest.mark.parametrize(
+    "overrides",
+    [
+        {"name": ""},
+        {"name": "key_only"},
+        {"name": "1KEY"},
+        {"name": "K" * 41},
+        {"about": ""},
+        {"about": "a" * 201},
+        {"points": []},
+        {"points": [_point()] * (MAX_POINTS + 1)},
+        {"must_not": [_point()] * (MAX_POINTS + 1)},
+        # A point good guidance must make is never added after a run was read.
+        {"points": [_point(added_after_first_run=True)]},
+        {"points": None},
+        {"extra": 1},
+    ],
+)
+def test_a_bad_group_is_refused(overrides: dict[str, object]) -> None:
+    with pytest.raises(ValidationError):
+        PointGroup.model_validate(_group(**overrides))
+
+
+@pytest.mark.parametrize(
+    "overrides",
+    [
+        {"file": ""},
+        {"file": "../Demo.sol"},
+        {"file": "/abs/Demo.sol"},
+        {"line_number": 0},
+        {"line_number": -1},
+        {"line_number": None},
+        {"matched_pattern": ""},
+        {"group": ""},
+        {"group": "G" * 41},
+        {"extra": 1},
+    ],
+)
+def test_a_bad_located_group_is_refused(overrides: dict[str, object]) -> None:
+    with pytest.raises(ValidationError):
+        LocatedGroup.model_validate(_located(**overrides))
+
+
+def test_points_round_trip_through_json_and_give_each_finding_its_group() -> None:
+    points = ExpectedPoints.model_validate(_points())
+    assert ExpectedPoints.model_validate_json(points.model_dump_json()) == points
+    assert points.group_of()[("Demo.sol", 5, "ecrecover")].name == "KEY_ONLY"
+
+
+@pytest.mark.parametrize(
+    "overrides",
+    [
+        {"written_on": "23 December 2026"},
+        {"written_on": "2026-13-01"},
+        {"written_on": None},
+        {"written_before_any_guidance_call": "maybe"},
+        {"written_before_any_guidance_call": None},
+        {"groups": []},
+        {"groups": [_group(), _group()]},
+        {"findings": []},
+        {"findings": [_located(), _located()]},
+        {"findings": [_located(group="OTHER")]},
+        {"extra": 1},
+    ],
+)
+def test_bad_points_are_refused(overrides: dict[str, object]) -> None:
+    with pytest.raises(ValidationError):
+        ExpectedPoints.model_validate(_points(**overrides))
+
+
+@pytest.mark.parametrize(
+    "missing", ["written_on", "written_before_any_guidance_call", "groups", "findings"]
+)
+def test_points_need_every_field(missing: str) -> None:
+    payload = _points()
+    del payload[missing]
+    with pytest.raises(ValidationError):
+        ExpectedPoints.model_validate(payload)
+
+
+def test_load_points_reports_a_missing_or_bad_file(tmp_path: Path) -> None:
+    with pytest.raises(GuidanceQualityError, match="invalid expected points"):
+        load_points(tmp_path / "none.json")
+    bad = tmp_path / "bad.json"
+    bad.write_text("{}", encoding="utf-8")
+    with pytest.raises(GuidanceQualityError, match="invalid expected points"):
+        load_points(bad)
+
+
+def test_points_must_cover_exactly_the_findings() -> None:
+    points = ExpectedPoints.model_validate(_points())
+    key = ("Demo.sol", 5, "ecrecover")
+    check_points_cover(points, [key])
+    for keys in (
+        [],
+        [key, ("Other.sol", 1, "ecrecover")],
+        [("Other.sol", 1, "ecrecover")],
+        [key, key],
+    ):
+        with pytest.raises(GuidanceQualityError, match="do not cover the findings"):
+            check_points_cover(points, keys)
+
+
+def test_the_committed_points_cover_the_golden_findings(
+    points: ExpectedPoints, usage_run: AccuracyRun
+) -> None:
+    check_points_cover(points, usage_run.keys())
+    assert points.written_on == "2026-12-23"
+    assert points.written_before_any_guidance_call is True
+    assert len(points.groups) == 8 and len(points.findings) == 20
+    assert sum(len(group.points) for group in points.group_of().values()) == 46
+
+
+def test_the_committed_points_mark_the_five_checks_added_after_the_first_run(
+    points: ExpectedPoints,
+) -> None:
+    later = {
+        group.name
+        for group in points.groups
+        for point in group.must_not
+        if point.added_after_first_run
+    }
+    assert later == {
+        "CONTRACT_SIGNER_ACCEPTED",
+        "PAIRING_PROOF",
+        "PAIRING_UNKNOWN_USE",
+        "P256",
+        "RSA",
+    }
+    assert (
+        sum(point.added_after_first_run for group in points.groups for point in group.must_not) == 5
+    )
+    first_written = sum(
+        bool(group.checks(as_first_written=True)) for group in points.group_of().values()
+    )
+    with_later = sum(
+        bool(group.checks(as_first_written=False)) for group in points.group_of().values()
+    )
+    assert (first_written, with_later) == (10, 19)
+
+
+def test_points_digest_is_of_the_file_s_bytes(tmp_path: Path) -> None:
+    import hashlib
+
+    assert points_digest() == hashlib.sha256(POINTS_PATH.read_bytes()).hexdigest()
+    other = tmp_path / "points.json"
+    other.write_bytes(POINTS_PATH.read_bytes() + b" ")
+    assert points_digest(other) != points_digest()
+
+
+# --- Scoring -----------------------------------------------------------------------------
+
+
+def _two_findings() -> ExpectedPoints:
+    return ExpectedPoints.model_validate(
+        _points(
+            groups=[
+                _group(
+                    points=[_point(), _point(says="It names a contract.", pattern="contract")],
+                    must_not=[
+                        _point(says="It says no change.", pattern="no change"),
+                        _point(says="Later.", pattern="rewrite", added_after_first_run=True),
+                    ],
+                ),
+                _group(name="FREE", must_not=[]),
+            ],
+            findings=[_located(), _located(file="Other.sol", group="FREE")],
+        )
+    )
+
+
+def test_scoring_counts_points_full_marks_and_contradictions() -> None:
+    points = _two_findings()
+    first, second = ("Demo.sol", 5, "ecrecover"), ("Other.sol", 5, "ecrecover")
+    score = score_texts({first: "Ask a contract through ERC-1271.", second: "Nothing."}, points)
+    assert score == GuidanceScore(
+        findings=2,
+        written=2,
+        points=3,
+        points_made=2,
+        every_point_made=1,
+        checked_for_contradiction=1,
+        contradictions=0,
+    )
+    against = score_texts(
+        {first: "ERC-1271, so no change. Or rewrite it.", second: "ERC-1271"}, points
+    )
+    assert (against.points_made, against.every_point_made, against.contradictions) == (2, 1, 1)
+
+
+def test_a_finding_with_no_text_makes_no_point_and_no_contradiction() -> None:
+    points = _two_findings()
+    score = score_texts({("Demo.sol", 5, "ecrecover"): ""}, points)
+    assert (score.written, score.points_made, score.contradictions) == (0, 0, 0)
+    assert score_texts({}, points).points == 3
+
+
+def test_scoring_as_first_written_leaves_out_the_later_checks() -> None:
+    points = _two_findings()
+    texts = {("Demo.sol", 5, "ecrecover"): "Rewrite it to use ERC-1271."}
+    assert score_texts(texts, points).contradictions == 1
+    assert score_texts(texts, points, as_first_written=True).contradictions == 0
+
+
+def test_scoring_refuses_a_text_for_a_finding_with_no_points() -> None:
+    with pytest.raises(GuidanceQualityError, match="has no points"):
+        score_texts({("Nowhere.sol", 1, "ecrecover"): "text"}, _two_findings())
+
+
+def _score(**overrides: int) -> GuidanceScore:
+    values = {
+        "findings": 20,
+        "written": 20,
+        "points": 46,
+        "points_made": 10,
+        "every_point_made": 3,
+        "checked_for_contradiction": 19,
+        "contradictions": 0,
+    }
+    values.update(overrides)
+    return GuidanceScore(**values)
+
+
+def test_better_means_more_points_no_contradiction_and_nothing_lost() -> None:
+    old = _score(contradictions=4)
+    assert is_better(_score(points_made=11), old)
+    assert not is_better(_score(points_made=10), old)
+    assert not is_better(_score(points_made=40, contradictions=1), old)
+    assert not is_better(_score(points_made=40, every_point_made=2), old)
+    assert not is_better(_score(points_made=40, written=19), old)
+    assert is_better(_score(points_made=11, every_point_made=3, written=20), old)
+
+
+# --- A stored run ------------------------------------------------------------------------
+
+
+def _answer(**overrides: object) -> dict[str, object]:
+    payload: dict[str, object] = {
+        "file": "Demo.sol",
+        "line_number": 5,
+        "matched_pattern": "ecrecover",
+        "routed": True,
+        "migration_guidance": NEUTRAL,
+        "note_ids": ["note-ecrecover-general"],
+        "prompt_sha256": DIGEST,
+    }
+    payload.update(overrides)
+    return payload
+
+
+def _failure(**overrides: object) -> dict[str, object]:
+    payload: dict[str, object] = {
+        "file": "Demo.sol",
+        "line_number": 5,
+        "matched_pattern": "ecrecover",
+        "routed": True,
+        "failure": "GuidanceError: no acceptable guidance after 3 attempts",
+    }
+    payload.update(overrides)
+    return payload
+
+
+def _arm(**overrides: object) -> dict[str, object]:
+    payload: dict[str, object] = {
+        "model": "gpt-4o",
+        "calls": 1,
+        "prompt_tokens": 900,
+        "completion_tokens": 80,
+        "cost_usd": 0.003,
+        "answers": [_answer()],
+    }
+    payload.update(overrides)
+    return payload
+
+
+def _run(**overrides: object) -> dict[str, object]:
+    payload: dict[str, object] = {
+        "run_on": "2026-12-23",
+        "usage_from": "third_run.json",
+        "usage_prompts_sha256": DIGEST,
+        "arms": [
+            _arm(model="gpt-4o-mini", answers=[_answer(routed=False)]),
+            _arm(),
+        ],
+    }
+    payload.update(overrides)
+    return payload
+
+
+def test_an_answer_and_a_failure_are_read() -> None:
+    assert GuidanceAnswer.model_validate(_answer()).key == ("Demo.sol", 5, "ecrecover")
+    failure = GuidanceAnswer.model_validate(_failure())
+    assert (failure.migration_guidance, failure.note_ids, failure.prompt_sha256) == ("", [], "")
+
+
+@pytest.mark.parametrize(
+    "payload",
+    [
+        _answer(file="../Demo.sol"),
+        _answer(line_number=0),
+        _answer(matched_pattern=""),
+        _answer(routed=None),
+        _answer(migration_guidance="g" * (MAX_GUIDANCE_CHARS + 1)),
+        _answer(migration_guidance="two\nlines"),
+        _answer(migration_guidance="hidden\u202e"),
+        _answer(prompt_sha256="c" * 63),
+        _answer(prompt_sha256="C" * 64),
+        _answer(note_ids=[f"note-{number}" for number in range(13)]),
+        _answer(extra=1),
+        # Guidance or a failure, and not both or neither.
+        _answer(failure="It failed."),
+        _answer(migration_guidance="", prompt_sha256=""),
+        # Guidance carries the digest of its prompt, and a failure none.
+        _answer(prompt_sha256=""),
+        _failure(prompt_sha256=DIGEST),
+        _failure(note_ids=["note-a"]),
+        _failure(failure="f" * 201),
+        _failure(failure="two\nlines"),
+    ],
+)
+def test_a_bad_answer_is_refused(payload: dict[str, object]) -> None:
+    with pytest.raises(ValidationError):
+        GuidanceAnswer.model_validate(payload)
+
+
+def test_an_answer_needs_routed() -> None:
+    payload = _answer()
+    del payload["routed"]
+    with pytest.raises(ValidationError):
+        GuidanceAnswer.model_validate(payload)
+
+
+@pytest.mark.parametrize(
+    "overrides",
+    [
+        {"model": ""},
+        {"model": "gpt 4o"},
+        {"model": "<b>"},
+        {"calls": -1},
+        {"prompt_tokens": -1},
+        {"completion_tokens": -1},
+        {"cost_usd": -0.01},
+        {"cost_usd": 5.01},
+        {"answers": []},
+        {"extra": 1},
+    ],
+)
+def test_a_bad_arm_is_refused(overrides: dict[str, object]) -> None:
+    with pytest.raises(ValidationError):
+        GuidanceArm.model_validate(_arm(**overrides))
+
+
+def test_a_run_round_trips_through_its_stored_form(tmp_path: Path) -> None:
+    run = GuidanceRun.model_validate(_run())
+    path = tmp_path / "run.json"
+    path.write_text(render_run(run), encoding="utf-8")
+    assert load_guidance_run(path) == run
+    assert run.calls == 2 and run.cost_usd == pytest.approx(0.006)
+    assert [answer.routed for answer in run.routed()] == [True]
+
+
+@pytest.mark.parametrize(
+    "overrides",
+    [
+        {"run_on": "yesterday"},
+        {"run_on": "2026-02-30"},
+        {"usage_from": "../third_run.json"},
+        {"usage_from": "third_run.txt"},
+        {"usage_from": ""},
+        {"usage_prompts_sha256": "c" * 63},
+        {"usage_prompts_sha256": ""},
+        {"arms": []},
+        {"arms": [_arm(), _arm()]},
+        {"arms": [_arm()] * 5},
+        # Every arm answers the same findings in the same order.
+        {
+            "arms": [
+                _arm(model="gpt-4o-mini", answers=[_answer(routed=False, line_number=6)]),
+                _arm(),
+            ]
+        },
+        # Each finding is routed to exactly one model.
+        {"arms": [_arm(model="gpt-4o-mini"), _arm()]},
+        {
+            "arms": [
+                _arm(model="gpt-4o-mini", answers=[_answer(routed=False)]),
+                _arm(answers=[_answer(routed=False)]),
+            ]
+        },
+        {"arms": [_arm(answers=[_answer(), _answer()])]},
+        {"extra": 1},
+    ],
+)
+def test_a_bad_run_is_refused(overrides: dict[str, object]) -> None:
+    with pytest.raises(ValidationError):
+        GuidanceRun.model_validate(_run(**overrides))
+
+
+@pytest.mark.parametrize("missing", ["run_on", "usage_from", "usage_prompts_sha256", "arms"])
+def test_a_run_needs_every_field(missing: str) -> None:
+    payload = _run()
+    del payload[missing]
+    with pytest.raises(ValidationError):
+        GuidanceRun.model_validate(payload)
+
+
+def test_load_run_reports_a_missing_or_bad_file(tmp_path: Path) -> None:
+    with pytest.raises(GuidanceQualityError, match="invalid stored run none.json"):
+        load_guidance_run(tmp_path / "none.json")
+    bad = tmp_path / "bad.json"
+    bad.write_text("[]", encoding="utf-8")
+    with pytest.raises(GuidanceQualityError, match="invalid stored run bad.json"):
+        load_guidance_run(bad)
+
+
+# --- The stored runs ---------------------------------------------------------------------
+
+# model -> (points made, findings with every point, contradictions under all checks)
+STORED_SCORES: dict[Path, dict[str, tuple[int, int, int]]] = {
+    FIRST_RUN_PATH: {"gpt-4o-mini": (33, 12, 9), "gpt-4o": (38, 13, 6), "routed": (36, 14, 9)},
+    SECOND_RUN_PATH: {"gpt-4o-mini": (43, 17, 3), "gpt-4o": (42, 16, 0), "routed": (41, 15, 0)},
+    THIRD_RUN_PATH_GUIDANCE: {
+        "gpt-4o-mini": (40, 15, 0),
+        "gpt-4o": (41, 16, 0),
+        "routed": (40, 15, 0),
+    },
+    FOURTH_RUN_PATH: {"gpt-4o-mini": (38, 13, 0), "gpt-4o": (41, 16, 0), "routed": (39, 14, 0)},
+}
+STORED_COSTS = {
+    FIRST_RUN_PATH: 0.0607,
+    SECOND_RUN_PATH: 0.0656,
+    THIRD_RUN_PATH_GUIDANCE: 0.0661,
+    FOURTH_RUN_PATH: 0.0659,
+}
+
+
+def test_there_are_four_stored_runs_and_the_last_is_the_one_loaded_by_default() -> None:
+    assert STORED_RUNS == (
+        FIRST_RUN_PATH,
+        SECOND_RUN_PATH,
+        THIRD_RUN_PATH_GUIDANCE,
+        FOURTH_RUN_PATH,
+    )
+    assert load_guidance_run() == load_guidance_run(FOURTH_RUN_PATH)
+
+
+@pytest.mark.parametrize("path", STORED_RUNS, ids=lambda path: path.name)
+def test_a_stored_run_scores_what_the_write_up_says(
+    path: Path, points: ExpectedPoints, readme: str
+) -> None:
+    run = load_guidance_run(path)
+    texts = {arm.model: step_guidance(arm.answers) for arm in run.arms}
+    texts["routed"] = step_guidance(run.routed())
+    for name, (made, every, contradictions) in STORED_SCORES[path].items():
+        score = score_texts(texts[name], points)
+        assert (score.points_made, score.every_point_made, score.contradictions) == (
+            made,
+            every,
+            contradictions,
+        ), name
+        assert score.written == score.findings == 20
+        assert score.points == 46 and score.checked_for_contradiction == 19
+        # Under the checks as first written, no run of the step contradicts anything.
+        assert score_texts(texts[name], points, as_first_written=True).contradictions == 0
+    assert run.calls == 40
+    assert round(run.cost_usd, 4) == STORED_COSTS[path]
+    assert f"${STORED_COSTS[path]:.4f}" in readme
+    mini, large = STORED_SCORES[path]["gpt-4o-mini"], STORED_SCORES[path]["gpt-4o"]
+    assert f"| {mini[0]} of 46 | {mini[1]} of 20 | {mini[2]} of 19 |" in readme
+    assert f"| {large[0]} of 46 | {large[1]} of 20 | {large[2]} of 19 |" in readme
+
+
+def test_the_classification_call_s_guidance_scores_what_the_write_up_says(
+    points: ExpectedPoints, usage_run: AccuracyRun, readme: str
+) -> None:
+    score = score_texts(classifier_guidance(usage_run), points)
+    assert (score.points_made, score.every_point_made, score.contradictions) == (2, 0, 4)
+    assert (
+        score_texts(classifier_guidance(usage_run), points, as_first_written=True).contradictions
+        == 4
+    )
+    assert "| 2 of 46 | 0 of 20 | 4 of 19 |" in readme
+
+
+def test_the_run_that_ships_is_better_and_the_first_is_not(
+    points: ExpectedPoints, usage_run: AccuracyRun
+) -> None:
+    old = score_texts(classifier_guidance(usage_run), points)
+
+    def better(path: Path, model: str) -> bool:
+        arm = next(arm for arm in load_guidance_run(path).arms if arm.model == model)
+        return is_better(score_texts(step_guidance(arm.answers), points), old)
+
+    assert better(FOURTH_RUN_PATH, "gpt-4o") and better(FOURTH_RUN_PATH, "gpt-4o-mini")
+    assert better(THIRD_RUN_PATH_GUIDANCE, "gpt-4o")
+    assert not better(FIRST_RUN_PATH, "gpt-4o") and not better(FIRST_RUN_PATH, "gpt-4o-mini")
+    assert not better(SECOND_RUN_PATH, "gpt-4o-mini")
+
+
+def test_every_stored_run_used_the_labels_of_the_stored_classification_run(
+    usage_run: AccuracyRun,
+) -> None:
+    for path in STORED_RUNS:
+        run = load_guidance_run(path)
+        assert run.run_on == "2026-12-23"
+        assert run.usage_from == THIRD_RUN_PATH.name
+        assert run.usage_prompts_sha256 == usage_run.prompts_sha256
+        assert [answer.key for answer in run.arms[0].answers] == usage_run.keys()
+        assert not any(answer.failure for arm in run.arms for answer in arm.answers)
+
+
+def test_the_classification_prompts_are_the_ones_the_stored_runs_were_made_with(
+    usage_run: AccuracyRun,
+) -> None:
+    """The guidance step is a call of its own: the classification prompts did not change."""
+    assert prompts_digest() == usage_run.prompts_sha256
+
+
+def test_the_last_stored_run_was_written_from_today_s_prompts_and_passes_today_s_checks(
+    usage_run: AccuracyRun,
+) -> None:
+    """Fails when a note or the prompt changes without a new measured run."""
+    run = load_guidance_run(FOURTH_RUN_PATH)
+    assert out_of_date(run, usage_run) == []
+    findings = {
+        (
+            finding.file_path.rsplit("/", 1)[-1],
+            finding.line_number,
+            finding.matched_pattern,
+        ): finding
+        for _, finding in golden_findings(usage_run)
+        if finding is not None
+    }
+    large = next(arm for arm in run.arms if arm.model == "gpt-4o")
+    for answer in large.answers:
+        finding = findings[answer.key]
+        notes = notes_for_finding(
+            finding.primitive_type, finding.usage_category, finding.signer_support
+        )
+        assert [note.note_id for note in notes] == answer.note_ids
+        assert check_guidance(answer.migration_guidance, finding, notes) == [], answer.key
+
+
+def test_an_earlier_stored_run_is_out_of_date_and_kept_as_a_record(usage_run: AccuracyRun) -> None:
+    assert len(out_of_date(load_guidance_run(FIRST_RUN_PATH), usage_run)) == 20
+    assert out_of_date(load_guidance_run(THIRD_RUN_PATH_GUIDANCE), usage_run) == [
+        ("ECDSA.sol", 148, "ecrecover")
+    ]
+
+
+def test_format_scores_names_every_arm_and_the_verdict(
+    points: ExpectedPoints, usage_run: AccuracyRun
+) -> None:
+    text = format_scores(load_guidance_run(FOURTH_RUN_PATH), usage_run, points)
+    lines = text.splitlines()
+    assert lines[0] == "run of 2026-12-23: 40 calls, $0.0659"
+    assert lines[1].startswith(
+        "  the classification call (full mode, as routed): 2 of 46 points made;"
+    )
+    assert "(4 of 10 under the checks as first written)" in lines[1]
+    assert lines[3].startswith(
+        "  the guidance step, gpt-4o: 41 of 46 points made; every point made for 16 of 20"
+    )
+    assert lines[-1] == "  gpt-4o: the guidance step is better than the classification call"
+    first = format_scores(load_guidance_run(FIRST_RUN_PATH), usage_run, points)
+    assert first.splitlines()[-1].endswith("is not better than the classification call")
+
+
+# --- Running -----------------------------------------------------------------------------
+
+
+def test_golden_findings_carry_the_stored_usage_labels_and_the_scanner_s_answer(
+    usage_run: AccuracyRun,
+) -> None:
+    paired = golden_findings(usage_run)
+    assert len(paired) == 20
+    for sink, finding in paired:
+        assert finding is not None
+        assert finding.context_window == sink["context_window"]
+        assert finding.signer_support.value == sink["signer_support"]
+
+
+def test_golden_findings_refuse_a_run_that_answers_other_findings(
+    usage_run: AccuracyRun, tmp_path: Path
+) -> None:
+    (tmp_path / "expected_sinks.json").write_text("[]", encoding="utf-8")
+    with pytest.raises((GuidanceQualityError, Exception)):
+        golden_findings(usage_run, tmp_path)
+
+
+def test_a_run_asks_each_model_once_for_each_finding(usage_run: AccuracyRun) -> None:
+    transport = FakeTransport()
+    run = run_guidance(transport, usage_run, today="2027-01-02")
+    assert run.run_on == "2027-01-02" and run.usage_from == "third_run.json"
+    assert [arm.model for arm in run.arms] == ["gpt-4o-mini", "gpt-4o"]
+    assert [arm.calls for arm in run.arms] == [20, 20]
+    assert len(transport.calls) == 40
+    assert all(prompt.startswith(GUIDANCE_PROMPT_OPENING) for _, prompt in transport.calls)
+    assert all(str(Path.home()) not in prompt for _, prompt in transport.calls)
+    assert all(answer.migration_guidance == NEUTRAL for arm in run.arms for answer in arm.answers)
+    assert run.arms[1].cost_usd > run.arms[0].cost_usd > 0
+    assert len(run.routed()) == 20
+    assert out_of_date(run, usage_run) == []
+    assert GuidanceRun.model_validate_json(render_run(run)) == run
+
+
+def test_a_run_records_a_finding_no_guidance_was_accepted_for(usage_run: AccuracyRun) -> None:
+    transport = FakeTransport("The scanner says that nothing has to be done about this line.")
+    run = run_guidance(transport, usage_run, budget_usd=2.0)
+    assert len(transport.calls) == 2 * 20 * 3
+    for arm in run.arms:
+        assert arm.calls == 60
+        for answer in arm.answers:
+            assert answer.migration_guidance == "" and answer.prompt_sha256 == ""
+            assert answer.failure.startswith("GuidanceError: no acceptable guidance after 3")
+
+
+def test_a_run_that_reaches_the_budget_returns_nothing(usage_run: AccuracyRun) -> None:
+    with pytest.raises(BudgetExceededError):
+        run_guidance(FakeTransport(prompt_tokens=4_000), usage_run, budget_usd=0.01)
+
+
+def test_a_run_needs_two_models_with_prices(usage_run: AccuracyRun) -> None:
+    transport = FakeTransport()
+    same = ModelRouterConfig(fast_model="gpt-4o", reasoning_model="gpt-4o")
+    with pytest.raises(GuidanceQualityError, match="two different models"):
+        run_guidance(transport, usage_run, router=same)
+    unpriced = ModelRouterConfig(fast_model="gpt-4o-mini", reasoning_model="unpriced-model")
+    with pytest.raises(Exception, match="unpriced-model"):
+        run_guidance(transport, usage_run, router=unpriced)
+    assert transport.calls == []
+
+
+@pytest.mark.parametrize("budget", [0.0, -1.0, 5.01, float("nan")])
+def test_a_run_refuses_a_budget_that_is_not_allowed(usage_run: AccuracyRun, budget: float) -> None:
+    transport = FakeTransport()
+    with pytest.raises(ValueError):
+        run_guidance(transport, usage_run, budget_usd=budget)
+    assert transport.calls == []
+
+
+# --- The command -------------------------------------------------------------------------
+
+
+def test_command_prints_every_stored_run_and_makes_no_call(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    transport = FakeTransport()
+    assert main([], env={LIVE_FLAG: "1"}, transport=transport) == 0
+    out = capsys.readouterr().out
+    for path in STORED_RUNS:
+        assert path.name in out
+    assert out.count("the classification call (full mode, as routed): 2 of 46 points made") == 4
+    assert transport.calls == []
+
+
+def test_command_needs_an_output_file_and_both_switches_for_a_live_run(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    transport = FakeTransport()
+    assert main(["--live"], env={LIVE_FLAG: "1"}, transport=transport) == 2
+    assert "A live run needs --output" in capsys.readouterr().err
+    output = tmp_path / "run.json"
+    for env in ({}, {LIVE_FLAG: "0"}, {"PQC_LIVE_LLM_CLASSIFY": "1"}):
+        assert main(["--live", "--output", str(output)], env=env, transport=transport) == 2
+        assert f"A live run requires {LIVE_FLAG}=1." in capsys.readouterr().err
+    assert transport.calls == [] and not output.exists()
+
+
+def test_command_writes_a_live_run_and_prints_its_scores(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    output = tmp_path / "nested" / "run.json"
+    transport = FakeTransport()
+    code = main(
+        ["--live", "--output", str(output)],
+        env={LIVE_FLAG: "1"},
+        transport=transport,
+        today="2027-01-02",
+    )
+    assert code == 0
+    out = capsys.readouterr().out
+    assert "run of 2027-01-02: 40 calls" in out and "Wrote run.json" in out
+    assert load_guidance_run(output).calls == 40
+    assert str(Path.home()) not in output.read_text(encoding="utf-8")
+
+
+def test_command_writes_nothing_when_the_budget_is_reached(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    output = tmp_path / "run.json"
+    code = main(
+        ["--live", "--output", str(output), "--budget-usd", "0.01"],
+        env={LIVE_FLAG: "1"},
+        transport=FakeTransport(prompt_tokens=4_000),
+    )
+    assert code == 1
+    assert "The budget was reached. No run was written." in capsys.readouterr().err
+    assert not output.exists()
+
+
+@pytest.mark.parametrize("budget", ["0", "-1", "5.01"])
+def test_command_refuses_a_budget_that_is_not_allowed(
+    tmp_path: Path, budget: str, capsys: pytest.CaptureFixture[str]
+) -> None:
+    transport = FakeTransport()
+    args = ["--live", "--output", str(tmp_path / "run.json"), "--budget-usd", budget]
+    assert main(args, env={LIVE_FLAG: "1"}, transport=transport) == 2
+    assert capsys.readouterr().err
+    assert transport.calls == []
+
+
+def test_the_default_budget_covers_a_run_with_room(readme: str) -> None:
+    assert DEFAULT_GUIDANCE_BUDGET_USD == 0.30
+    assert max(STORED_COSTS.values()) * 4 < DEFAULT_GUIDANCE_BUDGET_USD
+
+
+# --- The write-up ------------------------------------------------------------------------
+
+
+def test_the_write_up_says_what_the_measure_cannot_show(readme: str) -> None:
+    for sentence in (
+        "It cannot tell a true sentence from a false one that uses the same words.",
+        "Five of the checks for contradiction were added after the first run was read.",
+        "The first run passed the measure as first written and was not shipped.",
+        "One author wrote the points, the notes and the prompt.",
+    ):
+        assert sentence in readme, sentence
+
+
+def test_the_write_up_gives_the_cost_of_everything_the_work_spent(readme: str) -> None:
+    total = sum(STORED_COSTS.values())
+    assert round(total, 4) == 0.2583
+    assert "The four runs cost $0.2583 in 160 calls: " in readme
+    assert "$0.2268 in 68 calls" in readme
+    assert "$0.4851" in readme
+
+
+# --- Added after seeded faults -------------------------------------------------------------
+
+
+def test_a_run_refuses_one_model_twice_even_when_the_routing_fits() -> None:
+    twice = _run(arms=[_arm(answers=[_answer(routed=False)]), _arm()])
+    with pytest.raises(ValidationError, match="a model is run twice"):
+        GuidanceRun.model_validate(twice)
+
+
+def test_a_run_refuses_arms_that_answer_in_another_order() -> None:
+    first, second = _answer(), _answer(line_number=6, routed=False)
+    swapped = [_answer(line_number=6), _answer(routed=False)]
+    with pytest.raises(ValidationError, match="same findings in the same order"):
+        GuidanceRun.model_validate(
+            _run(
+                arms=[
+                    _arm(model="gpt-4o-mini", answers=[first, second]),
+                    _arm(answers=swapped),
+                ]
+            )
+        )
+    in_order = [_answer(routed=False), _answer(line_number=6)]
+    assert GuidanceRun.model_validate(
+        _run(arms=[_arm(model="gpt-4o-mini", answers=[first, second]), _arm(answers=in_order)])
+    )
+
+
+def test_a_finding_with_no_text_makes_no_point_even_for_a_pattern_that_matches_nothing() -> None:
+    points = ExpectedPoints.model_validate(
+        _points(groups=[_group(points=[_point(pattern="x*")], must_not=[])])
+    )
+    key = ("Demo.sol", 5, "ecrecover")
+    assert score_texts({key: ""}, points).points_made == 0
+    assert score_texts({}, points).points_made == 0
+    assert score_texts({key: "anything"}, points).points_made == 1
+
+
+def test_a_run_sends_every_prompt_through_the_path_guard(
+    usage_run: AccuracyRun, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from evals import guidance_quality
+
+    from llm.corpus_classifier import LocalPathError, PathGuardTransport
+
+    def guard(sender: object) -> PathGuardTransport:
+        return PathGuardTransport(sender, forbidden=(GUIDANCE_PROMPT_OPENING,))  # type: ignore[arg-type]
+
+    monkeypatch.setattr(guidance_quality, "PathGuardTransport", guard)
+    transport = FakeTransport()
+    with pytest.raises(LocalPathError):
+        run_guidance(transport, usage_run)
+    assert transport.calls == []

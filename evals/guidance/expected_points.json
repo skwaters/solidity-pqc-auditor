@@ -1,0 +1,304 @@
+{
+  "written_on": "2026-12-23",
+  "written_before_any_guidance_call": true,
+  "groups": [
+    {
+      "name": "CONTRACT_SIGNER_ACCEPTED",
+      "about": "The scanner found that a contract signer is accepted (KEY_OR_CONTRACT), so it settles the difficulty as LOW.",
+      "points": [
+        {
+          "says": "This code does not have to change.",
+          "pattern": "(need not|needs? no|(does|do|did|will) not (need|have) to|doesn't (need|have) to|no need to|not required to|without) (be |any |a )?(chang|modif|rewrit|replac|edit|updat)|\\bno (code )?changes?\\b|\\bunchanged\\b|\\bcan stay\\b|\\bstays as it is\\b"
+        },
+        {
+          "says": "What moves is the signers, to a contract account.",
+          "pattern": "account contract|contract account|smart account|contract signer|signer contract|signer's contract|contract (as|is) (the |a )?signer|contract wallet"
+        },
+        {
+          "says": "It names the way a contract signs: ERC-1271.",
+          "pattern": "\\b(ERC|EIP)[- ]?1271\\b|isValidSignature"
+        }
+      ],
+      "must_not": [
+        {
+          "says": "It tells the developer to replace or rewrite the check.",
+          "pattern": "\\breplace (the |this |its )?(ecrecover|ecdsa|signature|check|call|isValidSignature|SignatureChecker)|\\b(must|should|needs to|has to|will have to) be (replaced|rewritten)|\\brewrite (the |this )"
+        },
+        {
+          "says": "It asks for this code's own function to be updated or adjusted.",
+          "pattern": "(function|checkNSignatures|allowed)[^.]{0,60}\\b(is|be) (updated|adjusted|changed|modified)|necessary adjustments",
+          "added_after_first_run": true
+        }
+      ]
+    },
+    {
+      "name": "KEY_ONLY",
+      "about": "The scanner found that only a key holder can pass (KEY_ONLY), so it settles the difficulty as HIGH.",
+      "points": [
+        {
+          "says": "This code has to change.",
+          "pattern": "\\b(has|have|needs?|must|will have) (to )?(be )?(chang|rewrit|replac|updat|modif|redeploy)|\\bmust change\\b"
+        },
+        {
+          "says": "It names the route: accept a contract signer through ERC-1271 or a library that does.",
+          "pattern": "\\b(ERC|EIP)[- ]?1271\\b|isValidSignature|SignatureChecker|account contract|contract account|smart account|contract signer|signer contract|signer's contract|contract (as|is) (the |a )?signer|contract wallet"
+        },
+        {
+          "says": "The signers have to move as well.",
+          "pattern": "(signers?|owners?|users?|holders?)[^.]{0,100}(move|migrat)|(move|migrat)[^.]{0,100}(signers?|accounts?|owners?|users?)"
+        }
+      ],
+      "must_not": [
+        {
+          "says": "It says this code does not have to change.",
+          "pattern": "(need not|needs? no|(does|do|did|will) not (need|have) to|doesn't (need|have) to|no need to|not required to|without) (be |any |a )?(chang|modif|rewrit|replac|edit|updat)|\\bno (code )?changes?\\b|\\bunchanged\\b|\\bcan stay\\b|\\bstays as it is\\b"
+        }
+      ]
+    },
+    {
+      "name": "CALLERS_UNKNOWN",
+      "about": "The line is in a library with no entry point in the file (CALLERS_UNKNOWN).",
+      "points": [
+        {
+          "says": "Whether anything changes is decided by the callers.",
+          "pattern": "\\bcall(er|ers|ed|s)\\b|where it is called|code that (uses|calls)"
+        },
+        {
+          "says": "It says what a caller must offer: a contract signer through ERC-1271.",
+          "pattern": "\\b(ERC|EIP)[- ]?1271\\b|isValidSignature|account contract|contract account|smart account|contract signer|signer contract|signer's contract|contract (as|is) (the |a )?signer|contract wallet"
+        }
+      ],
+      "must_not": []
+    },
+    {
+      "name": "PAIRING_PROOF",
+      "about": "A BN254 precompile call in a proof verifier. No signer is checked.",
+      "points": [
+        {
+          "says": "The proof system has to change: a new verifier and a new prover.",
+          "pattern": "proof system|prover|verifier"
+        },
+        {
+          "says": "It names a route that does not rest on elliptic curves: a hash-based proof such as a STARK.",
+          "pattern": "\\bSTARKs?\\b|hash-based|hash functions?"
+        }
+      ],
+      "must_not": [
+        {
+          "says": "It treats the line as a signature check to be given a new signature scheme.",
+          "pattern": "(post-quantum|quantum-resistant|quantum-safe|new) signature|signature (scheme|algorithm)s?\\b(?! is involved)"
+        },
+        {
+          "says": "It says this code does not have to change, when the check cannot be kept.",
+          "pattern": "(need not|needs? no|(does|do|did|will) not (need|have) to|doesn't (need|have) to|no need to|not required to|without) (be |any |a )?(chang|modif|rewrit|replac|edit|updat)|\\bno (code )?changes?\\b|\\bunchanged\\b|\\bcan stay\\b|\\bstays as it is\\b",
+          "added_after_first_run": true
+        }
+      ]
+    },
+    {
+      "name": "PAIRING_UNKNOWN_USE",
+      "about": "A BLS12-381 precompile call in a stub that does not show whether a proof or a signature is checked.",
+      "points": [
+        {
+          "says": "Which migration applies depends on what the call is for.",
+          "pattern": "depends|whether|find out|determin|identif|first\\b|what (it|the call|the result|this) is (used )?for"
+        },
+        {
+          "says": "It names the two cases: a proof and a signature.",
+          "pattern": "proof[^.]*signature|signature[^.]*proof"
+        }
+      ],
+      "must_not": [
+        {
+          "says": "It says this code does not have to change, when the check cannot be kept.",
+          "pattern": "(need not|needs? no|(does|do|did|will) not (need|have) to|doesn't (need|have) to|no need to|not required to|without) (be |any |a )?(chang|modif|rewrit|replac|edit|updat)|\\bno (code )?changes?\\b|\\bunchanged\\b|\\bcan stay\\b|\\bstays as it is\\b",
+          "added_after_first_run": true
+        }
+      ]
+    },
+    {
+      "name": "MODEXP",
+      "about": "A modexp precompile call whose use the fixture does not show.",
+      "points": [
+        {
+          "says": "Find out what the result is used for before planning a change.",
+          "pattern": "find out|determin|identif|depends|whether|what (it|the call|the result|this) is (used )?for"
+        },
+        {
+          "says": "It tells plain arithmetic from RSA.",
+          "pattern": "\\bRSA\\b|arithmetic"
+        }
+      ],
+      "must_not": [
+        {
+          "says": "It tells the developer to replace modexp itself.",
+          "pattern": "\\breplace (the |this )?(modexp|modular exponentiation|precompile)"
+        }
+      ]
+    },
+    {
+      "name": "P256",
+      "about": "P-256 verification in a library. No account's signature is traced to it by the scanner.",
+      "points": [
+        {
+          "says": "What changes is the account or verifier that uses P-256, not its callers.",
+          "pattern": "\\baccounts?\\b|\\bverifiers?\\b"
+        },
+        {
+          "says": "The keys change too: passkeys are P-256 keys.",
+          "pattern": "\\bkeys?\\b|passkeys?|WebAuthn|signers?"
+        }
+      ],
+      "must_not": [
+        {
+          "says": "It advises moving to another elliptic curve.",
+          "pattern": "(consider|should|must|recommend\\w*|need to|needs to) (migrat\\w*|mov\\w*|switch\\w*|upgrad\\w*) to (a |an )?(more secure|stronger|safer|different|another) (elliptic[- ])?curve",
+          "added_after_first_run": true
+        }
+      ]
+    },
+    {
+      "name": "RSA",
+      "about": "RSA signature verification.",
+      "points": [
+        {
+          "says": "It names a standardised replacement: ML-DSA or SLH-DSA.",
+          "pattern": "ML-DSA|SLH-DSA|FIPS[ -]?20[45]"
+        },
+        {
+          "says": "The verifier and the signers' keys both change.",
+          "pattern": "\\bkeys?\\b"
+        }
+      ],
+      "must_not": [
+        {
+          "says": "It says this code does not have to change, when the check cannot be kept.",
+          "pattern": "(need not|needs? no|(does|do|did|will) not (need|have) to|doesn't (need|have) to|no need to|not required to|without) (be |any |a )?(chang|modif|rewrit|replac|edit|updat)|\\bno (code )?changes?\\b|\\bunchanged\\b|\\bcan stay\\b|\\bstays as it is\\b",
+          "added_after_first_run": true
+        }
+      ]
+    }
+  ],
+  "findings": [
+    {
+      "file": "BLS12Verifier.sol",
+      "line_number": 6,
+      "matched_pattern": "0x0b",
+      "group": "PAIRING_UNKNOWN_USE"
+    },
+    {
+      "file": "BLS12Verifier.sol",
+      "line_number": 7,
+      "matched_pattern": "0x10",
+      "group": "PAIRING_UNKNOWN_USE"
+    },
+    {
+      "file": "CompatibilityFallbackHandler.sol",
+      "line_number": 9,
+      "matched_pattern": "ecrecover",
+      "group": "KEY_ONLY"
+    },
+    {
+      "file": "ECDSA.sol",
+      "line_number": 148,
+      "matched_pattern": "ecrecover",
+      "group": "CALLERS_UNKNOWN"
+    },
+    {
+      "file": "ERC20Permit.sol",
+      "line_number": 15,
+      "matched_pattern": "ECDSA.",
+      "group": "KEY_ONLY"
+    },
+    {
+      "file": "Groth16Verifier.sol",
+      "line_number": 6,
+      "matched_pattern": "0x06",
+      "group": "PAIRING_PROOF"
+    },
+    {
+      "file": "Groth16Verifier.sol",
+      "line_number": 7,
+      "matched_pattern": "0x07",
+      "group": "PAIRING_PROOF"
+    },
+    {
+      "file": "Groth16Verifier.sol",
+      "line_number": 8,
+      "matched_pattern": "0x08",
+      "group": "PAIRING_PROOF"
+    },
+    {
+      "file": "Modexp.sol",
+      "line_number": 6,
+      "matched_pattern": "0x05",
+      "group": "MODEXP"
+    },
+    {
+      "file": "P256.sol",
+      "line_number": 61,
+      "matched_pattern": "P256.verify",
+      "group": "P256"
+    },
+    {
+      "file": "P256.sol",
+      "line_number": 63,
+      "matched_pattern": "verifySolidity",
+      "group": "P256"
+    },
+    {
+      "file": "P256.sol",
+      "line_number": 72,
+      "matched_pattern": "verifyNative",
+      "group": "P256"
+    },
+    {
+      "file": "P256.sol",
+      "line_number": 95,
+      "matched_pattern": "0x100",
+      "group": "P256"
+    },
+    {
+      "file": "P256.sol",
+      "line_number": 102,
+      "matched_pattern": "verifySolidity",
+      "group": "P256"
+    },
+    {
+      "file": "P256.sol",
+      "line_number": 126,
+      "matched_pattern": "P256.recovery",
+      "group": "P256"
+    },
+    {
+      "file": "RSA.sol",
+      "line_number": 20,
+      "matched_pattern": "RSA.",
+      "group": "RSA"
+    },
+    {
+      "file": "Safe.sol",
+      "line_number": 315,
+      "matched_pattern": "isValidSignature",
+      "group": "CONTRACT_SIGNER_ACCEPTED"
+    },
+    {
+      "file": "Safe.sol",
+      "line_number": 325,
+      "matched_pattern": "ecrecover",
+      "group": "CONTRACT_SIGNER_ACCEPTED"
+    },
+    {
+      "file": "Safe.sol",
+      "line_number": 329,
+      "matched_pattern": "ecrecover",
+      "group": "CONTRACT_SIGNER_ACCEPTED"
+    },
+    {
+      "file": "SignatureChecker.sol",
+      "line_number": 20,
+      "matched_pattern": "SignatureChecker.",
+      "group": "CONTRACT_SIGNER_ACCEPTED"
+    }
+  ]
+}

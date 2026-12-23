@@ -23,6 +23,10 @@ After a change to the scanner, apply what it settles now (no call is made):
 
     python -m llm.corpus_classifier --settle
 
+The guidance a classification call writes is replaced by a step of its own, which is
+told the scanner's answer (``llm.guidance``). ``llm.stored_guidance`` runs that step
+over this file, and records which model wrote each text and from which prompt.
+
 Only repository-relative paths and public source text are sent to the model.
 """
 
@@ -95,6 +99,7 @@ MAX_TEXT_CHARS = 1_500
 MAX_FINDING_ID_CHARS = 600
 MAX_MODEL_NAME_CHARS = 100
 MAX_REASON_CHARS = 200
+MAX_GUIDANCE_NOTES = 12
 
 # The estimate counts 3 characters to a token and 300 output tokens to a call.
 ESTIMATE_CHARS_PER_TOKEN = 3
@@ -112,6 +117,7 @@ CEILING_CALLS_PER_FINDING = (
 
 _SHA256_PATTERN = re.compile(r"[0-9a-f]{64}")
 _MODEL_NAME_PATTERN = re.compile(r"[A-Za-z0-9][A-Za-z0-9._:-]*")
+_NOTE_ID_PATTERN = re.compile(r"note-[a-z0-9]+(-[a-z0-9]+)*")
 _KEY_LIKE = re.compile(r"\b(sk|key|pk)-[A-Za-z0-9_*.-]+")
 _COST_TOLERANCE = 1e-6
 
@@ -170,7 +176,14 @@ class DifficultySource(StrEnum):
 
 
 class StoredClassification(StrictAuditModel):
-    """What a model said about one stored finding, and who decided its difficulty."""
+    """What a model said about one stored finding, and who decided its difficulty.
+
+    ``model`` gave the usage and the rationale. Where the guidance step has run,
+    ``guidance_model`` wrote ``migration_guidance`` from the prompt with the digest
+    ``guidance_prompt_sha256``, which showed it the notes in ``guidance_note_ids``. The
+    three are given together. With none of them, the guidance is what the classification
+    call wrote.
+    """
 
     finding_id: str = Field(..., min_length=1, max_length=MAX_FINDING_ID_CHARS)
     context_sha256: str
@@ -181,6 +194,9 @@ class StoredClassification(StrictAuditModel):
     rationale: str = Field(default="", max_length=MAX_TEXT_CHARS)
     migration_guidance: str = Field(default="", max_length=MAX_TEXT_CHARS)
     model: str = Field(..., min_length=1, max_length=MAX_MODEL_NAME_CHARS)
+    guidance_model: str = Field(default="", max_length=MAX_MODEL_NAME_CHARS)
+    guidance_prompt_sha256: str = ""
+    guidance_note_ids: list[str] = Field(default_factory=list, max_length=MAX_GUIDANCE_NOTES)
 
     @field_validator("context_sha256")
     @classmethod
@@ -188,6 +204,29 @@ class StoredClassification(StrictAuditModel):
         if _SHA256_PATTERN.fullmatch(value) is None:
             raise ValueError("context_sha256 must be 64 lowercase hexadecimal characters")
         return value
+
+    @field_validator("guidance_note_ids")
+    @classmethod
+    def _note_ids_are_distinct_ids(cls, value: list[str]) -> list[str]:
+        if any(_NOTE_ID_PATTERN.fullmatch(note_id) is None for note_id in value):
+            raise ValueError("guidance_note_ids must hold reference note ids")
+        if len(set(value)) != len(value):
+            raise ValueError("guidance_note_ids names a note twice")
+        return value
+
+    @model_validator(mode="after")
+    def _guidance_fields_go_together(self) -> StoredClassification:
+        if not self.guidance_model:
+            if self.guidance_prompt_sha256 or self.guidance_note_ids:
+                raise ValueError("the guidance fields are given together, or none is given")
+            return self
+        if _MODEL_NAME_PATTERN.fullmatch(self.guidance_model) is None:
+            raise ValueError("guidance_model must be a plain model name")
+        if _SHA256_PATTERN.fullmatch(self.guidance_prompt_sha256) is None:
+            raise ValueError("guidance_prompt_sha256 must be 64 lowercase hexadecimal characters")
+        if not self.migration_guidance:
+            raise ValueError("guidance a model wrote must not be empty")
+        return self
 
     @field_validator("rationale", "migration_guidance")
     @classmethod
@@ -250,6 +289,8 @@ class ClassifiedFindings(StrictAuditModel):
     """Stored full-mode classifications, with what producing them cost."""
 
     generated_on: str
+    # The day the guidance step last wrote guidance into this file, or "" when it has not.
+    guidance_written_on: str = ""
     usage: list[StoredModelUsage] = Field(default_factory=list)
     cost_usd: float = Field(default=0.0, ge=0, le=MAX_BUDGET_USD)
     classifications: list[StoredClassification] = Field(default_factory=list)
@@ -259,6 +300,13 @@ class ClassifiedFindings(StrictAuditModel):
     def _date_is_iso(cls, value: str) -> str:
         if date.fromisoformat(value).isoformat() != value:
             raise ValueError("generated_on must be a date written YYYY-MM-DD")
+        return value
+
+    @field_validator("guidance_written_on")
+    @classmethod
+    def _guidance_date_is_iso_or_empty(cls, value: str) -> str:
+        if value and date.fromisoformat(value).isoformat() != value:
+            raise ValueError("guidance_written_on must be a date written YYYY-MM-DD, or empty")
         return value
 
     @model_validator(mode="after")
@@ -586,6 +634,7 @@ def prune(stored: ClassifiedFindings, index: FindingsIndex) -> ClassifiedFinding
     kept = [entry for entry in stored.classifications if entry.finding_id not in stale]
     return ClassifiedFindings(
         generated_on=stored.generated_on,
+        guidance_written_on=stored.guidance_written_on,
         usage=stored.usage,
         cost_usd=stored.cost_usd,
         classifications=kept,
@@ -622,10 +671,42 @@ def settle(stored: ClassifiedFindings, planned: Sequence[PlannedSink]) -> Classi
             kept.append(entry)
     return ClassifiedFindings(
         generated_on=stored.generated_on,
+        guidance_written_on=stored.guidance_written_on,
         usage=stored.usage,
         cost_usd=stored.cost_usd,
         classifications=kept,
     )
+
+
+def add_usage(
+    stored: Sequence[StoredModelUsage], spent: Mapping[str, ModelUsage]
+) -> list[StoredModelUsage]:
+    """Return the stored usage records with what a run spent added, in order of model."""
+    totals = {
+        record.model: ModelUsage(
+            calls=record.calls,
+            prompt_tokens=record.prompt_tokens,
+            completion_tokens=record.completion_tokens,
+            cost_usd=record.cost_usd,
+        )
+        for record in stored
+    }
+    for model, used in spent.items():
+        total = totals.setdefault(model, ModelUsage())
+        total.calls += used.calls
+        total.prompt_tokens += used.prompt_tokens
+        total.completion_tokens += used.completion_tokens
+        total.cost_usd += used.cost_usd
+    return [
+        StoredModelUsage(
+            model=model,
+            calls=total.calls,
+            prompt_tokens=total.prompt_tokens,
+            completion_tokens=total.completion_tokens,
+            cost_usd=round(total.cost_usd, 6),
+        )
+        for model, total in sorted(totals.items())
+    ]
 
 
 def merge_run(
@@ -641,37 +722,15 @@ def merge_run(
     Classifications are kept in the order of the index. Out-of-date ones are dropped.
     """
     answers: dict[str, StoredClassification] = {}
-    totals: dict[str, ModelUsage] = {}
     if previous is not None:
         answers.update(
             {entry.finding_id: entry for entry in prune(previous, index).classifications}
         )
-        for record in previous.usage:
-            totals[record.model] = ModelUsage(
-                calls=record.calls,
-                prompt_tokens=record.prompt_tokens,
-                completion_tokens=record.completion_tokens,
-                cost_usd=record.cost_usd,
-            )
     answers.update({entry.finding_id: entry for entry in outcome.classified})
-    for model, spent in usage.items():
-        total = totals.setdefault(model, ModelUsage())
-        total.calls += spent.calls
-        total.prompt_tokens += spent.prompt_tokens
-        total.completion_tokens += spent.completion_tokens
-        total.cost_usd += spent.cost_usd
-    records = [
-        StoredModelUsage(
-            model=model,
-            calls=total.calls,
-            prompt_tokens=total.prompt_tokens,
-            completion_tokens=total.completion_tokens,
-            cost_usd=round(total.cost_usd, 6),
-        )
-        for model, total in sorted(totals.items())
-    ]
+    records = add_usage([] if previous is None else previous.usage, usage)
     return ClassifiedFindings(
         generated_on=today,
+        guidance_written_on="" if previous is None else previous.guidance_written_on,
         usage=records,
         cost_usd=round(sum(record.cost_usd for record in records), 6),
         classifications=[answers[key] for key in current_digests(index) if key in answers],

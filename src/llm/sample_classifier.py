@@ -66,7 +66,7 @@ from llm.corpus_classifier import (
     PlannedSink,
     RunOutcome,
     StoredClassification,
-    StoredModelUsage,
+    add_usage,
     classify_planned,
     context_digest,
     estimate_run,
@@ -231,6 +231,7 @@ def refresh(
     unchanged = previous is not None and previous.classifications == answers
     return ClassifiedFindings(
         generated_on=previous.generated_on if previous is not None and unchanged else today,
+        guidance_written_on="" if previous is None else previous.guidance_written_on,
         usage=[] if previous is None else previous.usage,
         cost_usd=0.0 if previous is None else previous.cost_usd,
         classifications=answers,
@@ -256,33 +257,10 @@ def add_run(
     """Return the stored file with a run's answers and what the run spent added."""
     answers = {entry.finding_id: entry for entry in stored.classifications}
     answers.update({entry.finding_id: entry for entry in outcome.classified})
-    totals = {
-        record.model: ModelUsage(
-            calls=record.calls,
-            prompt_tokens=record.prompt_tokens,
-            completion_tokens=record.completion_tokens,
-            cost_usd=record.cost_usd,
-        )
-        for record in stored.usage
-    }
-    for model, spent in usage.items():
-        total = totals.setdefault(model, ModelUsage())
-        total.calls += spent.calls
-        total.prompt_tokens += spent.prompt_tokens
-        total.completion_tokens += spent.completion_tokens
-        total.cost_usd += spent.cost_usd
-    records = [
-        StoredModelUsage(
-            model=model,
-            calls=total.calls,
-            prompt_tokens=total.prompt_tokens,
-            completion_tokens=total.completion_tokens,
-            cost_usd=round(total.cost_usd, 6),
-        )
-        for model, total in sorted(totals.items())
-    ]
+    records = add_usage(stored.usage, usage)
     return ClassifiedFindings(
         generated_on=today if outcome.classified else stored.generated_on,
+        guidance_written_on=stored.guidance_written_on,
         usage=records,
         cost_usd=round(sum(record.cost_usd for record in records), 6),
         classifications=[

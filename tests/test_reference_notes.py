@@ -5,14 +5,23 @@ from __future__ import annotations
 import pytest
 from pydantic import ValidationError
 
+from llm.guidance import schemes_named, standards_named
 from llm.reference_notes import (
+    MAX_NOTE_CHARS,
+    MAX_NOTE_SOURCES,
     GuidanceContext,
     ReferenceNote,
     attach_reference_notes,
     load_reference_notes,
+    notes_for_finding,
     retrieve_reference_notes,
 )
-from schemas.audit_schema import PrimitiveType, UsageCategory
+from schemas.audit_schema import (
+    SETTLED_DIFFICULTY,
+    PrimitiveType,
+    SignerSupport,
+    UsageCategory,
+)
 
 
 def test_ecrecover_retrieves_matching_note_ids() -> None:
@@ -87,3 +96,254 @@ def test_guidance_context_json_round_trip() -> None:
     original = retrieve_reference_notes(PrimitiveType.ECDSA)
     restored = GuidanceContext.model_validate_json(original.model_dump_json())
     assert restored == original
+
+
+# --- The note schema ---------------------------------------------------------------------
+
+SOURCE = "https://eips.ethereum.org/EIPS/eip-1271"
+
+
+def _note(**overrides: object) -> dict[str, object]:
+    payload: dict[str, object] = {
+        "note_id": "note-demo-one",
+        "primitive": "ECRECOVER",
+        "text": "A plain fact.",
+        "sources": [SOURCE],
+        "checked_on": "2026-12-23",
+    }
+    payload.update(overrides)
+    return payload
+
+
+def test_a_note_round_trips_through_json() -> None:
+    note = ReferenceNote.model_validate(_note(usage_category="TOKEN_PERMIT"))
+    assert ReferenceNote.model_validate_json(note.model_dump_json()) == note
+
+
+def test_a_note_may_omit_its_usage_its_sources_and_its_date() -> None:
+    note = ReferenceNote.model_validate(
+        {"note_id": "note-x", "primitive": "RSA", "text": "A fact."}
+    )
+    assert note.usage_category is None and note.signer_support is None
+    assert note.sources == [] and note.checked_on is None
+
+
+def test_a_note_accepts_values_at_the_limits() -> None:
+    sources = [f"{SOURCE}?page={number}" for number in range(MAX_NOTE_SOURCES)]
+    note = ReferenceNote.model_validate(_note(text="t" * MAX_NOTE_CHARS, sources=sources))
+    assert len(note.text) == MAX_NOTE_CHARS and len(note.sources) == MAX_NOTE_SOURCES
+
+
+def test_a_note_may_be_keyed_by_a_signer_answer_or_by_both() -> None:
+    by_signer = ReferenceNote.model_validate(_note(primitive=None, signer_support="KEY_ONLY"))
+    assert by_signer.primitive is None
+    both = ReferenceNote.model_validate(_note(signer_support="NOT_APPLICABLE"))
+    assert both.primitive is PrimitiveType.ECRECOVER
+    assert both.signer_support is SignerSupport.NOT_APPLICABLE
+
+
+@pytest.mark.parametrize(
+    "overrides",
+    [
+        {"note_id": "demo"},
+        {"note_id": "note-"},
+        {"note_id": "note-Demo"},
+        {"note_id": "note-demo_one"},
+        {"note_id": "note-demo-"},
+        {"note_id": "note-demo one"},
+        {"note_id": None},
+        {"primitive": "SHA256"},
+        {"primitive": None},
+        {"usage_category": "SIGNING"},
+        {"signer_support": "ANYONE"},
+        # A note keyed by a signer answer is not also about one usage.
+        {"primitive": None, "signer_support": "KEY_ONLY", "usage_category": "TOKEN_PERMIT"},
+        {"signer_support": "KEY_ONLY", "usage_category": "TOKEN_PERMIT"},
+        {"text": ""},
+        {"text": "t" * (MAX_NOTE_CHARS + 1)},
+        {"text": "two\nlines"},
+        {"text": "two  spaces"},
+        {"text": " padded"},
+        {"text": "hidden\u200b"},
+        {"text": "reversed\u202e"},
+        {"text": None},
+        {"sources": ["http://eips.ethereum.org/EIPS/eip-1271"]},
+        {"sources": ["eips.ethereum.org/EIPS/eip-1271"]},
+        {"sources": ["https://eips.ethereum.org"]},
+        {"sources": ["javascript:alert(1)"]},
+        {"sources": [SOURCE + " and more"]},
+        {"sources": [SOURCE + "\n"]},
+        {"sources": [SOURCE, SOURCE]},
+        {"sources": [f"{SOURCE}?page={number}" for number in range(MAX_NOTE_SOURCES + 1)]},
+        {"sources": "not a list"},
+        # Sources and the day they were checked are given together.
+        {"sources": []},
+        {"checked_on": None},
+        {"checked_on": "23 December 2026"},
+        {"checked_on": "2026-12-32"},
+        {"checked_on": "2026-1-5"},
+        {"reviewed": True},
+    ],
+)
+def test_a_note_refuses_bad_values(overrides: dict[str, object]) -> None:
+    with pytest.raises(ValidationError):
+        ReferenceNote.model_validate(_note(**overrides))
+
+
+# --- The published notes -----------------------------------------------------------------
+
+
+def test_every_published_note_is_sourced_and_dated() -> None:
+    notes = load_reference_notes()
+    assert len(notes) == 24
+    for note in notes:
+        assert note.sources, note.note_id
+        assert note.checked_on == "2026-12-23", note.note_id
+        assert len(note.text) >= 100, note.note_id
+
+
+def test_the_first_fifteen_published_ids_are_the_ones_older_findings_cite() -> None:
+    assert [note.note_id for note in load_reference_notes()][:15] == [
+        "note-ecrecover-auth",
+        "note-ecrecover-general",
+        "note-ecdsa-general",
+        "note-signature-checker",
+        "note-p256-general",
+        "note-rsa-general",
+        "note-bn254-general",
+        "note-bls12-general",
+        "note-modexp-general",
+        "note-erc1271-general",
+        "note-erc2612-permit-general",
+        "note-erc721-permit-general",
+        "note-permit2-general",
+        "note-erc4337-validation-general",
+        "note-erc4337-aggregator-general",
+    ]
+
+
+def test_every_signer_answer_the_scanner_settles_has_a_note() -> None:
+    by_signer = {
+        note.signer_support
+        for note in load_reference_notes()
+        if note.primitive is None and note.signer_support is not None
+    }
+    assert set(SETTLED_DIFFICULTY) <= by_signer
+
+
+def test_the_standards_and_schemes_the_published_notes_name_are_the_ones_checked() -> None:
+    """Each was read on its own page on the checked day. A new one is added here on purpose."""
+    notes = load_reference_notes()
+    standards = set().union(*(standards_named(note.text) for note in notes))
+    assert sorted(standards, key=int) == [
+        "204", "205", "721", "1271", "2612", "4337", "7766", "7913", "8051", "8052", "8141",
+    ]  # fmt: skip
+    schemes = set().union(*(schemes_named(note.text) for note in notes))
+    assert sorted(schemes) == ["Falcon", "ML-DSA", "SLH-DSA", "STARK"]
+
+
+# --- Which notes a finding is shown ------------------------------------------------------
+
+
+def test_a_finding_is_shown_its_primitive_s_notes_then_its_signer_answer_s() -> None:
+    shown = notes_for_finding(
+        PrimitiveType.ECRECOVER, UsageCategory.AUTH_SIGNER_CHECK, SignerSupport.KEY_ONLY
+    )
+    assert [note.note_id for note in shown] == [
+        "note-ecrecover-auth",
+        "note-ecrecover-general",
+        "note-signer-key-only",
+        "note-account-migration-plan",
+    ]
+
+
+def test_a_permit_inside_a_token_is_shown_the_note_about_v_r_s_first() -> None:
+    for primitive, first in (
+        (PrimitiveType.ECRECOVER, "note-ecrecover-permit"),
+        (PrimitiveType.ECDSA, "note-ecdsa-permit"),
+    ):
+        shown = notes_for_finding(primitive, UsageCategory.TOKEN_PERMIT, SignerSupport.KEY_ONLY)
+        assert shown[0].note_id == first
+        assert "takes the signature as bytes" in shown[0].text
+        other = notes_for_finding(primitive, UsageCategory.OTHER, SignerSupport.KEY_ONLY)
+        assert first not in [note.note_id for note in other]
+
+
+def test_a_signer_answer_with_no_note_adds_none() -> None:
+    shown = notes_for_finding(PrimitiveType.RSA, UsageCategory.OTHER, SignerSupport.NOT_ASSESSED)
+    assert [note.note_id for note in shown] == ["note-rsa-general"]
+
+
+def test_a_note_for_a_primitive_under_one_signer_answer_replaces_the_primitive_s_notes() -> None:
+    """ecrecover with a zero hash checks no signer, so the signer notes would mislead."""
+    shown = notes_for_finding(
+        PrimitiveType.ECRECOVER, UsageCategory.AUTH_SIGNER_CHECK, SignerSupport.NOT_APPLICABLE
+    )
+    assert [note.note_id for note in shown] == ["note-ecrecover-point-multiplication"]
+    assert "ERC-1271 do not apply" in shown[0].text
+    # It is not shown for the same primitive under another answer, or for another primitive.
+    for support in SignerSupport:
+        if support is not SignerSupport.NOT_APPLICABLE:
+            ids = [
+                note.note_id for note in notes_for_finding(PrimitiveType.ECRECOVER, None, support)
+            ]
+            assert "note-ecrecover-point-multiplication" not in ids
+    p256 = notes_for_finding(PrimitiveType.P256, None, SignerSupport.NOT_APPLICABLE)
+    assert [note.note_id for note in p256] == ["note-p256-general"]
+
+
+def test_a_note_for_one_signer_answer_is_left_out_of_plain_retrieval() -> None:
+    for usage in (None, UsageCategory.AUTH_SIGNER_CHECK, UsageCategory.TOKEN_PERMIT):
+        ids = retrieve_reference_notes(PrimitiveType.ECRECOVER, usage).note_ids
+        assert "note-ecrecover-point-multiplication" not in ids
+        assert "note-ecrecover-general" in ids
+
+
+def test_notes_for_a_finding_come_from_the_catalog_it_is_given() -> None:
+    catalog = [
+        ReferenceNote(note_id="note-a", primitive=PrimitiveType.RSA, text="About RSA."),
+        ReferenceNote(note_id="note-b", signer_support=SignerSupport.KEY_ONLY, text="Key only."),
+        ReferenceNote(note_id="note-c", signer_support=SignerSupport.CONTRACT_ONLY, text="No."),
+        ReferenceNote(
+            note_id="note-d",
+            primitive=PrimitiveType.P256,
+            signer_support=SignerSupport.KEY_ONLY,
+            text="Both.",
+        ),
+    ]
+    shown = notes_for_finding(PrimitiveType.RSA, None, SignerSupport.KEY_ONLY, notes=catalog)
+    assert [note.note_id for note in shown] == ["note-a", "note-b"]
+    exact = notes_for_finding(PrimitiveType.P256, None, SignerSupport.KEY_ONLY, notes=catalog)
+    assert [note.note_id for note in exact] == ["note-d"]
+    assert (
+        notes_for_finding(
+            PrimitiveType.MODEXP_PRECOMPILE, None, SignerSupport.NOT_REACHED, notes=catalog
+        )
+        == []
+    )
+
+
+def test_the_note_limits_are_the_documented_ones() -> None:
+    assert (MAX_NOTE_CHARS, MAX_NOTE_SOURCES) == (800, 6)
+    with pytest.raises(ValidationError):
+        ReferenceNote.model_validate(_note(text="t" * 801))
+    with pytest.raises(ValidationError):
+        ReferenceNote.model_validate(
+            _note(sources=[f"{SOURCE}?page={number}" for number in range(7)])
+        )
+
+
+def test_a_signer_answer_s_notes_do_not_include_a_note_for_another_primitive() -> None:
+    """A note for one primitive under one signer answer is shown for that primitive alone."""
+    catalog = [
+        ReferenceNote(note_id="note-a", primitive=PrimitiveType.RSA, text="About RSA."),
+        ReferenceNote(note_id="note-b", signer_support=SignerSupport.KEY_ONLY, text="Key only."),
+        ReferenceNote(
+            note_id="note-d",
+            primitive=PrimitiveType.P256,
+            signer_support=SignerSupport.KEY_ONLY,
+            text="P-256 with a key only.",
+        ),
+    ]
+    shown = notes_for_finding(PrimitiveType.RSA, None, SignerSupport.KEY_ONLY, notes=catalog)
+    assert [note.note_id for note in shown] == ["note-a", "note-b"]

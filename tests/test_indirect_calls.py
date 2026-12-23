@@ -582,7 +582,11 @@ def test_new_primitive_types_have_reference_notes(
 
 
 def test_every_primitive_type_has_a_general_reference_note() -> None:
-    covered = {note.primitive for note in load_reference_notes() if note.usage_category is None}
+    covered = {
+        note.primitive
+        for note in load_reference_notes()
+        if note.usage_category is None and note.primitive is not None
+    }
     assert covered == set(PrimitiveType)
 
 
