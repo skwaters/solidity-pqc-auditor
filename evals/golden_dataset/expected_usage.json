@@ -1,0 +1,172 @@
+{
+  "labelled_on": "2026-12-22",
+  "blind": false,
+  "labels": [
+    {
+      "file": "BLS12Verifier.sol",
+      "line_number": 6,
+      "matched_pattern": "0x0b",
+      "usage_category": "OTHER",
+      "also_accepted": [
+        "AUTH_SIGNER_CHECK",
+        "ZK_PROOF_VERIFICATION"
+      ],
+      "reason": "A BLS12-381 curve operation in verifyPairing. The fixture is a stub with empty call data and does not show whether a signature or a proof is checked."
+    },
+    {
+      "file": "BLS12Verifier.sol",
+      "line_number": 7,
+      "matched_pattern": "0x10",
+      "usage_category": "OTHER",
+      "also_accepted": [
+        "AUTH_SIGNER_CHECK",
+        "ZK_PROOF_VERIFICATION"
+      ],
+      "reason": "A BLS12-381 curve operation in verifyPairing. The fixture is a stub with empty call data and does not show whether a signature or a proof is checked."
+    },
+    {
+      "file": "CompatibilityFallbackHandler.sol",
+      "line_number": 9,
+      "matched_pattern": "ecrecover",
+      "usage_category": "AUTH_SIGNER_CHECK",
+      "also_accepted": [],
+      "reason": "isValidSignature recovers the signer of a hash and answers with the ERC-1271 value."
+    },
+    {
+      "file": "ECDSA.sol",
+      "line_number": 148,
+      "matched_pattern": "ecrecover",
+      "usage_category": "AUTH_SIGNER_CHECK",
+      "also_accepted": [],
+      "reason": "Library function tryRecover returns the address that signed a hash, which is what a caller compares with the signer it expects."
+    },
+    {
+      "file": "ERC20Permit.sol",
+      "line_number": 15,
+      "matched_pattern": "ECDSA.",
+      "usage_category": "TOKEN_PERMIT",
+      "also_accepted": [],
+      "reason": "permit recovers the signer of a permit digest for a token owner."
+    },
+    {
+      "file": "Groth16Verifier.sol",
+      "line_number": 6,
+      "matched_pattern": "0x06",
+      "usage_category": "ZK_PROOF_VERIFICATION",
+      "also_accepted": [],
+      "reason": "BN254 point addition in verifyProof of a Groth16 verifier."
+    },
+    {
+      "file": "Groth16Verifier.sol",
+      "line_number": 7,
+      "matched_pattern": "0x07",
+      "usage_category": "ZK_PROOF_VERIFICATION",
+      "also_accepted": [],
+      "reason": "BN254 scalar multiplication in verifyProof of a Groth16 verifier."
+    },
+    {
+      "file": "Groth16Verifier.sol",
+      "line_number": 8,
+      "matched_pattern": "0x08",
+      "usage_category": "ZK_PROOF_VERIFICATION",
+      "also_accepted": [],
+      "reason": "BN254 pairing check in verifyProof of a Groth16 verifier."
+    },
+    {
+      "file": "Modexp.sol",
+      "line_number": 6,
+      "matched_pattern": "0x05",
+      "usage_category": "OTHER",
+      "also_accepted": [],
+      "reason": "A modular exponentiation in a function named raise. Nothing shows a signature or a proof being checked."
+    },
+    {
+      "file": "P256.sol",
+      "line_number": 61,
+      "matched_pattern": "P256.verify",
+      "usage_category": "AUTH_SIGNER_CHECK",
+      "also_accepted": [],
+      "reason": "Library function that verifies a P-256 signature against a public key. Its callers are not in the file."
+    },
+    {
+      "file": "P256.sol",
+      "line_number": 63,
+      "matched_pattern": "verifySolidity",
+      "usage_category": "AUTH_SIGNER_CHECK",
+      "also_accepted": [],
+      "reason": "Library function that verifies a P-256 signature against a public key. Its callers are not in the file."
+    },
+    {
+      "file": "P256.sol",
+      "line_number": 72,
+      "matched_pattern": "verifyNative",
+      "usage_category": "AUTH_SIGNER_CHECK",
+      "also_accepted": [],
+      "reason": "Library function that verifies a P-256 signature against a public key. Its callers are not in the file."
+    },
+    {
+      "file": "P256.sol",
+      "line_number": 95,
+      "matched_pattern": "0x100",
+      "usage_category": "AUTH_SIGNER_CHECK",
+      "also_accepted": [],
+      "reason": "The P-256 precompile, called by the library to verify a signature against a public key."
+    },
+    {
+      "file": "P256.sol",
+      "line_number": 102,
+      "matched_pattern": "verifySolidity",
+      "usage_category": "AUTH_SIGNER_CHECK",
+      "also_accepted": [],
+      "reason": "Library function that verifies a P-256 signature against a public key. Its callers are not in the file."
+    },
+    {
+      "file": "P256.sol",
+      "line_number": 126,
+      "matched_pattern": "P256.recovery",
+      "usage_category": "AUTH_SIGNER_CHECK",
+      "also_accepted": [],
+      "reason": "Library function that recovers the P-256 public key that signed a hash. Its callers are not in the file."
+    },
+    {
+      "file": "RSA.sol",
+      "line_number": 20,
+      "matched_pattern": "RSA.",
+      "usage_category": "AUTH_SIGNER_CHECK",
+      "also_accepted": [],
+      "reason": "RsaGate.verify checks an RSA signature over a message."
+    },
+    {
+      "file": "Safe.sol",
+      "line_number": 315,
+      "matched_pattern": "isValidSignature",
+      "usage_category": "MULTISIG_THRESHOLD",
+      "also_accepted": [],
+      "reason": "checkNSignatures asks a contract owner through ERC-1271, once for each of the signatures the threshold requires."
+    },
+    {
+      "file": "Safe.sol",
+      "line_number": 325,
+      "matched_pattern": "ecrecover",
+      "usage_category": "MULTISIG_THRESHOLD",
+      "also_accepted": [],
+      "reason": "checkNSignatures recovers an owner from an eth_sign signature, once for each of the signatures the threshold requires."
+    },
+    {
+      "file": "Safe.sol",
+      "line_number": 329,
+      "matched_pattern": "ecrecover",
+      "usage_category": "MULTISIG_THRESHOLD",
+      "also_accepted": [],
+      "reason": "checkNSignatures recovers an owner from a signature, once for each of the signatures the threshold requires."
+    },
+    {
+      "file": "SignatureChecker.sol",
+      "line_number": 20,
+      "matched_pattern": "SignatureChecker.",
+      "usage_category": "AUTH_SIGNER_CHECK",
+      "also_accepted": [],
+      "reason": "PermitGate.allowed checks that a signer signed a hash. No token or allowance is involved."
+    }
+  ]
+}
