@@ -1,5 +1,5 @@
 {
-  "description": "Hand labels for the signer support answer: every finding in the held-out and untouched sources that recovers a key, asks a contract signer, or calls a signature checker library. Each label is the value the definition gives for the file on its own, decided by reading the file before the answer was first run on it.",
+  "description": "Hand labels for the signer support answer: every finding in the held-out and untouched sources that recovers a key, asks a contract signer, or calls a signature checker library. Each label is the value the definition gives for the file on its own, decided by reading the file before the answer was first run on it. Four labels were changed to CONTRACT_FIXED_LENGTH when that answer was added to the scanner. They were written after the scanner's answer for those lines was seen, and each says so, so they do not check that answer independently.",
   "labels": [
     {
       "split": "heldout",
@@ -46,16 +46,16 @@
       "path": "sources/eas-contracts/e6e970286ff18bbdfc5d8eff2742c5ece46040e4/EIP1271Verifier.sol",
       "line_number": 122,
       "matched_pattern": "SignatureChecker.",
-      "expected": "KEY_OR_CONTRACT",
-      "why": "the library call accepts a key or a contract signer"
+      "expected": "CONTRACT_FIXED_LENGTH",
+      "why": "the library call asks a contract signer, but with abi.encodePacked(signature.r, signature.s, signature.v): 65 bytes. Changed from KEY_OR_CONTRACT when the answer was added, after the scanner was run"
     },
     {
       "split": "heldout",
       "path": "sources/eas-contracts/e6e970286ff18bbdfc5d8eff2742c5ece46040e4/EIP1271Verifier.sol",
       "line_number": 156,
       "matched_pattern": "SignatureChecker.",
-      "expected": "KEY_OR_CONTRACT",
-      "why": "the library call accepts a key or a contract signer"
+      "expected": "CONTRACT_FIXED_LENGTH",
+      "why": "the library call asks a contract signer, but with abi.encodePacked(signature.r, signature.s, signature.v): 65 bytes. Changed from KEY_OR_CONTRACT when the answer was added, after the scanner was run"
     },
     {
       "split": "heldout",
@@ -78,16 +78,16 @@
       "path": "sources/lens-core/d4c662aac780e669cd23769730cdc4f0189ee5be/MetaTxLib.sol",
       "line_number": 363,
       "matched_pattern": "isValidSignature",
-      "expected": "KEY_OR_CONTRACT",
-      "why": "the function holds a key recovery and an ERC-1271 check"
+      "expected": "CONTRACT_FIXED_LENGTH",
+      "why": "the function holds a key recovery and an ERC-1271 check, and the check is handed abi.encodePacked(signature.r, signature.s, signature.v): 65 bytes. Changed from KEY_OR_CONTRACT when the answer was added, after the scanner was run"
     },
     {
       "split": "heldout",
       "path": "sources/lens-core/d4c662aac780e669cd23769730cdc4f0189ee5be/MetaTxLib.sol",
       "line_number": 367,
       "matched_pattern": "ecrecover",
-      "expected": "KEY_OR_CONTRACT",
-      "why": "the function holds a key recovery and an ERC-1271 check"
+      "expected": "CONTRACT_FIXED_LENGTH",
+      "why": "the function holds a key recovery and an ERC-1271 check, and the check is handed abi.encodePacked(signature.r, signature.s, signature.v): 65 bytes. Changed from KEY_OR_CONTRACT when the answer was added, after the scanner was run"
     },
     {
       "split": "heldout",

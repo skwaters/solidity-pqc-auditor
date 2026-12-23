@@ -11,7 +11,7 @@ without a look at the code around it. The contract called approves for itself,
 so the party is a contract whatever else the function checks, and a key
 recovery beside the call is about someone else.
 
-The answer is worked out in four steps.
+The answer is worked out in five steps.
 
 1. What the call on the line accepts, from its label and the line alone
    (``line_kind``). An ``ecrecover`` call that does arithmetic on a curve point
@@ -29,6 +29,13 @@ The answer is worked out in four steps.
    a plain name, and two lines whose names differ are two checks of two
    parties (``_Split``). Lines whose signer cannot be read are taken to be
    about one signer, as are two names when one is worked out from the other.
+
+5. For a line that asks a contract signer, and is answered as accepting one:
+   whether the signature it hands on can only be 64 or 65 bytes long
+   (``scanner.signature_length``). A contract signer is then asked, but no
+   longer signature can reach it, and the answer says so
+   (``CONTRACT_FIXED_LENGTH``). A key recovery is answered the same way when
+   every line of its own function that asks a contract hands on such a signature.
 
 What this cannot see is stated in each answer: a function in another file, a
 call made through a variable, and a signer that is not written as a plain name
@@ -64,6 +71,7 @@ from scanner.functions import (
 )
 from scanner.limits import MAX_NOTE_NAME_CHARS
 from scanner.point_arithmetic import COMBINES, MULTIPLIES, FunctionWrites, point_arithmetic
+from scanner.signature_length import PACKED, REQUIRED, VALUES, FixedSignature, SignatureReader
 
 # What the call on one line accepts.
 KEY = "KEY"
@@ -80,6 +88,7 @@ POINT = "POINT"
 KEY_ONLY = "KEY_ONLY"
 CONTRACT_ONLY = "CONTRACT_ONLY"
 KEY_OR_CONTRACT = "KEY_OR_CONTRACT"
+CONTRACT_FIXED_LENGTH = "CONTRACT_FIXED_LENGTH"
 CALLERS_UNKNOWN = "CALLERS_UNKNOWN"
 NOT_REACHED = "NOT_REACHED"
 CALLEE_DECIDES = "CALLEE_DECIDES"
@@ -90,6 +99,7 @@ SUPPORT_VALUES: tuple[str, ...] = (
     KEY_ONLY,
     CONTRACT_ONLY,
     KEY_OR_CONTRACT,
+    CONTRACT_FIXED_LENGTH,
     CALLERS_UNKNOWN,
     NOT_REACHED,
     CALLEE_DECIDES,
@@ -296,6 +306,31 @@ _ORDER_TEXT = {
     ),
     CODE_FIRST: "tests an account's code before the key recovery and the ERC-1271 check.",
 }
+# The answers that say a contract signer is accepted, which a fixed length takes back.
+_ACCEPTING = (KEY_OR_CONTRACT, CONTRACT_ONLY)
+# The kinds whose line hands a signature to a contract signer.
+_HANDS_ON = (CONTRACT, EITHER)
+_TOO_SHORT = "too short for a post-quantum signature"
+# What a note adds for a fixed length, by how it was read. ``{length}`` is the length.
+_FIXED_TEXT = {
+    PACKED: (
+        "The contract signer is handed a signature packed from the values of a secp256k1 "
+        f"signature: {{length}} bytes, {_TOO_SHORT}."
+    ),
+    VALUES: (
+        "The call passes the values of a secp256k1 signature in place of a signature, so a "
+        f"contract signer is handed {{length}} bytes, {_TOO_SHORT}."
+    ),
+    REQUIRED: (
+        "The function lets through only a signature of {length} bytes before this check, so "
+        f"a contract signer is handed {{length}} bytes, {_TOO_SHORT}."
+    ),
+}
+# The same for a key recovery beside such a check. ``{line}`` is the check's line.
+_FIXED_BESIDE = (
+    "The ERC-1271 check in the same function (line {line}) hands the contract signer "
+    f"{{length}} bytes, {_TOO_SHORT}."
+)
 _UNKNOWN_LABEL_NOTE = "This kind of finding has no signer answer."
 _NO_FUNCTION_NOTE = "The function this line belongs to could not be determined."
 
@@ -456,13 +491,14 @@ def _assess(
                 units[name], line_starts[name], found, kinds[name]
             )
     if not any(kind in placed for found in kinds.values() for kind in found):
-        return {
+        direct = {
             name: [
                 _direct_answer(kind, pattern)
                 for (_line, pattern), kind in zip(findings[name], found, strict=True)
             ]
             for name, found in kinds.items()
         }
+        return _with_fixed_length(sources, findings, kinds, line_starts, direct, units)
     if units is None:
         units = _units(sources)
     functions = [function for unit in units.values() for function in unit.functions]
@@ -535,8 +571,106 @@ def _assess(
                     apart = split.alone(kind, owner, line_index)
                     if apart is not None:
                         answer = _apart_answer(kind, owner, functions, apart, words)
-            answers[name].append(_with_order(answer, holders[name][position], orders, functions))
-    return answers
+            answers[name].append(answer)
+    answers = _with_fixed_length(sources, findings, kinds, line_starts, answers, units)
+    return {
+        name: [
+            _with_order(answer, holder, orders, functions)
+            for answer, holder in zip(found, holders[name], strict=True)
+        ]
+        for name, found in answers.items()
+    }
+
+
+def _with_fixed_length(
+    sources: Mapping[str, str],
+    findings: Mapping[str, Sequence[tuple[int, str]]],
+    kinds: Mapping[str, Sequence[str | None]],
+    line_starts: Mapping[str, list[int]],
+    answers: dict[str, list[SignerAnswer]],
+    units: dict[str, _Unit] | None,
+) -> dict[str, list[SignerAnswer]]:
+    """``answers`` with ``CONTRACT_FIXED_LENGTH`` where a contract signer is handed one length.
+
+    A line that asks a contract and is answered as accepting one is read by
+    ``scanner.signature_length``. A key recovery answered ``KEY_OR_CONTRACT`` is
+    changed with it when its own function has lines that ask a contract and
+    every one of them hands on a signature of one length. The functions of the
+    sources are found only when a line needs them, and then once.
+    """
+    kept: list[dict[str, _Unit]] = [units] if units is not None else []
+
+    def unit_of(name: str) -> _Unit:
+        if not kept:
+            kept.append(_units(sources))
+        return kept[0][name]
+
+    marked: dict[str, list[SignerAnswer]] = {}
+    for name, found in findings.items():
+        given = answers[name]
+        asking = [
+            position
+            for position, kind in enumerate(kinds[name])
+            if kind in _HANDS_ON and given[position].support in _ACCEPTING
+        ]
+        if not asking:
+            marked[name] = given
+            continue
+        source = sources[name]
+        starts = line_starts[name]
+
+        def function_of(start: int, end: int, name: str = name) -> int | None:
+            unit = unit_of(name)
+            return function_index_at_line(unit.functions, unit.starts, start, end)
+
+        def body_at(start: int, end: int, name: str = name) -> tuple[int, int] | None:
+            local = function_of(start, end, name)
+            if local is None:
+                return None
+            function = unit_of(name).functions[local]
+            return function.body_start, function.body_end
+
+        reader = SignatureReader(source, body_at)
+        fixed: dict[int, FixedSignature] = {}
+        for position in asking:
+            read = reader.fixed(*_line_span(source, starts, found[position][0]))
+            if read is not None:
+                fixed[position] = read
+        changed = list(given)
+        for position, read in fixed.items():
+            changed[position] = _fixed_answer(
+                given[position], _FIXED_TEXT[read.how].format(length=read.length)
+            )
+        if fixed:
+            # Each function's lines that ask a contract, whatever they were answered.
+            asked_in: dict[int, list[int]] = {}
+            for position, kind in enumerate(kinds[name]):
+                if kind in _HANDS_ON:
+                    local = function_of(*_line_span(source, starts, found[position][0]))
+                    if local is not None:
+                        asked_in.setdefault(local, []).append(position)
+            for position, kind in enumerate(kinds[name]):
+                if kind != KEY or given[position].support != KEY_OR_CONTRACT:
+                    continue
+                local = function_of(*_line_span(source, starts, found[position][0]))
+                beside = asked_in.get(local, []) if local is not None else []
+                if beside and all(other in fixed for other in beside):
+                    first = beside[0]
+                    changed[position] = _fixed_answer(
+                        given[position],
+                        _FIXED_BESIDE.format(line=found[first][0] + 1, length=fixed[first].length),
+                    )
+        marked[name] = changed
+    return marked
+
+
+def _fixed_answer(answer: SignerAnswer, added: str) -> SignerAnswer:
+    """``answer`` as ``CONTRACT_FIXED_LENGTH``, its note followed by ``added``.
+
+    ``added`` stands alone when the two together are longer than a note may be.
+    """
+    note = f"{answer.note} {added}"
+    return SignerAnswer(CONTRACT_FIXED_LENGTH, note if len(note) <= _MAX_NOTE_CHARS else added)
 
 
 def _check_orders(
@@ -1784,6 +1918,7 @@ __all__ = [
     "ASKED",
     "CALLEE_DECIDES",
     "CALLERS_UNKNOWN",
+    "CONTRACT_FIXED_LENGTH",
     "CONTRACT_ONLY",
     "KEY_ONLY",
     "KEY_OR_CONTRACT",

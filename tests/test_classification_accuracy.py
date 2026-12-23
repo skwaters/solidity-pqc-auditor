@@ -2225,8 +2225,8 @@ def test_notes_and_readme_give_the_cost_of_the_three_runs(
 
 def test_notes_table_of_the_rule_is_the_rule(notes: str) -> None:
     text = section(notes, "## How migration difficulty is decided")
-    assert len(SETTLED_DIFFICULTY) == 5
-    assert "Five of its answers settle the difficulty:" in text
+    assert len(SETTLED_DIFFICULTY) == 6
+    assert "Six of its answers settle the difficulty:" in text
     for support, difficulty in SETTLED_DIFFICULTY.items():
         row = f"| `{support.value}` | {difficulty.value} | {SETTLED_DIFFICULTY_REASONS[support]} |"
         assert row in text
@@ -2384,15 +2384,20 @@ def test_readme_figures_are_the_stored_runs(
 def test_readme_gives_the_rule_as_it_is(readme: str) -> None:
     assert (
         "A line where a contract signer is accepted is LOW, a line where only a key holder can "
-        "sign or the signature is passed on as `v, r, s` is HIGH, and a library line with no "
-        "caller in its file is UNKNOWN." in readme
+        "sign, the signature is passed on as `v, r, s`, or a contract signer is handed a "
+        "signature of fixed length is HIGH, and a library line with no caller in its file is "
+        "UNKNOWN." in readme
     )
     by_value: dict[MigrationDifficulty, set[SignerSupport]] = {}
     for support, difficulty in SETTLED_DIFFICULTY.items():
         by_value.setdefault(difficulty, set()).add(support)
     assert by_value == {
         MigrationDifficulty.LOW: {SignerSupport.KEY_OR_CONTRACT, SignerSupport.CONTRACT_ONLY},
-        MigrationDifficulty.HIGH: {SignerSupport.KEY_ONLY, SignerSupport.CALLEE_DECIDES},
+        MigrationDifficulty.HIGH: {
+            SignerSupport.KEY_ONLY,
+            SignerSupport.CALLEE_DECIDES,
+            SignerSupport.CONTRACT_FIXED_LENGTH,
+        },
         MigrationDifficulty.UNKNOWN: {SignerSupport.CALLERS_UNKNOWN},
     }
 

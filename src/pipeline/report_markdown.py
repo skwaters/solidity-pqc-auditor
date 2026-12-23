@@ -13,6 +13,7 @@ SIGNER_SUPPORT_TEXT: dict[SignerSupport, str] = {
     SignerSupport.KEY_ONLY: "a key holder only",
     SignerSupport.CONTRACT_ONLY: "a contract signer only",
     SignerSupport.KEY_OR_CONTRACT: "a key holder or a contract signer",
+    SignerSupport.CONTRACT_FIXED_LENGTH: "a contract signer, handed a signature of 64 or 65 bytes",
     SignerSupport.CALLERS_UNKNOWN: "depends on callers that were not scanned",
     SignerSupport.NOT_REACHED: "not reached by the deployed contract's functions",
     SignerSupport.CALLEE_DECIDES: "decided by the called contract",

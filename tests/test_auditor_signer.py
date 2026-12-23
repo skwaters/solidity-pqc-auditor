@@ -37,6 +37,7 @@ ONE_FILE_ANSWERS = [
     SignerSupport.KEY_ONLY,
     SignerSupport.CONTRACT_ONLY,
     SignerSupport.KEY_OR_CONTRACT,
+    SignerSupport.CONTRACT_FIXED_LENGTH,
     SignerSupport.CALLERS_UNKNOWN,
     SignerSupport.CALLEE_DECIDES,
     SignerSupport.NOT_APPLICABLE,
@@ -456,6 +457,8 @@ def test_styles_mark_each_answer_and_keep_it_in_view_on_a_narrow_screen() -> Non
     assert "white-space: nowrap;" in css[css.index(".signer {") : css.index(".signer[data-signer")]
     warned = css[css.index('.signer[data-signer="KEY_ONLY"] {') :]
     assert "color: var(--warn);" in warned[: warned.index("}")]
+    # An answer that reads as "contract" and settles high is marked like key only.
+    assert '.signer[data-signer="CONTRACT_FIXED_LENGTH"],\n.signer[data-signer="KEY_ONLY"] {' in css
     narrow = css[css.index("  .audit-table th:nth-child(2),") - 40 :]
     assert (
         narrow.startswith("\n@media (max-width: 700px) {")
@@ -470,6 +473,6 @@ def test_readme_says_how_to_rebuild_the_stored_results() -> None:
     readme = (REPO_ROOT / "README.md").read_text(encoding="utf-8")
     assert "python -m pipeline.sample_scans\n" in readme
     assert "`website/data/sample_scans.json`" in readme
-    assert "A signer answer is shown only when it is one of the scanner's eight values." in readme
-    assert len(SignerSupport) == 8
+    assert "A signer answer is shown only when it is one of the scanner's nine values." in readme
+    assert len(SignerSupport) == 9
     assert "shown as callers unknown" in readme

@@ -110,6 +110,9 @@ class SignerSupport(StrEnum):
       check and no key recovery.
     * ``KEY_OR_CONTRACT``: the call accepts either, or the code that reaches the
       line also reaches a check of the other kind.
+    * ``CONTRACT_FIXED_LENGTH``: a contract signer is asked, but the code hands it
+      a signature that can only be 64 or 65 bytes long, as where the signature
+      is packed from ``r, s, v``. No longer signature can reach the signer.
     * ``CALLERS_UNKNOWN``: no external or public function in the file reaches the
       line, as in a library scanned on its own.
     * ``NOT_REACHED``: in the sources of a deployed contract, no external or
@@ -122,6 +125,7 @@ class SignerSupport(StrEnum):
     KEY_ONLY = "KEY_ONLY"
     CONTRACT_ONLY = "CONTRACT_ONLY"
     KEY_OR_CONTRACT = "KEY_OR_CONTRACT"
+    CONTRACT_FIXED_LENGTH = "CONTRACT_FIXED_LENGTH"
     CALLERS_UNKNOWN = "CALLERS_UNKNOWN"
     NOT_REACHED = "NOT_REACHED"
     CALLEE_DECIDES = "CALLEE_DECIDES"
@@ -154,6 +158,7 @@ SETTLED_DIFFICULTY: dict[SignerSupport, MigrationDifficulty] = {
     SignerSupport.CONTRACT_ONLY: MigrationDifficulty.LOW,
     SignerSupport.KEY_ONLY: MigrationDifficulty.HIGH,
     SignerSupport.CALLEE_DECIDES: MigrationDifficulty.HIGH,
+    SignerSupport.CONTRACT_FIXED_LENGTH: MigrationDifficulty.HIGH,
     SignerSupport.CALLERS_UNKNOWN: MigrationDifficulty.UNKNOWN,
 }
 """The migration difficulty that follows from the scanner's signer answer alone.
@@ -177,6 +182,11 @@ SETTLED_DIFFICULTY_REASONS: dict[SignerSupport, str] = {
     SignerSupport.CALLEE_DECIDES: (
         "The signature is passed to another contract as v, r, s. This code and the "
         "interface the two contracts share both have to change."
+    ),
+    SignerSupport.CONTRACT_FIXED_LENGTH: (
+        "A contract signer is asked, but it is handed a signature of fixed length, 64 or 65 "
+        "bytes, which is too short for a post-quantum signature. This code has to change to "
+        "pass on a signature of any length."
     ),
     SignerSupport.CALLERS_UNKNOWN: (
         "No function in this file reaches the line, so what its callers accept is in other files."
