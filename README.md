@@ -333,7 +333,9 @@ python evals/run_live_eval.py --estimate
 python evals/run_live_eval.py
 ```
 
-A live run is metered and stays out of default CI. Print the estimate first. The current golden set has 20 sinks: 10 fast-model calls and 10 reasoning-model calls. Using $0.15 / $0.60 per million tokens for `gpt-4o-mini` and $2.50 / $10.00 per million tokens for `gpt-4o`, with about 4 characters per token and 200 output tokens per call, one pass is about $0.032364. Schema retries and citation retries can raise that to 180 calls and about $0.291279. A live call happens only when `--live` is passed and `PQC_LIVE_LLM_EVAL=1` is set with a real `LLM_API_KEY`.
+A live run is metered and stays out of default CI. Print the estimate first. The current golden set has 20 sinks: 10 fast-model calls and 10 reasoning-model calls. Using $0.15 / $0.60 per million tokens for `gpt-4o-mini` and $2.50 / $10.00 per million tokens for `gpt-4o`, with about 4 characters per token and 200 output tokens per call, one pass is about $0.032041. Schema retries and citation retries can raise that to 180 calls and about $0.288369. A live call happens only when `--live` is passed and `PQC_LIVE_LLM_EVAL=1` is set with a real `LLM_API_KEY`.
+
+A prompt holds the fixture's source text and its path relative to the repository, such as `evals/golden_dataset/ECDSA.sol`. It does not hold the path of the checkout on your machine, and a live run refuses to send a prompt that names the checkout's directory or your home directory.
 
 ```bash
 PQC_LIVE_LLM_EVAL=1 python evals/run_live_eval.py --live

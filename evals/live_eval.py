@@ -2,6 +2,9 @@
 
 Default execution uses a mocked client and never opens a network connection.
 Live model calls require ``PQC_LIVE_LLM_EVAL=1`` and a real ``LLM_API_KEY``.
+
+A prompt names a fixture by a path relative to the repository, never by its path on
+this machine, and a live run refuses a prompt that names a local directory.
 """
 
 from __future__ import annotations
@@ -9,7 +12,7 @@ from __future__ import annotations
 import json
 import os
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
@@ -17,9 +20,11 @@ from llm.classifier import (
     ClassificationError,
     LLMCompletionClient,
     OpenAICompatibleClient,
+    SinkMatch,
     build_classification_prompt,
     select_model,
 )
+from llm.corpus_classifier import LocalPathError, local_directories
 from llm.guarded_classifier import classify_sink_with_guardrails
 from scanner.citation_guardrails import (
     CitationGuardrailError,
@@ -143,12 +148,61 @@ def require_live_eval_ready(env: Mapping[str, str] | None = None) -> None:
         raise LiveEvalError("missing API key in environment variable LLM_API_KEY")
 
 
-def iter_golden_sinks(dataset_dir: Path = DEFAULT_DATASET) -> list[dict[str, str | int]]:
-    """Scan golden Solidity fixtures and return deterministic sink matches."""
-    sinks: list[dict[str, str | int]] = []
+def prompt_path(path: Path, dataset_dir: Path, *, root: Path = ROOT) -> str:
+    """Return the name a prompt gives a fixture: never a path of this machine.
+
+    A fixture inside ``root`` is named relative to it. Any other fixture is named
+    relative to its dataset directory.
+    """
+    resolved = path.resolve()
+    for base in (root.resolve(), dataset_dir.resolve()):
+        try:
+            return resolved.relative_to(base).as_posix()
+        except ValueError:
+            continue
+    return path.name
+
+
+@dataclass(frozen=True)
+class GoldenFile:
+    """One fixture: where it is read from, and its sinks as a prompt names them."""
+
+    source_path: Path
+    sinks: tuple[SinkMatch, ...]
+
+
+def golden_files(dataset_dir: Path = DEFAULT_DATASET) -> list[GoldenFile]:
+    """Scan the golden fixtures, naming each sink's file by its prompt path."""
+    files: list[GoldenFile] = []
     for path in sorted(dataset_dir.glob("*.sol")):
-        sinks.extend(scan_solidity_file(str(path)))
-    return sinks
+        name = prompt_path(path, dataset_dir)
+        sinks = tuple({**found, "file_path": name} for found in scan_solidity_file(str(path)))
+        files.append(GoldenFile(source_path=path, sinks=sinks))
+    return files
+
+
+def iter_golden_sinks(dataset_dir: Path = DEFAULT_DATASET) -> list[SinkMatch]:
+    """Scan golden Solidity fixtures and return deterministic sink matches."""
+    return [sink for file in golden_files(dataset_dir) for sink in file.sinks]
+
+
+@dataclass
+class PathGuardClient:
+    """Refuse to send a prompt that names a directory of this machine."""
+
+    client: LLMCompletionClient
+    forbidden: tuple[str, ...] = field(default_factory=lambda: local_directories(ROOT))
+
+    def complete(self, prompt: str, *, model: str) -> str:
+        """Send the prompt on, unless it holds a forbidden directory.
+
+        Raises:
+            LocalPathError: The prompt names a directory of this machine.
+        """
+        for directory in self.forbidden:
+            if directory and directory in prompt:
+                raise LocalPathError("a prompt names a directory of this machine")
+        return self.client.complete(prompt, model=model)
 
 
 def _estimate_tokens(prompt: str) -> int:
@@ -200,36 +254,45 @@ def run_classification_eval(
     dataset_dir: Path = DEFAULT_DATASET,
     live: bool = False,
 ) -> LiveEvalResult:
-    """Classify golden sinks and score schema and citation validity."""
-    sinks = iter_golden_sinks(dataset_dir)
+    """Classify golden sinks and score schema and citation validity.
+
+    Raises:
+        LocalPathError: A guarded client refused a prompt. The run stops there.
+    """
+    sink_count = 0
     classified = 0
     schema_valid = 0
     citation_valid = 0
     failed = 0
-    for sink in sinks:
-        source_path = Path(str(sink["file_path"]))
-        source = source_path.read_text(encoding="utf-8") if source_path.is_file() else ""
-        try:
-            finding = classify_sink_with_guardrails(
-                sink,
-                client,
-                source_text=source,
-            )
-        except (ClassificationError, CitationGuardrailError, OSError, ValueError):
-            failed += 1
-            continue
-        classified += 1
-        schema_valid += 1
-        if source and validate_finding_against_source(finding, source).is_valid:
-            citation_valid += 1
+    for file in golden_files(dataset_dir):
+        source = _read_source(file.source_path)
+        for sink in file.sinks:
+            sink_count += 1
+            try:
+                finding = classify_sink_with_guardrails(sink, client, source_text=source)
+            except (ClassificationError, CitationGuardrailError, OSError, ValueError):
+                failed += 1
+                continue
+            classified += 1
+            schema_valid += 1
+            if source and validate_finding_against_source(finding, source).is_valid:
+                citation_valid += 1
     return LiveEvalResult(
-        sink_count=len(sinks),
+        sink_count=sink_count,
         classified_count=classified,
         schema_valid_count=schema_valid,
         citation_valid_count=citation_valid,
         failed_count=failed,
         live=live,
     )
+
+
+def _read_source(path: Path) -> str:
+    """Return the text of a fixture, or nothing when it cannot be read."""
+    try:
+        return path.read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError):
+        return ""
 
 
 def run_mocked_eval(dataset_dir: Path = DEFAULT_DATASET) -> LiveEvalResult:
@@ -243,10 +306,17 @@ def run_live_eval(
     env: Mapping[str, str] | None = None,
     client: LLMCompletionClient | None = None,
 ) -> LiveEvalResult:
-    """Run live classification only after the flag and credentials are present."""
+    """Run live classification only after the flag and credentials are present.
+
+    Every prompt goes through a guard, whichever client sends it.
+
+    Raises:
+        LiveEvalError: The flag or the credentials are missing.
+        LocalPathError: A prompt names a directory of this machine. Nothing more is sent.
+    """
     require_live_eval_ready(env)
     live_client = client if client is not None else OpenAICompatibleClient.from_env()
-    return run_classification_eval(live_client, dataset_dir=dataset_dir, live=True)
+    return run_classification_eval(PathGuardClient(live_client), dataset_dir=dataset_dir, live=True)
 
 
 def estimate_as_json(estimate: LiveEvalEstimate) -> str:

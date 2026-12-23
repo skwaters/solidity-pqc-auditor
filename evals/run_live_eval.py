@@ -20,6 +20,7 @@ from evals.live_eval import (  # noqa: E402
     run_live_eval,
     run_mocked_eval,
 )
+from llm.corpus_classifier import LocalPathError  # noqa: E402
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -57,7 +58,7 @@ def main(argv: list[str] | None = None) -> int:
             result = run_live_eval() if dataset is None else run_live_eval(dataset_dir=dataset)
         else:
             result = run_mocked_eval() if dataset is None else run_mocked_eval(dataset)
-    except LiveEvalError as exc:
+    except (LiveEvalError, LocalPathError) as exc:
         print(str(exc), file=sys.stderr)
         return 2
     print(json.dumps(result.as_dict(), indent=2))
