@@ -341,6 +341,20 @@ A prompt holds the fixture's source text and its path relative to the repository
 PQC_LIVE_LLM_EVAL=1 python evals/run_live_eval.py --live
 ```
 
+### Whether a classification is right
+
+The evaluation above checks that an answer fits the schema and quotes the source. `evals/classification_accuracy.py` checks the answer itself, against a hand label for each of the 20 golden findings (`evals/golden_dataset/expected_usage.json`). It runs basic mode and full mode, each with both models answering every finding, so the model can be told from the finding.
+
+```bash
+python evals/classification_accuracy.py
+```
+
+In the first run, on 22 December 2026, full mode with the router's choice of model named the labelled usage category for 16 of the 20 findings, and for 18 counting a category the label accepts where a stub does not show enough to decide. With `gpt-4o` answering every finding it was 18 of 20, and with `gpt-4o-mini` 16 of 20.
+
+The two models gave the same migration difficulty for 6 of the 20 findings in full mode. `gpt-4o-mini` said MEDIUM for 17 and `gpt-4o` said HIGH for 16. So the difficulty shown beside a stored classification says more about which model the router chose than about the code.
+
+The set is small and several of its fixtures are stubs. The labels were written by an AI model after it had read one run's answers, and nobody else has checked them. The run cost $0.1112 for 98 calls. Every answer, the labels and the limits are in [the notes of the measurement](evals/classification/README.md).
+
 ### Pilot survey of deployed contracts
 
 A contract account can verify any signature scheme, so its owner can move to a post-quantum scheme without waiting for a protocol change. That only helps where the contracts the account uses ask it for its answer (ERC-1271) and do not recover a secp256k1 key. The pilot asks how often that holds for contracts in heavy use. It is a small sample, run five times. The first run found two defects in the scanner, the second found a limit and the third a missing pattern, and each was fixed before the next run. After the fourth, a comparison with another project's labels (`evals/curated/`) found a verdict given for contracts whose code had not been read, which was fixed before the fifth. The verdicts below are from the fifth run. The checks by reading were made on the second run and are reported as they were found then, with what the fifth run gives for the same labels beside them.
