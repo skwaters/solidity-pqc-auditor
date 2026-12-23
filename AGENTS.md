@@ -63,7 +63,7 @@ Map environments to quality gates (this repo is a library/CLI, not a long-lived 
 Required CI on PRs (`.github/workflows/ci.yml`):
 
 * Ruff lint + format check
-* mypy on `src/`
+* mypy on `src/` and `evals/`
 * pytest (including architecture boundary tests)
 * Secrets scan (Gitleaks)
 
