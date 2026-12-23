@@ -423,6 +423,17 @@ The third run (`evals/survey/third_run/`) counted `KEY_ONLY_PATH` 5, `CONTRACT_S
 
 The fourth run (`evals/survey/fourth_run/`) counted `KEY_ONLY_PATH` 5, `CONTRACT_SIGNERS_ACCEPTED` 12, `NO_SIGNATURE_CHECK` 17, `UNDETERMINED` 9 and `NOT_SCANNED` 7. It reported no signature check for two contracts whose fallback function hands calls to code that was not scanned, because Sourcify names no implementation for either. The scanner has looked for such a fallback function since #173. The fifth run read the same sources again and found the same 179 sinks with the same answers. Two verdicts moved, both from `NO_SIGNATURE_CHECK` to `UNDETERMINED`: OwnedProxy and the Bot at rank 37. The fifth run agrees with 25 of the first run's 25 lines, which again is not a measurement.
 
+**Tracking.** A workflow reads the same 50 addresses again on the first day of each month (`.github/workflows/survey-tracking.yml`) and compares what it finds with the stored run (`evals/survey_track.py`). The comparison tells two causes apart. Either what is published for an address changed: it gained or lost verified source, a proxy names another implementation, or a contract's sources have another digest. Or the sources are the same and the scanner answers differently, which means the scanner has changed since the stored run. The report goes to the run's summary, and the workflow opens an issue when what is published changed or a verdict did. It makes no model call and changes nothing in the repository: the stored run and the figures above move only when someone runs the survey again and commits it.
+
+The first read, on 22 December 2026 (`evals/survey/tracking/2026-12-22.json`), found no change at any of the 50 addresses since the fifth run. The two runs still differ in 11 of their records, because the scanner has since begun to read which check comes first and has reworded its notes. The comparison leaves a note out, and an order that one of the runs did not read, which is why it is not a plain comparison of files.
+
+The list is fixed, so the tracker says nothing about contracts that have come into heavy use since it was drawn. Deployed code changes rarely, so most months will report nothing. GitHub stops a scheduled workflow in a public repository that has had no activity for 60 days, and it then has to be switched on again by hand.
+
+```bash
+python -m deployed.survey --selection evals/survey/selection.json --out new.json
+python evals/survey_track.py --after new.json
+```
+
 **Related work.** DefiLlama's [quantum readiness pages](https://defillama.com/quantum-readiness) rate chains. [PQBeat](https://github.com/ZKNoxHQ/PQbeat) assigns stages to chains, wallets and a hand-picked list of protocols, with ERC-1271 support as one criterion for a protocol. Neither reads deployed source for each signature check, publishes its selection rule, or states an error rate.
 
 To rebuild the list and the results, and to compare them with the labels (the first two commands use the network, and none makes a model call):
