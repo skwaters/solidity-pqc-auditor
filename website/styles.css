@@ -1116,6 +1116,22 @@ tbody tr.detail-row > td {
   border-top: 0;
 }
 
+/* The findings table scrolls sideways on a narrow screen. Its detail is then as
+   wide as what is in view, not as wide as the table, and stays in view while the
+   table is scrolled. 100cqw is the width of the scrolling box around the table. */
+.index-panel .table-wrap {
+  container-type: inline-size;
+}
+
+@supports (width: 1cqw) {
+  .detail-row .detail {
+    position: sticky;
+    left: 0;
+    width: 100cqw;
+    min-width: 0;
+  }
+}
+
 .matrix tbody tr {
   cursor: default;
 }
