@@ -359,6 +359,36 @@ def test_open_finding_does_not_widen_its_table() -> None:
     assert rule["min-width"] == "100%"
 
 
+def test_open_finding_is_as_wide_as_what_is_in_view_of_its_table() -> None:
+    """Regression for #216: on a phone the detail was as wide as the table, about 860 px.
+
+    The table scrolls sideways there, so most of each line of the detail was out of view.
+    """
+    css = _css()
+    assert _declarations(css, ".index-panel .table-wrap") == {"container-type": "inline-size"}
+    assert _declarations(css, ".table-wrap") == {"overflow-x": "auto"}
+    start = css.index("@supports (width: 1cqw) {")
+    block = css[start : css.index("\n}\n", start)]
+    assert re.findall(r"^  (\S.*) \{$", block, flags=re.MULTILINE) == [".detail-row .detail"]
+    assert re.findall(r"^    ([a-z-]+): ([^;]+);$", block, flags=re.MULTILINE) == [
+        ("position", "sticky"),
+        ("left", "0"),
+        ("width", "100cqw"),
+        ("min-width", "0"),
+    ]
+    # Without container units the earlier rule stands, and it comes first.
+    assert css.index(".detail-row .detail {\n  width: 0;") < start
+    assert css.count("cqw") == 3
+    # The wrap that is measured is the one the findings table is in.
+    page = _page("findings.html")
+    panel = _between(page, 'aria-labelledby="index-title"', "</section>")
+    assert '<section class="panel index-panel" aria-labelledby="index-title">' in page
+    assert panel.count('<div class="table-wrap">') == 1
+    assert panel.index('<div class="table-wrap">') < panel.index('<tbody id="index-rows">')
+    # Nothing but a stylesheet rule does this, so the page's policy needs no change.
+    assert "cqw" not in (WEBSITE / "index.js").read_text(encoding="utf-8")
+
+
 def test_motion_is_switched_off_on_request() -> None:
     css = _css()
     reduced = css[css.index("@media (prefers-reduced-motion: reduce)") :]
