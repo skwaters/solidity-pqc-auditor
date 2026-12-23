@@ -73,7 +73,7 @@ def test_page_s_settling_rule_is_the_python_rule() -> None:
         support.value: reason for support, reason in SETTLED_DIFFICULTY_REASONS.items()
     }
     # Every entry of the object was read: none is in a form the pattern above misses.
-    assert block.count("difficulty:") == len(SETTLED_DIFFICULTY) == 5
+    assert block.count("difficulty:") == len(SETTLED_DIFFICULTY) == 6
 
 
 def test_page_settles_from_this_scan_s_signer_answer_by_own_key_only() -> None:

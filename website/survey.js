@@ -24,6 +24,7 @@ const ANSWER_LABELS = {
   KEY_ONLY: "key only",
   CONTRACT_ONLY: "contract only",
   KEY_OR_CONTRACT: "key or contract",
+  CONTRACT_FIXED_LENGTH: "contract, 65 bytes at most",
   CALLERS_UNKNOWN: "callers unknown",
   NOT_REACHED: "not reached",
   CALLEE_DECIDES: "passed to another contract",

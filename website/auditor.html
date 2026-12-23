@@ -138,6 +138,7 @@
               <li><strong>Key only</strong>: the check recovers a secp256k1 key and nothing that reaches it asks a contract, so a contract account cannot be the signer.</li>
               <li><strong>Contract only</strong>: the signer's contract is asked through ERC-1271 and chooses its own scheme.</li>
               <li><strong>Key or contract</strong>: either passes, as with a signature checker library, or the same function also holds a check of the other kind.</li>
+              <li><strong>Contract, 65 bytes at most</strong>: a contract signer is asked, but with a signature the code builds from <code>r</code>, <code>s</code> and <code>v</code> or requires to be 64 or 65 bytes long. A post-quantum signature is far longer, so it cannot reach the signer's contract through this code.</li>
               <li><strong>Callers unknown</strong>: the check is in a library or an internal function that no external or public function in this file calls.</li>
               <li><strong>Passed to another contract</strong>: the signature is handed on, as to a token's <code>permit</code>, and that contract decides.</li>
               <li><strong>No signer checked</strong>: the line works on a key, a proof or a number, not on an account's signature.</li>

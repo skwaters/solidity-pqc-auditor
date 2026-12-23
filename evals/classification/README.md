@@ -28,7 +28,7 @@ From the stored answers the harness works out:
 
 ## How migration difficulty is decided
 
-For each line that checks a signer, the scanner works out who can be the signer there, with no model. Five of its answers settle the difficulty:
+For each line that checks a signer, the scanner works out who can be the signer there, with no model. Six of its answers settle the difficulty:
 
 | The scanner's answer | Difficulty | Why |
 | :--- | :--- | :--- |
@@ -36,6 +36,7 @@ For each line that checks a signer, the scanner works out who can be the signer 
 | `CONTRACT_ONLY` | LOW | The signer is a contract asked through ERC-1271, so this code need not change: the signer contract can verify another scheme. |
 | `KEY_ONLY` | HIGH | Only a key holder can be the signer here. This code has to change, and the signers have to move to accounts it can then accept. |
 | `CALLEE_DECIDES` | HIGH | The signature is passed to another contract as v, r, s. This code and the interface the two contracts share both have to change. |
+| `CONTRACT_FIXED_LENGTH` | HIGH | A contract signer is asked, but it is handed a signature of fixed length, 64 or 65 bytes, which is too short for a post-quantum signature. This code has to change to pass on a signature of any length. |
 | `CALLERS_UNKNOWN` | UNKNOWN | No function in this file reaches the line, so what its callers accept is in other files. |
 
 Where one of these holds, the finding carries the settled value and the model's own is dropped. The same line then has the same difficulty whichever model was asked. The table is `SETTLED_DIFFICULTY` in `src/schemas/audit_schema.py`.

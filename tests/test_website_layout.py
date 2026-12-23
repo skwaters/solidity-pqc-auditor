@@ -514,9 +514,10 @@ def test_pages_describe_the_rule_the_code_applies() -> None:
         "scanner where it can settle it." in home
     )
     assert (
-        "low where a contract signer is accepted, high where only a key holder can sign or the "
-        "signature is passed on as v, r, s, and dependent on the callers where no function in "
-        "the file reaches the line" in method
+        "low where a contract signer is accepted, high where only a key holder can sign, the "
+        "signature is passed on as v, r, s, or a contract signer is handed a signature of fixed "
+        "length, and dependent on the callers where no function in the file reaches the line"
+        in method
     )
     assert "Anywhere else the difficulty is the model's estimate." in method
     assert "labels its usage and its migration difficulty" not in method
@@ -525,7 +526,7 @@ def test_pages_describe_the_rule_the_code_applies() -> None:
         by_value.setdefault(difficulty.value, set()).add(support.value)
     assert by_value == {
         "LOW": {"KEY_OR_CONTRACT", "CONTRACT_ONLY"},
-        "HIGH": {"KEY_ONLY", "CALLEE_DECIDES"},
+        "HIGH": {"KEY_ONLY", "CALLEE_DECIDES", "CONTRACT_FIXED_LENGTH"},
         "UNKNOWN": {"CALLERS_UNKNOWN"},
     }
 

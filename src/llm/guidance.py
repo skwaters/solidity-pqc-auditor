@@ -80,6 +80,9 @@ SIGNER_PHRASES: dict[SignerSupport, str] = {
     SignerSupport.KEY_ONLY: "only the holder of a secp256k1 key",
     SignerSupport.CONTRACT_ONLY: "only a contract, asked through ERC-1271",
     SignerSupport.KEY_OR_CONTRACT: "a key holder or a contract (through ERC-1271)",
+    SignerSupport.CONTRACT_FIXED_LENGTH: (
+        "a contract is asked through ERC-1271, but it is handed a signature of 64 or 65 bytes"
+    ),
     SignerSupport.CALLERS_UNKNOWN: "not known from this file: no function in it reaches the line",
     SignerSupport.NOT_REACHED: "nobody: no function of the deployed contract reaches the line",
     SignerSupport.CALLEE_DECIDES: "decided by another contract, which is passed v, r, s",

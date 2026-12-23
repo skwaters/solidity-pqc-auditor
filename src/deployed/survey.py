@@ -127,9 +127,27 @@ ACCEPTING = frozenset({SignerSupport.CONTRACT_ONLY, SignerSupport.KEY_OR_CONTRAC
 """Answers that say a contract signer is accepted."""
 
 UNSETTLED = frozenset(
-    {SignerSupport.CALLEE_DECIDES, SignerSupport.CALLERS_UNKNOWN, SignerSupport.NOT_ASSESSED}
+    {
+        SignerSupport.CALLEE_DECIDES,
+        SignerSupport.CALLERS_UNKNOWN,
+        SignerSupport.NOT_ASSESSED,
+        SignerSupport.CONTRACT_FIXED_LENGTH,
+    }
 )
-"""Answers that leave open who can sign."""
+"""Answers that leave open who can sign.
+
+``CONTRACT_FIXED_LENGTH`` is among them: a contract signer is asked, but only with a
+signature of 64 or 65 bytes, so the answer does not say that a contract signer on
+another scheme is accepted, and it does not say that only a key holder is.
+"""
+
+
+ANSWERS_ADDED_LATER = (SignerSupport.CONTRACT_FIXED_LENGTH,)
+"""Answers the scanner did not have when the first surveys were stored.
+
+A stored summary that leaves one out is read as counting none of it, so a survey
+stored before the answer existed still loads. Every other answer has to be listed.
+"""
 
 
 class KeyOnlyScope(StrEnum):
@@ -437,6 +455,13 @@ class SurveySummary(StrictAuditModel):
     verdicts: dict[Verdict, int]
     sinks: int = Field(..., ge=0)
     signer_answers: dict[SignerSupport, int]
+
+    @field_validator("signer_answers")
+    @classmethod
+    def _answers_added_later_count_zero(
+        cls, value: dict[SignerSupport, int]
+    ) -> dict[SignerSupport, int]:
+        return {**value, **{answer: 0 for answer in ANSWERS_ADDED_LATER if answer not in value}}
 
 
 def summarise(records: Sequence[SurveyRecord]) -> SurveySummary:

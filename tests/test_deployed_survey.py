@@ -784,6 +784,7 @@ def test_survey_holds_one_record_per_entry_in_order_and_the_counts() -> None:
             "KEY_ONLY": 4,
             "CONTRACT_ONLY": 0,
             "KEY_OR_CONTRACT": 2,
+            "CONTRACT_FIXED_LENGTH": 0,
             "CALLERS_UNKNOWN": 0,
             "NOT_REACHED": 0,
             "CALLEE_DECIDES": 1,

@@ -1391,6 +1391,7 @@ tbody tr.detail-row > td {
   color: var(--live);
 }
 
+.signer[data-signer="CONTRACT_FIXED_LENGTH"],
 .signer[data-signer="KEY_ONLY"] {
   border-color: var(--warn);
   color: var(--warn);

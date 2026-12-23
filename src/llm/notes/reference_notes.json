@@ -236,6 +236,19 @@
     "checked_on": "2026-12-23"
   },
   {
+    "note_id": "note-signer-contract-fixed-length",
+    "primitive": null,
+    "usage_category": null,
+    "signer_support": "CONTRACT_FIXED_LENGTH",
+    "text": "This code asks a contract signer through ERC-1271, but with a signature it builds from the values of a secp256k1 signature, or one it requires to be 64 or 65 bytes long. ERC-1271 takes the signature as bytes of any length, so the limit is in this code and not in the standard. An ML-DSA-44 signature is 2,420 bytes (FIPS 204), so a signer contract that verifies one cannot be handed it here. The code has to take the signature as bytes and pass it on whole. That changes the function's parameters, so the callers and the tools that sign for it change with it. Until then a contract signer can only approve in a way that does not read the signature.",
+    "sources": [
+      "https://eips.ethereum.org/EIPS/eip-1271",
+      "https://csrc.nist.gov/pubs/fips/204/final",
+      "https://www.rfc-editor.org/rfc/rfc9881.html"
+    ],
+    "checked_on": "2026-12-23"
+  },
+  {
     "note_id": "note-signer-callers-unknown",
     "primitive": null,
     "usage_category": null,

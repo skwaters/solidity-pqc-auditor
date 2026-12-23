@@ -31,6 +31,7 @@ from scanner.signer_support import (
     CALLEE_DECIDES,
     CALLERS_UNKNOWN,
     CONTRACT,
+    CONTRACT_FIXED_LENGTH,
     CONTRACT_ONLY,
     EITHER,
     KEY,
@@ -1105,7 +1106,13 @@ def test_hand_labels_are_well_formed() -> None:
     for label in labels:
         assert set(label) == {"split", "path", "line_number", "matched_pattern", "expected", "why"}
         assert label["split"] in ("heldout", "untouched")
-        assert label["expected"] in (KEY_ONLY, CONTRACT_ONLY, KEY_OR_CONTRACT, CALLERS_UNKNOWN)
+        assert label["expected"] in (
+            KEY_ONLY,
+            CONTRACT_ONLY,
+            KEY_OR_CONTRACT,
+            CALLERS_UNKNOWN,
+            CONTRACT_FIXED_LENGTH,
+        )
         assert label["why"].strip()
 
 

@@ -37,6 +37,7 @@ SETTLED = {
     SignerSupport.CONTRACT_ONLY: MigrationDifficulty.LOW,
     SignerSupport.KEY_ONLY: MigrationDifficulty.HIGH,
     SignerSupport.CALLEE_DECIDES: MigrationDifficulty.HIGH,
+    SignerSupport.CONTRACT_FIXED_LENGTH: MigrationDifficulty.HIGH,
     SignerSupport.CALLERS_UNKNOWN: MigrationDifficulty.UNKNOWN,
 }
 NOT_SETTLED = [

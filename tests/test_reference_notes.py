@@ -195,7 +195,7 @@ def test_a_note_refuses_bad_values(overrides: dict[str, object]) -> None:
 
 def test_every_published_note_is_sourced_and_dated() -> None:
     notes = load_reference_notes()
-    assert len(notes) == 24
+    assert len(notes) == 25
     for note in notes:
         assert note.sources, note.note_id
         assert note.checked_on == "2026-12-23", note.note_id

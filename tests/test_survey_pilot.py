@@ -100,7 +100,12 @@ def _survey(answers_by_rank: list[list[str]]) -> Survey:
         answers = {sink["signer_support"] for sink in record["contracts"][0]["sinks"]}
         if "KEY_ONLY" in answers:
             record["verdict"] = "KEY_ONLY_PATH"
-        elif answers & {"CALLEE_DECIDES", "CALLERS_UNKNOWN", "NOT_ASSESSED"}:
+        elif answers & {
+            "CALLEE_DECIDES",
+            "CALLERS_UNKNOWN",
+            "NOT_ASSESSED",
+            "CONTRACT_FIXED_LENGTH",
+        }:
             record["verdict"] = "UNDETERMINED"
         elif answers & {"CONTRACT_ONLY", "KEY_OR_CONTRACT"}:
             record["verdict"] = "CONTRACT_SIGNERS_ACCEPTED"
@@ -287,9 +292,9 @@ def test_unknown_field_is_refused() -> None:
 
 
 @pytest.mark.parametrize("value", sorted(LABEL_VALUES))
-def test_label_can_give_each_of_five_answers(value: SignerSupport) -> None:
+def test_label_can_give_each_of_six_answers(value: SignerSupport) -> None:
     assert HandLabel.model_validate(_label(1, 1, value.value)).expected is value
-    assert len(LABEL_VALUES) == 5
+    assert len(LABEL_VALUES) == 6
 
 
 @pytest.mark.parametrize(

@@ -56,6 +56,7 @@ LABEL_VALUES = frozenset(
         SignerSupport.KEY_ONLY,
         SignerSupport.CONTRACT_ONLY,
         SignerSupport.KEY_OR_CONTRACT,
+        SignerSupport.CONTRACT_FIXED_LENGTH,
         SignerSupport.NOT_REACHED,
         SignerSupport.CALLEE_DECIDES,
     }

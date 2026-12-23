@@ -32,6 +32,7 @@ const SIGNER_LABELS = {
   KEY_ONLY: "Key only",
   CONTRACT_ONLY: "Contract only",
   KEY_OR_CONTRACT: "Key or contract",
+  CONTRACT_FIXED_LENGTH: "Contract, 65 bytes at most",
   CALLERS_UNKNOWN: "Callers unknown",
   NOT_REACHED: "Not reached",
   CALLEE_DECIDES: "Passed to another contract",
@@ -61,6 +62,11 @@ const SETTLED_DIFFICULTY = {
     difficulty: "HIGH",
     reason:
       "The signature is passed to another contract as v, r, s. This code and the interface the two contracts share both have to change.",
+  },
+  CONTRACT_FIXED_LENGTH: {
+    difficulty: "HIGH",
+    reason:
+      "A contract signer is asked, but it is handed a signature of fixed length, 64 or 65 bytes, which is too short for a post-quantum signature. This code has to change to pass on a signature of any length.",
   },
   CALLERS_UNKNOWN: {
     difficulty: "UNKNOWN",
