@@ -15,6 +15,8 @@ from evals.guidance_quality import (
     step_guidance,
 )
 
+from llm.reference_notes import load_reference_notes
+
 REPO_ROOT = Path(__file__).resolve().parents[1]
 WEBSITE = REPO_ROOT / "website"
 MODEL_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._:-]{0,99}")
@@ -179,7 +181,11 @@ def test_readme_gives_the_same_scores_and_the_arithmetic_of_the_added_call() -> 
     assert (large.calls, round(large.cost_usd, 4)) == (20, 0.0624)
     assert round(large.cost_usd / large.calls, 4) == 0.0031
     assert "it cost $0.0031 a call" in readme and "(20 calls for $0.0624)" in readme
-    assert "24 short notes" in readme
+    # Counted from the notes file: the README once said 24 after a 25th note was added.
+    notes = load_reference_notes()
+    assert len(notes) == 25
+    assert f"reference_notes.json`: {len(notes)} short notes on the standards" in readme
+    assert len(re.findall(r"\b\d+ short notes\b", readme)) == 1
     assert "Writing it for the 52 stored findings cost $0.2268 in 68 calls" in readme
     corpus = _stored("classified_findings.json")
     samples = _stored("sample_classifications.json")
