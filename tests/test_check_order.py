@@ -1765,3 +1765,60 @@ def test_a_set_that_turns_from_one_large_source_to_another_stays_within_the_time
     # Once the budget is used up nothing more is read.
     assert in_app == sorted(in_app, key=[KEY_FIRST, NOT_READ].index)
     assert {str(item["signer_support"]) for item in scan.findings} == {KEY_OR_CONTRACT}
+
+
+# --- A check chosen by a byte of the signature (#214) -------------------------------------------
+
+
+def _chosen_by_a_byte(first: str, second: str) -> str:
+    return (
+        "contract C {\n"
+        "    function check(address signer, bytes32 h, bytes memory sig, uint8 v, bytes32 r, "
+        "bytes32 s) public view {\n"
+        "        uint8 kind = uint8(sig[sig.length - 1]);\n"
+        "        if (kind == 1) {\n"
+        f"            {first}\n"
+        "        } else if (kind == 2) {\n"
+        f"            {second}\n"
+        "        } else {\n"
+        "            revert();\n"
+        "        }\n"
+        "    }\n"
+        "}\n"
+    )
+
+
+def test_check_chosen_by_a_signature_byte_is_read_by_the_order_of_its_branches() -> None:
+    """Neither check is tried first there, and the answer follows how the code is laid out."""
+    recover = "require(ecrecover(h, v, r, s) == signer);"
+    ask = "require(IERC1271(signer).isValidSignature(h, sig) == MAGIC);"
+    assert _found(_chosen_by_a_byte(recover, ask)) == [
+        (5, "ecrecover", KEY_OR_CONTRACT, KEY_FIRST),
+        (7, "isValidSignature", KEY_OR_CONTRACT, KEY_FIRST),
+    ]
+    assert _found(_chosen_by_a_byte(ask, recover)) == [
+        (5, "isValidSignature", KEY_OR_CONTRACT, NOT_READ),
+        (7, "ecrecover", KEY_OR_CONTRACT, NOT_READ),
+    ]
+    (note, _other) = [
+        str(item["signer_note"]) for item in scan_solidity_source(_chosen_by_a_byte(recover, ask))
+    ]
+    assert note.endswith(
+        "Function check tries the key first: the key recovery comes before the "
+        "ERC-1271 check, and no test of an account's code comes before it."
+    )
+
+
+def test_readme_says_how_a_check_chosen_by_a_signature_byte_is_read() -> None:
+    readme = (REPO_ROOT / "README.md").read_text(encoding="utf-8")
+    limits = readme[readme.index("What the order cannot see:") : readme.index("### Hostile input")]
+    assert (
+        "- **A check chosen by a byte of the signature is read by the order its branches are "
+        "written in.**" in limits
+    )
+    assert (
+        "The scanner still answers `KEY_FIRST` when the key branch is written first, and "
+        "`NOT_READ` when the contract branch is." in limits
+    )
+    assert 'The words of the note, "tries the key first", do not describe it.' in limits
+    assert limits.count("\n- **") == 6
