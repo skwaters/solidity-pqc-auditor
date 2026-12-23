@@ -14,8 +14,9 @@ The [`ethereum/pq-chain-analysis`](https://github.com/ethereum/pq-chain-analysis
 | `first_scan/open_results.json` | The same for the first scan, kept as it was written. |
 | `second_scan/open_results.json` | The same for the second scan, kept as it was written. |
 | `third_scan/open_results.json` | The same for the third scan, kept as it was written. |
+| `held_results.json` | What the scanner found at each address of the held half, in its one scan. No source is kept. |
 
-There is no `held_results.json`. The held half has not been scanned.
+The held half was scanned once, on 22 December 2026. What it found is [below](#the-held-half-scanned-once).
 
 ## Where the labels come from
 
@@ -41,6 +42,8 @@ They rate 287 rows high confidence, 81 medium and 65 low.
 The addresses were divided with seed 171, label by label: for each label the addresses are put in order, shuffled with the seed and the label's name, and the first half, rounded down, is held. That gives 221 open and 212 held.
 
 The held half is for a later measurement. A change to the scanner made after reading the open half's differences can be scored on the held half, whose answers will not have been seen. The commands refuse the held half without `--unseal-held`.
+
+That measurement has been made. The held half was scanned once, on 22 December 2026, after the last change to the scanner (#185) and the last rule (#187) were merged. A change made after that date cannot be scored on it as unseen.
 
 ## What had been seen before the split
 
@@ -241,7 +244,7 @@ The three differences that remain are EtherDelta and the two Chainlink coordinat
 | `code_check_first` | 6 | 3 | 3 | 3 | 0 | 1 | 1 | 1 |
 | Both | 13 | 9 | 9 | 9 | 0 | 1 | 2 | 1 |
 
-An order was read at nine of the 13 addresses, and at all nine it is the order their label names. Four of the nine are among the eight addresses compared before the split. Leaving those out: five of five. This is not a blind figure, because the reading of the order was built against these sources. The held half is where it will be measured.
+An order was read at nine of the 13 addresses, and at all nine it is the order their label names. Four of the nine are among the eight addresses compared before the split. Leaving those out: five of five. This is not a blind figure, because the reading of the order was built against these sources. The held half is where it is measured, [below](#the-order-of-the-two-checks-in-the-held-half).
 
 The one address where no order was read is Lido stETH (`0xae7ab96520de3a18e5e111b5eaab095312d7fe84`), labelled `code_check_first`. Line 110 of `StETHPermit.sol` is reported as the ERC-1271 check and also calls the function that holds the key recovery. Both checks are then on one line, and the scanner does not put two checks on one line in order.
 
@@ -256,6 +259,82 @@ The scanner says a contract forwards when a fallback function reaches a `delegat
 
 That is 20 contracts, and none of them hands on a call it does not recognise. 37 rows of the open half rest on them. All 37 are settled, and all 37 agree with their label. Counted as forwarding, 26 of those verdicts would become `UNDETERMINED`, and the other 11, which are `KEY_ONLY_PATH`, could no longer be said to cover every check. None of the 12 verdicts that are not settled today would be settled. So neither shape is counted as forwarding, and the scanner was not changed.
 
+## The held half, scanned once
+
+The held half was scanned on 22 December 2026, once. Nothing about its 212 addresses had been looked at before: no source, no verdict, and no row of their file set beside a verdict.
+
+- **The scanner** was the one on `main` at commit `753059bbb587ecb1e7f863fb90ca7635c5c120f6`. No file under `src/` differs from the scanner that made the fourth scan of the open half.
+- **Before the scan,** every seventh address of the open half, 32 in all, was scanned again. Each gave the record the fourth scan stored, so the scanner and Sourcify answered as they had the day before.
+- **The result** is `held_results.json`, committed as the scan wrote it. Its SHA-256 is `5c3d45a1793c4a320e1518ef83f2a065ddf99db8f3a74ddaa51a08ddd80be7e4`.
+- **After the scan,** nothing in the scanner and no rule of the comparison was changed. The pull request that holds the result (#195) changes no file under `src/`.
+
+Of the 212 addresses, 143 were scanned. 68 are not verified on Sourcify and 1 has source the scanner cannot use.
+
+| Their label | Rows | Scanned and settled | Agree | Strictly | Differ | Not settled | Not scanned |
+| :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| `ecrecover_only` | 97 | 59 | 59 | 53 | 0 | 6 | 32 |
+| `signer_selects_scheme` | 29 | 23 | 22 | 22 | 1 | 0 | 6 |
+| `ecrecover_first_then_1271` | 5 | 5 | 5 | 4 | 0 | 0 | 0 |
+| `code_check_first` | 4 | 2 | 2 | 2 | 0 | 0 | 2 |
+| `n/a` | 77 | 44 | 44 | 44 | 0 | 4 | 29 |
+| All | 212 | 133 | 132 | 125 | 1 | 10 | 69 |
+
+In the held half the verdict agrees with their label for 132 of the 133 settled addresses, and for 125 strictly. The fourth scan of the open half, with the same scanner, gave 139 of 142.
+
+| Their confidence | Rows | Scanned and settled | Agree | Differ | Not settled | Not scanned |
+| :--- | ---: | ---: | ---: | ---: | ---: | ---: |
+| high | 147 | 112 | 111 | 1 | 4 | 31 |
+| medium | 32 | 19 | 19 | 0 | 1 | 12 |
+| low | 33 | 2 | 2 | 0 | 5 | 26 |
+
+### What is blind in the held figure, and what is not
+
+The rule for the verdict was written before any address of the split was scanned. The five changes to the scanner that followed the first scan of the open half (#173, #177, #179, #183 and #185) and the rule for the order (#187) were all merged before this scan. So the held figure scores those changes on answers that had not been seen.
+
+The addresses were unseen, but not all of their code was. Many addresses on their list run the same contract. Of the 143 held addresses that were scanned, 32 run only contracts whose sources the fourth scan had already read at an open address: 30 of those agree and 2 are not settled. The other 111 each hold at least one contract whose sources had not been read before. Among those 111, the verdict agrees for 102 of the 103 that are settled, 1 differs and 8 are not settled.
+
+Whole sets of sources are compared here, by their digest. A set that had not been read can still hold a library file of the same name as one that had, such as OpenZeppelin's `ECDSA.sol`, so 102 of 103 is the figure for contracts not read before and not for lines never seen.
+
+### The one difference, read after the scan
+
+This reading was done after the scan was stored. It changed nothing in the scanner or in the counts.
+
+| Address | Their label | Verdict | What the source shows | Who is right |
+| :--- | :--- | :--- | :--- | :--- |
+| `0x06ef1dcf87e419c48b94a331b252819fadbd63ef` Aztec Network L1 governance | `signer_selects_scheme` | `KEY_ONLY_PATH` | Contract `GovernanceProposer`, 47 sources. `signalWithSig` (line 165 of `EmpireBase.sol`) checks the current proposer's signature with `ECDSA.recover` (line 25 of `SignatureLib.sol`). No source holds an ERC-1271 call. `signal` (line 153) passes an empty signature, and `_internalSignal` then asks only that `msg.sender` is the current proposer. | Both, to two questions. Every signature check is key-only, as the verdict says. The proposer can signal with a call and no signature, which is the other way their label names. |
+
+This is the difference EtherDelta shows in the open half: a route with no signature beside a signature check that only a key holder can pass. The scanner reports signature checks, so it does not see the route. Whether a proposer at Aztec can be a contract was not checked.
+
+### What was not settled, and what was not scanned
+
+Ten verdicts are `UNDETERMINED`. Seven are a proxy whose implementation is not verified on Sourcify. The other three pass every call on (`Proxy`, `EternalStorageProxy` and `Proxy`), and no implementation was followed for them.
+
+69 addresses were not scanned, so 79 of the 212 rows give no comparison. As in the open half, they are not a sample of the rest: 26 of the 33 low-confidence rows were not scanned, and only 2 were settled. The held figure says almost nothing about the rows they are least sure of.
+
+### The order of the two checks, in the held half
+
+Nine rows of the held half have one of their two labels that name an order.
+
+| Their label | Rows | Order read | Agree | Strictly | Differ | Not read | Not settled | Not scanned |
+| :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| `ecrecover_first_then_1271` | 5 | 5 | 5 | 5 | 0 | 0 | 0 | 0 |
+| `code_check_first` | 4 | 2 | 2 | 2 | 0 | 0 | 0 | 2 |
+| Both | 9 | 7 | 7 | 7 | 0 | 0 | 0 | 2 |
+
+An order was read at seven of the nine addresses, and at all seven it is the order their label names. The other two are not verified on Sourcify. This is the blind figure for the order: the reading (#185) and the rule (#187) were fixed before these sources were fetched. Seven rows are few. Two of the seven are Uniswap's Permit2 at two addresses. At Sky's two tokens the proxy had been read at an open address, and the implementations, which hold the checks, had not. None of the seven contracts that hold a check had been read before.
+
+An order was also read at two addresses whose label names none: Tokenlon's `AMMWrapperWithPath` (`0x4a14347083b80e5216ca31350a2d21702ac3650d`) and Ethena's `EthenaMinting` (`0xe3490297a08d6fc8da46edb7b6142e4f461b62d3`). Both are labelled `signer_selects_scheme`, both were read as `KEY_FIRST`, and neither is compared. Their sources were not read by hand.
+
+### Both halves together
+
+| Half | Rows | Scanned and settled | Agree | Strictly | Differ | Not settled | Not scanned |
+| :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Open, fourth scan | 221 | 142 | 139 | 134 | 3 | 12 | 67 |
+| Held, its one scan | 212 | 133 | 132 | 125 | 1 | 10 | 69 |
+| Both | 433 | 275 | 271 | 259 | 4 | 22 | 136 |
+
+Across their whole list the verdict agrees for 271 of the 275 settled addresses. Only the held row is blind. The four differences are EtherDelta, Aztec's `GovernanceProposer` and the two Chainlink coordinators. For the order of the two checks, both halves give 16 of 16 read, out of 22 rows that name one.
+
 ## Limits
 
 - A difference is a question, not an error on either side. Their labels are written by agents, and they rate 65 of the 433 low.
@@ -265,7 +344,9 @@ That is 20 contracts, and none of them hands on a call it does not recognise. 37
 - A contract that runs other code from a named function only, or with `call`, is not counted as forwarding. That is a choice, and the measurement behind it is above.
 - An `ecrecover` call that checks an equation gets one answer, `KEY_ONLY`, whether it verifies a Schnorr signature, as in Chainflip's `KeyManager`, or a proof, as in Chainlink's VRF. Their labels tell the two apart by what the result is used for.
 - Sourcify does not have every contract. A row they read from bytecode cannot be scanned.
-- The eight addresses seen before the split are in the open half, so its figures are not wholly blind. The held half is.
+- The eight addresses seen before the split are in the open half, so its figures are not wholly blind. The held half was, on the one day it was scanned. It is not unseen any more: a change to the scanner made after 22 December 2026 cannot be scored on it as a blind figure.
+- An address that was unseen can run code that was not. 32 of the 143 scanned addresses of the held half run only contracts already read in the open half.
+- Agreement is by a coarse rule: one of three kinds of verdict beside one of five labels. 271 of 275 says the two seldom contradict each other. It does not say every line was found, and 158 of the 433 addresses gave no comparison at all.
 
 ## Commands
 
