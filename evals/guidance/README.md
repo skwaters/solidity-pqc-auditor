@@ -129,9 +129,11 @@ The issue allowed one more measurement after the first, and no third. So nothing
 on: full mode and the stored answers are as they were.
 
 What the checks written for this are still good for: `check_reason` runs over the stored
-reasons without a call. Of the 65 reasons the site shows, it refuses 25 today. 17 do not name
-what the scanner matched, 7 place the line in a function that starts below it, and 1 says a
-signature is verified where the scanner found a point multiplication.
+reasons without a call. Of the 65 reasons the site shows, it refused 25 as the checks stood
+then. 17 do not name what the scanner matched, 7 place the line in a function that starts
+below it, and 1 says a signature is verified where the scanner found a point multiplication.
+With the two checks added since, it refuses 35: 10 more do not say what kind of cryptography
+the line uses, which makes a reason vague and not wrong.
 
 Print the scores of both runs. No call is made:
 

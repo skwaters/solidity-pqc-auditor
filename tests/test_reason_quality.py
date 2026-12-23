@@ -8,7 +8,13 @@ import re
 from pathlib import Path
 
 import pytest
-from evals.classification_accuracy import THIRD_RUN_PATH, AccuracyRun, FindingKey, load_run
+from evals.classification_accuracy import (
+    THIRD_RUN_PATH,
+    AccuracyRun,
+    FindingKey,
+    load_run,
+    sink_key,
+)
 from evals.guidance_quality import (
     LIVE_FLAG,
     SAME_CALL_RUN_PATH,
@@ -49,10 +55,11 @@ from corpus.index import load_findings_index
 from llm.classifier import Completion, ModelRouterConfig
 from llm.corpus_classifier import DEFAULT_INDEX, DEFAULT_MANIFEST, load_classified, plan_sinks
 from llm.metered import BudgetExceededError
-from llm.reason import MAX_RATIONALE_CHARS, REASON_PROMPT_OPENING, check_reason
+from llm.reason import MAX_RATIONALE_CHARS, REASON_PROMPT_OPENING, check_reason, kind_of
 from llm.sample_classifier import DEFAULT_OUTPUT as SAMPLE_ANSWERS
 from llm.sample_classifier import plan_sample_sinks
 from llm.stored_guidance import stored_finding
+from schemas.audit_schema import CryptographicFinding
 from tests.reason_answers import reason_for, reason_json
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -694,28 +701,57 @@ def test_what_the_write_up_says_was_read_by_hand_holds_for_the_stored_texts(
     assert "none of those five says a signature is verified" in readme
 
 
-def test_the_stored_run_was_written_from_today_s_prompt_and_passes_today_s_checks(
+DENIAL = "it says what the line does not check, which the reader is already shown"
+NO_KIND = "it does not say what kind of cryptography is on the line"
+
+
+def _golden(usage_run: AccuracyRun) -> dict[FindingKey, CryptographicFinding]:
+    found: dict[FindingKey, CryptographicFinding] = {}
+    for sink, finding in golden_findings(usage_run):
+        assert finding is not None
+        found[sink_key(sink)] = finding
+    return found
+
+
+def test_the_run_of_issue_218_is_of_an_earlier_prompt_and_today_s_checks_refuse_half_of_it(
     stored: ReasonRun, usage_run: AccuracyRun
 ) -> None:
+    """The prompt and the checks changed for the third measurement, after this run was read.
+
+    The prompt changed for the 13 findings it now states a kind of cryptography for.
+    Today's checks refuse the denial a reader found in 10 of gpt-4o's 20 reasons, and
+    the reasons that do not say what kind of cryptography the line uses.
+    """
     assert stored.usage_from == THIRD_RUN_PATH.name
     assert stored.usage_prompts_sha256 == usage_run.prompts_sha256
-    assert out_of_date(stored, usage_run) == []
-    findings = {
-        (Path(str(sink["file_path"])).name, sink["line_number"], sink["matched_pattern"]): finding
-        for sink, finding in golden_findings(usage_run)
-    }
+    findings = _golden(usage_run)
+    with_kind = sorted(key for key, finding in findings.items() if kind_of(finding) is not None)
+    assert len(with_kind) == 13
+    assert out_of_date(stored, usage_run) == with_kind
+    refused: dict[str, tuple[int, int, int]] = {}
     for arm in stored.arms:
-        for answer in arm.answers:
-            assert answer.failure == ""
-            finding = findings[answer.key]
-            assert finding is not None
-            assert check_reason(answer.rationale, finding) == [], answer.key
+        assert all(answer.failure == "" for answer in arm.answers)
+        problems = [check_reason(answer.rationale, findings[answer.key]) for answer in arm.answers]
+        assert all(set(found) <= {DENIAL} or with_no_kind(found) for found in problems)
+        refused[arm.model] = (
+            sum(bool(found) for found in problems),
+            sum(DENIAL in found for found in problems),
+            sum(with_no_kind(found) for found in problems),
+        )
+    assert refused == {"gpt-4o-mini": (12, 12, 9), "gpt-4o": (11, 10, 9)}
 
 
-def test_a_run_from_another_prompt_is_out_of_date(
-    stored: ReasonRun, usage_run: AccuracyRun
-) -> None:
-    payload = json.loads(render_run(stored))
+def with_no_kind(problems: list[str]) -> bool:
+    """Return whether a reason was refused for not naming its kind, and for nothing but
+    that and the denial."""
+    kinds = [problem for problem in problems if problem.startswith(NO_KIND)]
+    return len(kinds) == 1 and set(problems) - set(kinds) <= {DENIAL}
+
+
+def test_a_run_from_another_prompt_is_out_of_date(usage_run: AccuracyRun) -> None:
+    run = run_reasons(FakeTransport(), usage_run, today="2027-01-02")
+    assert out_of_date(run, usage_run) == []
+    payload = json.loads(render_run(run))
     payload["arms"][0]["answers"][0]["prompt_sha256"] = DIGEST
     changed = ReasonRun.model_validate(payload)
     first = changed.arms[0].answers[0].key
@@ -925,7 +961,7 @@ def test_the_default_budget_covers_a_run_with_room(stored: ReasonRun) -> None:
 def test_the_checks_refuse_as_many_stored_reasons_as_the_write_up_says(readme: str) -> None:
     """No call is made: the stored reasons of the classification call are checked as they are."""
     kinds: dict[str, int] = {}
-    total = refused = 0
+    total = refused = refused_before = 0
     passes = (
         (plan_sinks(DEFAULT_MANIFEST, load_findings_index(DEFAULT_INDEX)), load_classified()),
         (plan_sample_sinks(), load_classified(SAMPLE_ANSWERS)),
@@ -939,20 +975,28 @@ def test_the_checks_refuse_as_many_stored_reasons_as_the_write_up_says(readme: s
             problems = check_reason(entry.rationale, stored_finding(item, entry))
             total += 1
             refused += bool(problems)
+            refused_before += any(
+                not problem.startswith(NO_KIND) and problem != DENIAL for problem in problems
+            )
             for problem in problems:
                 kind = problem.split(",")[0].split(":")[0]
                 kinds[kind] = kinds.get(kind, 0) + 1
-    assert (total, refused) == (65, 25)
+    assert (total, refused, refused_before) == (65, 35, 25)
     assert kinds == {
         "it does not name what is on the line": 17,
         "it names a function that starts below the line": 7,
         "it says a signature is checked": 1,
+        NO_KIND: 16,
     }
-    assert "Of the 65 reasons the site shows, it refuses 25 today." in readme
+    assert "Of the 65 reasons the site shows, it refused 25 as the checks stood then." in readme
     assert (
         "17 do not name what the scanner matched, 7 place the line in a function that starts "
         "below it, and 1 says a signature is verified where the scanner found a point "
         "multiplication." in readme
+    )
+    assert (
+        "With the two checks added since, it refuses 35: 10 more do not say what kind of "
+        "cryptography the line uses, which makes a reason vague and not wrong." in readme
     )
 
 
