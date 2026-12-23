@@ -213,6 +213,26 @@ python -m http.server 8765 --bind 127.0.0.1 --directory website
 
 Sample files show a stored scan-only result until the first scan, and when the runtime cannot load. The stored results are in `website/data/sample_scans.json`. Each sample is scanned for it as the page scans pasted text, and a test fails when the file is out of step with the scanner.
 
+**What the page says about usage and migration.** The page calls no model, for pasted code or for a sample.
+
+- Migration difficulty is the scanner's wherever its signer answer settles it (see [Stored classifications](#stored-classifications)). That holds for any scan, pasted code included.
+- A sample that has not been edited also shows a stored model answer: usage, the model's reason and guidance, and the model's difficulty estimate where the scanner settles none. The answers are in `website/data/sample_classifications.json`. The page shows one only when the SHA-256 of the source its own scan quotes equals the one stored with the answer.
+- Pasted or edited source gets no model answer. Its usage reads "Needs full mode", and so does its migration where the scanner settles none.
+
+13 of the 20 sample findings are also findings of the tracked corpus, in files with the same bytes. Those take the answer already stored for the Findings page, so the two pages say the same about the same line. The other 7 were classified on 23 December 2026 in 10 calls for $0.0098. After a change to a sample, the scanner or the corpus answers, bring the file up to date (no call is made), and a test fails until that is done:
+
+```bash
+python -m llm.sample_classifier --refresh
+```
+
+A finding left without an answer needs a metered run, behind the same two switches as the corpus run:
+
+```bash
+PQC_LIVE_LLM_CLASSIFY=1 python -m llm.sample_classifier --live --budget-usd 0.25
+```
+
+The model's guidance is shown as the model gave it. Beside a difficulty the scanner settled as low it can read as if the code must change; the scanner's line is the one the project stands behind.
+
 ### HTTP API examples
 
 ```bash

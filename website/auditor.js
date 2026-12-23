@@ -6,9 +6,15 @@
 // scan that runs too long is stopped, and every value is written with
 // textContent, never as HTML. A signer answer is shown only when it is one of
 // the scanner's own values.
+//
+// The page calls no model. Migration difficulty is the scanner's where its signer
+// answer settles it. A sample that has not been edited also shows a stored model
+// answer (data/sample_classifications.json), and only for a finding whose quoted
+// source has the SHA-256 the answer was stored with.
 
 const SCAN_WORKER_URL = "scan-worker.mjs";
 const STORED_SCANS_URL = "data/sample_scans.json";
+const SAMPLE_ANSWERS_URL = "data/sample_classifications.json";
 // The same limits scanner/web.py applies. Checked here first to save the round trip.
 const MAX_SOURCE_CHARS = 300000;
 const MAX_FINDINGS = 500;
@@ -32,6 +38,66 @@ const SIGNER_LABELS = {
   NOT_APPLICABLE: "No signer checked",
   NOT_ASSESSED: "Not assessed",
 };
+
+// The migration difficulty that follows from the scanner's signer answer alone, with
+// the reason shown. A test holds this to SETTLED_DIFFICULTY in schemas/audit_schema.py.
+const SETTLED_DIFFICULTY = {
+  KEY_OR_CONTRACT: {
+    difficulty: "LOW",
+    reason:
+      "A contract signer is accepted here, so this code need not change: a signer can move to an account contract that verifies another scheme.",
+  },
+  CONTRACT_ONLY: {
+    difficulty: "LOW",
+    reason:
+      "The signer is a contract asked through ERC-1271, so this code need not change: the signer contract can verify another scheme.",
+  },
+  KEY_ONLY: {
+    difficulty: "HIGH",
+    reason:
+      "Only a key holder can be the signer here. This code has to change, and the signers have to move to accounts it can then accept.",
+  },
+  CALLEE_DECIDES: {
+    difficulty: "HIGH",
+    reason:
+      "The signature is passed to another contract as v, r, s. This code and the interface the two contracts share both have to change.",
+  },
+  CALLERS_UNKNOWN: {
+    difficulty: "UNKNOWN",
+    reason:
+      "No function in this file reaches the line, so what its callers accept is in other files.",
+  },
+};
+
+// What a stored model answer says, in the words the page shows.
+const USAGE_LABELS = {
+  AUTH_SIGNER_CHECK: "Signer check",
+  ZK_PROOF_VERIFICATION: "Proof verification",
+  TOKEN_PERMIT: "Token permit",
+  MULTISIG_THRESHOLD: "Multisig threshold",
+  OTHER: "Other",
+};
+const DIFFICULTY_LABELS = {
+  LOW: "Low",
+  MEDIUM: "Medium",
+  HIGH: "High",
+  UNKNOWN: "Unknown",
+};
+const SETTLED_UNKNOWN_LABEL = "Depends on callers";
+const SETTLED_BY_SCANNER = "Settled by the scanner, with no model. ";
+const MODEL_ESTIMATE_SUFFIX = " (model's estimate)";
+const MODEL_ESTIMATE_NOTE =
+  "The scanner settles no difficulty for this line. This is a stored model's estimate, made" +
+  " with no definition to work from, and another model may give a different one.";
+const STORED_ANSWER_SUFFIX = " (stored answer)";
+const NEEDS_FULL_MODE = "Needs full mode";
+const NOT_SETTLED_NOTE =
+  "The scanner's signer answer settles no difficulty for this line, and this page calls no" +
+  " model. Full mode, run from the command line, asks one.";
+// The longest text a stored answer may hold, and the shapes of its other values.
+const MAX_ANSWER_TEXT_CHARS = 1500;
+const MODEL_NAME_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,99}$/;
+const SHA256_PATTERN = /^[0-9a-f]{64}$/;
 
 const MESSAGES = {
   unavailable: "The scanner could not start in this browser.",
@@ -176,21 +242,123 @@ function readOutcome(payload, kinds) {
       primitive_type: kindOf(kinds, pattern),
       sink_line: String(item.sink_line),
       context_window: String(item.context_window),
-      usage_category: "OTHER",
-      migration_difficulty: "UNKNOWN",
       ...signerOf(item),
     };
   });
 }
 
-function usageLabel(finding) {
-  if (finding.usage_category === "OTHER") return "Unclassified (OTHER)";
-  return String(finding.usage_category);
+// The difficulty the scanner's signer answer settles for a finding, or null for none.
+function settledFor(finding) {
+  const support = signerOf(finding).signer_support;
+  return Object.hasOwn(SETTLED_DIFFICULTY, support) ? SETTLED_DIFFICULTY[support] : null;
 }
 
-function migrationLabel(finding) {
-  if (finding.migration_difficulty === "UNKNOWN") return "Unclassified (UNKNOWN)";
-  return String(finding.migration_difficulty);
+function labelFor(labels, value) {
+  return typeof value === "string" && Object.hasOwn(labels, value) ? labels[value] : "";
+}
+
+function answerText(value) {
+  return typeof value === "string" ? value.slice(0, MAX_ANSWER_TEXT_CHARS) : "";
+}
+
+// What the detail shows for a finding's usage and migration. ``answer`` is the stored
+// model answer for the finding, or null. The scanner's settled difficulty comes from
+// this scan's own signer answer and is never taken from the stored answer.
+function describeFinding(finding, answer) {
+  const settled = settledFor(finding);
+  const usage = answer ? labelFor(USAGE_LABELS, answer.usage_category) : "";
+  const shown = { usage: usage || NEEDS_FULL_MODE, migration: NEEDS_FULL_MODE, setBy: NOT_SETTLED_NOTE };
+  if (settled) {
+    shown.migration =
+      settled.difficulty === "UNKNOWN"
+        ? SETTLED_UNKNOWN_LABEL
+        : labelFor(DIFFICULTY_LABELS, settled.difficulty);
+    shown.setBy = SETTLED_BY_SCANNER + settled.reason;
+  } else if (answer && answer.difficulty_by === "MODEL") {
+    const estimate = labelFor(DIFFICULTY_LABELS, answer.migration_difficulty);
+    if (estimate) {
+      shown.migration = estimate + MODEL_ESTIMATE_SUFFIX;
+      shown.setBy = MODEL_ESTIMATE_NOTE;
+    }
+  }
+  return shown;
+}
+
+// Which model gave a stored answer, or "" when the name is not a plain model name.
+function answeredBy(answer) {
+  if (!answer || typeof answer.model !== "string" || !MODEL_NAME_PATTERN.test(answer.model)) {
+    return "";
+  }
+  return answer.model + STORED_ANSWER_SUFFIX;
+}
+
+async function digestOf(text) {
+  if (!globalThis.crypto || !globalThis.crypto.subtle) return "";
+  const bytes = new TextEncoder().encode(text);
+  const hash = await globalThis.crypto.subtle.digest("SHA-256", bytes);
+  return Array.from(new Uint8Array(hash), (byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+
+// The stored answers are optional: without them a sample shows the scanner's answers alone.
+let sampleAnswers = null;
+function loadSampleAnswers() {
+  if (sampleAnswers) return sampleAnswers;
+  sampleAnswers = (async () => {
+    try {
+      const response = await fetch(SAMPLE_ANSWERS_URL);
+      if (!response.ok) return null;
+      const stored = await response.json();
+      return stored && Array.isArray(stored.classifications) ? stored : null;
+    } catch (_error) {
+      return null;
+    }
+  })();
+  return sampleAnswers;
+}
+
+// The stored model answer of each finding, in order, or null where there is none.
+// Pasted and edited source gets none. A sample's finding gets its answer only when
+// the source the finding quotes has the digest the answer was stored with.
+async function answersFor(fileName, findings) {
+  const none = findings.map(() => null);
+  if (fileName === PASTED_NAME) return none;
+  const stored = await loadSampleAnswers();
+  if (!stored) return none;
+  const byId = new Map();
+  for (const entry of stored.classifications) {
+    if (entry && typeof entry === "object" && typeof entry.finding_id === "string") {
+      byId.set(entry.finding_id, entry);
+    }
+  }
+  return Promise.all(
+    findings.map(async (finding) => {
+      const id = `${fileName}:${finding.line_number}:${finding.matched_pattern}`;
+      const entry = byId.get(id);
+      if (!entry || typeof entry.context_sha256 !== "string") return null;
+      if (!SHA256_PATTERN.test(entry.context_sha256)) return null;
+      try {
+        const digest = await digestOf(String(finding.context_window));
+        return digest === entry.context_sha256 ? entry : null;
+      } catch (_error) {
+        return null;
+      }
+    }),
+  );
+}
+
+function showAnswer(finding, answer) {
+  const shown = describeFinding(finding, answer);
+  document.querySelector("#d-usage").textContent = shown.usage;
+  document.querySelector("#d-mig").textContent = shown.migration;
+  document.querySelector("#d-mig-by").textContent = shown.setBy;
+  document.querySelector("#d-reason").textContent = answer ? answerText(answer.rationale) : "";
+  document.querySelector("#d-guidance").textContent = answer
+    ? answerText(answer.migration_guidance)
+    : "";
+  document.querySelector("#d-model").textContent = answeredBy(answer);
+  document.querySelectorAll("#detail .stored-only").forEach((element) => {
+    element.hidden = !answer;
+  });
 }
 
 function showSignerSummary(findings) {
@@ -208,7 +376,8 @@ function clearFindings() {
   showSignerSummary([]);
 }
 
-function renderFindings(fileName, findings, how) {
+function renderFindings(fileName, findings, how, stored) {
+  const answers = Array.isArray(stored) ? stored : [];
   const rows = document.querySelector("#rows");
   const status = document.querySelector("#status");
   const detail = document.querySelector("#detail");
@@ -223,6 +392,7 @@ function renderFindings(fileName, findings, how) {
   const count = `${findings.length} finding${findings.length === 1 ? "" : "s"}`;
   status.textContent = `${count} in ${fileName}. ${how}`;
   findings.forEach((finding, index) => {
+    const answer = answers[index] || null;
     const tr = document.createElement("tr");
     tr.tabIndex = 0;
     tr.setAttribute("aria-selected", index === 0 ? "true" : "false");
@@ -250,8 +420,7 @@ function renderFindings(fileName, findings, how) {
       document.querySelector("#d-primitive").textContent = String(finding.primitive_type);
       document.querySelector("#d-signer").textContent = SIGNER_LABELS[signer.signer_support];
       document.querySelector("#d-signer-note").textContent = signer.signer_note;
-      document.querySelector("#d-usage").textContent = usageLabel(finding);
-      document.querySelector("#d-mig").textContent = migrationLabel(finding);
+      showAnswer(finding, answer);
       showContext(
         document.querySelector("#d-context"),
         finding.context_window,
@@ -305,7 +474,8 @@ async function setupAuditor() {
   // Show a sample's stored result, unless something newer has taken over meanwhile.
   const showStored = async (name, note, turn) => {
     const findings = await storedSampleFindings(name);
-    if (turn === latest) renderFindings(name, findings, note);
+    const stored = await answersFor(name, findings);
+    if (turn === latest) renderFindings(name, findings, note, stored);
   };
 
   const run = async () => {
@@ -330,8 +500,9 @@ async function setupAuditor() {
       const started = performance.now();
       const findings = await scanner.scan(text, name);
       const elapsed = Math.max(1, Math.round(performance.now() - started));
+      const stored = await answersFor(name, findings);
       if (turn !== latest) return;
-      renderFindings(name, findings, `Scanned in your browser in ${elapsed} ms.`);
+      renderFindings(name, findings, `Scanned in your browser in ${elapsed} ms.`, stored);
     } catch (error) {
       if (turn !== latest) return;
       const message = error instanceof Error ? error.message : MESSAGES.unavailable;
