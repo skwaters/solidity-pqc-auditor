@@ -81,19 +81,19 @@ answers are weaker evidence than checks written before, which is why they are ma
   - Guidance for a token's own `permit` said to add ERC-1271 and left out that `v, r, s`
     cannot carry a signature of another length. Two notes now say so.
 
-## The reason: measured twice, not shipped
+## The reason: measured three times, not shipped
 
 Above the guidance, each finding shows a reason: what the matched line does. The
 classification call writes it, without being told which line was matched or what the scanner
-found. Issue #218 tried to have a later call write it instead. It did not meet the rule set for
-it, so the reasons on the site are still the classification call's.
+found. Issues #218 and #222 tried to have a later call write it instead. It did not meet the
+rule set for it, so the reasons on the site are still the classification call's.
 
 `expected_reasons.json` lists, for each of the 20 golden findings, the call its reason must
 name and the function the line is in, and for the six proof and number lines a statement it
 must not make: that a signature is verified. It was committed before any call that asks for a
-reason, and each run records its SHA-256.
+reason, it has not been changed since, and each run records its SHA-256.
 
-The rule, fixed in the issue before the first run: the new reasons name more calls and place
+The rule, fixed in issue #218 before the first run: the new reasons name more calls and place
 more lines in the right function than the classification call's, place none in a wrong one,
 say nothing they must not, and are written for every finding. If the guidance is written in
 the same call, it must still make 40 of 46 points, every point for 15 findings, and contradict
@@ -106,6 +106,10 @@ nothing.
 | In the guidance call, gpt-4o | 18 of 20 | 18 | 0 | 0 of 6 | 18 |
 | In a call of its own, gpt-4o-mini | 20 of 20 | 20 | 0 | 6 of 6 | 20 |
 | In a call of its own, gpt-4o | 20 of 20 | 20 | 0 | 5 of 6 | 20 |
+| In a call of its own, changed prompt, gpt-4o-mini | 18 of 20 | 18 | 0 | 0 of 6 | 18 |
+| In a call of its own, changed prompt, gpt-4o | 20 of 20 | 20 | 0 | 0 of 6 | 20 |
+
+gpt-4o is the model that would write the reasons that ship, so the rule is on its rows.
 
 - **In the guidance call** (`fifth_run.json`). One call was asked for both texts. gpt-4o, the
   model that writes the guidance that ships, had its reason refused three times for two
@@ -114,6 +118,10 @@ nothing.
   moved out and the guidance prompt was put back byte for byte.
 - **In a call of its own** (`reason_run.json`, `src/llm/reason.py`). gpt-4o named the call and
   the right function for all 20. It failed on the must-not check for 5 of the 6 lines.
+- **In a call of its own, changed prompt** (`second_reason_run.json`, issue #222). gpt-4o met
+  every score, and failed the reading by hand that its rule also asked for.
+
+### The second run, read by hand
 
 Read by hand, none of those five says a signature is verified. Each denies it: "without
 checking an account's signature". The pattern cannot tell a denial from a claim, which is a
@@ -128,6 +136,52 @@ made. A reader gains nothing from that tail.
 The issue allowed one more measurement after the first, and no third. So nothing was switched
 on: full mode and the stored answers are as they were.
 
+### The third measurement
+
+Issue #218 allowed no third measurement. The repository owner approved one afterwards, and
+issue #222 gave it a rule of its own before the run. It has three parts:
+
+1. The rule above, with the expected reasons and the must-not pattern unchanged. A denial
+   still counts against the run.
+2. Every reason is accepted by the step's checks as changed below.
+3. All 20 reasons are read by hand, and a reason that states something false about its line
+   fails the rule, whatever the scores.
+
+Two things were changed first, and committed before any call:
+
+- **The denial.** Where a line checks no account's signature, the prompt says the reader is
+  already shown that, and `check_reason` refuses a reason that says it again. The pattern was
+  written after seeing the second run and finds the 10 reasons a reader found there.
+- **The kind of cryptography.** For the 13 lines of five kinds that the scanner's other lines
+  do not name (BN254, BLS12-381 and modular exponentiation precompiles, P-256, RSA), the
+  prompt states the kind and `check_reason` refuses a reason that does not name it.
+
+gpt-4o then met every score: 20 calls named, 20 lines in the right function, none in a wrong
+one, 0 of 6 on the must-not check, and all 20 accepted at the first attempt. No reason carries
+the denial, and all 13 name their kind: "the line calls address 0x06 to perform a point
+addition on the BN254 curve" where the run before had "to perform a cryptographic operation".
+gpt-4o-mini had two reasons refused three times each for the denial.
+
+Read by hand, it fails part 3. Four of the 20 matched lines are function headers (`P256.sol`
+lines 61, 72, 102 and 126). For each of the four gpt-4o wrote that the line calls what the
+line defines, as in "In the function verifyNative, the line calls _tryVerifyNative", for a
+line that is the header of `verifyNative` and makes no call. The run before said "the line
+defines" for all four. Two more reasons are loose and not false. One credits the `ecrecover`
+line of `ECDSA.sol` with making the signature "not malleable", which the check three lines
+above it does. One says a P-256 signature check verifies "a cryptographic proof". The other 14
+read as accurate, and two of those are short to the point of saying little.
+
+So the rule was not met and nothing was switched on. No fourth measurement is made without
+asking.
+
+What the three runs show together: each change removed the defect it was aimed at, and each
+reading by hand found one that no check counted. The scores were at their ceiling by the
+second run, so they no longer tell a better step from a worse one. Whether a line is a call or
+a definition is something the scanner can settle without a model, as it settles the function
+and the kind, and it is the next thing a check could hold a reason to.
+
+### The reasons the site shows
+
 What the checks written for this are still good for: `check_reason` runs over the stored
 reasons without a call. Of the 65 reasons the site shows, it refused 25 as the checks stood
 then. 17 do not name what the scanner matched, 7 place the line in a function that starts
@@ -135,13 +189,13 @@ below it, and 1 says a signature is verified where the scanner found a point mul
 With the two checks added since, it refuses 35: 10 more do not say what kind of cryptography
 the line uses, which makes a reason vague and not wrong.
 
-Print the scores of both runs. No call is made:
+Print the scores of the stored runs. No call is made:
 
 ```bash
 python evals/reason_quality.py
 ```
 
-The two runs cost $0.1494 in 88 calls: $0.099612 and $0.049750.
+The three runs cost $0.1992 in 137 calls: $0.099612, $0.049750 and $0.049822.
 
 ## What this does and does not show
 

@@ -26,6 +26,8 @@ from evals.reason_quality import (
     DEFAULT_REASON_BUDGET_USD,
     REASON_RUN_PATH,
     REASONS_PATH,
+    SECOND_REASON_RUN_PATH,
+    STORED_REASON_RUNS,
     ExpectedReason,
     ExpectedReasons,
     ReasonAnswer,
@@ -55,7 +57,13 @@ from corpus.index import load_findings_index
 from llm.classifier import Completion, ModelRouterConfig
 from llm.corpus_classifier import DEFAULT_INDEX, DEFAULT_MANIFEST, load_classified, plan_sinks
 from llm.metered import BudgetExceededError
-from llm.reason import MAX_RATIONALE_CHARS, REASON_PROMPT_OPENING, check_reason, kind_of
+from llm.reason import (
+    MAX_RATIONALE_CHARS,
+    REASON_PROMPT_OPENING,
+    check_reason,
+    denies_an_account_check,
+    kind_of,
+)
 from llm.sample_classifier import DEFAULT_OUTPUT as SAMPLE_ANSWERS
 from llm.sample_classifier import plan_sample_sinks
 from llm.stored_guidance import stored_finding
@@ -105,6 +113,11 @@ def elsewhere(reasons: ExpectedReasons) -> dict[FindingKey, frozenset[str]]:
 @pytest.fixture(scope="module")
 def stored() -> ReasonRun:
     return load_reason_run()
+
+
+@pytest.fixture(scope="module")
+def second() -> ReasonRun:
+    return load_reason_run(SECOND_REASON_RUN_PATH)
 
 
 @pytest.fixture(scope="module")
@@ -597,6 +610,14 @@ def test_load_run_reports_a_missing_or_bad_file(tmp_path: Path) -> None:
 CLASSIFIER = (15, 18, 1, 0, 20)
 SAME_CALL = {"gpt-4o-mini": (20, 18, 0, 0, 20), "gpt-4o": (18, 18, 0, 0, 18)}
 OWN_CALL = {"gpt-4o-mini": (20, 20, 0, 6, 20), "gpt-4o": (20, 20, 0, 5, 20)}
+CHANGED_PROMPT = {"gpt-4o-mini": (18, 18, 0, 0, 18), "gpt-4o": (20, 20, 0, 0, 20)}
+# The golden lines that are function headers: the line defines what was matched on it.
+HEADERS: list[FindingKey] = [
+    ("P256.sol", 61, "P256.verify"),
+    ("P256.sol", 72, "verifyNative"),
+    ("P256.sol", 102, "verifySolidity"),
+    ("P256.sol", 126, "P256.recovery"),
+]
 
 
 def _numbers(score: ReasonScore) -> tuple[int, int, int, int, int]:
@@ -654,7 +675,6 @@ def test_the_stored_run_scores_what_the_write_up_says(
     assert stored.cost_usd == pytest.approx(0.049750)
     same_call = load_guidance_run(SAME_CALL_RUN_PATH)
     assert same_call.calls == 47 and same_call.cost_usd == pytest.approx(0.099612)
-    assert "The two runs cost $0.1494 in 88 calls: $0.099612 and $0.049750." in readme
     assert round(stored.cost_usd + same_call.cost_usd, 4) == 0.1494
 
 
@@ -674,7 +694,7 @@ def test_neither_run_meets_the_rule_and_the_write_up_says_so(
             score_reasons(same_call_reasons(same_call, model), reasons, elsewhere), old
         )
     for sentence in (
-        "## The reason: measured twice, not shipped",
+        "## The reason: measured three times, not shipped",
         "so the reasons on the site are still the classification call's.",
         "The issue allowed one more measurement after the first, and no third.",
         "full mode and the stored answers are as they were.",
@@ -776,7 +796,9 @@ def test_format_scores_names_every_arm_and_the_verdict(
     assert "  in the guidance call, gpt-4o (did not ship): names the call for 18 of 20" in text
     assert "  the reason step, gpt-4o-mini: names the call for 20 of 20" in text
     assert "must not on 5 of the 6 checked" in lines[-2]
-    assert lines[-1] == "  gpt-4o writes the reasons that ship: they may not ship"
+    assert lines[-1] == (
+        "  gpt-4o would write the reasons that ship: its scores do not meet the rule"
+    )
     assert len(lines) == 7
     without = format_scores(stored, usage_run, reasons, elsewhere)
     assert "in the guidance call" not in without and len(without.splitlines()) == 5
@@ -788,7 +810,10 @@ def test_the_verdict_is_on_the_arm_of_the_router_s_reasoning_model(
     run = run_reasons(FakeTransport(), usage_run, today="2027-01-02")
     swapped = ModelRouterConfig(fast_model="gpt-4o", reasoning_model="gpt-4o-mini")
     text = format_scores(run, usage_run, reasons, elsewhere, router=swapped)
-    assert text.splitlines()[-1].startswith("  gpt-4o-mini writes the reasons that ship: ")
+    # A stand-in's reasons name no function, so its scores cannot meet the rule.
+    assert text.splitlines()[-1] == (
+        "  gpt-4o-mini would write the reasons that ship: its scores do not meet the rule"
+    )
     absent = ModelRouterConfig(fast_model="gpt-4o", reasoning_model="gpt-5")
     with pytest.raises(ReasonQualityError, match="no arm of gpt-5"):
         format_scores(run, usage_run, reasons, elsewhere, router=absent)
@@ -888,8 +913,16 @@ def test_command_prints_the_stored_run_and_makes_no_call(
     assert main([], env={LIVE_FLAG: "1"}, transport=transport) == 0
     out = capsys.readouterr().out
     assert out.startswith(f"{REASON_RUN_PATH.name}\nrun of 2026-12-23: 41 calls, $0.0497\n")
-    assert "in the guidance call, gpt-4o (did not ship)" in out
-    assert out.rstrip().endswith("gpt-4o writes the reasons that ship: they may not ship")
+    assert out.count("in the guidance call, gpt-4o (did not ship)") == 2
+    first, _, last = out.partition(f"{SECOND_REASON_RUN_PATH.name}\n")
+    assert first.rstrip().endswith("its scores do not meet the rule")
+    assert last.startswith("run of 2026-12-23: 49 calls, $0.0498\n")
+    assert last.rstrip().endswith(
+        "gpt-4o would write the reasons that ship: its scores meet the rule"
+    )
+    assert [line for line in out.splitlines() if line.endswith(".json")] == [
+        path.name for path in STORED_REASON_RUNS
+    ]
     assert transport.calls == []
 
 
@@ -1009,13 +1042,20 @@ def test_the_project_readme_says_the_reason_did_not_ship_and_gives_the_same_numb
         "function for 18 and in a wrong one for 1.",
         "did both for all 20.",
         "on 5 of 6.",
-        "run over the 65 stored reasons they refuse 25: 17 do not name what the scanner "
-        "matched, 7 place the line in a function that starts below it, and 1 says a signature "
-        "is verified where the scanner found a point multiplication.",
+        "measured three times against a rule fixed beforehand, and the rule was not met, so "
+        "nothing was switched on.",
+        "A third run, with that denial refused and the kind of cryptography stated, met every "
+        "score and failed a reading by hand that its rule also asked for: on the four lines "
+        "that are function headers, the reason says the line calls what it defines.",
+        "run over the 65 stored reasons they refuse 35: 17 do not name what the scanner "
+        "matched, 7 place the line in a function that starts below it, 1 says a signature is "
+        "verified where the scanner found a point multiplication, and 10 more only fail to say "
+        "what kind of cryptography the line uses.",
     ):
         assert sentence in text, sentence
     assert (CLASSIFIER[0], CLASSIFIER[1], CLASSIFIER[2]) == (15, 18, 1)
     assert OWN_CALL["gpt-4o"] == (20, 20, 0, 5, 20)
+    assert len(HEADERS) == 4
 
 
 def test_full_mode_and_the_stored_answers_do_not_use_the_reason_step() -> None:
@@ -1080,3 +1120,118 @@ def test_command_refuses_expected_reasons_that_do_not_cover_the_findings(
     assert main([], env={LIVE_FLAG: "1"}, transport=transport) == 2
     assert "the expected reasons do not cover the findings" in capsys.readouterr().err
     assert transport.calls == []
+
+
+# --- The third measurement (issue #222) ----------------------------------------------------
+
+
+def test_the_stored_runs_of_the_step_are_the_two_in_the_order_they_were_made() -> None:
+    assert STORED_REASON_RUNS == (REASON_RUN_PATH, SECOND_REASON_RUN_PATH)
+    assert [path.name for path in STORED_REASON_RUNS] == [
+        "reason_run.json",
+        "second_reason_run.json",
+    ]
+
+
+def test_the_third_measurement_scores_what_the_write_up_says(
+    second: ReasonRun,
+    reasons: ExpectedReasons,
+    elsewhere: dict[FindingKey, frozenset[str]],
+    readme: str,
+) -> None:
+    assert [arm.model for arm in second.arms] == ["gpt-4o-mini", "gpt-4o"]
+    for model, numbers in CHANGED_PROMPT.items():
+        score = score_reasons(step_reasons(second.arm_of(model).answers), reasons, elsewhere)
+        assert _numbers(score) == numbers, model
+        assert _row(f"In a call of its own, changed prompt, {model}", numbers) in readme
+    # gpt-4o needed one attempt for each finding. gpt-4o-mini used all three for two.
+    assert [arm.calls for arm in second.arms] == [29, 20]
+    assert "all 20 accepted at the first attempt" in readme
+    failed = [answer for answer in second.arm_of("gpt-4o-mini").answers if answer.failure]
+    assert [answer.key for answer in failed] == [HEADERS[0], HEADERS[1]]
+    assert all("it says what the line does not check" in answer.failure for answer in failed)
+    assert "gpt-4o-mini had two reasons refused three times each for the denial." in readme
+
+
+def test_the_third_measurement_used_the_expected_reasons_as_first_committed(
+    second: ReasonRun, stored: ReasonRun
+) -> None:
+    assert second.reasons_sha256 == COMMITTED_SHA256 == stored.reasons_sha256
+    assert reasons_digest() == COMMITTED_SHA256
+
+
+def test_the_third_measurement_was_written_from_today_s_prompt_and_passes_today_s_checks(
+    second: ReasonRun, usage_run: AccuracyRun
+) -> None:
+    assert second.usage_from == THIRD_RUN_PATH.name
+    assert second.usage_prompts_sha256 == usage_run.prompts_sha256
+    assert out_of_date(second, usage_run) == []
+    findings = _golden(usage_run)
+    for arm in second.arms:
+        for answer in arm.answers:
+            if answer.rationale:
+                assert check_reason(answer.rationale, findings[answer.key]) == [], answer.key
+
+
+def test_the_scores_of_the_third_measurement_meet_the_rule_and_the_reading_does_not(
+    second: ReasonRun,
+    reasons: ExpectedReasons,
+    usage_run: AccuracyRun,
+    elsewhere: dict[FindingKey, frozenset[str]],
+    readme: str,
+) -> None:
+    old = score_reasons(classifier_reasons(usage_run), reasons, elsewhere)
+    new = score_reasons(step_reasons(second.arm_of("gpt-4o").answers), reasons, elsewhere)
+    assert may_ship(new, old)
+    mini = score_reasons(step_reasons(second.arm_of("gpt-4o-mini").answers), reasons, elsewhere)
+    assert not may_ship(mini, old)
+    for sentence in (
+        "gpt-4o met every score, and failed the reading by hand that its rule also asked for.",
+        "Read by hand, it fails part 3.",
+        "So the rule was not met and nothing was switched on. No fourth measurement is made "
+        "without asking.",
+        "A denial still counts against the run.",
+    ):
+        assert sentence in readme, sentence
+
+
+def test_what_the_reading_of_the_third_measurement_found_holds_for_the_stored_texts(
+    second: ReasonRun, stored: ReasonRun, usage_run: AccuracyRun, readme: str
+) -> None:
+    """Four golden lines are function headers, and gpt-4o says each calls what it defines."""
+    findings = _golden(usage_run)
+    headers = sorted(
+        key
+        for key, finding in findings.items()
+        if re.match(r"\s*function\s+\w+\s*\(", finding.sink_line)
+    )
+    assert headers == sorted(HEADERS)
+    new = step_reasons(second.arm_of("gpt-4o").answers)
+    before = step_reasons(stored.arm_of("gpt-4o").answers)
+    says_calls = sorted(key for key, text in new.items() if "the line calls" in text)
+    assert set(HEADERS) <= set(says_calls)
+    for key in HEADERS:
+        assert "the line defines" not in new[key] and "the line calls" in new[key], key
+        assert "the line defines" in before[key] and "the line calls" not in before[key], key
+    assert "In the function verifyNative, the line calls _tryVerifyNative" in new[HEADERS[1]]
+    assert '"In the function verifyNative, the line calls _tryVerifyNative"' in readme
+    assert 'The run before said "the line defines" for all four.' in readme
+    # The two loose reasons the write-up quotes.
+    assert "not malleable" in new[("ECDSA.sol", 148, "ecrecover")]
+    assert "a cryptographic proof" in new[HEADERS[0]]
+    # What the change was aimed at is gone: no denial, and every kind is named.
+    assert not any(denies_an_account_check(text) for text in new.values())
+    assert sum(denies_an_account_check(text) for text in before.values()) == 10
+    assert "point addition on the BN254 curve" in new[("Groth16Verifier.sol", 6, "0x06")]
+    assert "to perform a point addition on the BN254 curve" in readme
+
+
+def test_the_three_runs_cost_what_the_write_up_says(
+    second: ReasonRun, stored: ReasonRun, readme: str
+) -> None:
+    same_call = load_guidance_run(SAME_CALL_RUN_PATH)
+    assert second.calls == 49 and second.cost_usd == pytest.approx(0.049822)
+    assert same_call.calls + stored.calls + second.calls == 137
+    assert round(same_call.cost_usd + stored.cost_usd + second.cost_usd, 4) == 0.1992
+    assert "The three runs cost $0.1992 in 137 calls: $0.099612, $0.049750 and $0.049822." in readme
+    assert second.cost_usd * 2 < DEFAULT_REASON_BUDGET_USD

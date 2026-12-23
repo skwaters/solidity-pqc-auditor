@@ -6,9 +6,11 @@ line the scanner matched or what the scanner found, and its reasons named the wr
 call, placed the line in the function that follows its own, or said a signature was
 verified where the scanner found a point multiplication.
 
-**Full mode does not use this step yet.** It was measured twice against a rule fixed
-beforehand and did not meet it either time (``evals/guidance/README.md``), so the
-reason a finding carries is still the classification call's. The step and its checks
+**Full mode does not use this step yet.** It was measured three times against a rule
+fixed beforehand and did not meet it any time (``evals/guidance/README.md``), so the
+reason a finding carries is still the classification call's. The last run met every
+score and failed the reading by hand: on four lines that are function headers it said
+the line "calls" what the line defines, which no check here looks for. The step and its checks
 are kept here because the measure runs them, and because ``check_reason`` can be run
 over the stored reasons at no cost to count the ones it refuses.
 
