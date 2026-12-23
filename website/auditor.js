@@ -90,6 +90,7 @@ const MODEL_ESTIMATE_NOTE =
   "The scanner settles no difficulty for this line. This is a stored model's estimate, made" +
   " with no definition to work from, and another model may give a different one.";
 const STORED_ANSWER_SUFFIX = " (stored answer)";
+const GUIDANCE_BY = "; guidance by ";
 const NEEDS_FULL_MODE = "Needs full mode";
 const NOT_SETTLED_NOTE =
   "The scanner's signer answer settles no difficulty for this line, and this page calls no" +
@@ -289,7 +290,15 @@ function answeredBy(answer) {
   if (!answer || typeof answer.model !== "string" || !MODEL_NAME_PATTERN.test(answer.model)) {
     return "";
   }
-  return answer.model + STORED_ANSWER_SUFFIX;
+  return answer.model + guidanceBy(answer) + STORED_ANSWER_SUFFIX;
+}
+
+// Names the model that wrote a stored answer's guidance in a call of its own, when it is
+// not the model that classified the line. It is "" for a name that is not a plain model name.
+function guidanceBy(answer) {
+  const name = answer.guidance_model;
+  if (typeof name !== "string" || !MODEL_NAME_PATTERN.test(name)) return "";
+  return name === answer.model ? "" : GUIDANCE_BY + name;
 }
 
 async function digestOf(text) {

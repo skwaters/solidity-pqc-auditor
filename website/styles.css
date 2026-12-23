@@ -1549,6 +1549,11 @@ tbody tr.detail-row > td {
   color: var(--ink-muted);
 }
 
+/* A row's paragraphs all sit in the second column, under one another. */
+.row > h2 ~ p {
+  grid-column: 2;
+}
+
 .row > p strong {
   color: var(--ink);
   font-weight: 600;
@@ -1589,6 +1594,10 @@ tbody tr.detail-row > td {
   .row,
   .sink-list li {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  .row > h2 ~ p {
+    grid-column: 1;
   }
 
   .footer-grid {

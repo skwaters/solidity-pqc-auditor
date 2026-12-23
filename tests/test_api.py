@@ -11,6 +11,7 @@ from pydantic import ValidationError
 
 from api.app import create_app
 from api.schemas import AuditRequest
+from llm.guidance import GUIDANCE_PROMPT_OPENING
 from pipeline.audit import AuditMode
 from scanner.limits import (
     MAX_FILE_NAME_CHARS,
@@ -25,14 +26,29 @@ ECDSA_PATH = REPO_ROOT / "evals" / "golden_dataset" / "ECDSA.sol"
 ERC20_PATH = REPO_ROOT / "evals" / "golden_dataset" / "ERC20.sol"
 
 
+GUIDANCE_JSON = json.dumps(
+    {
+        "migration_guidance": (
+            "Signers move to an account contract that is asked through ERC-1271, on another scheme."
+        )
+    }
+)
+
+
 class ScriptedClient:
     """Deterministic mock LLM client for API full-mode tests."""
 
     def __init__(self, responses: list[str]) -> None:
         self.responses = list(responses)
         self.calls: list[tuple[str, str]] = []
+        self.guidance_calls: list[tuple[str, str]] = []
 
     def complete(self, prompt: str, *, model: str) -> str:
+        # The guidance step asks once for each classified finding. Its prompts are kept
+        # apart, so the scripted responses stay the classification calls.
+        if prompt.startswith(GUIDANCE_PROMPT_OPENING):
+            self.guidance_calls.append((model, prompt))
+            return GUIDANCE_JSON
         self.calls.append((model, prompt))
         if not self.responses:
             raise AssertionError("ScriptedClient has no responses left")
@@ -234,6 +250,24 @@ def test_audit_full_with_injected_client() -> None:
     assert report.finding_count >= 1
     assert all(f.usage_category is UsageCategory.AUTH_SIGNER_CHECK for f in report.findings)
     assert scripted.calls
+    # The guidance is the guidance step's, one call for each finding.
+    assert len(scripted.guidance_calls) == report.finding_count
+    wrote = json.loads(GUIDANCE_JSON)["migration_guidance"]
+    assert all(f.migration_guidance == wrote for f in report.findings)
+
+
+def test_audit_full_returns_502_when_no_guidance_is_accepted() -> None:
+    class NoGuidance(ScriptedClient):
+        def complete(self, prompt: str, *, model: str) -> str:
+            if prompt.startswith(GUIDANCE_PROMPT_OPENING):
+                return "not json"
+            return super().complete(prompt, model=model)
+
+    source = ECDSA_PATH.read_text(encoding="utf-8")
+    api = TestClient(create_app(llm_client=NoGuidance([_valid_llm_json()])), base_url=LOCAL_URL)
+    response = api.post("/audit", json={"source": source, "file_name": "ECDSA.sol", "mode": "full"})
+    assert response.status_code == 502
+    assert "findings" not in response.json()
 
 
 def test_audit_full_without_key_returns_502(

@@ -12,6 +12,7 @@ from llm.classifier import (
     ModelRouterConfig,
     SinkMatch,
 )
+from llm.guidance import with_guidance
 from llm.investigation import InvestigationError, investigate_sink
 from llm.reference_notes import attach_reference_notes, retrieve_reference_notes
 from llm.tool_classifier import classify_sink_with_tools
@@ -222,7 +223,14 @@ def classify_sinks_for_full_mode(
     index: FindingsIndex | None = None,
     summary: str = "",
 ) -> AuditReport:
-    """Classify many sinks with the full-mode context path."""
+    """Classify many sinks with the full-mode context path, then write each one's guidance.
+
+    The guidance is written in a call of its own, from the scanner's answer and the
+    reference notes (``llm.guidance``), and replaces what the classification call wrote.
+
+    Raises:
+        GuidanceError: No acceptable guidance came back for a finding.
+    """
     findings: list[CryptographicFinding] = []
     for sink in sinks:
         path = Path(str(sink["file_path"]))
@@ -231,16 +239,15 @@ def classify_sinks_for_full_mode(
             raise CitationGuardrailError(
                 f"cannot enforce citations; source not readable: {sink['file_path']}"
             )
-        findings.append(
-            classify_sink_for_full_mode(
-                sink,
-                client,
-                source_text=source,
-                config=config,
-                router=router,
-                max_citation_attempts=max_citation_attempts,
-                max_tool_calls=max_tool_calls,
-                index=index,
-            )
+        finding = classify_sink_for_full_mode(
+            sink,
+            client,
+            source_text=source,
+            config=config,
+            router=router,
+            max_citation_attempts=max_citation_attempts,
+            max_tool_calls=max_tool_calls,
+            index=index,
         )
+        findings.append(with_guidance(finding, client, router=router))
     return AuditReport(findings=findings, summary=summary)

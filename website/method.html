@@ -61,7 +61,7 @@
         <li data-kind="model">
           <span class="flow-kind">02 · Model, full mode only</span>
           <h3>Classify</h3>
-          <p>A model reads one context window at a time and labels its usage. Its estimate of migration difficulty is kept only where the scanner settles none.</p>
+          <p>A model reads one context window at a time and labels its usage. Its estimate of migration difficulty is kept only where the scanner settles none. A second call writes the guidance.</p>
         </li>
         <li data-kind="rule">
           <span class="flow-kind">03 · Rules</span>
@@ -89,6 +89,15 @@
           </p>
           <p>
             Where the scanner's answer about the signer decides the difficulty, the scanner's value replaces the model's: low where a contract signer is accepted, high where only a key holder can sign or the signature is passed on as v, r, s, and dependent on the callers where no function in the file reaches the line. Anywhere else the difficulty is the model's estimate. Two models asked about the same line often give different estimates, so the Findings page marks each one.
+          </p>
+        </article>
+        <article class="row">
+          <h2>Guidance from the scanner's answer</h2>
+          <p>
+            The guidance is written in a call of its own, after classification. That call is told what the scanner found, as fact: who can sign at the line, and whether the code has to change where the scanner settles that. It is also given short notes on the standards involved, each with the pages it was checked against. Guidance that names a standard or a signature scheme the notes do not name is refused and asked for again, and so is guidance that says the opposite of a difficulty the scanner settled.
+          </p>
+          <p>
+            On the 20 findings of the evaluation set, guidance from the classification call made 2 of 46 expected points and contradicted the scanner or itself on 4 findings. Guidance from this step made 41 and contradicted neither on any. The points are matched by keyword, so the count shows that a point is raised, not that the advice is right. The guidance is still a model's writing and can be wrong.
           </p>
         </article>
         <article class="row">

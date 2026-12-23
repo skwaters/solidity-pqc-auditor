@@ -186,7 +186,7 @@ def test_a_model_is_named_only_when_the_name_is_a_plain_model_name() -> None:
         'if (!answer || typeof answer.model !== "string" || !MODEL_NAME_PATTERN.test(answer.model))'
         in body
     )
-    assert "return answer.model + STORED_ANSWER_SUFFIX;" in body
+    assert "return answer.model + guidanceBy(answer) + STORED_ANSWER_SUFFIX;" in body
     assert _constant(script, "STORED_ANSWER_SUFFIX") == " (stored answer)"
     # The page's pattern accepts what the stored file accepts, and no markup.
     pattern = re.compile(r"[A-Za-z0-9][A-Za-z0-9._:-]{0,99}")
