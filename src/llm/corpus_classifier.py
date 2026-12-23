@@ -530,10 +530,14 @@ class RunOutcome:
 
 
 def short_reason(error: BaseException) -> str:
-    """Return a one-line reason that is safe to print: short, with key-like text masked."""
+    """Return a one-line reason that is safe to print: short, with key-like text masked.
+
+    A text cut at the limit can end in a space, which a stored record refuses as not one
+    plain line, so the space is cut too.
+    """
     text = _KEY_LIKE.sub(r"\1-***", clean_model_text(str(error)))
     name = type(error).__name__
-    return f"{name}: {text}"[:MAX_REASON_CHARS]
+    return f"{name}: {text}"[:MAX_REASON_CHARS].rstrip()
 
 
 def to_stored(item: PlannedSink, finding: CryptographicFinding) -> StoredClassification:

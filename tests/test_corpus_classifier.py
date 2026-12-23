@@ -185,6 +185,15 @@ def test_short_reason_is_one_short_line_with_key_like_text_masked() -> None:
     assert len(short_reason(ValueError("x" * 1000))) == MAX_REASON_CHARS
 
 
+def test_short_reason_cut_at_a_space_is_still_one_plain_line() -> None:
+    """Regression: a reason cut just after a space ended in it, and no record would hold it."""
+    head = "ValueError: "
+    words = "x" * (MAX_REASON_CHARS - len(head) - 1) + " and more words after the limit"
+    reason = short_reason(ValueError(words))
+    assert reason == head + "x" * (MAX_REASON_CHARS - len(head) - 1)
+    assert len(reason) == MAX_REASON_CHARS - 1 and is_plain_text(reason)
+
+
 # --- Stored models -----------------------------------------------------------------------
 
 

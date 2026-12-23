@@ -13,6 +13,12 @@ Three kinds of reasons are scored against it:
   ``evals/guidance/fifth_run.json``, a prompt that did not ship;
 * the reason step's: written by ``llm.reason`` for the same findings, with the usage
   label of that same stored classification run, by each of the router's two models.
+  Two runs of it are stored: ``reason_run.json`` (issue #218) and
+  ``second_reason_run.json`` (issue #222, after the prompt and the checks changed).
+
+None of them met its rule, so full mode does not use the step. The rule of the last run
+also asks for a reading by hand, which nothing here makes: the verdict printed is on the
+scores alone.
 
 Print the stored scores (no call is made):
 
@@ -115,6 +121,9 @@ from schemas.audit_schema import CryptographicFinding, StrictAuditModel  # noqa:
 
 REASONS_PATH = GUIDANCE_DIR / "expected_reasons.json"
 REASON_RUN_PATH = GUIDANCE_DIR / "reason_run.json"
+SECOND_REASON_RUN_PATH = GUIDANCE_DIR / "second_reason_run.json"
+# The stored runs of the step, in the order they were made.
+STORED_REASON_RUNS = (REASON_RUN_PATH, SECOND_REASON_RUN_PATH)
 DEFAULT_REASON_BUDGET_USD = 0.15
 _FUNCTION_NAME = r"[A-Za-z_$][A-Za-z0-9_$]*"
 _FUNCTION_HEADER = re.compile(rf"\bfunction\s+({_FUNCTION_NAME})\s*\(")
@@ -430,11 +439,12 @@ def step_reasons(answers: Sequence[ReasonAnswer]) -> dict[FindingKey, str]:
 
 
 def may_ship(new: ReasonScore, old: ReasonScore) -> bool:
-    """Return whether new reasons may replace old ones.
+    """Return whether the scores of new reasons allow them to replace old ones.
 
     They name more calls and place more lines in the right function, place none in a
     wrong one, say nothing they must not, and are written for every finding. The rule
-    was fixed before any reason was asked for.
+    was fixed before any reason was asked for. Issue #222 added a reading by hand to
+    it, so scores that pass here are needed and are not enough.
     """
     return (
         new.call_named > old.call_named
@@ -465,7 +475,8 @@ def format_scores(
 ) -> str:
     """Return the scores of the classifier's reasons and of each arm's, with the verdict.
 
-    The verdict is on the arm of the model that writes the reasons that ship.
+    The verdict is on the scores of the model that would write the reasons that ship.
+    It is not the whole rule: see ``may_ship``.
     """
     old = score_reasons(classifier_reasons(usage_run), reasons, elsewhere)
     lines = [
@@ -482,8 +493,8 @@ def format_scores(
         lines.append(_line(f"the reason step, {arm.model}", score))
     writer = reason_model(router)
     new = score_reasons(step_reasons(run.arm_of(writer).answers), reasons, elsewhere)
-    verdict = "may ship" if may_ship(new, old) else "may not ship"
-    lines.append(f"  {writer} writes the reasons that ship: they {verdict}")
+    verdict = "meet" if may_ship(new, old) else "do not meet"
+    lines.append(f"  {writer} would write the reasons that ship: its scores {verdict} the rule")
     return "\n".join(lines)
 
 
@@ -621,9 +632,10 @@ def main(
         elsewhere = other_functions(reasons)
         same_call = load_guidance_run(SAME_CALL_RUN_PATH)
         if not args.live:
-            stored = load_reason_run()
-            print(f"{REASON_RUN_PATH.name}")
-            print(format_scores(stored, usage_run, reasons, elsewhere, same_call=same_call))
+            for path in STORED_REASON_RUNS:
+                stored = load_reason_run(path)
+                print(path.name)
+                print(format_scores(stored, usage_run, reasons, elsewhere, same_call=same_call))
             return 0
         if args.output is None:
             print("A live run needs --output, the run file to write.", file=sys.stderr)

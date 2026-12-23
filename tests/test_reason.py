@@ -20,8 +20,10 @@ from llm.guidance import (
 )
 from llm.reason import (
     DEFAULT_REASON_ATTEMPTS,
+    KINDS,
     MAX_RATIONALE_CHARS,
     MIN_RATIONALE_CHARS,
+    NO_DENIAL_RULE,
     NO_SIGNATURE_RULE,
     REASON_PROMPT_OPENING,
     Reason,
@@ -30,9 +32,13 @@ from llm.reason import (
     build_reason_prompt,
     call_names,
     check_reason,
+    checks_no_account,
+    denies_an_account_check,
     describe_line,
     functions_below_the_line,
+    kind_of,
     names_the_call,
+    names_the_kind,
     parse_reason_answer,
     reason_model,
     reason_prompt_digest,
@@ -862,3 +868,247 @@ def test_with_reason_keeps_to_the_number_of_attempts_it_is_given() -> None:
     with pytest.raises(ReasonError, match="after 1 attempts"):
         with_reason(_finding(), client, max_attempts=1)
     assert len(client.calls) == 1
+
+
+# --- The kind of cryptography, and the denial (third measurement) ---------------------------
+
+PROOF_LINE = '(ok, ) = address(0x06).staticcall("");'
+
+
+def _proof_finding(**overrides: object) -> CryptographicFinding:
+    fields: dict[str, object] = {
+        "primitive_type": PrimitiveType.BN254_PRECOMPILE,
+        "matched_pattern": "0x06",
+        "sink_line": PROOF_LINE,
+        "context_window": "function verifyProof() public {\n" + PROOF_LINE + "\n}",
+        "signer_support": SignerSupport.NOT_APPLICABLE,
+        "signer_note": "Works on a key, a proof or a number passed to it.",
+        "usage_category": UsageCategory.ZK_PROOF_VERIFICATION,
+    }
+    fields.update(overrides)
+    return _finding(**fields)
+
+
+def test_the_kinds_stated_are_the_five_the_other_lines_do_not_name() -> None:
+    assert set(KINDS) == {
+        PrimitiveType.BN254_PRECOMPILE,
+        PrimitiveType.BLS12_PRECOMPILE,
+        PrimitiveType.MODEXP_PRECOMPILE,
+        PrimitiveType.P256,
+        PrimitiveType.RSA,
+    }
+    assert [kind.written for kind in KINDS.values()] == [
+        "BN254",
+        "BLS12-381",
+        "modular exponentiation",
+        "P-256",
+        "RSA",
+    ]
+
+
+@pytest.mark.parametrize("primitive", list(KINDS))
+def test_a_kind_is_named_by_the_spelling_asked_for_and_by_its_own_fact(
+    primitive: PrimitiveType,
+) -> None:
+    kind = KINDS[primitive]
+    assert names_the_kind(f"The line calls a {kind.written} precompile.", kind)
+    assert names_the_kind(kind.phrase, kind)
+    assert kind.phrase == " ".join(kind.phrase.split()) and not kind.phrase.endswith(".")
+    for other, another in KINDS.items():
+        if other is not primitive:
+            assert not names_the_kind(f"The line uses {another.written}.", kind)
+
+
+@pytest.mark.parametrize("primitive", list(PrimitiveType))
+def test_prompt_states_and_asks_for_the_kind_only_where_there_is_one(
+    primitive: PrimitiveType,
+) -> None:
+    finding = _finding(primitive_type=primitive)
+    prompt = build_reason_prompt(finding)
+    kind = kind_of(finding)
+    assert (kind is not None) is (primitive in KINDS)
+    if kind is None:
+        assert "What kind of cryptography" not in prompt
+        assert "Say what kind of cryptography" not in prompt
+        return
+    assert kind is KINDS[primitive]
+    assert (
+        "- What was matched on it: `ecrecover`, on line 2.\n"
+        f"- What kind of cryptography it is: {kind.phrase}.\n"
+        "- Who can pass this check: " in prompt
+    )
+    assert (
+        "written `ecrecover`. Say what kind of cryptography that is, written "
+        f"`{kind.written}`. Say which function the line is in" in prompt
+    )
+    assert f"- What kind of cryptography it is: {kind.phrase}." in describe_line(finding)
+
+
+@pytest.mark.parametrize(
+    ("text", "primitive"),
+    [
+        ("calls the bn254 addition precompile", PrimitiveType.BN254_PRECOMPILE),
+        ("calls the alt_bn128 pairing check", PrimitiveType.BN254_PRECOMPILE),
+        ("a bn128 point", PrimitiveType.BN254_PRECOMPILE),
+        ("a BLS12-381 precompile", PrimitiveType.BLS12_PRECOMPILE),
+        ("a bls12_381 precompile", PrimitiveType.BLS12_PRECOMPILE),
+        ("a BLS12 381 precompile", PrimitiveType.BLS12_PRECOMPILE),
+        ("a BLS12381 precompile", PrimitiveType.BLS12_PRECOMPILE),
+        ("a BLS12 precompile", PrimitiveType.BLS12_PRECOMPILE),
+        ("does Modular Exponentiation", PrimitiveType.MODEXP_PRECOMPILE),
+        ("the modexp precompile", PrimitiveType.MODEXP_PRECOMPILE),
+        ("a P-256 signature", PrimitiveType.P256),
+        ("calls P256.verify", PrimitiveType.P256),
+        ("a secp256r1 signature", PrimitiveType.P256),
+        ("an RSA signature", PrimitiveType.RSA),
+        ("calls rsa.pkcs1Sha256", PrimitiveType.RSA),
+    ],
+)
+def test_each_spelling_of_a_kind_names_it(text: str, primitive: PrimitiveType) -> None:
+    assert names_the_kind(text, KINDS[primitive])
+
+
+@pytest.mark.parametrize(
+    ("text", "primitive"),
+    [
+        ("calls a precompile at 0x06", PrimitiveType.BN254_PRECOMPILE),
+        ("the bn2540 curve", PrimitiveType.BN254_PRECOMPILE),
+        ("the xbn254 curve", PrimitiveType.BN254_PRECOMPILE),
+        ("a BLS signature", PrimitiveType.BLS12_PRECOMPILE),
+        ("the bls123 curve", PrimitiveType.BLS12_PRECOMPILE),
+        ("a modular operation", PrimitiveType.MODEXP_PRECOMPILE),
+        ("an exponentiation", PrimitiveType.MODEXP_PRECOMPILE),
+        ("the modexpander", PrimitiveType.MODEXP_PRECOMPILE),
+        ("a secp256k1 signature", PrimitiveType.P256),
+        ("the P2567 curve", PrimitiveType.P256),
+        ("a P 256 signature", PrimitiveType.P256),
+        ("a universal signature", PrimitiveType.RSA),
+        ("the rsaKey value", PrimitiveType.RSA),
+    ],
+)
+def test_a_text_that_only_resembles_a_kind_does_not_name_it(
+    text: str, primitive: PrimitiveType
+) -> None:
+    assert not names_the_kind(text, KINDS[primitive])
+
+
+def test_a_reason_that_does_not_name_the_kind_is_refused() -> None:
+    """Regression: a measured reason said only that a precompile call "checks if it succeeds"."""
+    vague = "In the function verifyProof, the line calls address 0x06 to check that it succeeds."
+    assert check_reason(vague, _proof_finding()) == [
+        "it does not say what kind of cryptography is on the line, written BN254"
+    ]
+    named = "In the function verifyProof, the line calls the BN254 precompile at 0x06 to add."
+    assert check_reason(named, _proof_finding()) == []
+    # Where the prompt states no kind, none is asked of the reason.
+    assert check_reason(REASON, _finding()) == []
+
+
+@pytest.mark.parametrize("primitive", list(PrimitiveType))
+@pytest.mark.parametrize("support", list(SignerSupport))
+def test_prompt_carries_the_no_denial_rule_only_where_the_reader_is_shown_no_account_is_checked(
+    primitive: PrimitiveType, support: SignerSupport
+) -> None:
+    finding = _finding(primitive_type=primitive, signer_support=support)
+    meant = support is SignerSupport.NOT_APPLICABLE and primitive is not PrimitiveType.ECRECOVER
+    assert checks_no_account(finding) is meant
+    prompt = build_reason_prompt(finding)
+    assert (NO_DENIAL_RULE in prompt) is meant
+    # The two rules are for different lines: one asks for the denial, the other forbids it.
+    assert not (NO_DENIAL_RULE in prompt and NO_SIGNATURE_RULE in prompt)
+    assert not (checks_no_account(finding) and recovers_no_signer(finding))
+
+
+def test_the_no_denial_rule_is_one_rule_line() -> None:
+    assert NO_DENIAL_RULE.startswith("- The reader is shown beside your text")
+    assert NO_DENIAL_RULE.endswith("\n") and NO_DENIAL_RULE.count("\n") == 1
+    prompt = build_reason_prompt(_proof_finding())
+    assert "line.\n" + NO_DENIAL_RULE + "- Do not say whether or how" in prompt
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "to add two points, without checking an account's signature.",
+        "likely for a proof, without involving any account signature.",
+        "without recovering or verifying an account's signature.",
+        "This line does not check an account's signature and works on a key.",
+        "It does not involve any account signatures.",
+        "without requiring a signer's account.",
+        "to check the call, without relying on an account's signature.",
+        "No account is recovered or asked.",
+        "The line never recovers a signer.",
+        "It doesn't check a signature.",
+        "It neither recovers a signer nor asks one.",
+        "It checks a proof, nor is any signature involved.",
+        "without checking the accounts that signed.",
+        "WITHOUT CHECKING AN ACCOUNT.",
+    ],
+)
+def test_a_text_that_denies_an_account_check_is_found(text: str) -> None:
+    assert denies_an_account_check(text)
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "The line calls P256.verify to check a signature against a key passed to it.",
+        "verifies a signature if the precompile is not supported, and returns whether it holds.",
+        "The line uses 0x06, and a stand-in says no more about it.",
+        "The call is not made twice. The signature is then checked.",
+        "It is not used! A signer is recovered.",
+        "without one two three four five signature",
+        "It is not an accounting entry.",
+        "the nota signature",
+        "without a signatory",
+    ],
+)
+def test_a_text_that_denies_something_else_or_nothing_is_passed(text: str) -> None:
+    assert not denies_an_account_check(text)
+
+
+def test_a_denial_reaches_four_words_past_its_word_and_no_further() -> None:
+    assert denies_an_account_check("without one two three four signature")
+    assert denies_an_account_check("without signature")
+    assert not denies_an_account_check("without one two three four five signature")
+    assert not denies_an_account_check("withoutsignature")
+
+
+def test_a_reason_that_repeats_that_no_account_is_checked_is_refused() -> None:
+    """Regression: the second measured run ended half its reasons with this denial."""
+    measured = (
+        "In the function verifyProof, the line calls address 0x06 using staticcall to perform "
+        "a BN254 operation, likely for the verification of a proof, without checking an "
+        "account's signature."
+    )
+    assert check_reason(measured, _proof_finding()) == [
+        "it says what the line does not check, which the reader is already shown"
+    ]
+    plain = measured.replace(", without checking an account's signature", "")
+    assert check_reason(plain, _proof_finding()) == []
+
+
+def test_the_denial_is_refused_only_where_the_reader_is_shown_it_already() -> None:
+    text = "The line calls ecrecover in the function check, and no signature is trusted."
+    assert denies_an_account_check(text)
+    # A line that recovers a signer: the reader is not shown that no account is checked.
+    assert check_reason(text, _finding()) == []
+    # Key recovery used to multiply a point: saying so is what that reason is for.
+    point = _finding(signer_support=SignerSupport.NOT_APPLICABLE)
+    assert check_reason(text, point) == []
+    # A line of another kind with no signer: refused.
+    other = _finding(
+        primitive_type=PrimitiveType.ERC1271, signer_support=SignerSupport.NOT_APPLICABLE
+    )
+    assert check_reason(text, other) == [
+        "it says what the line does not check, which the reader is already shown"
+    ]
+
+
+def test_a_refused_denial_is_asked_for_again_and_the_model_is_told_why() -> None:
+    denial = "The line calls the BN254 precompile at 0x06, without checking any signature."
+    good = "In the function verifyProof, the line calls the BN254 precompile at 0x06 to add."
+    client = Scripted([_answer(denial), _answer(good)])
+    reason = write_reason(_proof_finding(), client, model="gpt-4o")
+    assert reason.text == good and len(client.calls) == 2
+    assert "it says what the line does not check" in client.calls[1][1]
