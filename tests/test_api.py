@@ -20,18 +20,15 @@ from scanner.limits import (
     MAX_WINDOW_SIZE,
 )
 from schemas.audit_schema import AuditReport, UsageCategory
+from tests.guidance_answers import guidance_json
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 ECDSA_PATH = REPO_ROOT / "evals" / "golden_dataset" / "ECDSA.sol"
 ERC20_PATH = REPO_ROOT / "evals" / "golden_dataset" / "ERC20.sol"
 
 
-GUIDANCE_JSON = json.dumps(
-    {
-        "migration_guidance": (
-            "Signers move to an account contract that is asked through ERC-1271, on another scheme."
-        )
-    }
+GUIDANCE_TEXT = (
+    "Signers move to an account contract that is asked through ERC-1271, on another scheme."
 )
 
 
@@ -48,7 +45,7 @@ class ScriptedClient:
         # apart, so the scripted responses stay the classification calls.
         if prompt.startswith(GUIDANCE_PROMPT_OPENING):
             self.guidance_calls.append((model, prompt))
-            return GUIDANCE_JSON
+            return guidance_json(prompt, GUIDANCE_TEXT)
         self.calls.append((model, prompt))
         if not self.responses:
             raise AssertionError("ScriptedClient has no responses left")
@@ -252,7 +249,7 @@ def test_audit_full_with_injected_client() -> None:
     assert scripted.calls
     # The guidance is the guidance step's, one call for each finding.
     assert len(scripted.guidance_calls) == report.finding_count
-    wrote = json.loads(GUIDANCE_JSON)["migration_guidance"]
+    wrote = GUIDANCE_TEXT
     assert all(f.migration_guidance == wrote for f in report.findings)
 
 

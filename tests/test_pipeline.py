@@ -35,6 +35,7 @@ from schemas.audit_schema import (
     UsageCategory,
     settled_difficulty,
 )
+from tests.guidance_answers import guidance_json
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 GOLDEN_DIR = REPO_ROOT / "evals" / "golden_dataset"
@@ -43,12 +44,8 @@ SAFE_PATH = GOLDEN_DIR / "Safe.sol"
 ERC20_PATH = GOLDEN_DIR / "ERC20.sol"
 
 
-GUIDANCE_JSON = json.dumps(
-    {
-        "migration_guidance": (
-            "Signers move to an account contract that is asked through ERC-1271, on another scheme."
-        )
-    }
+GUIDANCE_TEXT = (
+    "Signers move to an account contract that is asked through ERC-1271, on another scheme."
 )
 
 
@@ -65,7 +62,7 @@ class ScriptedClient:
         # apart, so the scripted responses stay the classification calls.
         if prompt.startswith(GUIDANCE_PROMPT_OPENING):
             self.guidance_calls.append((model, prompt))
-            return GUIDANCE_JSON
+            return guidance_json(prompt, GUIDANCE_TEXT)
         self.calls.append((model, prompt))
         if not self.responses:
             raise AssertionError("ScriptedClient has no responses left")
@@ -255,7 +252,7 @@ def test_full_mode_writes_each_finding_s_guidance_in_a_call_of_its_own() -> None
     # One guidance call for each finding, to the reasoning model, after its classification.
     assert len(client.guidance_calls) == report.finding_count == len(sinks)
     assert {model for model, _ in client.guidance_calls} == {"gpt-4o"}
-    wrote = json.loads(GUIDANCE_JSON)["migration_guidance"]
+    wrote = GUIDANCE_TEXT
     for finding, (_, prompt) in zip(report.findings, client.guidance_calls, strict=True):
         # The classification call's guidance is replaced, and is not shown to the step.
         assert finding.migration_guidance == wrote
@@ -281,8 +278,8 @@ def test_full_mode_fails_when_no_guidance_is_accepted() -> None:
         def complete(self, prompt: str, *, model: str) -> str:
             if prompt.startswith(GUIDANCE_PROMPT_OPENING):
                 self.guidance_calls.append((model, prompt))
-                return json.dumps(
-                    {"migration_guidance": "This code has to change. Replace the whole check now."}
+                return guidance_json(
+                    prompt, "This code has to change. Replace the whole check now."
                 )
             return super().complete(prompt, model=model)
 

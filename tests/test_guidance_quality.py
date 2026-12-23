@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import json
 from pathlib import Path
 
 import pytest
@@ -47,6 +46,7 @@ from llm.classifier import Completion, ModelRouterConfig
 from llm.guidance import GUIDANCE_PROMPT_OPENING, MAX_GUIDANCE_CHARS, check_guidance
 from llm.metered import BudgetExceededError
 from llm.reference_notes import notes_for_finding
+from tests.guidance_answers import guidance_json
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 README = REPO_ROOT / "evals" / "guidance" / "README.md"
@@ -67,7 +67,7 @@ class FakeTransport:
     ) -> Completion:
         self.calls.append((model, prompt))
         return Completion(
-            text=json.dumps({"migration_guidance": self.text}),
+            text=guidance_json(prompt, self.text),
             prompt_tokens=self.prompt_tokens,
             completion_tokens=100,
         )

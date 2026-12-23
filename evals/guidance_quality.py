@@ -21,6 +21,12 @@ Run it for real. It is metered, so it needs both switches and stops at a budget:
     PQC_LIVE_LLM_GUIDANCE=1 python evals/guidance_quality.py --live --budget-usd 0.30 \\
         --output evals/guidance/another_run.json
 
+Since the fifth run the guidance step also writes the reason shown above the guidance.
+``evals/guidance/expected_reasons.json`` holds, for each golden finding, the call its
+reason must name, the function the line is in, and for six lines what it must not say.
+It was written before any call that asks for a reason. The reasons of the
+classification call are scored with it too, from the same stored run, with no call.
+
 What the measure is: a keyword check. It shows whether a text states a point in one of
 the wordings foreseen, and it cannot tell a true sentence from a false one that uses
 the same words. ``evals/guidance/README.md`` says what follows from that.
@@ -33,7 +39,7 @@ import hashlib
 import os
 import re
 import sys
-from collections.abc import Mapping, Sequence
+from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import date
 from pathlib import Path
@@ -87,8 +93,10 @@ from llm.corpus_classifier import (  # noqa: E402
 )
 from llm.guidance import (  # noqa: E402
     MAX_GUIDANCE_CHARS,
+    MAX_RATIONALE_CHARS,
     GuidanceError,
     guidance_prompt_digest,
+    speaks_of_function,
     write_guidance,
 )
 from llm.metered import (  # noqa: E402
@@ -104,6 +112,7 @@ from schemas.audit_schema import CryptographicFinding, StrictAuditModel  # noqa:
 
 GUIDANCE_DIR = ROOT / "evals" / "guidance"
 POINTS_PATH = GUIDANCE_DIR / "expected_points.json"
+REASONS_PATH = GUIDANCE_DIR / "expected_reasons.json"
 FIRST_RUN_PATH = GUIDANCE_DIR / "first_run.json"
 SECOND_RUN_PATH = GUIDANCE_DIR / "second_run.json"
 THIRD_RUN_PATH_GUIDANCE = GUIDANCE_DIR / "third_run.json"
@@ -117,6 +126,12 @@ MAX_POINTS = 8
 MAX_PATTERN_SOURCE_CHARS = 600
 MAX_SAYS_CHARS = 200
 MAX_NOTE_IDS = 12
+# What the guidance of a run must still score for its reasons to ship. The third and
+# fourth runs, made from one prompt, scored 43 and 41 points and 18 and 16 findings.
+GUIDANCE_FLOOR_POINTS = 40
+GUIDANCE_FLOOR_EVERY_POINT = 15
+_FUNCTION_NAME = r"[A-Za-z_$][A-Za-z0-9_$]*"
+_FUNCTION_HEADER = re.compile(rf"\bfunction\s+({_FUNCTION_NAME})\s*\(")
 
 
 class GuidanceQualityError(Exception):
@@ -238,22 +253,136 @@ def check_points_cover(points: ExpectedPoints, keys: Sequence[FindingKey]) -> No
         raise GuidanceQualityError("the expected points do not cover the findings")
 
 
+# --- Expected reasons --------------------------------------------------------------------
+
+
+class ExpectedReason(StrictAuditModel):
+    """What the reason of one golden finding must name, and what it must not say."""
+
+    file: str = Field(..., pattern=_FILE_PATTERN)
+    line_number: int = Field(..., ge=1, le=MAX_LINE_NUMBER)
+    matched_pattern: str = Field(..., min_length=1, max_length=MAX_PATTERN_CHARS)
+    names_call: str = Field(..., min_length=1, max_length=MAX_PATTERN_SOURCE_CHARS)
+    function: str = Field(..., pattern=rf"^{_FUNCTION_NAME}$", max_length=80)
+    must_not: list[Point] = Field(default_factory=list, max_length=MAX_POINTS)
+
+    @field_validator("names_call")
+    @classmethod
+    def _pattern_compiles(cls, value: str) -> str:
+        try:
+            re.compile(value)
+        except re.error as exc:
+            raise ValueError(f"names_call is not a regular expression: {exc}") from exc
+        return value
+
+    @property
+    def key(self) -> FindingKey:
+        """Return what tells this finding from every other."""
+        return (self.file, self.line_number, self.matched_pattern)
+
+    def call_named_in(self, text: str) -> bool:
+        """Return whether the text names the call, without regard to case."""
+        return re.search(self.names_call, text, flags=re.IGNORECASE) is not None
+
+
+class ExpectedReasons(StrictAuditModel):
+    """What every golden finding's reason is scored against."""
+
+    written_on: str
+    written_before_any_reason_call: bool
+    findings: list[ExpectedReason] = Field(..., min_length=1, max_length=MAX_FINDINGS)
+
+    @field_validator("written_on")
+    @classmethod
+    def _date_is_iso(cls, value: str) -> str:
+        return _iso_date(value)
+
+    @model_validator(mode="after")
+    def _findings_are_listed_once(self) -> ExpectedReasons:
+        keys = [finding.key for finding in self.findings]
+        if len(set(keys)) != len(keys):
+            raise ValueError("a finding is listed twice")
+        return self
+
+    def by_key(self) -> dict[FindingKey, ExpectedReason]:
+        """Return what is expected of each finding."""
+        return {finding.key: finding for finding in self.findings}
+
+
+def load_reasons(path: Path = REASONS_PATH) -> ExpectedReasons:
+    """Load the expected reasons.
+
+    Raises:
+        GuidanceQualityError: The file is missing or not valid.
+    """
+    try:
+        return ExpectedReasons.model_validate_json(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        raise GuidanceQualityError(f"invalid expected reasons: {_read_reason(exc)}") from exc
+
+
+def check_reasons_cover(reasons: ExpectedReasons, keys: Sequence[FindingKey]) -> None:
+    """Refuse expected reasons that do not name exactly the findings in ``keys``.
+
+    Raises:
+        GuidanceQualityError: A finding has no expected reason, or one has no finding.
+    """
+    if set(reasons.by_key()) != set(keys) or len(set(keys)) != len(keys):
+        raise GuidanceQualityError("the expected reasons do not cover the findings")
+
+
+def reasons_digest(path: Path = REASONS_PATH) -> str:
+    """Return the SHA-256 of the expected reasons file."""
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def other_functions(
+    reasons: ExpectedReasons, dataset_dir: Path = DEFAULT_DATASET
+) -> dict[FindingKey, frozenset[str]]:
+    """Return, for each golden finding, the functions of its file that the line is not in.
+
+    A function the matched line itself names is left out: a reason may say the line
+    calls it. So is the function the line is in.
+
+    Raises:
+        GuidanceQualityError: The golden findings are not the ones the reasons name.
+    """
+    expected = reasons.by_key()
+    found: dict[FindingKey, frozenset[str]] = {}
+    for file in golden_files(dataset_dir):
+        defined = set(_FUNCTION_HEADER.findall(file.source_path.read_text(encoding="utf-8")))
+        for sink in file.sinks:
+            key = sink_key(sink)
+            if key not in expected:
+                raise GuidanceQualityError("the expected reasons do not cover the findings")
+            on_line = set(re.findall(_FUNCTION_NAME, str(sink["sink_line"])))
+            found[key] = frozenset(defined - on_line - {expected[key].function})
+    if set(found) != set(expected):
+        raise GuidanceQualityError("the expected reasons do not cover the findings")
+    return found
+
+
 # --- A run -------------------------------------------------------------------------------
 
 
 class GuidanceAnswer(StrictAuditModel):
-    """The guidance one model wrote for one finding, or why there is none."""
+    """The guidance one model wrote for one finding, or why there is none.
+
+    ``rationale`` is the reason written in the same call. The first four runs were made
+    before the step wrote one, so theirs is empty.
+    """
 
     file: str = Field(..., pattern=_FILE_PATTERN)
     line_number: int = Field(..., ge=1, le=MAX_LINE_NUMBER)
     matched_pattern: str = Field(..., min_length=1, max_length=MAX_PATTERN_CHARS)
     routed: bool
+    rationale: str = Field(default="", max_length=MAX_RATIONALE_CHARS)
     migration_guidance: str = Field(default="", max_length=MAX_GUIDANCE_CHARS)
     note_ids: list[str] = Field(default_factory=list, max_length=MAX_NOTE_IDS)
     prompt_sha256: str = Field(default="", pattern=r"^([0-9a-f]{64})?$")
     failure: str = Field(default="", max_length=MAX_REASON_CHARS)
 
-    @field_validator("migration_guidance", "failure")
+    @field_validator("rationale", "migration_guidance", "failure")
     @classmethod
     def _text_is_plain(cls, value: str) -> str:
         if value and not is_plain_text(value):
@@ -268,6 +397,8 @@ class GuidanceAnswer(StrictAuditModel):
             raise ValueError("guidance carries the digest of its prompt, and a failure none")
         if self.failure and self.note_ids:
             raise ValueError("a failure carries no notes")
+        if self.failure and self.rationale:
+            raise ValueError("a failure carries no reason")
         return self
 
     @property
@@ -292,11 +423,14 @@ class GuidanceRun(StrictAuditModel):
 
     ``usage_from`` names the stored classification run whose usage labels the findings
     carried, and ``usage_prompts_sha256`` is that run's own prompt digest.
+    ``reasons_sha256`` is the digest of the expected reasons file as it was when the run
+    was made. A run made before the step wrote reasons has none.
     """
 
     run_on: str
     usage_from: str = Field(..., pattern=r"^[a-z_]{1,40}\.json$")
     usage_prompts_sha256: str = Field(..., pattern=_SHA256_PATTERN)
+    reasons_sha256: str = Field(default="", pattern=r"^([0-9a-f]{64})?$")
     arms: list[GuidanceArm] = Field(..., min_length=1, max_length=4)
 
     @field_validator("run_on")
@@ -318,6 +452,16 @@ class GuidanceRun(StrictAuditModel):
         routed = [answer.key for arm in self.arms for answer in arm.answers if answer.routed]
         if sorted(routed) != sorted(first):
             raise ValueError("each finding is routed to exactly one model")
+        reasons = {
+            bool(answer.rationale)
+            for arm in self.arms
+            for answer in arm.answers
+            if answer.migration_guidance
+        }
+        if len(reasons) > 1:
+            raise ValueError("every guidance of a run carries a reason, or none does")
+        if (True in reasons) != bool(self.reasons_sha256):
+            raise ValueError("a run with reasons carries the digest of what they are scored by")
         return self
 
     @property
@@ -329,6 +473,11 @@ class GuidanceRun(StrictAuditModel):
     def calls(self) -> int:
         """Return how many calls the whole run made."""
         return sum(arm.calls for arm in self.arms)
+
+    @property
+    def has_reasons(self) -> bool:
+        """Return whether the step wrote reasons in this run."""
+        return bool(self.reasons_sha256)
 
     def routed(self) -> list[GuidanceAnswer]:
         """Return, for each finding, the guidance of the model the router chooses."""
@@ -429,6 +578,135 @@ def is_better(new: GuidanceScore, old: GuidanceScore) -> bool:
     )
 
 
+@dataclass(frozen=True)
+class ReasonScore:
+    """How a set of reasons did against the expected reasons."""
+
+    findings: int
+    written: int
+    call_named: int
+    right_function: int
+    wrong_function: int
+    checked_must_not: int
+    must_not_said: int
+
+
+def score_reasons(
+    texts: Mapping[FindingKey, str],
+    reasons: ExpectedReasons,
+    elsewhere: Mapping[FindingKey, Collection[str]],
+) -> ReasonScore:
+    """Score one reason per finding. A finding with no reason names nothing.
+
+    ``elsewhere`` gives, for each finding, the functions the line is not in
+    (``other_functions``). A reason that speaks of one of them as a function counts as
+    placing the line wrongly, whatever else it says.
+
+    Raises:
+        GuidanceQualityError: A reason is for a finding with nothing expected of it.
+    """
+    expected = reasons.by_key()
+    if set(texts) - set(expected):
+        raise GuidanceQualityError("a reason is for a finding that has nothing expected of it")
+    named = right = wrong = checked = said = 0
+    for key, want in expected.items():
+        text = texts.get(key, "")
+        checked += bool(want.must_not)
+        if not text:
+            continue
+        named += want.call_named_in(text)
+        right += speaks_of_function(text, want.function)
+        wrong += any(speaks_of_function(text, name) for name in sorted(elsewhere.get(key, ())))
+        said += any(point.found_in(text) for point in want.must_not)
+    return ReasonScore(
+        findings=len(expected),
+        written=sum(bool(texts.get(key)) for key in expected),
+        call_named=named,
+        right_function=right,
+        wrong_function=wrong,
+        checked_must_not=checked,
+        must_not_said=said,
+    )
+
+
+def classifier_reasons(run: AccuracyRun) -> dict[FindingKey, str]:
+    """Return the reason the classification call wrote for each finding, as routed."""
+    return {answer.key: answer.rationale for answer in routed_answers(run, Mode.FULL)}
+
+
+def step_reasons(answers: Sequence[GuidanceAnswer]) -> dict[FindingKey, str]:
+    """Return the guidance step's reason for each finding."""
+    return {answer.key: answer.rationale for answer in answers}
+
+
+def reasons_are_better(new: ReasonScore, old: ReasonScore) -> bool:
+    """Return whether new reasons may replace old ones.
+
+    They name more calls and place more lines in the right function, place none in a
+    wrong one, say nothing they must not, and are written for every finding the old
+    ones were written for. The rule was fixed before any reason was asked for.
+    """
+    return (
+        new.call_named > old.call_named
+        and new.right_function > old.right_function
+        and new.wrong_function == 0
+        and new.must_not_said == 0
+        and new.written >= old.written
+    )
+
+
+def guidance_holds(score: GuidanceScore) -> bool:
+    """Return whether guidance written in the same call as a reason is still good enough.
+
+    It may not fall below the earlier runs by more than those runs differed from each
+    other: 40 points, every point for 15 findings, and no contradiction.
+    """
+    return (
+        score.points_made >= GUIDANCE_FLOOR_POINTS
+        and score.every_point_made >= GUIDANCE_FLOOR_EVERY_POINT
+        and score.contradictions == 0
+    )
+
+
+def _reason_line(name: str, score: ReasonScore) -> str:
+    return (
+        f"  {name}: names the call for {score.call_named} of {score.findings}; places the "
+        f"line in the right function for {score.right_function}, in a wrong one for "
+        f"{score.wrong_function}; says what it must not on {score.must_not_said} of the "
+        f"{score.checked_must_not} checked; written for {score.written} of {score.findings}"
+    )
+
+
+def format_reason_scores(
+    run: GuidanceRun,
+    usage_run: AccuracyRun,
+    points: ExpectedPoints,
+    reasons: ExpectedReasons,
+    elsewhere: Mapping[FindingKey, Collection[str]],
+) -> str:
+    """Return the scores of the classifier's reasons and of each arm's, with the verdict.
+
+    A run made before the step wrote reasons gets the classifier's line only.
+    """
+    old = score_reasons(classifier_reasons(usage_run), reasons, elsewhere)
+    lines = [_reason_line("reasons of the classification call (full mode, as routed)", old)]
+    if not run.has_reasons:
+        return "\n".join(lines)
+    for arm in run.arms:
+        new = score_reasons(step_reasons(arm.answers), reasons, elsewhere)
+        lines.append(_reason_line(f"reasons of the guidance step, {arm.model}", new))
+    for arm in run.arms:
+        new = score_reasons(step_reasons(arm.answers), reasons, elsewhere)
+        guidance = score_texts(step_guidance(arm.answers), points)
+        verdict = (
+            "may ship"
+            if reasons_are_better(new, old) and guidance_holds(guidance)
+            else "may not ship"
+        )
+        lines.append(f"  {arm.model}: the reasons of the guidance step {verdict}")
+    return "\n".join(lines)
+
+
 def _line(name: str, texts: Mapping[FindingKey, str], points: ExpectedPoints) -> str:
     score = score_texts(texts, points)
     first = score_texts(texts, points, as_first_written=True)
@@ -526,6 +804,7 @@ def _guide(
     except GuidanceError as exc:
         return answer(failure=short_reason(exc))
     return answer(
+        rationale=guidance.reason,
         migration_guidance=guidance.text,
         note_ids=list(guidance.note_ids),
         prompt_sha256=guidance.prompt_sha256,
@@ -541,8 +820,11 @@ def run_guidance(
     dataset_dir: Path = DEFAULT_DATASET,
     router: ModelRouterConfig | None = None,
     today: str | None = None,
+    reasons_path: Path = REASONS_PATH,
 ) -> GuidanceRun:
-    """Have each of the router's two models write guidance for every golden finding.
+    """Have each of the router's two models write a reason and guidance for every golden finding.
+
+    The run records the digest of the expected reasons file as it is now.
 
     Raises:
         GuidanceQualityError: The router names one model twice, or the stored run does
@@ -579,6 +861,7 @@ def run_guidance(
         run_on=today or date.today().isoformat(),
         usage_from=usage_from,
         usage_prompts_sha256=usage_run.prompts_sha256,
+        reasons_sha256=reasons_digest(reasons_path),
         arms=arms,
     )
 
@@ -636,12 +919,18 @@ def main(
     try:
         budget = validate_budget(args.budget_usd)
         points = load_points()
+        reasons = load_reasons()
         usage_run = load_run(THIRD_RUN_PATH)
         check_points_cover(points, usage_run.keys())
+        check_reasons_cover(reasons, usage_run.keys())
+        elsewhere = other_functions(reasons)
         if not args.live:
             for path in STORED_RUNS:
+                stored = load_guidance_run(path)
                 print(f"{path.name}")
-                print(format_scores(load_guidance_run(path), usage_run, points))
+                print(format_scores(stored, usage_run, points))
+                if stored.has_reasons:
+                    print(format_reason_scores(stored, usage_run, points, reasons, elsewhere))
             return 0
         if args.output is None:
             print("A live run needs --output, the run file to write.", file=sys.stderr)
@@ -655,6 +944,7 @@ def main(
         output.parent.mkdir(parents=True, exist_ok=True)
         output.write_text(render_run(run), encoding="utf-8")
         print(format_scores(run, usage_run, points))
+        print(format_reason_scores(run, usage_run, points, reasons, elsewhere))
         print(f"Wrote {output.name}")
         return 0
     except BudgetExceededError:

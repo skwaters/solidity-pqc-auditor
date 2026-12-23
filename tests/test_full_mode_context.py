@@ -27,18 +27,15 @@ from schemas.audit_schema import (
     SignerSupport,
     UsageCategory,
 )
+from tests.guidance_answers import guidance_json
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 ECDSA_PATH = REPO_ROOT / "evals" / "golden_dataset" / "ECDSA.sol"
 SEED = REPO_ROOT / "corpus" / "seed_manifest.json"
 
 
-GUIDANCE_JSON = json.dumps(
-    {
-        "migration_guidance": (
-            "Signers move to an account contract that is asked through ERC-1271, on another scheme."
-        )
-    }
+GUIDANCE_TEXT = (
+    "Signers move to an account contract that is asked through ERC-1271, on another scheme."
 )
 
 
@@ -55,7 +52,7 @@ class ScriptedClient:
         # apart, so the scripted responses stay the classification calls.
         if prompt.startswith(GUIDANCE_PROMPT_OPENING):
             self.guidance_calls.append((model, prompt))
-            return GUIDANCE_JSON
+            return guidance_json(prompt, GUIDANCE_TEXT)
         self.calls.append((model, prompt))
         if not self.responses:
             raise AssertionError("ScriptedClient has no responses left")

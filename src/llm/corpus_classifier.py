@@ -178,11 +178,13 @@ class DifficultySource(StrEnum):
 class StoredClassification(StrictAuditModel):
     """What a model said about one stored finding, and who decided its difficulty.
 
-    ``model`` gave the usage and the rationale. Where the guidance step has run,
-    ``guidance_model`` wrote ``migration_guidance`` from the prompt with the digest
+    ``model`` gave the usage. Where the guidance step has run, ``guidance_model`` wrote
+    ``rationale`` and ``migration_guidance`` from the prompt with the digest
     ``guidance_prompt_sha256``, which showed it the notes in ``guidance_note_ids``. The
-    three are given together. With none of them, the guidance is what the classification
-    call wrote.
+    three are given together. With none of them, both texts are what the classification
+    call wrote. (Answers stored before the step wrote the reason carry the three with
+    the classification call's reason; their digest is not today's, so they are out of
+    date and are written again.)
     """
 
     finding_id: str = Field(..., min_length=1, max_length=MAX_FINDING_ID_CHARS)

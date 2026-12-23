@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import json
 from pathlib import Path
 from typing import Any
 
@@ -61,6 +60,7 @@ from llm.stored_guidance import (
     write_stored_guidance,
 )
 from schemas.audit_schema import MigrationDifficulty, SignerSupport, settled_difficulty
+from tests.guidance_answers import guidance_json
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 DIGEST = "a" * 64
@@ -81,7 +81,7 @@ class FakeTransport:
     ) -> Completion:
         self.calls.append((model, prompt))
         return Completion(
-            text=json.dumps({"migration_guidance": self.text}),
+            text=guidance_json(prompt, self.text),
             prompt_tokens=self.prompt_tokens,
             completion_tokens=100,
         )
