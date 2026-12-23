@@ -291,7 +291,10 @@ def test_scan_button_is_disabled_for_the_length_of_a_sample_load() -> None:
 def test_stored_result_is_shown_only_while_it_is_still_the_newest() -> None:
     text = (WEBSITE / "auditor.js").read_text(encoding="utf-8")
     body = _function_body(text, "  const showStored = async (name, note, turn) => {")
-    assert "if (turn === latest) renderFindings(name, findings, note);" in body
+    # The stored answers are fetched before the check, so a newer choice still wins.
+    answers = body.index("const stored = await answersFor(name, findings);")
+    shown = body.index("if (turn === latest) renderFindings(name, findings, note, stored);")
+    assert answers < shown
     assert text.count("await showStored(") == 2
     assert text.count("turn,\n          );") + text.count(", turn);") == 2
 

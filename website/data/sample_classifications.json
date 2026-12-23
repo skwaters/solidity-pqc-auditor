@@ -1,0 +1,242 @@
+{
+  "generated_on": "2026-12-23",
+  "usage": [
+    {
+      "model": "gpt-4o",
+      "calls": 6,
+      "prompt_tokens": 2228,
+      "completion_tokens": 379,
+      "cost_usd": 0.00936
+    },
+    {
+      "model": "gpt-4o-mini",
+      "calls": 4,
+      "prompt_tokens": 1604,
+      "completion_tokens": 333,
+      "cost_usd": 0.00044
+    }
+  ],
+  "cost_usd": 0.0098,
+  "classifications": [
+    {
+      "finding_id": "BLS12Verifier.sol:6:0x0b",
+      "context_sha256": "fa35558188cf9bc6f807d1998ea05cf4b0a7f355c96dbedcb2de5fee69a99253",
+      "usage_category": "ZK_PROOF_VERIFICATION",
+      "migration_difficulty": "HIGH",
+      "difficulty_by": "MODEL",
+      "difficulty_reason": "",
+      "rationale": "The function verifyPairing uses the address 0x0b for a static call, likely related to BLS12-381 curve operations.",
+      "migration_guidance": "Replace BLS12-381 operations with a post-quantum zero-knowledge proof system, such as zk-STARKs or a lattice-based scheme.",
+      "model": "gpt-4o"
+    },
+    {
+      "finding_id": "BLS12Verifier.sol:7:0x10",
+      "context_sha256": "fa35558188cf9bc6f807d1998ea05cf4b0a7f355c96dbedcb2de5fee69a99253",
+      "usage_category": "ZK_PROOF_VERIFICATION",
+      "migration_difficulty": "HIGH",
+      "difficulty_by": "MODEL",
+      "difficulty_reason": "",
+      "rationale": "The function verifyPairing uses address 0x10 for a static call, likely related to BLS12-381 curve operations.",
+      "migration_guidance": "Replace BLS12-381 operations with a post-quantum secure zero-knowledge proof system, such as zk-STARKs.",
+      "model": "gpt-4o"
+    },
+    {
+      "finding_id": "CompatibilityFallbackHandler.sol:9:ecrecover",
+      "context_sha256": "102641fbf46b2ea3c765bf25e5a5dd09652c9c4add718881bf6641a0e595a5c0",
+      "usage_category": "AUTH_SIGNER_CHECK",
+      "migration_difficulty": "HIGH",
+      "difficulty_by": "SCANNER",
+      "difficulty_reason": "Only a key holder can be the signer here. This code has to change, and the signers have to move to accounts it can then accept.",
+      "rationale": "This code uses ecrecover for signature verification in the isValidSignature function.",
+      "migration_guidance": "To use a post-quantum scheme, replace ecrecover with a quantum-resistant signature verification method and adjust the function parameters accordingly.",
+      "model": "gpt-4o-mini"
+    },
+    {
+      "finding_id": "ECDSA.sol:148:ecrecover",
+      "context_sha256": "87fe5cc3952a00acce7e9f2c5a47b7222159800d201d9ec43e750ff77b48766f",
+      "usage_category": "AUTH_SIGNER_CHECK",
+      "migration_difficulty": "UNKNOWN",
+      "difficulty_by": "SCANNER",
+      "difficulty_reason": "No function in this file reaches the line, so what its callers accept is in other files.",
+      "rationale": "This code uses ecrecover to verify the signer of a message, specifically in the recover function.",
+      "migration_guidance": "To use a post-quantum scheme, replace ecrecover with a quantum-resistant signature verification method and adjust the signature format accordingly.",
+      "model": "gpt-4o-mini"
+    },
+    {
+      "finding_id": "ERC20Permit.sol:15:ECDSA.",
+      "context_sha256": "d3fc6f133a6693d3f1573b310592233234986a131f84ac04b11c9edf8d5d74f2",
+      "usage_category": "TOKEN_PERMIT",
+      "migration_difficulty": "HIGH",
+      "difficulty_by": "SCANNER",
+      "difficulty_reason": "Only a key holder can be the signer here. This code has to change, and the signers have to move to accounts it can then accept.",
+      "rationale": "This code uses ECDSA for signature verification in the permit function of the ERC20Permit contract.",
+      "migration_guidance": "To use a post-quantum scheme, replace ECDSA with a quantum-resistant signature algorithm and update the recovery logic accordingly.",
+      "model": "gpt-4o-mini"
+    },
+    {
+      "finding_id": "Groth16Verifier.sol:6:0x06",
+      "context_sha256": "9ef104cc640e43023baf624de50fdf6d86b7613c4ac8c88d1c600767e2a35a05",
+      "usage_category": "ZK_PROOF_VERIFICATION",
+      "migration_difficulty": "HIGH",
+      "difficulty_by": "MODEL",
+      "difficulty_reason": "",
+      "rationale": "This code uses the sink for verifying zero-knowledge proofs in the function verifyProof.",
+      "migration_guidance": "To use a post-quantum scheme, the verification logic would need to be replaced with a post-quantum zero-knowledge proof system.",
+      "model": "gpt-4o"
+    },
+    {
+      "finding_id": "Groth16Verifier.sol:7:0x07",
+      "context_sha256": "9ef104cc640e43023baf624de50fdf6d86b7613c4ac8c88d1c600767e2a35a05",
+      "usage_category": "ZK_PROOF_VERIFICATION",
+      "migration_difficulty": "HIGH",
+      "difficulty_by": "MODEL",
+      "difficulty_reason": "",
+      "rationale": "This code uses the address 0x07 in the function verifyProof for a static call, likely related to elliptic curve operations.",
+      "migration_guidance": "To migrate to a post-quantum scheme, replace the elliptic curve operations with a post-quantum zero-knowledge proof system.",
+      "model": "gpt-4o"
+    },
+    {
+      "finding_id": "Groth16Verifier.sol:8:0x08",
+      "context_sha256": "9ef104cc640e43023baf624de50fdf6d86b7613c4ac8c88d1c600767e2a35a05",
+      "usage_category": "ZK_PROOF_VERIFICATION",
+      "migration_difficulty": "HIGH",
+      "difficulty_by": "MODEL",
+      "difficulty_reason": "",
+      "rationale": "This code uses the address 0x08 for pairing checks in the verifyProof function, which is part of a zero-knowledge proof verification.",
+      "migration_guidance": "To migrate to a post-quantum scheme, replace the pairing-based verification with a post-quantum zero-knowledge proof system.",
+      "model": "gpt-4o"
+    },
+    {
+      "finding_id": "Modexp.sol:6:0x05",
+      "context_sha256": "245b1e359583522fffa2f8eba43b3a3294ad6b358534abe06d937ef496a17814",
+      "usage_category": "OTHER",
+      "migration_difficulty": "UNKNOWN",
+      "difficulty_by": "MODEL",
+      "difficulty_reason": "",
+      "rationale": "The function 'raise' uses a staticcall to address 0x05, which is related to precompiled contracts for modular exponentiation.",
+      "migration_guidance": "To migrate to a post-quantum scheme, identify the cryptographic purpose of the modular exponentiation and replace it with a post-quantum equivalent.",
+      "model": "gpt-4o"
+    },
+    {
+      "finding_id": "P256.sol:61:P256.verify",
+      "context_sha256": "226d32d287d17ee414c834d10ed61c2b4a3b6cbbd9138d00aaf5ce87d0a5fedb",
+      "usage_category": "AUTH_SIGNER_CHECK",
+      "migration_difficulty": "MEDIUM",
+      "difficulty_by": "MODEL",
+      "difficulty_reason": "",
+      "rationale": "This code uses the P256.verify function to verify secp256r1 signatures, which are vulnerable to quantum attacks. It ensures the validity of signatures for authentication purposes.",
+      "migration_guidance": "To transition to a post-quantum scheme, replace the secp256r1 signature verification with a quantum-resistant signature algorithm, ensuring compatibility with the new cryptographic primitives.",
+      "model": "gpt-4o-mini"
+    },
+    {
+      "finding_id": "P256.sol:63:verifySolidity",
+      "context_sha256": "33f6062aeef0b43bdc6ce357c9591842607afef71e2517499f8f43dc0e3247f0",
+      "usage_category": "AUTH_SIGNER_CHECK",
+      "migration_difficulty": "MEDIUM",
+      "difficulty_by": "MODEL",
+      "difficulty_reason": "",
+      "rationale": "This code uses the verify function to validate secp256r1 signatures, which are vulnerable to quantum attacks. It ensures the authenticity of messages.",
+      "migration_guidance": "To transition to a post-quantum scheme, replace the secp256r1 signature verification with a quantum-resistant signature algorithm, such as those based on lattice or hash-based cryptography.",
+      "model": "gpt-4o-mini"
+    },
+    {
+      "finding_id": "P256.sol:72:verifyNative",
+      "context_sha256": "e248611f233094600d0e9b6a2a1e60bb6961b97b0763a1a830370a746a92fd15",
+      "usage_category": "AUTH_SIGNER_CHECK",
+      "migration_difficulty": "MEDIUM",
+      "difficulty_by": "MODEL",
+      "difficulty_reason": "",
+      "rationale": "This code uses the verifyNative function to validate signatures, which relies on elliptic curve operations vulnerable to quantum attacks. It checks the validity of a signature against a public key using the native precompile.",
+      "migration_guidance": "To migrate to a post-quantum scheme, the signature verification logic would need to be replaced with a quantum-resistant algorithm, such as lattice-based signatures, and the underlying curve operations would need to be adapted accordingly.",
+      "model": "gpt-4o-mini"
+    },
+    {
+      "finding_id": "P256.sol:95:0x100",
+      "context_sha256": "962dd9325710ae48827db555ad9ab77538630783d583855b769d6f2f3a9dd98f",
+      "usage_category": "AUTH_SIGNER_CHECK",
+      "migration_difficulty": "HIGH",
+      "difficulty_by": "MODEL",
+      "difficulty_reason": "",
+      "rationale": "This code uses the _tryVerifyNative function to verify signatures using elliptic curve operations.",
+      "migration_guidance": "To migrate to a post-quantum scheme, replace the elliptic curve signature verification with a post-quantum signature scheme.",
+      "model": "gpt-4o"
+    },
+    {
+      "finding_id": "P256.sol:102:verifySolidity",
+      "context_sha256": "3cd6568b69fdee9731dce90dfb64cf55c846a13849cd607eca35e99677247427",
+      "usage_category": "AUTH_SIGNER_CHECK",
+      "migration_difficulty": "HIGH",
+      "difficulty_by": "MODEL",
+      "difficulty_reason": "",
+      "rationale": "The function verifySolidity is used to verify digital signatures, which are vulnerable to quantum attacks.",
+      "migration_guidance": "To migrate to a post-quantum scheme, replace the current signature verification with a quantum-resistant algorithm like lattice-based cryptography.",
+      "model": "gpt-4o"
+    },
+    {
+      "finding_id": "P256.sol:126:P256.recovery",
+      "context_sha256": "f677d16a2531c3c80c534d2e8d81d465a39736ac56d9045c73e6075d2cf02a6f",
+      "usage_category": "AUTH_SIGNER_CHECK",
+      "migration_difficulty": "MEDIUM",
+      "difficulty_by": "MODEL",
+      "difficulty_reason": "",
+      "rationale": "This code uses the recovery function to verify signatures for authentication purposes. It checks the validity of a signature based on the elliptic curve parameters.",
+      "migration_guidance": "To migrate to a post-quantum scheme, replace the elliptic curve operations with a quantum-resistant signature scheme, ensuring that the new scheme supports similar recovery functionalities.",
+      "model": "gpt-4o-mini"
+    },
+    {
+      "finding_id": "RSA.sol:20:RSA.",
+      "context_sha256": "f666748824c2b829825056e93801052937baf1ec1db6723750c9b8fec22e6160",
+      "usage_category": "AUTH_SIGNER_CHECK",
+      "migration_difficulty": "MEDIUM",
+      "difficulty_by": "MODEL",
+      "difficulty_reason": "",
+      "rationale": "This code uses RSA for signature verification in the verify function. It checks the validity of a signature against a message using the pkcs1Sha256 function.",
+      "migration_guidance": "To use a post-quantum scheme, the RSA signature verification would need to be replaced with a quantum-resistant algorithm, such as those based on lattice-based cryptography.",
+      "model": "gpt-4o-mini"
+    },
+    {
+      "finding_id": "Safe.sol:315:isValidSignature",
+      "context_sha256": "e2734f407653b40d6be88a7d708f86451d5831ad099862c18c30d04f835ffff8",
+      "usage_category": "MULTISIG_THRESHOLD",
+      "migration_difficulty": "LOW",
+      "difficulty_by": "SCANNER",
+      "difficulty_reason": "A contract signer is accepted here, so this code need not change: a signer can move to an account contract that verifies another scheme.",
+      "rationale": "The function checkNSignatures uses ecrecover for signature verification, which is vulnerable to quantum attacks.",
+      "migration_guidance": "To migrate to a post-quantum scheme, replace ecrecover with a post-quantum signature verification method, ensuring compatibility with existing multisig logic.",
+      "model": "gpt-4o"
+    },
+    {
+      "finding_id": "Safe.sol:325:ecrecover",
+      "context_sha256": "3b3f1f55d47894770f083732ff85fd64762f4429faeacda3b0e404c8bb180221",
+      "usage_category": "MULTISIG_THRESHOLD",
+      "migration_difficulty": "LOW",
+      "difficulty_by": "SCANNER",
+      "difficulty_reason": "A contract signer is accepted here, so this code need not change: a signer can move to an account contract that verifies another scheme.",
+      "rationale": "This code uses ecrecover in the checkNSignatures function to verify multiple signatures for multisig transactions.",
+      "migration_guidance": "To migrate to a post-quantum scheme, replace ecrecover with a post-quantum signature verification method, ensuring compatibility with existing multisig logic.",
+      "model": "gpt-4o"
+    },
+    {
+      "finding_id": "Safe.sol:329:ecrecover",
+      "context_sha256": "18203ca9c5ea4949f40c1114b4fcce2cfa756969cc8d903a647333b660c498a4",
+      "usage_category": "AUTH_SIGNER_CHECK",
+      "migration_difficulty": "LOW",
+      "difficulty_by": "SCANNER",
+      "difficulty_reason": "A contract signer is accepted here, so this code need not change: a signer can move to an account contract that verifies another scheme.",
+      "rationale": "This code uses ecrecover to verify signatures for authorizing actions in the contract. It is found in the function that handles signature validation for the current owner.",
+      "migration_guidance": "To migrate to a post-quantum scheme, replace ecrecover with a post-quantum signature verification method and ensure that the signature format is compatible.",
+      "model": "gpt-4o-mini"
+    },
+    {
+      "finding_id": "SignatureChecker.sol:20:SignatureChecker.",
+      "context_sha256": "995e2cde041f2a395a6abec6302ffb919922295395c5a74ce0d815758864fecb",
+      "usage_category": "AUTH_SIGNER_CHECK",
+      "migration_difficulty": "LOW",
+      "difficulty_by": "SCANNER",
+      "difficulty_reason": "A contract signer is accepted here, so this code need not change: a signer can move to an account contract that verifies another scheme.",
+      "rationale": "This code uses the SignatureChecker.isValidSignatureNow function to verify the validity of a signature against a given hash and signer address.",
+      "migration_guidance": "To use a post-quantum scheme, the signature verification logic would need to be replaced with a quantum-resistant signature algorithm, ensuring compatibility with the new cryptographic primitives.",
+      "model": "gpt-4o-mini"
+    }
+  ]
+}

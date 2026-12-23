@@ -90,7 +90,7 @@
           <p class="note signer-summary" id="signer-summary" hidden></p>
           <div class="table-wrap">
             <table class="audit-table">
-              <caption>Scan-only results. Usage and difficulty stay unclassified until full mode, which the command line runs.</caption>
+              <caption>What the scanner finds. It sets migration difficulty itself where its signer answer decides it. Usage and guidance need a model, which this page never calls: an unedited sample shows a stored model answer, and pasted code shows none.</caption>
               <thead>
                 <tr>
                   <th class="num" scope="col">Line</th>
@@ -118,6 +118,14 @@
               <dd id="d-usage"></dd>
               <dt>Migration</dt>
               <dd id="d-mig"></dd>
+              <dt>Migration set by</dt>
+              <dd class="prose" id="d-mig-by"></dd>
+              <dt class="stored-only" hidden>Model's reason</dt>
+              <dd class="prose stored-only" id="d-reason" hidden></dd>
+              <dt class="stored-only" hidden>Model's guidance</dt>
+              <dd class="prose stored-only" id="d-guidance" hidden></dd>
+              <dt class="stored-only" hidden>Answered by</dt>
+              <dd class="stored-only" id="d-model" hidden></dd>
             </dl>
             <pre id="d-context"></pre>
           </div>

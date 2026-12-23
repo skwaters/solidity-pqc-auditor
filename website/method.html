@@ -85,7 +85,7 @@
         <article class="row">
           <h2>Constrained classification</h2>
           <p>
-            Full mode asks a model to label usage, such as a signer check or proof verification, and to estimate migration difficulty. Scan-only leaves those fields as OTHER and UNKNOWN, shown here as unclassified.
+            Full mode asks a model to label usage, such as a signer check or proof verification, and to estimate migration difficulty. Scan-only asks no model and leaves usage unset. The Auditor page runs scan-only in the browser: it shows the scanner's difficulty where the scanner settles one, and a stored model answer for its unedited samples.
           </p>
           <p>
             Where the scanner's answer about the signer decides the difficulty, the scanner's value replaces the model's: low where a contract signer is accepted, high where only a key holder can sign or the signature is passed on as v, r, s, and dependent on the callers where no function in the file reaches the line. Anywhere else the difficulty is the model's estimate. Two models asked about the same line often give different estimates, so the Findings page marks each one.

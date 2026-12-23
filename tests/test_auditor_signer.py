@@ -333,11 +333,14 @@ def test_script_keeps_the_answer_from_the_scanner_and_from_a_stored_result() -> 
     script = _script()
     outcome = _function(script, "readOutcome")
     assert "      ...signerOf(item),\n" in outcome
-    assert outcome.index('migration_difficulty: "UNKNOWN",') < outcome.index("...signerOf(item),")
+    # The page no longer gives a finding a usage or a difficulty of its own to show (#206).
+    assert "usage_category:" not in outcome
+    assert "migration_difficulty:" not in outcome
     # A stored result does not pass through readOutcome, so the table reads each finding again.
     render = _function(script, "renderFindings")
     assert "const signer = signerOf(finding);" in render
-    assert script.count("signerOf(") == 4
+    assert script.count("signerOf(") == 5
+    assert "const support = signerOf(finding).signer_support;" in _function(script, "settledFor")
 
 
 def test_script_shows_the_answer_in_the_table_and_in_the_detail() -> None:
@@ -410,6 +413,7 @@ def test_page_has_a_column_and_a_place_in_the_detail_for_the_answer() -> None:
         ("Why", ' class="prose" id="d-signer-note"'),
         ("Usage", ' id="d-usage"'),
         ("Migration", ' id="d-mig"'),
+        ("Migration set by", ' class="prose" id="d-mig-by"'),
     ]
     for element_id in ("signer-summary", "d-primitive", "d-signer", "d-signer-note"):
         assert page.count(f'id="{element_id}"') == 1
