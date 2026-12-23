@@ -24,6 +24,7 @@ from schemas.audit_schema import (
     PrimitiveType,
     StrictAuditModel,
     UsageCategory,
+    settled_difficulty,
     signer_fields,
 )
 
@@ -283,20 +284,27 @@ def merge_sink_with_classification(
     sink: SinkMatch,
     classification: ClassificationPayload,
 ) -> CryptographicFinding:
-    """Combine deterministic scanner fields with LLM semantic fields."""
+    """Combine deterministic scanner fields with LLM semantic fields.
+
+    Where the scanner's signer answer settles the migration difficulty, the finding
+    carries the settled value and the model's own is dropped. The same line then has the
+    same difficulty whichever model was asked.
+    """
     matched_pattern = str(sink["matched_pattern"])
+    signer = signer_fields(sink)
+    settled = settled_difficulty(signer["signer_support"])
     return CryptographicFinding(
         file_path=str(sink["file_path"]),
         line_number=int(sink["line_number"]),
         primitive_type=map_matched_pattern_to_primitive(matched_pattern),
         usage_category=classification.usage_category,
-        migration_difficulty=classification.migration_difficulty,
+        migration_difficulty=(classification.migration_difficulty if settled is None else settled),
         matched_pattern=matched_pattern,
         sink_line=str(sink["sink_line"]),
         context_window=str(sink["context_window"]),
         rationale=classification.rationale,
         migration_guidance=classification.migration_guidance,
-        **signer_fields(sink),
+        **signer,
     )
 
 

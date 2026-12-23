@@ -17,6 +17,12 @@ Run it for real. A live run is metered, so it needs both switches and stops at a
 
     PQC_LIVE_LLM_CLASSIFY=1 python -m llm.corpus_classifier --live --budget-usd 2.00
 
+A model's migration difficulty is kept only where the scanner settles none. Where the
+scanner's signer answer settles it, the stored value is the scanner's, with its reason.
+After a change to the scanner, apply what it settles now (no call is made):
+
+    python -m llm.corpus_classifier --settle
+
 Only repository-relative paths and public source text are sent to the model.
 """
 
@@ -31,6 +37,7 @@ import unicodedata
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import date
+from enum import StrEnum
 from pathlib import Path
 
 from pydantic import Field, ValidationError, field_validator, model_validator
@@ -67,10 +74,15 @@ from pipeline.discovery import discover_solidity_files
 from scanner.citation_guardrails import CitationGuardrailError, load_source_text
 from scanner.sink_scanner import scan_solidity_file
 from schemas.audit_schema import (
+    SETTLED_DIFFICULTY,
+    SETTLED_DIFFICULTY_REASONS,
     CryptographicFinding,
     MigrationDifficulty,
+    SignerSupport,
     StrictAuditModel,
     UsageCategory,
+    settled_difficulty,
+    signer_fields,
 )
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -144,13 +156,28 @@ def clean_model_text(text: str) -> str:
     return " ".join(visible.split())
 
 
+class DifficultySource(StrEnum):
+    """Who decided a stored finding's migration difficulty.
+
+    * ``SCANNER``: the scanner's signer answer settles it (``SETTLED_DIFFICULTY`` in
+      ``schemas.audit_schema``). No model's answer takes part.
+    * ``MODEL``: the scanner settles nothing for this finding, and the model named in
+      ``model`` gave the difficulty.
+    """
+
+    SCANNER = "SCANNER"
+    MODEL = "MODEL"
+
+
 class StoredClassification(StrictAuditModel):
-    """What a model said about one stored finding."""
+    """What a model said about one stored finding, and who decided its difficulty."""
 
     finding_id: str = Field(..., min_length=1, max_length=MAX_FINDING_ID_CHARS)
     context_sha256: str
     usage_category: UsageCategory
     migration_difficulty: MigrationDifficulty
+    difficulty_by: DifficultySource
+    difficulty_reason: str = Field(default="", max_length=MAX_TEXT_CHARS)
     rationale: str = Field(default="", max_length=MAX_TEXT_CHARS)
     migration_guidance: str = Field(default="", max_length=MAX_TEXT_CHARS)
     model: str = Field(..., min_length=1, max_length=MAX_MODEL_NAME_CHARS)
@@ -175,6 +202,31 @@ class StoredClassification(StrictAuditModel):
         if _MODEL_NAME_PATTERN.fullmatch(value) is None:
             raise ValueError("model must be a plain model name")
         return value
+
+    @model_validator(mode="after")
+    def _reason_fits_who_decided(self) -> StoredClassification:
+        if self.difficulty_by is DifficultySource.MODEL:
+            if self.difficulty_reason:
+                raise ValueError("a model's difficulty carries no scanner reason")
+            return self
+        settled = {
+            SETTLED_DIFFICULTY[support]
+            for support, reason in SETTLED_DIFFICULTY_REASONS.items()
+            if reason == self.difficulty_reason
+        }
+        if self.migration_difficulty not in settled:
+            raise ValueError(
+                "a difficulty settled by the scanner carries the scanner's reason for that value"
+            )
+        return self
+
+
+def scanner_difficulty(support: SignerSupport) -> tuple[MigrationDifficulty, str] | None:
+    """Return the difficulty the scanner settles for a signer answer, with its reason."""
+    settled = settled_difficulty(support)
+    if settled is None:
+        return None
+    return settled, SETTLED_DIFFICULTY_REASONS[support]
 
 
 class StoredModelUsage(StrictAuditModel):
@@ -442,11 +494,14 @@ def to_stored(item: PlannedSink, finding: CryptographicFinding) -> StoredClassif
     Raises:
         ValidationError: The model's text is too long to store.
     """
+    settled = scanner_difficulty(finding.signer_support)
     return StoredClassification(
         finding_id=item.finding_id,
         context_sha256=context_digest(str(item.sink["context_window"])),
         usage_category=finding.usage_category,
-        migration_difficulty=finding.migration_difficulty,
+        migration_difficulty=finding.migration_difficulty if settled is None else settled[0],
+        difficulty_by=DifficultySource.MODEL if settled is None else DifficultySource.SCANNER,
+        difficulty_reason="" if settled is None else settled[1],
         rationale=clean_model_text(finding.rationale),
         migration_guidance=clean_model_text(finding.migration_guidance),
         model=item.model,
@@ -529,6 +584,42 @@ def prune(stored: ClassifiedFindings, index: FindingsIndex) -> ClassifiedFinding
     """Return the stored file without its out-of-date classifications."""
     stale = set(stale_ids(stored, index))
     kept = [entry for entry in stored.classifications if entry.finding_id not in stale]
+    return ClassifiedFindings(
+        generated_on=stored.generated_on,
+        usage=stored.usage,
+        cost_usd=stored.cost_usd,
+        classifications=kept,
+    )
+
+
+def settle(stored: ClassifiedFindings, planned: Sequence[PlannedSink]) -> ClassifiedFindings:
+    """Return the stored file with each difficulty as the scanner settles it now.
+
+    A classification whose finding the scanner settles carries the settled value and its
+    reason. One the scanner used to settle and no longer does has lost the model's own
+    value, so it is dropped, and the next run classifies it again. Everything else is
+    kept as it is. No call is made.
+    """
+    supports = {item.finding_id: signer_fields(item.sink)["signer_support"] for item in planned}
+    kept: list[StoredClassification] = []
+    for entry in stored.classifications:
+        support = supports.get(entry.finding_id)
+        settled = None if support is None else scanner_difficulty(support)
+        if support is None:
+            kept.append(entry)
+        elif settled is not None:
+            kept.append(
+                StoredClassification.model_validate(
+                    {
+                        **entry.model_dump(),
+                        "migration_difficulty": settled[0],
+                        "difficulty_by": DifficultySource.SCANNER,
+                        "difficulty_reason": settled[1],
+                    }
+                )
+            )
+        elif entry.difficulty_by is DifficultySource.MODEL:
+            kept.append(entry)
     return ClassifiedFindings(
         generated_on=stored.generated_on,
         usage=stored.usage,
@@ -690,6 +781,14 @@ def main(
         action="store_true",
         help="Remove out-of-date stored classifications and exit. No call is made.",
     )
+    parser.add_argument(
+        "--settle",
+        action="store_true",
+        help=(
+            "Give each stored classification the difficulty the scanner settles for its "
+            "finding, and exit. No call is made."
+        ),
+    )
     args = parser.parse_args(argv)
     environment = os.environ if env is None else env
     manifest_path: Path = args.manifest.resolve()
@@ -710,6 +809,21 @@ def main(
 
         router = load_router_config_from_env()
         planned = plan_sinks(manifest_path, index, router=router)
+        if args.settle:
+            if previous is None:
+                print("There are no stored classifications to settle.")
+                return 0
+            settled = settle(previous, planned)
+            write_classified(settled, output)
+            by_scanner = sum(
+                entry.difficulty_by is DifficultySource.SCANNER for entry in settled.classifications
+            )
+            dropped = len(previous.classifications) - len(settled.classifications)
+            print(
+                f"{by_scanner} of {len(settled.classifications)} difficulties are settled by "
+                f"the scanner in {output.name}; {dropped} classifications were dropped"
+            )
+            return 0
         pending = planned if args.all else pending_sinks(planned, previous, index)
         _print_estimate(estimate_run(pending), budget)
         if not args.live:

@@ -10,6 +10,8 @@ answering every finding. One classifier with one model is an arm. A stored run k
 every answer of every arm, and the scores are worked out from it:
 
 * usage category against ``evals/golden_dataset/expected_usage.json``;
+* migration difficulty against the same file, where the model decides it and where the
+  scanner's signer answer settles it;
 * the same for the answers of the model the router would have chosen;
 * on how many findings the two models of a mode give the same answer.
 
@@ -32,7 +34,7 @@ import contextlib
 import hashlib
 import re
 import sys
-from collections.abc import Mapping, Sequence
+from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import date
 from enum import StrEnum
@@ -92,12 +94,20 @@ from schemas.audit_schema import (  # noqa: E402
     MigrationDifficulty,
     StrictAuditModel,
     UsageCategory,
+    settled_difficulty,
+    signer_fields,
 )
 
 LABELS_PATH = DEFAULT_DATASET / "expected_usage.json"
 RUNS_DIR = ROOT / "evals" / "classification"
 FIRST_RUN_PATH = RUNS_DIR / "first_run.json"
-STORED_RUNS: tuple[tuple[str, Path], ...] = (("first run", FIRST_RUN_PATH),)
+SECOND_RUN_PATH = RUNS_DIR / "second_run.json"
+THIRD_RUN_PATH = RUNS_DIR / "third_run.json"
+STORED_RUNS: tuple[tuple[str, Path], ...] = (
+    ("first run", FIRST_RUN_PATH),
+    ("second run", SECOND_RUN_PATH),
+    ("third run", THIRD_RUN_PATH),
+)
 
 DEFAULT_ACCURACY_BUDGET_USD = 0.50
 MAX_FINDINGS = 500
@@ -108,6 +118,7 @@ MAX_LINE_NUMBER = 1_000_000
 MAX_PATTERN_CHARS = 60
 MAX_LABEL_REASON_CHARS = 400
 MAX_ALSO_ACCEPTED = len(UsageCategory) - 1
+MAX_DIFFICULTY_ALSO_ACCEPTED = len(MigrationDifficulty) - 1
 
 _FILE_PATTERN = r"^[A-Za-z0-9_]{1,60}\.sol$"
 _MODEL_PATTERN = r"^[A-Za-z0-9][A-Za-z0-9._:-]{0,99}$"
@@ -164,17 +175,22 @@ class _Located(StrictAuditModel):
 
 
 class UsageLabel(_Located):
-    """What a reader says one golden finding is used for."""
+    """What a reader says one golden finding is used for, and how far its migration reaches."""
 
     usage_category: UsageCategory
     also_accepted: list[UsageCategory] = Field(default_factory=list, max_length=MAX_ALSO_ACCEPTED)
     reason: str = Field(..., min_length=1, max_length=MAX_LABEL_REASON_CHARS)
+    migration_difficulty: MigrationDifficulty
+    difficulty_also_accepted: list[MigrationDifficulty] = Field(
+        default_factory=list, max_length=MAX_DIFFICULTY_ALSO_ACCEPTED
+    )
+    difficulty_reason: str = Field(..., min_length=1, max_length=MAX_LABEL_REASON_CHARS)
 
-    @field_validator("reason")
+    @field_validator("reason", "difficulty_reason")
     @classmethod
     def _reason_is_plain(cls, value: str) -> str:
         if not is_plain_text(value):
-            raise ValueError("reason must be one plain line")
+            raise ValueError("a reason must be one plain line")
         return value
 
     @model_validator(mode="after")
@@ -183,22 +199,34 @@ class UsageLabel(_Located):
             raise ValueError("also_accepted names a category twice")
         if self.usage_category in self.also_accepted:
             raise ValueError("also_accepted repeats the label")
+        if len(set(self.difficulty_also_accepted)) != len(self.difficulty_also_accepted):
+            raise ValueError("difficulty_also_accepted names a difficulty twice")
+        if self.migration_difficulty in self.difficulty_also_accepted:
+            raise ValueError("difficulty_also_accepted repeats the label")
         return self
 
     def accepts(self, category: UsageCategory) -> bool:
         """Return whether ``category`` is the label or a category accepted beside it."""
         return category is self.usage_category or category in self.also_accepted
 
+    def accepts_difficulty(self, difficulty: MigrationDifficulty) -> bool:
+        """Return whether ``difficulty`` is the label or a difficulty accepted beside it."""
+        return (
+            difficulty is self.migration_difficulty or difficulty in self.difficulty_also_accepted
+        )
+
 
 class UsageLabels(StrictAuditModel):
     """The hand labels of the golden findings.
 
-    ``blind`` says whether the labels were written before any model answer for these
-    findings had been seen.
+    ``blind`` says whether the usage labels were written before any model answer for
+    these findings had been seen. ``difficulty_blind`` says whether the difficulty labels
+    were written before any answer given under the definition of difficulty had been seen.
     """
 
     labelled_on: str
     blind: bool
+    difficulty_blind: bool
     labels: list[UsageLabel] = Field(..., min_length=1, max_length=MAX_FINDINGS)
 
     @field_validator("labelled_on")
@@ -270,6 +298,40 @@ def check_labels_cover(labels: UsageLabels, keys: Sequence[FindingKey]) -> None:
             f"labels do not cover the findings: {missing} without a label, "
             f"{extra} labels without a finding"
         )
+
+
+def settled_by_scanner(files: Sequence[GoldenFile]) -> dict[FindingKey, MigrationDifficulty]:
+    """Return the difficulty the scanner's signer answer settles, for each finding it settles."""
+    settled: dict[FindingKey, MigrationDifficulty] = {}
+    for file in files:
+        for sink in file.sinks:
+            difficulty = settled_difficulty(signer_fields(sink)["signer_support"])
+            if difficulty is not None:
+                settled[sink_key(sink)] = difficulty
+    return settled
+
+
+def check_labels_fit_scanner(
+    labels: UsageLabels, settled: Mapping[FindingKey, MigrationDifficulty]
+) -> None:
+    """Refuse a difficulty label that differs from what the scanner settles for its finding.
+
+    Where the scanner settles the difficulty, the label is that value and accepts no other:
+    there is nothing for a reader to judge.
+
+    Raises:
+        AccuracyError: A label names or accepts another difficulty than the settled one.
+    """
+    by_key = labels.by_key()
+    for key, difficulty in settled.items():
+        label = by_key.get(key)
+        if label is None:
+            continue
+        if label.migration_difficulty is not difficulty or label.difficulty_also_accepted:
+            raise AccuracyError(
+                f"{key[0]} line {key[1]}: the scanner settles {difficulty.value}, and the "
+                "label must be that value alone"
+            )
 
 
 # --- A stored run ------------------------------------------------------------------------
@@ -437,6 +499,16 @@ class UsageScore:
 
 
 @dataclass(frozen=True)
+class DifficultyScore:
+    """How many answers name the labelled migration difficulty, over some of the findings."""
+
+    findings: int
+    classified: int
+    exact: int
+    accepted: int
+
+
+@dataclass(frozen=True)
 class Agreement:
     """On how many findings two arms of one mode give the same answer."""
 
@@ -472,6 +544,41 @@ def score_usage(answers: Sequence[Answer], labels: UsageLabels) -> UsageScore:
     return UsageScore(findings=len(answers), classified=classified, exact=exact, accepted=accepted)
 
 
+def score_difficulty(
+    answers: Sequence[Answer],
+    labels: UsageLabels,
+    *,
+    only: Collection[FindingKey] | None = None,
+) -> DifficultyScore:
+    """Score the difficulty of the answers against the labels.
+
+    ``only`` keeps the findings to score, such as the ones where the model decides the
+    difficulty. Left out, every finding is scored.
+
+    Raises:
+        AccuracyError: The answers and the labels are not of the same findings.
+    """
+    check_labels_cover(labels, [answer.key for answer in answers])
+    by_key = labels.by_key()
+    findings = 0
+    classified = 0
+    exact = 0
+    accepted = 0
+    for answer in answers:
+        if only is not None and answer.key not in only:
+            continue
+        findings += 1
+        if answer.migration_difficulty is None:
+            continue
+        classified += 1
+        label = by_key[answer.key]
+        if answer.migration_difficulty is label.migration_difficulty:
+            exact += 1
+        if label.accepts_difficulty(answer.migration_difficulty):
+            accepted += 1
+    return DifficultyScore(findings=findings, classified=classified, exact=exact, accepted=accepted)
+
+
 def routed_answers(run: AccuracyRun, mode: Mode) -> list[Answer]:
     """Return, for each finding, the answer of the model the router would have chosen.
 
@@ -485,33 +592,41 @@ def routed_answers(run: AccuracyRun, mode: Mode) -> list[Answer]:
     return [chosen[key] for key in run.keys()]
 
 
-def agreement(first: Arm, second: Arm) -> Agreement:
+def agreement(first: Arm, second: Arm, *, only: Collection[FindingKey] | None = None) -> Agreement:
     """Count the findings on which two arms give the same answer.
+
+    ``only`` keeps the findings to count. Left out, every finding is counted.
 
     Raises:
         AccuracyError: The arms are not of the same findings.
     """
     if first.keys() != second.keys():
         raise AccuracyError("the two arms do not answer the same findings")
+    findings = 0
     both = 0
     same_usage = 0
     same_difficulty = 0
     for one, other in zip(first.answers, second.answers, strict=True):
+        if only is not None and one.key not in only:
+            continue
+        findings += 1
         if not (one.classified and other.classified):
             continue
         both += 1
         same_usage += one.usage_category is other.usage_category
         same_difficulty += one.migration_difficulty is other.migration_difficulty
     return Agreement(
-        findings=len(first.answers),
+        findings=findings,
         both_classified=both,
         same_usage=same_usage,
         same_difficulty=same_difficulty,
     )
 
 
-def mode_agreement(run: AccuracyRun, mode: Mode) -> Agreement:
-    """Return the agreement of the two arms of ``mode``.
+def mode_agreement(
+    run: AccuracyRun, mode: Mode, *, only: Collection[FindingKey] | None = None
+) -> Agreement:
+    """Return the agreement of the two arms of ``mode``, over every finding or over ``only``.
 
     Raises:
         AccuracyError: The mode does not have exactly two arms.
@@ -519,7 +634,7 @@ def mode_agreement(run: AccuracyRun, mode: Mode) -> Agreement:
     arms = run.arms_of(mode)
     if len(arms) != 2:
         raise AccuracyError(f"agreement needs two {mode.value} arms, and the run has {len(arms)}")
-    return agreement(arms[0], arms[1])
+    return agreement(arms[0], arms[1], only=only)
 
 
 def difficulty_counts(answers: Sequence[Answer]) -> dict[MigrationDifficulty, int]:
@@ -531,35 +646,64 @@ def difficulty_counts(answers: Sequence[Answer]) -> dict[MigrationDifficulty, in
     return counts
 
 
-def format_scores(run: AccuracyRun, labels: UsageLabels) -> str:
-    """Return the scores of a run as lines of text."""
+def format_scores(
+    run: AccuracyRun,
+    labels: UsageLabels,
+    settled: Mapping[FindingKey, MigrationDifficulty],
+) -> str:
+    """Return the scores of a run as lines of text.
+
+    ``settled`` holds the findings whose difficulty the scanner settles. Difficulty is
+    scored apart for those and for the rest, where the model decides.
+    """
+    by_scanner = set(settled)
+    by_model = set(run.keys()) - by_scanner
     lines = [f"run of {run.run_on}: {run.calls} calls, ${run.cost_usd:.4f}"]
     if run.prompts_sha256 != prompts_digest():
         lines.append("  the prompts have changed since this run was made")
     for arm in run.arms:
-        score = score_usage(arm.answers, labels)
-        spread = ", ".join(
-            f"{name.value} {count}" for name, count in difficulty_counts(arm.answers).items()
-        )
-        lines.append(
-            f"  {arm.mode.value} mode, {arm.model}: usage {score.exact} of {score.findings} "
-            f"({score.accepted} counting accepted), {score.classified} classified; "
-            f"difficulty {spread}"
-        )
+        lines.append(f"  {arm.mode.value} mode, {arm.model}: {_score_text(arm.answers, labels)}")
+        lines.append("    " + _difficulty_text(arm.answers, labels, by_model, by_scanner))
     for mode in run.modes():
-        routed = score_usage(routed_answers(run, mode), labels)
-        lines.append(
-            f"  {mode.value} mode, as routed: usage {routed.exact} of {routed.findings} "
-            f"({routed.accepted} counting accepted)"
-        )
+        routed = routed_answers(run, mode)
+        lines.append(f"  {mode.value} mode, as routed: {_score_text(routed, labels)}")
+        lines.append("    " + _difficulty_text(routed, labels, by_model, by_scanner))
         if len(run.arms_of(mode)) == 2:
             same = mode_agreement(run, mode)
+            decided = mode_agreement(run, mode, only=by_model)
             lines.append(
                 f"  {mode.value} mode, the two models: same usage on {same.same_usage} of "
                 f"{same.both_classified}, same difficulty on {same.same_difficulty} of "
-                f"{same.both_classified}"
+                f"{same.both_classified}, and on {decided.same_difficulty} of "
+                f"{decided.both_classified} where the model decides"
             )
     return "\n".join(lines)
+
+
+def _score_text(answers: Sequence[Answer], labels: UsageLabels) -> str:
+    score = score_usage(answers, labels)
+    spread = ", ".join(
+        f"{name.value} {count}" for name, count in difficulty_counts(answers).items()
+    )
+    return (
+        f"usage {score.exact} of {score.findings} ({score.accepted} counting accepted), "
+        f"{score.classified} classified; difficulty {spread}"
+    )
+
+
+def _difficulty_text(
+    answers: Sequence[Answer],
+    labels: UsageLabels,
+    by_model: Collection[FindingKey],
+    by_scanner: Collection[FindingKey],
+) -> str:
+    decided = score_difficulty(answers, labels, only=by_model)
+    fixed = score_difficulty(answers, labels, only=by_scanner)
+    return (
+        f"difficulty matches the label on {decided.exact} of {decided.findings} where the "
+        f"model decides ({decided.accepted} counting accepted), and on {fixed.exact} of "
+        f"{fixed.findings} where the scanner settles it"
+    )
 
 
 # --- Making a run ------------------------------------------------------------------------
@@ -769,11 +913,11 @@ def one_call_each_usd(
 # --- Command -----------------------------------------------------------------------------
 
 
-def _print_stored(labels: UsageLabels) -> int:
+def _print_stored(labels: UsageLabels, settled: Mapping[FindingKey, MigrationDifficulty]) -> int:
     for name, path in STORED_RUNS:
         run = load_run(path)
         print(f"{name} ({path.relative_to(ROOT).as_posix()})")
-        print(format_scores(run, labels))
+        print(format_scores(run, labels, settled))
     return 0
 
 
@@ -785,7 +929,7 @@ def main(
     today: str | None = None,
 ) -> int:
     parser = argparse.ArgumentParser(
-        description="Score the classifiers against the usage labels of the golden findings."
+        description="Score the classifiers against the hand labels of the golden findings."
     )
     parser.add_argument(
         "--live",
@@ -804,11 +948,13 @@ def main(
         labels = load_labels()
         files = golden_files()
         check_labels_cover(labels, golden_keys(files))
+        settled = settled_by_scanner(files)
+        check_labels_fit_scanner(labels, settled)
         if not args.live:
             if args.output is not None:
                 print("--output is for a new run; pass --live as well.", file=sys.stderr)
                 return 2
-            return _print_stored(labels)
+            return _print_stored(labels, settled)
         if args.output is None:
             print("A live run needs --output, the file to write it to.", file=sys.stderr)
             return 2
@@ -826,7 +972,7 @@ def main(
         run = run_accuracy(sender, budget_usd=budget, today=today)
         output.parent.mkdir(parents=True, exist_ok=True)
         output.write_text(render_run(run), encoding="utf-8")
-        print(format_scores(run, labels))
+        print(format_scores(run, labels, settled))
         print(f"Wrote {output.name}")
         return 0
     except BudgetExceededError as exc:

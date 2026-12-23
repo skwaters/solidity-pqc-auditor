@@ -22,6 +22,7 @@ from schemas.audit_schema import (
     CryptographicFinding,
     MigrationDifficulty,
     PrimitiveType,
+    SignerSupport,
     UsageCategory,
 )
 
@@ -105,9 +106,15 @@ def test_ambiguous_full_mode_uses_investigation() -> None:
     assert all(
         finding.usage_category is UsageCategory.AUTH_SIGNER_CHECK for finding in report.findings
     )
+    # The file's one finding is a library line with no caller in the file, so the
+    # scanner settles its difficulty and the investigation's HIGH does not replace it.
+    assert [finding.signer_support for finding in report.findings] == [
+        SignerSupport.CALLERS_UNKNOWN
+    ]
     assert all(
-        finding.migration_difficulty is MigrationDifficulty.HIGH for finding in report.findings
+        finding.migration_difficulty is MigrationDifficulty.UNKNOWN for finding in report.findings
     )
+    assert len(client.calls) == 2 * len(sinks)
     assert all(
         finding.line_number == int(sink["line_number"])
         for finding, sink in zip(report.findings, sinks, strict=True)

@@ -73,7 +73,24 @@ class UsageCategory(StrEnum):
 
 
 class MigrationDifficulty(StrEnum):
-    """Estimated effort to migrate the sink off quantum-vulnerable primitives."""
+    """How far a change reaches before the line can accept a post-quantum signer or proof.
+
+    The value has a fixed meaning only where the scanner's signer answer settles it
+    (``SETTLED_DIFFICULTY``):
+
+    * ``LOW``: no change to this code. It already accepts a contract signer through
+      ERC-1271, so a signer can move to an account contract that verifies another scheme.
+    * ``HIGH``: this code has to change, and so does something outside it: the signers'
+      accounts, or the interface two contracts share.
+    * ``UNKNOWN``: what the callers accept is in other files.
+
+    Anywhere else the value is a model's estimate of the effort, ``MEDIUM`` included.
+    The model is given no definition, and two models asked about the same line often
+    give different values (``evals/classification/README.md``).
+
+    The scale measures reach, not cost. It does not say whether a contract can be
+    upgraded, how many signers there are, or what a post-quantum check costs in gas.
+    """
 
     LOW = "LOW"
     MEDIUM = "MEDIUM"
@@ -130,6 +147,52 @@ class SignerOrder(StrEnum):
     KEY_FIRST = "KEY_FIRST"
     CODE_FIRST = "CODE_FIRST"
     NOT_READ = "NOT_READ"
+
+
+SETTLED_DIFFICULTY: dict[SignerSupport, MigrationDifficulty] = {
+    SignerSupport.KEY_OR_CONTRACT: MigrationDifficulty.LOW,
+    SignerSupport.CONTRACT_ONLY: MigrationDifficulty.LOW,
+    SignerSupport.KEY_ONLY: MigrationDifficulty.HIGH,
+    SignerSupport.CALLEE_DECIDES: MigrationDifficulty.HIGH,
+    SignerSupport.CALLERS_UNKNOWN: MigrationDifficulty.UNKNOWN,
+}
+"""The migration difficulty that follows from the scanner's signer answer alone.
+
+Every other answer settles nothing, and the difficulty is then a model's estimate.
+"""
+
+SETTLED_DIFFICULTY_REASONS: dict[SignerSupport, str] = {
+    SignerSupport.KEY_OR_CONTRACT: (
+        "A contract signer is accepted here, so this code need not change: a signer can "
+        "move to an account contract that verifies another scheme."
+    ),
+    SignerSupport.CONTRACT_ONLY: (
+        "The signer is a contract asked through ERC-1271, so this code need not change: "
+        "the signer contract can verify another scheme."
+    ),
+    SignerSupport.KEY_ONLY: (
+        "Only a key holder can be the signer here. This code has to change, and the "
+        "signers have to move to accounts it can then accept."
+    ),
+    SignerSupport.CALLEE_DECIDES: (
+        "The signature is passed to another contract as v, r, s. This code and the "
+        "interface the two contracts share both have to change."
+    ),
+    SignerSupport.CALLERS_UNKNOWN: (
+        "No function in this file reaches the line, so what its callers accept is in other files."
+    ),
+}
+"""Why each settled difficulty follows, in a sentence a reader can be shown."""
+
+
+def settled_difficulty(signer_support: SignerSupport) -> MigrationDifficulty | None:
+    """Return the difficulty the scanner's signer answer settles, or ``None`` for none.
+
+    The settled value is only as good as ``signer_support``. That answer is worked out
+    from one file, so a route in another file is not seen, and it does not say that a
+    contract account can use the deployed system. No model call takes part.
+    """
+    return SETTLED_DIFFICULTY.get(signer_support)
 
 
 class SignerFields(TypedDict):
