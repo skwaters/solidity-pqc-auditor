@@ -1,4 +1,4 @@
-"""Write the reason and the guidance of the stored classifications with the guidance step.
+"""Write the guidance of the stored classifications with the guidance step.
 
 Two files hold what a model said about fixed findings:
 
@@ -6,15 +6,14 @@ Two files hold what a model said about fixed findings:
     website/data/sample_classifications.json    the Auditor page's samples
 
 This command leaves their usage labels and difficulties alone. For each stored
-classification it asks the guidance step (``llm.guidance``) for a reason and guidance
-written from the scanner's answer and the reference notes, and stores both texts with
-the model that wrote them, the digest of the prompt and the ids of the notes shown. The
-reason replaces the one the classification call gave.
+classification it asks the guidance step (``llm.guidance``) for guidance written from
+the scanner's answer and the reference notes, and stores the text with the model that
+wrote it, the digest of the prompt and the ids of the notes shown.
 
 Stored guidance is out of date when the prompt it was written from is not the prompt
 that would be built today: the quoted source, the scanner's answer, the usage label, a
-note or the wording of the prompt has changed. It is also out of date when its text or
-its reason no longer passes the step's checks. Only out-of-date guidance is written.
+note or the wording of the prompt has changed. It is also out of date when its text no
+longer passes the step's checks. Only out-of-date guidance is written.
 
 A sample finding that is also a corpus finding takes the corpus answer, guidance
 included, so the corpus file is done first and only the other sample findings are sent.
@@ -77,7 +76,6 @@ from llm.guidance import (
     DEFAULT_GUIDANCE_ATTEMPTS,
     build_guidance_prompt,
     check_guidance,
-    check_reason,
     guidance_model,
     guidance_prompt_digest,
     write_guidance,
@@ -127,17 +125,12 @@ def current_digest(item: PlannedSink, entry: StoredClassification) -> str:
 
 
 def is_current(item: PlannedSink, entry: StoredClassification) -> bool:
-    """Return whether a stored answer was written from today's prompt and passes today's checks.
-
-    Both of its texts are checked: the guidance, and the reason written with it.
-    """
+    """Return whether stored guidance was written from today's prompt and passes today's checks."""
     finding = stored_finding(item, entry)
     notes = _notes(finding)
-    return (
-        entry.guidance_prompt_sha256 == guidance_prompt_digest(finding, notes)
-        and not check_guidance(entry.migration_guidance, finding, notes)
-        and not check_reason(entry.rationale, finding, notes)
-    )
+    return entry.guidance_prompt_sha256 == guidance_prompt_digest(
+        finding, notes
+    ) and not check_guidance(entry.migration_guidance, finding, notes)
 
 
 def out_of_date(stored: ClassifiedFindings, planned: Sequence[PlannedSink]) -> list[PlannedSink]:
@@ -225,8 +218,7 @@ def write_stored_guidance(
 ) -> GuidanceOutcome:
     """Write guidance for each pending sink's stored classification.
 
-    The reason written in the same call is stored with it, in place of the classification
-    call's. A finding with no acceptable answer is recorded as a failure, keeps what it had,
+    A finding with no acceptable guidance is recorded as a failure, keeps what it had,
     and the pass goes on. The pass stops when the budget is reached. ``checkpoint`` is
     called after every finding, so guidance that was paid for can be stored before the
     pass ends.
@@ -251,7 +243,6 @@ def write_stored_guidance(
                 StoredClassification.model_validate(
                     {
                         **entry.model_dump(),
-                        "rationale": clean_model_text(guidance.reason),
                         "migration_guidance": clean_model_text(guidance.text),
                         "guidance_model": guidance.model,
                         "guidance_prompt_sha256": guidance.prompt_sha256,

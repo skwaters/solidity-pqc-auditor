@@ -27,15 +27,19 @@ from schemas.audit_schema import (
     SignerSupport,
     UsageCategory,
 )
-from tests.guidance_answers import guidance_json
+from tests.reason_answers import is_reason_prompt, reason_json
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 ECDSA_PATH = REPO_ROOT / "evals" / "golden_dataset" / "ECDSA.sol"
 SEED = REPO_ROOT / "corpus" / "seed_manifest.json"
 
 
-GUIDANCE_TEXT = (
-    "Signers move to an account contract that is asked through ERC-1271, on another scheme."
+GUIDANCE_JSON = json.dumps(
+    {
+        "migration_guidance": (
+            "Signers move to an account contract that is asked through ERC-1271, on another scheme."
+        )
+    }
 )
 
 
@@ -46,13 +50,18 @@ class ScriptedClient:
         self.responses = list(responses)
         self.calls: list[tuple[str, str]] = []
         self.guidance_calls: list[tuple[str, str]] = []
+        self.reason_calls: list[tuple[str, str]] = []
 
     def complete(self, prompt: str, *, model: str) -> str:
-        # The guidance step asks once for each classified finding. Its prompts are kept
-        # apart, so the scripted responses stay the classification calls.
+        # The guidance step and the reason step each ask once for each classified finding.
+        # Their prompts are kept apart, so the scripted responses stay the classification
+        # calls.
         if prompt.startswith(GUIDANCE_PROMPT_OPENING):
             self.guidance_calls.append((model, prompt))
-            return guidance_json(prompt, GUIDANCE_TEXT)
+            return GUIDANCE_JSON
+        if is_reason_prompt(prompt):
+            self.reason_calls.append((model, prompt))
+            return reason_json(prompt)
         self.calls.append((model, prompt))
         if not self.responses:
             raise AssertionError("ScriptedClient has no responses left")

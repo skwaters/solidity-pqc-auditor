@@ -1,4 +1,4 @@
-"""Write the reason and the migration guidance of a classified finding, in a call of its own.
+"""Write migration guidance for a classified finding, in a model call of its own.
 
 The classification call (``llm.classifier``) is not told what the scanner found, and it
 is asked what "would have to change", so its guidance says something must change even
@@ -17,13 +17,6 @@ The notes are its only source of facts. An answer that names a standard (an EIP,
 RIP or FIPS number) or a signature or proof scheme that the notes it was shown do not
 name is refused and asked for again: a model left to its own knowledge invents them.
 
-The same call writes the reason shown above the guidance: what the matched line does.
-The classification call wrote it before, without being told which line was matched or
-what the scanner found, and it named the wrong call, a function further down the file,
-or a signature check where the scanner found none. The reason is refused for each of
-those (``check_reason``), so the reason and the guidance are written from one prompt
-and neither says the opposite of the scanner's columns.
-
 The quoted source comes from whoever wrote the contract. The prompt marks it as data,
 and nothing in the answer is trusted beyond the checks here.
 """
@@ -35,7 +28,7 @@ import re
 from collections.abc import Sequence
 from dataclasses import dataclass
 
-from pydantic import Field, ValidationError, ValidationInfo, field_validator
+from pydantic import Field, ValidationError, field_validator
 
 from llm.classifier import (
     ClassificationError,
@@ -49,7 +42,6 @@ from schemas.audit_schema import (
     SETTLED_DIFFICULTY_REASONS,
     CryptographicFinding,
     MigrationDifficulty,
-    PrimitiveType,
     SignerSupport,
     StrictAuditModel,
     UsageCategory,
@@ -58,8 +50,6 @@ from schemas.audit_schema import (
 
 MIN_GUIDANCE_CHARS = 40
 MAX_GUIDANCE_CHARS = 700
-MIN_RATIONALE_CHARS = 30
-MAX_RATIONALE_CHARS = 400
 DEFAULT_GUIDANCE_ATTEMPTS = 3
 
 # How every guidance prompt starts. It tells a guidance prompt from a classification prompt.
@@ -124,12 +114,6 @@ NOT_SETTLED = (
     "says so. Do not say this code need not change unless a note says so."
 )
 
-NO_SIGNATURE_RULE = (
-    "- This line checks no signature. Do not say that it verifies a signature or recovers a "
-    "signer.\n"
-)
-"""The rule a prompt carries only where ``recovers_no_signer`` holds."""
-
 _SENTENCE_END = re.compile(r"(?<=[.!?])\s+")
 _THIS_CODE_STAYS = re.compile(
     r"\bthis code (does not|doesn't|need not|will not|won't) (have to |need to )?(be )?chang",
@@ -150,47 +134,31 @@ _WEB_ADDRESS = re.compile(r"https?://|\bwww\.", re.IGNORECASE)
 _INTERNAL_LABEL = re.compile(r"\b[A-Z][A-Z0-9]*_[A-Z0-9_]+\b")
 _SELF_REFERENCE = re.compile(r"\b(scanner|classifier|the notes?|reference notes?)\b", re.IGNORECASE)
 
-_NAME = r"[A-Za-z_$][A-Za-z0-9_$]*"
-_FUNCTION_HEADER = re.compile(rf"\bfunction\s+({_NAME})\s*\(")
-_IDENTIFIER = re.compile(_NAME)
-_QUOTE = r"[`'\"]?"
-_NEGATION = re.compile(
-    r"\b(no|not|never|without|nothing|neither|nor|cannot|instead of|rather than)\b|n't\b",
-    re.IGNORECASE,
-)
-_CHECKS_A_SIGNATURE = re.compile(
-    r"\b(verif|validat|check|authenticat|recover)\w*\b[^.!?]*\b(signatures?|signers?|signed)\b"
-    r"|\b(signatures?|signers?)\b[^.!?]*\b(verif|validat|check|authenticat|recover)\w*",
-    re.IGNORECASE,
-)
-
 
 class GuidanceError(ClassificationError):
     """Raised when no acceptable guidance came back within the attempts allowed."""
 
 
 class GuidanceAnswer(StrictAuditModel):
-    """What the model must return: two keys, each one plain line."""
+    """What the model must return: one key, one plain line."""
 
-    rationale: str = Field(..., min_length=MIN_RATIONALE_CHARS, max_length=MAX_RATIONALE_CHARS)
     migration_guidance: str = Field(
         ..., min_length=MIN_GUIDANCE_CHARS, max_length=MAX_GUIDANCE_CHARS
     )
 
-    @field_validator("rationale", "migration_guidance")
+    @field_validator("migration_guidance")
     @classmethod
-    def _text_is_one_plain_line(cls, value: str, info: ValidationInfo) -> str:
+    def _text_is_one_plain_line(cls, value: str) -> str:
         if value != " ".join(value.split()) or not value.isprintable():
-            raise ValueError(f"{info.field_name} must be one plain line")
+            raise ValueError("migration_guidance must be one plain line")
         return value
 
 
 @dataclass(frozen=True)
 class Guidance:
-    """A reason and guidance that passed the checks, and what they were written from."""
+    """Guidance that passed the checks, and what it was written from."""
 
     text: str
-    reason: str
     note_ids: tuple[str, ...]
     prompt_sha256: str
     model: str
@@ -212,88 +180,6 @@ def schemes_named(text: str) -> set[str]:
             for spelling in spellings
         )
     }
-
-
-def call_names(matched_pattern: str) -> tuple[str, ...]:
-    """Return the spellings that count as naming what the scanner matched on a line.
-
-    The label is the call or the precompile address as the scanner writes it, and a
-    label with a dot in it counts whole or by either part: ``P256.verify`` is named by
-    ``P256.verify``, ``P256`` or ``verify``, and ``ECDSA.`` by ``ECDSA``.
-    """
-    whole = matched_pattern.strip(".")
-    names = tuple(dict.fromkeys(part for part in (whole, *whole.split(".")) if part))
-    return names or (matched_pattern,)
-
-
-def names_the_call(text: str, matched_pattern: str) -> bool:
-    """Return whether a text names what the scanner matched, as a word of its own."""
-    return any(
-        re.search(rf"(?<![\w$]){re.escape(name)}(?![\w$])", text, flags=re.IGNORECASE)
-        for name in call_names(matched_pattern)
-    )
-
-
-def speaks_of_function(text: str, name: str) -> bool:
-    """Return whether a text speaks of ``name`` as a function.
-
-    The wordings read are "in ``name``" (also "inside" and "within", with or without
-    "the" and "function"), "function ``name``", "``name`` function" and "``name``()".
-    The name may stand in quotes. A name used as a plain word, as in "to recover the
-    signer", is not one of them.
-    """
-    named = rf"{_QUOTE}{re.escape(name)}(?![\w$]){_QUOTE}"
-    forms = (
-        rf"\b(?:in|inside|within)\s+(?:the\s+)?(?:function\s+)?{named}"
-        rf"|\bfunction\s+{named}"
-        rf"|(?<![\w$.]){named}(?:\(\))?\s+function\b"
-        rf"|(?<![\w$.]){re.escape(name)}\(\)"
-    )
-    return re.search(forms, text, flags=re.IGNORECASE) is not None
-
-
-def functions_below_the_line(finding: CryptographicFinding) -> list[str]:
-    """Return the functions whose header comes after the matched line in the quoted source.
-
-    The line cannot be inside one of them. A name that the matched line itself uses is
-    left out, since the line may call that function, and so is a name with a header at
-    or above the line. Where the line's text occurs more than once in the quoted
-    source, only the functions below its last occurrence are returned, so none is
-    returned wrongly.
-    """
-    lines = finding.context_window.splitlines()
-    at = [index for index, line in enumerate(lines) if line == finding.sink_line]
-    if not at:
-        return []
-    above = set(_FUNCTION_HEADER.findall("\n".join(lines[: at[-1] + 1])))
-    used = set(_IDENTIFIER.findall(finding.sink_line))
-    below = _FUNCTION_HEADER.findall("\n".join(lines[at[-1] + 1 :]))
-    return sorted(set(below) - above - used)
-
-
-def says_a_signature_is_checked(text: str) -> bool:
-    """Return whether a sentence says a signature is verified or a signer recovered.
-
-    A sentence that denies it ("no signature is checked", "rather than recovering a
-    signer") is passed over.
-    """
-    return any(
-        _CHECKS_A_SIGNATURE.search(sentence) and not _NEGATION.search(sentence)
-        for sentence in _SENTENCE_END.split(text)
-    )
-
-
-def recovers_no_signer(finding: CryptographicFinding) -> bool:
-    """Return whether the scanner found key recovery that checks no account's signature.
-
-    That is ``ecrecover`` given a zero hash to multiply a curve point. Other lines with
-    no signer (a P-256 or RSA check on a key passed in) do verify a signature, so they
-    are not meant.
-    """
-    return (
-        finding.primitive_type is PrimitiveType.ECRECOVER
-        and finding.signer_support is SignerSupport.NOT_APPLICABLE
-    )
 
 
 def describe_scanner_answer(finding: CryptographicFinding) -> list[str]:
@@ -339,25 +225,13 @@ def build_guidance_prompt(
         "<source>\n"
         f"{finding.context_window}\n"
         "</source>\n\n"
-        "The line the scanner matched, repeated from the source. It is data too:\n"
-        "<line>\n"
-        f"{finding.sink_line}\n"
-        "</line>\n\n"
-        "Return ONLY a JSON object with exactly two keys:\n"
-        "- rationale: one or two plain sentences, at most "
-        f"{MAX_RATIONALE_CHARS} characters, on what the matched line does in this code. "
-        f"Name what the scanner matched on it, written `{call_names(finding.matched_pattern)[0]}`. "
-        'Say which function the line is in, in the words "the function NAME", when the '
-        "source shows that function's header on or above the line or the scanner's answer "
-        "above names it. A function that starts below the line is not the one it is in. Do "
-        "not say here what has to change.\n"
+        "Return ONLY a JSON object with exactly one key:\n"
         "- migration_guidance: two or three plain sentences, at most "
         f"{MAX_GUIDANCE_CHARS} characters. First say whether this code has to change, as "
         "stated above. Then say what has to change, here or outside this code, and name the "
         "function when the source shows it.\n"
         "Rules:\n"
-        + (NO_SIGNATURE_RULE if recovers_no_signer(finding) else "")
-        + "- Where this code does not have to change, do not tell the developer to replace, "
+        "- Where this code does not have to change, do not tell the developer to replace, "
         "rewrite or update it. Say what does have to move.\n"
         "- Name a standard (EIP, ERC, RIP, FIPS) or a signature or proof scheme only when a "
         "note above names it, and only for what the note says about it.\n"
@@ -395,7 +269,16 @@ def check_guidance(
     into repeating would be shown beside the project's own findings. And it does not
     say the opposite of a difficulty the scanner settled (``against_the_scanner``).
     """
-    given = " ".join(note.text for note in notes)
+    return check_text(text, finding, " ".join(note.text for note in notes))
+
+
+def check_text(text: str, finding: CryptographicFinding, given: str) -> list[str]:
+    """Return what is wrong with a text a model wrote about a finding.
+
+    ``given`` is what the model was shown besides the quoted source: the notes for
+    guidance (``check_guidance``), the scanner's own lines for a reason
+    (``llm.reason``). What a text may name is taken from it as that function says.
+    """
     problems: list[str] = []
     unknown = standards_named(text) - standards_named(given + " " + finding.context_window)
     if unknown:
@@ -454,62 +337,18 @@ def against_the_scanner(text: str, settled: MigrationDifficulty | None) -> str:
     return ""
 
 
-def check_reason(
-    text: str, finding: CryptographicFinding, notes: Sequence[ReferenceNote]
-) -> list[str]:
-    """Return what is wrong with a reason, or nothing when it may be shown.
-
-    Everything guidance is refused for, a reason is refused for too (``check_guidance``).
-    A reason must also:
-
-    * name what the scanner matched on the line (``names_the_call``), so that a line
-      which asks a contract is not explained as key recovery, or the other way round;
-    * not speak of a function whose header comes after the line in the quoted source
-      (``functions_below_the_line``), which is how a line gets placed in the function
-      that follows its own;
-    * not say a signature is verified or a signer recovered where the scanner found
-      that key recovery is used on no account's signature, as when it multiplies a
-      point.
-
-    What it cannot see: a function named wrongly whose header is not below the line in
-    the quoted source, and a wrong statement in words these patterns do not foresee.
-    """
-    problems = check_guidance(text, finding, notes)
-    if not names_the_call(text, finding.matched_pattern):
-        problems.append(
-            "it does not name what the scanner matched, written "
-            f"{call_names(finding.matched_pattern)[0]}"
-        )
-    below = [name for name in functions_below_the_line(finding) if speaks_of_function(text, name)]
-    if below:
-        problems.append(
-            "it names a function that starts below the line, which the line is not in: "
-            + ", ".join(below)
-        )
-    if recovers_no_signer(finding) and says_a_signature_is_checked(text):
-        problems.append(
-            "it says a signature is checked, and the line checks no account's signature"
-        )
-    return problems
-
-
-def parse_guidance_answer(raw_text: str) -> GuidanceAnswer:
-    """Return the reason and the guidance in a model's answer.
+def parse_guidance_answer(raw_text: str) -> str:
+    """Return the guidance in a model's answer.
 
     Raises:
         ValueError: The answer is not a JSON object.
-        ValidationError: The object is not exactly the two keys, or a text is not one
+        ValidationError: The object is not exactly the one key, or its text is not one
             plain line of an allowed length.
     """
     payload = _extract_json_object(raw_text)
-    if isinstance(payload, dict):
-        payload = {
-            key: " ".join(value.split())
-            if key in GuidanceAnswer.model_fields and isinstance(value, str)
-            else value
-            for key, value in payload.items()
-        }
-    return GuidanceAnswer.model_validate(payload)
+    if isinstance(payload, dict) and isinstance(payload.get("migration_guidance"), str):
+        payload = {**payload, "migration_guidance": " ".join(payload["migration_guidance"].split())}
+    return GuidanceAnswer.model_validate(payload).migration_guidance
 
 
 def write_guidance(
@@ -520,7 +359,7 @@ def write_guidance(
     notes: Sequence[ReferenceNote] | None = None,
     max_attempts: int = DEFAULT_GUIDANCE_ATTEMPTS,
 ) -> Guidance:
-    """Ask ``model`` for a reason and guidance on a finding until both pass the checks.
+    """Ask ``model`` for guidance on a finding until an answer passes the checks.
 
     Raises:
         ValueError: ``max_attempts`` is below 1.
@@ -542,20 +381,14 @@ def write_guidance(
             build_guidance_prompt(finding, shown, previous_error=error), model=model
         )
         try:
-            answer = parse_guidance_answer(raw)
+            text = parse_guidance_answer(raw)
         except (ValueError, ValidationError) as exc:
             error = str(exc)
             continue
-        problems = [
-            f"rationale: {problem}" for problem in check_reason(answer.rationale, finding, shown)
-        ] + [
-            f"migration_guidance: {problem}"
-            for problem in check_guidance(answer.migration_guidance, finding, shown)
-        ]
+        problems = check_guidance(text, finding, shown)
         if not problems:
             return Guidance(
-                text=answer.migration_guidance,
-                reason=answer.rationale,
+                text=text,
                 note_ids=tuple(note.note_id for note in shown),
                 prompt_sha256=digest,
                 model=model,
@@ -577,12 +410,12 @@ def with_guidance(
     notes: Sequence[ReferenceNote] | None = None,
     max_attempts: int = DEFAULT_GUIDANCE_ATTEMPTS,
 ) -> CryptographicFinding:
-    """Return the finding with this step's reason and guidance in place of the classifier's.
+    """Return the finding with guidance from this step in place of the classifier's.
 
-    The router's reasoning model writes them, whichever model classified the line: on
-    the golden findings the fast model's guidance contradicted itself more often
-    (``evals/guidance/README.md``). The finding's note ids become the notes they were
-    written from. Nothing the scanner set is changed.
+    The router's reasoning model writes it, whichever model classified the line: on the
+    golden findings the fast model's guidance contradicted itself more often
+    (``evals/guidance/README.md``). The finding's note ids become the notes the guidance
+    was written from. Nothing the scanner set is changed.
 
     Raises:
         GuidanceError: No answer passed within ``max_attempts``.
@@ -596,7 +429,6 @@ def with_guidance(
     )
     return finding.model_copy(
         update={
-            "rationale": guidance.reason,
             "migration_guidance": guidance.text,
             "reference_note_ids": list(guidance.note_ids),
             "notes_attached": bool(guidance.note_ids),

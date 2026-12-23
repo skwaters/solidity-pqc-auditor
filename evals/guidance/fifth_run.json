@@ -1,0 +1,566 @@
+{
+  "run_on": "2026-12-23",
+  "usage_from": "third_run.json",
+  "usage_prompts_sha256": "7989316226c29238b6e5cbd2afa97bae8b0c61e703b8e4fa996ee8ed1c050889",
+  "reasons_sha256": "5381c959d39d1fb481a2211dc9c365e9709423cda746842f5ba3c2865b4a57a7",
+  "arms": [
+    {
+      "model": "gpt-4o-mini",
+      "calls": 22,
+      "prompt_tokens": 23483,
+      "completion_tokens": 2625,
+      "cost_usd": 0.005097,
+      "answers": [
+        {
+          "file": "BLS12Verifier.sol",
+          "line_number": 6,
+          "matched_pattern": "0x0b",
+          "routed": false,
+          "rationale": "The matched line, 0x0b, is found in the function verifyPairing. It attempts to call a precompile at address 0x0b, which is used for verification of a proof.",
+          "migration_guidance": "This code has to change. The use of the precompile at 0x0b cannot be kept as it is due to vulnerabilities associated with the underlying cryptographic scheme. You need to determine the appropriate replacement based on the specific use case of the proof verification in the function verifyPairing.",
+          "note_ids": [
+            "note-bls12-general"
+          ],
+          "prompt_sha256": "7bb0f1db4ebe69398b44dcf8faf4f671b0d6a169836ae25e12d2a369ca0a8302",
+          "failure": ""
+        },
+        {
+          "file": "BLS12Verifier.sol",
+          "line_number": 7,
+          "matched_pattern": "0x10",
+          "routed": false,
+          "rationale": "The matched line, 0x10, is found in the function verifyPairing. It attempts to perform a static call to the address 0x10, which is likely used for verification of a proof.",
+          "migration_guidance": "This code has to change. The function verifyPairing needs to replace the call to 0x10 with a new proof verification method that is secure against quantum attacks. You will need to determine the appropriate proof system to use, such as a hash-based STARK, and implement a new verifier accordingly.",
+          "note_ids": [
+            "note-bls12-general"
+          ],
+          "prompt_sha256": "868091df8beb181067c311f06cd92344482ce9bad2f5dc8055148b170519517c",
+          "failure": ""
+        },
+        {
+          "file": "CompatibilityFallbackHandler.sol",
+          "line_number": 9,
+          "matched_pattern": "ecrecover",
+          "routed": true,
+          "rationale": "The matched line uses ecrecover to recover the address of the signer from a secp256k1 signature in the function isValidSignature. This line checks who signed the dataHash.",
+          "migration_guidance": "This code has to change. The ecrecover check must be updated to accept contract signers, which can be done by implementing ERC-1271 or using a library like OpenZeppelin SignatureChecker. Additionally, signers will need to move to accounts that the new check can accept.",
+          "note_ids": [
+            "note-ecrecover-auth",
+            "note-ecrecover-general",
+            "note-signer-key-only",
+            "note-account-migration-plan"
+          ],
+          "prompt_sha256": "da61a8c6f6797202d337fa5fba7cbd26da74c2315139171e9fd4cf49d9d3d77f",
+          "failure": ""
+        },
+        {
+          "file": "ECDSA.sol",
+          "line_number": 148,
+          "matched_pattern": "ecrecover",
+          "routed": true,
+          "rationale": "The matched line uses ecrecover to recover the address of the signer from a secp256k1 signature in the function tryRecover. This function is designed to verify who signed a given message.",
+          "migration_guidance": "It is not known from this file whether this code has to change, as it depends on the callers of this function. You need to find out if any external or public functions that call tryRecover rely solely on secp256k1 signatures. If they do, those callers must be updated to accommodate contract signers, potentially using ERC-1271 or a library that supports both schemes.",
+          "note_ids": [
+            "note-ecrecover-auth",
+            "note-ecrecover-general",
+            "note-signer-callers-unknown"
+          ],
+          "prompt_sha256": "8c2d5265b480c1811f22edc74afa168090ba4c6277c3b420a74e4e707ac1afe7",
+          "failure": ""
+        },
+        {
+          "file": "ERC20Permit.sol",
+          "line_number": 15,
+          "matched_pattern": "ECDSA.",
+          "routed": true,
+          "rationale": "The matched line, ECDSA, is in the function permit. It attempts to recover the address of the signer from a secp256k1 signature using the ECDSA library.",
+          "migration_guidance": "This code has to change. The function permit must be updated to allow for signers that are contract accounts, which cannot currently be recovered using the ECDSA library. To achieve this, you can use a library like OpenZeppelin SignatureChecker that supports ERC-1271, allowing for contract signers. Additionally, any existing signers will need to move to accounts that the new check can accept.",
+          "note_ids": [
+            "note-ecdsa-general",
+            "note-signer-key-only",
+            "note-account-migration-plan"
+          ],
+          "prompt_sha256": "409e6746910e4770326e10df5d9471f607b05c6e7e3d98dff84d2b44f51ae279",
+          "failure": ""
+        },
+        {
+          "file": "Groth16Verifier.sol",
+          "line_number": 6,
+          "matched_pattern": "0x06",
+          "routed": false,
+          "rationale": "The matched line, 0x06, is in the function verifyProof. It performs a static call to the alt_bn128 precompile for point addition, which is used for verifying a proof.",
+          "migration_guidance": "This code has to change. The function verifyProof must be replaced with a new verifier that uses a different proof system, such as STARK proofs, which rely on hash functions instead of elliptic curves. You will need to implement a new prover to match this new verifier.",
+          "note_ids": [
+            "note-bn254-general"
+          ],
+          "prompt_sha256": "772da0dc1167f4fc3e11e3029ea953a7923f345cb99b15921877d1770a6bf4eb",
+          "failure": ""
+        },
+        {
+          "file": "Groth16Verifier.sol",
+          "line_number": 7,
+          "matched_pattern": "0x07",
+          "routed": false,
+          "rationale": "The matched line, 0x07, is in the function verifyProof. It performs a static call to the address 0x07, which corresponds to scalar multiplication in the alt_bn128 precompiles.",
+          "migration_guidance": "This code has to change. The function verifyProof must be updated to replace the call to 0x07 with a verifier for a different proof system, such as STARK proofs, which are based on hash functions instead of elliptic curves. You will need to implement a new prover to match the new verifier.",
+          "note_ids": [
+            "note-bn254-general"
+          ],
+          "prompt_sha256": "f206e8823b310776319dff68d6b078c1a6b1cfd29a1389a42d03f197dccfb78c",
+          "failure": ""
+        },
+        {
+          "file": "Groth16Verifier.sol",
+          "line_number": 8,
+          "matched_pattern": "0x08",
+          "routed": false,
+          "rationale": "The matched line, 0x08, is in the function verifyProof. It performs a static call to the alt_bn128 pairing check precompile, which is used for verifying a proof.",
+          "migration_guidance": "This code has to change. The function verifyProof must be updated to replace the pairing check at 0x08 with a verifier for a different proof system, such as STARK proofs, which do not rely on elliptic curves. You will need to find a suitable new prover to match the new verifier.",
+          "note_ids": [
+            "note-bn254-general"
+          ],
+          "prompt_sha256": "dfb645287c8f5e51dd9efd4f8ce37adcf94a78809d039a070b4987e8c902a9a8",
+          "failure": ""
+        },
+        {
+          "file": "Modexp.sol",
+          "line_number": 6,
+          "matched_pattern": "0x05",
+          "routed": false,
+          "rationale": "The matched line, 0x05, is found in the function raise. It performs a static call to the modexp precompile at address 0x05, which is used for big-integer modular exponentiation.",
+          "migration_guidance": "It is unclear whether this code has to change. You need to determine the purpose of the result from the static call in the function raise. If it is used for RSA verification, you will need to replace it; if it is for plain arithmetic, no changes are necessary.",
+          "note_ids": [
+            "note-modexp-general"
+          ],
+          "prompt_sha256": "a8ff640fb41b34146d6eb5517386aa0e082826a0a13d1930e884fa66f4c7ab05",
+          "failure": ""
+        },
+        {
+          "file": "P256.sol",
+          "line_number": 61,
+          "matched_pattern": "P256.verify",
+          "routed": true,
+          "rationale": "P256.verify is a line in the function verify that checks the validity of a secp256r1 signature using the provided parameters. It does not verify an account's signature, as it operates on a key, a proof, or a number passed to it.",
+          "migration_guidance": "This code has to change. The account contract that calls the verify function must be updated to check another scheme, and its key holders will need new keys. The contracts that call that account do not need to change.",
+          "note_ids": [
+            "note-p256-general"
+          ],
+          "prompt_sha256": "ddcb1826f36430c8078b41e5a51c5ad78829401ad5e302ef38a196ee7ce9fb93",
+          "failure": ""
+        },
+        {
+          "file": "P256.sol",
+          "line_number": 63,
+          "matched_pattern": "verifySolidity",
+          "routed": true,
+          "rationale": "The matched line, `verifySolidity`, is in the function `verify`. It determines whether to use a native verification method or fall back to a Solidity implementation based on the availability of a precompile.",
+          "migration_guidance": "This code has to change. The account contract that calls the `verify` function must be updated to check a different signature scheme, as the current one relies on P-256, which is vulnerable to quantum attacks. Additionally, the key holders will need to generate new keys compatible with the new scheme.",
+          "note_ids": [
+            "note-p256-general"
+          ],
+          "prompt_sha256": "ab2211b1ffde7dc2b187150aae1903e0fb45707bd40bf7ebbe00746313954a20",
+          "failure": ""
+        },
+        {
+          "file": "P256.sol",
+          "line_number": 72,
+          "matched_pattern": "verifyNative",
+          "routed": true,
+          "rationale": "The matched line is `verifyNative`, which is in the function `verifyNative`. This function attempts to verify a cryptographic signature using a native precompile, returning a boolean indicating validity.",
+          "migration_guidance": "This code has to change. The account contract that calls `verifyNative` must be updated to check a different signature scheme, as the current one relies on P-256, which is vulnerable to quantum attacks. Additionally, the key holders will need to generate new keys compatible with the new scheme. It is important to determine which new scheme will be used before making these changes.",
+          "note_ids": [
+            "note-p256-general"
+          ],
+          "prompt_sha256": "55092e6debfbab41aae7331ffaeaad7202cd7dcad8556030a16c297b7d78010c",
+          "failure": ""
+        },
+        {
+          "file": "P256.sol",
+          "line_number": 95,
+          "matched_pattern": "0x100",
+          "routed": false,
+          "rationale": "The matched line, 0x100, is found in the function _tryVerifyNative. It calls the P-256 precompile to verify a signature using the provided hash and public key components.",
+          "migration_guidance": "This code has to change. The account contract that calls the P-256 precompile at 0x100 must be updated to check a different signature scheme, and its key holders will need new keys. You will need to determine which new scheme to implement before making these changes.",
+          "note_ids": [
+            "note-p256-general"
+          ],
+          "prompt_sha256": "65741e9cdfb816b3d9edddd83c6ae6d3ed6e43ce61339913ccb8c8d9f56686cd",
+          "failure": ""
+        },
+        {
+          "file": "P256.sol",
+          "line_number": 102,
+          "matched_pattern": "verifySolidity",
+          "routed": false,
+          "rationale": "The matched line is `verifySolidity`, which is in the function `verifySolidity`. This function checks the validity of a signature and public key using elliptic curve cryptography.",
+          "migration_guidance": "This code has to change. The account contract that calls `verifySolidity` must be updated to use a different cryptographic scheme, as the current one is vulnerable to quantum attacks. Additionally, the key holders will need to generate new keys compatible with the new scheme.",
+          "note_ids": [
+            "note-p256-general"
+          ],
+          "prompt_sha256": "893602ad1003104cf24706cbe84113053a02ed26d026ef5fbb5ef27f688f0ab3",
+          "failure": ""
+        },
+        {
+          "file": "P256.sol",
+          "line_number": 126,
+          "matched_pattern": "P256.recovery",
+          "routed": true,
+          "rationale": "P256.recovery is matched on the line defining the function recovery. This function is responsible for recovering public keys from a given signature and hashed message.",
+          "migration_guidance": "This code has to change. The account contract that calls the recovery function must be updated to use a different signature scheme, as the current elliptic curve scheme is vulnerable to quantum attacks. Additionally, the key holders will need to generate new keys compatible with the new scheme.",
+          "note_ids": [
+            "note-p256-general"
+          ],
+          "prompt_sha256": "4f5fd02d7572046a875fbcf68fc60656fb27bee31ae191c7091e4be2990bcddf",
+          "failure": ""
+        },
+        {
+          "file": "RSA.sol",
+          "line_number": 20,
+          "matched_pattern": "RSA.",
+          "routed": true,
+          "rationale": "The matched line, `RSA.pkcs1Sha256`, is in the function `verify`. It is used to check the validity of a signature against a message using RSA cryptography.",
+          "migration_guidance": "This code has to change. The RSA verification must be replaced with a check using a different signature scheme, as RSA is vulnerable to quantum attacks. You will need to implement a new signature verification method in the `verify` function and ensure that the signers generate new keys compatible with the chosen scheme, such as ML-DSA or SLH-DSA.",
+          "note_ids": [
+            "note-rsa-general"
+          ],
+          "prompt_sha256": "9361e58665022e679e967a70cb219e0f2bc247798662a673eb32169b03a490fe",
+          "failure": ""
+        },
+        {
+          "file": "Safe.sol",
+          "line_number": 315,
+          "matched_pattern": "isValidSignature",
+          "routed": false,
+          "rationale": "The matched line isValidSignature checks if the provided contract signature is valid by calling the isValidSignature function of the currentOwner, which is expected to return a specific magic value. This line is in the function that handles signature validation for contract signers.",
+          "migration_guidance": "This code does not have to change. Instead, focus on moving the signers to contracts that can verify post-quantum signature schemes, as the current implementation accepts contracts through ERC-1271. You will need to find out what post-quantum schemes are available and how to implement them in the signer contracts.",
+          "note_ids": [
+            "note-erc1271-general",
+            "note-signer-key-or-contract"
+          ],
+          "prompt_sha256": "f07df9a7417a116bb2583578ea0696e446fb492ed78d049c7f98f69019eee22b",
+          "failure": ""
+        },
+        {
+          "file": "Safe.sol",
+          "line_number": 325,
+          "matched_pattern": "ecrecover",
+          "routed": false,
+          "rationale": "The matched line uses ecrecover to recover the address of the signer from a secp256k1 signature in the function checkNSignatures. This is part of the logic to validate signatures for ownership checks.",
+          "migration_guidance": "This code does not have to change. However, you should consider moving signers to an account contract that verifies a post-quantum signature scheme, such as ML-DSA or SLH-DSA, since no precompile for a post-quantum signature is currently available on Ethereum mainnet. You may need to investigate how to implement this in the checkNSignatures function.",
+          "note_ids": [
+            "note-ecrecover-general",
+            "note-signer-key-or-contract"
+          ],
+          "prompt_sha256": "4bd57f92d80d8b671620ff45c26ad7cee342a20545c7b22dab57c1c0c012b251",
+          "failure": ""
+        },
+        {
+          "file": "Safe.sol",
+          "line_number": 329,
+          "matched_pattern": "ecrecover",
+          "routed": true,
+          "rationale": "The matched line uses ecrecover to recover the address of the signer from a secp256k1 signature in the function that checks signatures. This allows the contract to verify who signed a message.",
+          "migration_guidance": "This code does not have to change. However, you should consider moving signers to a contract that verifies a different signature scheme, such as ML-DSA or SLH-DSA, to enhance security against quantum attacks. The function checkNSignatures already accommodates contract signers through ERC-1271, so ensure that any new signers are compatible with this approach.",
+          "note_ids": [
+            "note-ecrecover-auth",
+            "note-ecrecover-general",
+            "note-signer-key-or-contract"
+          ],
+          "prompt_sha256": "06421713954436b5e29bde8d73efef414cb19423b17bd0c8532de482957a6677",
+          "failure": ""
+        },
+        {
+          "file": "SignatureChecker.sol",
+          "line_number": 20,
+          "matched_pattern": "SignatureChecker.",
+          "routed": true,
+          "rationale": "The matched line, SignatureChecker, is in the function allowed. It checks if the provided signer, hash, and signature are valid using the SignatureChecker library.",
+          "migration_guidance": "This code does not have to change. However, you need to move any signers that are plain secp256k1 keys to a contract that can verify a different signature scheme, such as ML-DSA or SLH-DSA. This will ensure that your signers are not exposed to vulnerabilities from quantum computing.",
+          "note_ids": [
+            "note-signature-checker",
+            "note-signer-key-or-contract"
+          ],
+          "prompt_sha256": "5ab4201ca7b107f2083430b5209dd1ee274e278ce96dc3f590e876a008bf1c31",
+          "failure": ""
+        }
+      ]
+    },
+    {
+      "model": "gpt-4o",
+      "calls": 25,
+      "prompt_tokens": 26114,
+      "completion_tokens": 2923,
+      "cost_usd": 0.094515,
+      "answers": [
+        {
+          "file": "BLS12Verifier.sol",
+          "line_number": 6,
+          "matched_pattern": "0x0b",
+          "routed": true,
+          "rationale": "The matched line `0x0b` is in the function verifyPairing. It calls a BLS12-381 precompile to verify a pairing-based proof, which relies on cryptography vulnerable to quantum attacks.",
+          "migration_guidance": "This code has to change because it uses BLS12-381 precompiles, which are not secure against quantum attacks. The function verifyPairing should be updated to use a verifier for another proof system, such as a hash-based STARK, with a new prover. Determine the specific proof system requirements before implementing changes.",
+          "note_ids": [
+            "note-bls12-general"
+          ],
+          "prompt_sha256": "7bb0f1db4ebe69398b44dcf8faf4f671b0d6a169836ae25e12d2a369ca0a8302",
+          "failure": ""
+        },
+        {
+          "file": "BLS12Verifier.sol",
+          "line_number": 7,
+          "matched_pattern": "0x10",
+          "routed": true,
+          "rationale": "The line `0x10` in the function verifyPairing performs a static call to the address 0x10, which is used for verification of a proof.",
+          "migration_guidance": "This code has to change because it relies on a BLS12-381 precompile, which is vulnerable to quantum attacks. The function verifyPairing should be updated to use a verifier for another proof system, such as a hash-based STARK, with a new prover. Determine the specific proof system requirements before implementing the changes.",
+          "note_ids": [
+            "note-bls12-general"
+          ],
+          "prompt_sha256": "868091df8beb181067c311f06cd92344482ce9bad2f5dc8055148b170519517c",
+          "failure": ""
+        },
+        {
+          "file": "CompatibilityFallbackHandler.sol",
+          "line_number": 9,
+          "matched_pattern": "ecrecover",
+          "routed": false,
+          "rationale": "The line using `ecrecover` in the function isValidSignature recovers the address of the signer from a secp256k1 signature. It checks if the recovered address is valid, ensuring the signer is the holder of the key.",
+          "migration_guidance": "Yes, this code has to change. The function isValidSignature should be updated to accept contract signers by validating through ERC-1271 or using a library like OpenZeppelin SignatureChecker. This allows signers to move to accounts that the new check can accept, accommodating future cryptographic schemes.",
+          "note_ids": [
+            "note-ecrecover-auth",
+            "note-ecrecover-general",
+            "note-signer-key-only",
+            "note-account-migration-plan"
+          ],
+          "prompt_sha256": "da61a8c6f6797202d337fa5fba7cbd26da74c2315139171e9fd4cf49d9d3d77f",
+          "failure": ""
+        },
+        {
+          "file": "ECDSA.sol",
+          "line_number": 148,
+          "matched_pattern": "ecrecover",
+          "routed": false,
+          "rationale": "The matched line uses `ecrecover` in the function `tryRecover` to recover the address of the signer from a secp256k1 signature. This is used to verify who signed a message.",
+          "migration_guidance": "Whether this code has to change depends on its callers, which are not in this file. If a caller relies solely on secp256k1 signatures, it must change to support contract signers via ERC-1271 or a library like OpenZeppelin SignatureChecker. Identify the callers to determine if they need to support other schemes.",
+          "note_ids": [
+            "note-ecrecover-auth",
+            "note-ecrecover-general",
+            "note-signer-callers-unknown"
+          ],
+          "prompt_sha256": "8c2d5265b480c1811f22edc74afa168090ba4c6277c3b420a74e4e707ac1afe7",
+          "failure": ""
+        },
+        {
+          "file": "ERC20Permit.sol",
+          "line_number": 15,
+          "matched_pattern": "ECDSA.",
+          "routed": false,
+          "rationale": "The line `return ECDSA.recover(digest, signature);` in the function permit uses `ECDSA` to recover the address that signed a hash using a secp256k1 key.",
+          "migration_guidance": "Yes, this code has to change. The function permit should be updated to use a method that supports contract accounts, such as OpenZeppelin SignatureChecker, which can validate signatures through ERC-1271. This allows signers to move to accounts that the new check can accept.",
+          "note_ids": [
+            "note-ecdsa-general",
+            "note-signer-key-only",
+            "note-account-migration-plan"
+          ],
+          "prompt_sha256": "409e6746910e4770326e10df5d9471f607b05c6e7e3d98dff84d2b44f51ae279",
+          "failure": ""
+        },
+        {
+          "file": "Groth16Verifier.sol",
+          "line_number": 6,
+          "matched_pattern": "0x06",
+          "routed": true,
+          "rationale": "The matched line `0x06` in the function verifyProof calls the alt_bn128 point addition precompile. It is used for verification of a proof.",
+          "migration_guidance": "This code has to change because the verifier built on alt_bn128 precompiles cannot be kept. The function verifyProof should be replaced with a verifier for a different proof system, such as STARK, which is not vulnerable to quantum attacks. A new prover must also be implemented to match the new verifier.",
+          "note_ids": [
+            "note-bn254-general"
+          ],
+          "prompt_sha256": "772da0dc1167f4fc3e11e3029ea953a7923f345cb99b15921877d1770a6bf4eb",
+          "failure": ""
+        },
+        {
+          "file": "Groth16Verifier.sol",
+          "line_number": 7,
+          "matched_pattern": "0x07",
+          "routed": true,
+          "rationale": "The matched line `0x07` in the function verifyProof performs a scalar multiplication using the alt_bn128 precompile. It is part of the verification process for a proof, as indicated by the model of the code.",
+          "migration_guidance": "This code has to change because the current verifier relies on elliptic-curve operations, which are vulnerable to quantum attacks. Replace the verifier in the function verifyProof with one that uses a proof system not based on elliptic curves, such as STARKs, and ensure a compatible prover is implemented.",
+          "note_ids": [
+            "note-bn254-general"
+          ],
+          "prompt_sha256": "f206e8823b310776319dff68d6b078c1a6b1cfd29a1389a42d03f197dccfb78c",
+          "failure": ""
+        },
+        {
+          "file": "Groth16Verifier.sol",
+          "line_number": 8,
+          "matched_pattern": "0x08",
+          "routed": true,
+          "rationale": "The matched line `0x08` in the function verifyProof performs a static call to the precompile address for the pairing check, which is part of the Groth16 proof verification process.",
+          "migration_guidance": "This code has to change because the pairing check at `0x08` relies on elliptic-curve operations vulnerable to quantum attacks. Replace the Groth16Verifier with a verifier for a quantum-resistant proof system like STARK, and ensure a compatible prover is used.",
+          "note_ids": [
+            "note-bn254-general"
+          ],
+          "prompt_sha256": "dfb645287c8f5e51dd9efd4f8ce37adcf94a78809d039a070b4987e8c902a9a8",
+          "failure": ""
+        },
+        {
+          "file": "Modexp.sol",
+          "line_number": 6,
+          "matched_pattern": "0x05",
+          "routed": true,
+          "rationale": "",
+          "migration_guidance": "",
+          "note_ids": [],
+          "prompt_sha256": "",
+          "failure": "GuidanceError: no acceptable guidance after 3 attempts: rationale: it mentions the scanner, the classifier or the notes"
+        },
+        {
+          "file": "P256.sol",
+          "line_number": 61,
+          "matched_pattern": "P256.verify",
+          "routed": false,
+          "rationale": "The matched line is in the function verify. It uses P256.verify to check a secp256r1 signature, which is vulnerable to quantum attacks. The line is part of a mechanism to verify signatures using either a precompile or a Solidity implementation.",
+          "migration_guidance": "This code has to change. The account contract that calls this function must switch to a different signature scheme, and its key holders need new keys. The function verify itself should be updated to support the new scheme. Contracts calling this account do not need changes.",
+          "note_ids": [
+            "note-p256-general"
+          ],
+          "prompt_sha256": "ddcb1826f36430c8078b41e5a51c5ad78829401ad5e302ef38a196ee7ce9fb93",
+          "failure": ""
+        },
+        {
+          "file": "P256.sol",
+          "line_number": 63,
+          "matched_pattern": "verifySolidity",
+          "routed": false,
+          "rationale": "The matched line is in the function verify. It uses verifySolidity to check a signature when the native precompile is not supported.",
+          "migration_guidance": "This code has to change. The verify function relies on a cryptographic scheme vulnerable to quantum attacks. The account contract that calls this function must be updated to check another scheme, and its key holders need new keys. Contracts calling that account do not change.",
+          "note_ids": [
+            "note-p256-general"
+          ],
+          "prompt_sha256": "ab2211b1ffde7dc2b187150aae1903e0fb45707bd40bf7ebbe00746313954a20",
+          "failure": ""
+        },
+        {
+          "file": "P256.sol",
+          "line_number": 72,
+          "matched_pattern": "verifyNative",
+          "routed": false,
+          "rationale": "The matched line `verifyNative` is in the function `verifyNative`. It attempts to verify a cryptographic signature using a precompile at address 0x100, which is related to elliptic curve verification.",
+          "migration_guidance": "This code has to change because it relies on elliptic curve cryptography, which is vulnerable to quantum attacks. The account contract that calls `verifyNative` must be updated to use a different cryptographic scheme, and key holders will need new keys. Contracts calling this account do not need changes.",
+          "note_ids": [
+            "note-p256-general"
+          ],
+          "prompt_sha256": "55092e6debfbab41aae7331ffaeaad7202cd7dcad8556030a16c297b7d78010c",
+          "failure": ""
+        },
+        {
+          "file": "P256.sol",
+          "line_number": 95,
+          "matched_pattern": "0x100",
+          "routed": true,
+          "rationale": "The line `0x100` in the function `_tryVerifyNative` calls a precompile for P-256 signature verification. It checks if the signature is valid using the P256VERIFY precompile.",
+          "migration_guidance": "This code has to change. The account contract that calls `_tryVerifyNative` must be updated to check another scheme, as P-256 is vulnerable to quantum attacks. Key holders need new keys. Contracts calling this account do not need changes.",
+          "note_ids": [
+            "note-p256-general"
+          ],
+          "prompt_sha256": "65741e9cdfb816b3d9edddd83c6ae6d3ed6e43ce61339913ccb8c8d9f56686cd",
+          "failure": ""
+        },
+        {
+          "file": "P256.sol",
+          "line_number": 102,
+          "matched_pattern": "verifySolidity",
+          "routed": true,
+          "rationale": "The function verifySolidity is used to verify a signature using elliptic curve cryptography. The line defines the function verifySolidity, which checks the validity of a signature based on the provided parameters.",
+          "migration_guidance": "This code has to change because it relies on elliptic curve cryptography, which is vulnerable to quantum attacks. The account contract that calls verifySolidity must be updated to use a different cryptographic scheme, and key holders will need new keys. Contracts calling this account do not need changes.",
+          "note_ids": [
+            "note-p256-general"
+          ],
+          "prompt_sha256": "893602ad1003104cf24706cbe84113053a02ed26d026ef5fbb5ef27f688f0ab3",
+          "failure": ""
+        },
+        {
+          "file": "P256.sol",
+          "line_number": 126,
+          "matched_pattern": "P256.recovery",
+          "routed": false,
+          "rationale": "",
+          "migration_guidance": "",
+          "note_ids": [],
+          "prompt_sha256": "",
+          "failure": "GuidanceError: no acceptable guidance after 3 attempts: rationale: it mentions the scanner, the classifier or the notes"
+        },
+        {
+          "file": "RSA.sol",
+          "line_number": 20,
+          "matched_pattern": "RSA.",
+          "routed": false,
+          "rationale": "The matched line `RSA` is in the function `verify`. It calls `RSA.pkcs1Sha256` to perform a check using RSA cryptography.",
+          "migration_guidance": "This code has to change because RSA verification is vulnerable to quantum attacks. Replace the RSA check in the `verify` function with a check using a quantum-resistant signature scheme like ML-DSA or SLH-DSA, as these are standardised alternatives.",
+          "note_ids": [
+            "note-rsa-general"
+          ],
+          "prompt_sha256": "9361e58665022e679e967a70cb219e0f2bc247798662a673eb32169b03a490fe",
+          "failure": ""
+        },
+        {
+          "file": "Safe.sol",
+          "line_number": 315,
+          "matched_pattern": "isValidSignature",
+          "routed": true,
+          "rationale": "The matched line uses `isValidSignature` to verify a signature in the function `checkNSignatures`. It checks if the signature is valid according to ERC-1271 by comparing it to a magic value.",
+          "migration_guidance": "This code does not have to change. The work involves moving signers to account contracts that verify post-quantum schemes, as the current code already supports contract signers through ERC-1271. Until a precompile for a post-quantum signature is live, ensure the signer contracts verify such signatures in their own code.",
+          "note_ids": [
+            "note-erc1271-general",
+            "note-signer-key-or-contract"
+          ],
+          "prompt_sha256": "f07df9a7417a116bb2583578ea0696e446fb492ed78d049c7f98f69019eee22b",
+          "failure": ""
+        },
+        {
+          "file": "Safe.sol",
+          "line_number": 325,
+          "matched_pattern": "ecrecover",
+          "routed": true,
+          "rationale": "The matched line uses `ecrecover` to recover the address of a signer from a secp256k1 signature in the function checkNSignatures. This is part of a multisig threshold check.",
+          "migration_guidance": "This code does not have to change. Instead, signers should move to an account contract that verifies another scheme, such as ML-DSA or SLH-DSA, to mitigate quantum vulnerabilities. Until a precompile for a post-quantum signature is live on Ethereum mainnet, contracts must verify such signatures in their own code.",
+          "note_ids": [
+            "note-ecrecover-general",
+            "note-signer-key-or-contract"
+          ],
+          "prompt_sha256": "4bd57f92d80d8b671620ff45c26ad7cee342a20545c7b22dab57c1c0c012b251",
+          "failure": ""
+        },
+        {
+          "file": "Safe.sol",
+          "line_number": 329,
+          "matched_pattern": "ecrecover",
+          "routed": false,
+          "rationale": "The matched line uses `ecrecover` to recover the address of the signer from a secp256k1 signature in the function checkNSignatures. This is used to verify who signed the message.",
+          "migration_guidance": "This code does not have to change. Signers should move to an account contract that verifies another scheme, such as ML-DSA or SLH-DSA, to remain secure against quantum attacks. Until a precompile for a post-quantum signature is live on Ethereum mainnet, a contract must verify such a signature in its own code.",
+          "note_ids": [
+            "note-ecrecover-auth",
+            "note-ecrecover-general",
+            "note-signer-key-or-contract"
+          ],
+          "prompt_sha256": "06421713954436b5e29bde8d73efef414cb19423b17bd0c8532de482957a6677",
+          "failure": ""
+        },
+        {
+          "file": "SignatureChecker.sol",
+          "line_number": 20,
+          "matched_pattern": "SignatureChecker.",
+          "routed": false,
+          "rationale": "The matched line `SignatureChecker` is in the function `allowed`. It checks if a signature is valid by verifying it against the provided signer and hash.",
+          "migration_guidance": "This code does not have to change. The work involves moving signers to account contracts that verify signatures using schemes like ML-DSA or SLH-DSA. Signers that remain as plain secp256k1 keys are still vulnerable, so focus on migrating them to more secure schemes.",
+          "note_ids": [
+            "note-signature-checker",
+            "note-signer-key-or-contract"
+          ],
+          "prompt_sha256": "5ab4201ca7b107f2083430b5209dd1ee274e278ce96dc3f590e876a008bf1c31",
+          "failure": ""
+        }
+      ]
+    }
+  ]
+}

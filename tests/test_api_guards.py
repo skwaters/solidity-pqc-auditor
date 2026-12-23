@@ -22,7 +22,7 @@ from api.guards import (
 )
 from pipeline.audit import AuditMode, PipelineError, run_source_audit
 from scanner.limits import MAX_SOURCE_CHARS
-from tests.guidance_answers import guidance_json
+from tests.reason_answers import is_reason_prompt, reason_json
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 LOCAL_URL = "http://127.0.0.1:8000"
@@ -586,7 +586,9 @@ def test_run_source_audit_reports_the_display_name_in_full_mode() -> None:
         def complete(self, prompt: str, *, model: str) -> str:
             if prompt.startswith("You are writing migration guidance"):
                 text = "Signers move to an account contract that verifies a scheme it chooses."
-                return guidance_json(prompt, text)
+                return json.dumps({"migration_guidance": text})
+            if is_reason_prompt(prompt):
+                return reason_json(prompt)
             return json.dumps(
                 {
                     "usage_category": "AUTH_SIGNER_CHECK",
