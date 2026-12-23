@@ -4,12 +4,13 @@
 The page reads ``website/data/comparison.json`` instead of holding numbers in
 its HTML. This module builds that file from what is committed under
 ``evals/curated/``: the labels of ``ethereum/pq-chain-analysis``, the split,
-and every scan of the open half. Everything here is deterministic; there are
-no network or LLM calls.
+every scan of the open half and the one scan of the held half. Everything here
+is deterministic; there are no network or LLM calls.
 
-The rows are those of the current scan. The first scan is the measurement, and
-the later ones were made with its differences known, so the file keeps the
-figures of every scan.
+The open rows are those of the current scan. The first scan is the measurement
+of the open half, and the later ones were made with its differences known, so
+the file keeps the figures of every scan. The held half was scanned once, after
+the last of those changes, and its figures are kept apart from the open half's.
 
 Names in the file come from their list and from a public registry, so they are
 text from strangers. ``display_name`` cuts them and replaces every character
@@ -42,6 +43,7 @@ from evals.curated_check import (  # noqa: E402
     Confidence,
     CuratedRun,
     EcdsaOrder,
+    Half,
     OrderOutcome,
     OrderTally,
     Outcome,
@@ -113,14 +115,12 @@ class SplitFacts(StrictAuditModel):
         open: How many addresses are in the open half.
         held: How many are in the held half.
         seen_before: How many open addresses had been compared before the split.
-        held_scanned: Whether the held half has been scanned.
     """
 
     seed: int = Field(..., ge=0)
     open: int = Field(..., ge=1)
     held: int = Field(..., ge=0)
     seen_before: int = Field(..., ge=0)
-    held_scanned: bool
 
     @model_validator(mode="after")
     def _seen_addresses_are_open(self) -> SplitFacts:
@@ -214,7 +214,7 @@ class OrderCounts(StrictAuditModel):
 
 
 class ComparisonRow(StrictAuditModel):
-    """One open address, as the page's table shows it.
+    """One address, as a table of the page shows it.
 
     Attributes:
         address: The address, in lowercase.
@@ -282,6 +282,53 @@ class ComparisonRow(StrictAuditModel):
         return OrderOutcome.AGREES if theirs in self.orders else OrderOutcome.DIFFERS
 
 
+class HeldHalf(StrictAuditModel):
+    """The one scan of the held half.
+
+    Attributes:
+        counts: How its rows stand beside their labels.
+        read_before: The scanned addresses that run only contracts whose
+            sources the current scan of the open half had already read.
+        fresh: The other scanned addresses: each holds at least one contract
+            whose sources had not been read.
+        by_confidence: The scan, for each confidence they state.
+        order: The order of the two checks, for their labels that name one.
+        rows: One row for each held address, in the order of the open rows.
+    """
+
+    counts: Counts
+    read_before: Counts
+    fresh: Counts
+    by_confidence: list[ConfidenceCounts]
+    order: OrderCounts
+    rows: list[ComparisonRow] = Field(..., min_length=1)
+
+    @model_validator(mode="after")
+    def _figures_are_those_of_the_rows(self) -> HeldHalf:
+        if [part.confidence for part in self.by_confidence] != list(Confidence):
+            raise ValueError("by_confidence must hold each confidence once, in order")
+        places = [(ROW_ORDER.index(row.outcome), row.address) for row in self.rows]
+        if places != sorted(places):
+            raise ValueError("rows must be in order of outcome, then of address")
+        if any(row.seen_before for row in self.rows):
+            raise ValueError("no held address was compared before the split")
+        if not _counts_of(self.rows, self.counts):
+            raise ValueError("the held counts are not those of the held rows")
+        for confidence_part in self.by_confidence:
+            part = [row for row in self.rows if row.confidence == confidence_part.confidence]
+            if not _counts_of(part, confidence_part):
+                raise ValueError("by_confidence does not count the rows of each confidence")
+        if _order_counts(self.rows) != self.order:
+            raise ValueError("order is not the count of the rows whose label names an order")
+        if self.read_before.not_scanned or self.fresh.not_scanned:
+            raise ValueError("read_before and fresh count only addresses that were scanned")
+        for field in ("agrees", "strictly", "differs", "not_settled"):
+            parts = getattr(self.read_before, field) + getattr(self.fresh, field)
+            if parts != getattr(self.counts, field):
+                raise ValueError("read_before and fresh must add up to the scanned rows")
+        return self
+
+
 class WebsiteComparison(StrictAuditModel):
     """Everything the Comparison page shows that comes from data.
 
@@ -298,6 +345,7 @@ class WebsiteComparison(StrictAuditModel):
         order_unseen: The same without the addresses compared before the split.
         rows: One row for each open address: where the verdict differs first,
             then not settled, agreeing and not scanned, each by address.
+        held: The one scan of the held half.
     """
 
     source: Source
@@ -310,6 +358,7 @@ class WebsiteComparison(StrictAuditModel):
     order: OrderCounts
     order_unseen: OrderCounts
     rows: list[ComparisonRow] = Field(..., min_length=1)
+    held: HeldHalf
 
     @model_validator(mode="after")
     def _figures_are_those_of_the_rows(self) -> WebsiteComparison:
@@ -348,6 +397,12 @@ class WebsiteComparison(StrictAuditModel):
             raise ValueError("order is not the count of the rows whose label names an order")
         if _order_counts(rest) != self.order_unseen:
             raise ValueError("order_unseen is not the count of the rows not seen before")
+        if self.held.counts.rows != self.split.held:
+            raise ValueError("the held scan must hold the held half")
+        if set(addresses) & {row.address for row in self.held.rows}:
+            raise ValueError("an address is in both halves")
+        if len(self.rows) + len(self.held.rows) != self.source.labels:
+            raise ValueError("the two halves must hold every label")
         return self
 
 
@@ -428,34 +483,75 @@ def _row(row: Row, seen: bool) -> ComparisonRow:
     )
 
 
+def _in_page_order(rows: Sequence[ComparisonRow]) -> list[ComparisonRow]:
+    return sorted(rows, key=lambda row: (ROW_ORDER.index(row.outcome), row.address))
+
+
+def _held_half(found: Sequence[Row], read: frozenset[str]) -> HeldHalf:
+    """The held half's figures and rows.
+
+    Args:
+        found: The held scan beside their labels.
+        read: The digest of each set of sources the open half's current scan read.
+    """
+    scanned = [row for row in found if row.record.contracts]
+    before = [
+        row
+        for row in scanned
+        if all(contract.sources_digest in read for contract in row.record.contracts)
+    ]
+    fresh = [row for row in scanned if row not in before]
+    return HeldHalf.model_validate(
+        {
+            "counts": _from_tally(tally(found)),
+            "read_before": _from_tally(tally(before)),
+            "fresh": _from_tally(tally(fresh)),
+            "by_confidence": [
+                {
+                    "confidence": confidence,
+                    **_from_tally(
+                        tally([row for row in found if row.label.confidence == confidence])
+                    ),
+                }
+                for confidence in Confidence
+            ],
+            "order": _from_order_tally(order_tally(found)),
+            "rows": _in_page_order([_row(row, False) for row in found]),
+        }
+    )
+
+
 def build_website_comparison(
     labels: TheirLabels,
     split: Split,
     runs: Sequence[CuratedRun],
-    held_scanned: bool = False,
+    held: CuratedRun,
 ) -> WebsiteComparison:
-    """The page's data, from their labels, the split and every scan of the open half.
+    """The page's data, from their labels, the split and the scans of the two halves.
 
     Args:
         labels: Their labels.
         split: The two halves.
         runs: Every scan of the open half, oldest first. The last is the current one.
-        held_scanned: Whether the held half has been scanned.
+        held: The one scan of the held half.
 
     Raises:
         CuratedError: The split or a run is not for these labels, or a run does
-            not hold the open half.
-        ValueError: No run is given.
+            not hold its half.
+        ValueError: No run of the open half is given, a run in ``runs`` is not
+            of the open half, or ``held`` is not of the held half.
     """
     if not runs:
         raise ValueError("at least one scan of the open half is needed")
+    if any(run.half != Half.OPEN for run in runs) or held.half != Half.HELD:
+        raise ValueError("runs must be of the open half and held of the held half")
     scans = [compare(labels, split, run) for run in runs]
+    read = frozenset(
+        contract.sources_digest for record in runs[-1].records for contract in record.contracts
+    )
     first, current = scans[0], scans[-1]
     seen = set(split.seen_before)
-    rows = sorted(
-        (_row(row, row.label.address in seen) for row in current),
-        key=lambda row: (ROW_ORDER.index(row.outcome), row.address),
-    )
+    rows = _in_page_order([_row(row, row.label.address in seen) for row in current])
     return WebsiteComparison.model_validate(
         {
             "source": Source(
@@ -470,7 +566,6 @@ def build_website_comparison(
                 open=len(split.open),
                 held=len(split.held),
                 seen_before=len(split.seen_before),
-                held_scanned=held_scanned,
             ),
             "scans": [
                 {"scan": number, **_from_tally(tally(found))}
@@ -499,6 +594,7 @@ def build_website_comparison(
             "order": _from_order_tally(order_tally(current)),
             "order_unseen": _from_order_tally(order_tally(unseen(current, split))),
             "rows": rows,
+            "held": _held_half(compare(labels, split, held), read),
         }
     )
 
@@ -509,7 +605,7 @@ def build_committed_website_comparison() -> WebsiteComparison:
         load_labels(),
         load_split(),
         [load_run(path) for path in SCAN_PATHS],
-        held_scanned=HELD_RESULTS_PATH.exists(),
+        load_run(HELD_RESULTS_PATH),
     )
 
 
@@ -551,7 +647,9 @@ def main(argv: list[str] | None = None) -> int:
     write_website_comparison(comparison, args.output)
     first, current = comparison.scans[0], comparison.scans[-1]
     print(f"Wrote {args.output}")
-    print(f"  {len(comparison.rows)} open addresses, {comparison.split.held} held")
+    held = comparison.held.counts
+    print(f"  {len(comparison.rows)} open addresses, {len(comparison.held.rows)} held")
+    print(f"  held half: {held.agrees} of {held.settled} agree, {held.differs} differ")
     print(f"  first scan: {first.agrees} of {first.settled} settled verdicts agree")
     print(
         f"  scan {current.scan}: {current.agrees} of {current.settled} agree, "

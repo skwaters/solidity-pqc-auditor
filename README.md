@@ -423,9 +423,9 @@ python evals/website_survey.py
 
 ### Compared with labels from another project
 
-The [`ethereum/pq-chain-analysis`](https://github.com/ethereum/pq-chain-analysis) project classified 433 mainnet contracts by hand, and one of its labels says how each checks an ECDSA signature. Nobody who wrote those labels had seen this scanner. `evals/curated_check.py` splits their list in two with a seed, scans the open half from Sourcify and sets each verdict beside its label, by a rule fixed before any of those addresses was scanned. The held half has not been scanned. The method, every scan and every difference are in [the notes of the comparison](evals/curated/README.md).
+The [`ethereum/pq-chain-analysis`](https://github.com/ethereum/pq-chain-analysis) project classified 433 mainnet contracts by hand, and one of its labels says how each checks an ECDSA signature. Nobody who wrote those labels had seen this scanner. `evals/curated_check.py` splits their list in two with a seed, scans the open half from Sourcify and sets each verdict beside its label, by a rule fixed before any of those addresses was scanned. The open half was read and used to fix the scanner. The held half was then scanned once, on 22 December 2026, with nothing about its addresses seen: the verdict agrees with their label at 132 of the 133 addresses where the scanner gave a settled verdict, and 79 of its 212 addresses gave no comparison. The method, every scan and every difference are in [the notes of the comparison](evals/curated/README.md).
 
-The site's [Comparison page](https://skwaters.github.io/solidity-pqc-auditor/comparison.html) shows the figures and one row for each open address. It reads `website/data/comparison.json`, which is built from the committed scans. A test fails when the two are out of step. To rebuild it:
+The site's [Comparison page](https://skwaters.github.io/solidity-pqc-auditor/comparison.html) shows the figures and one row for each address of the two halves. It reads `website/data/comparison.json`, which is built from the committed scans. A test fails when the two are out of step. To rebuild it:
 
 ```bash
 python evals/website_comparison.py

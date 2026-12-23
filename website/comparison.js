@@ -1,5 +1,5 @@
-// The Comparison page: figures and one table row for each open address, read from the
-// stored comparison. Every value from the data is written as text, never as markup.
+// The Comparison page: figures and one table row for each address of the two halves, read
+// from the stored comparison. Every value from the data is written as text, never as markup.
 
 const COMPARISON_URL = "data/comparison.json";
 const EXPLORER_ADDRESS_URL = "https://etherscan.io/address/";
@@ -80,6 +80,17 @@ function scanText(scan) {
   );
 }
 
+// The sum of some counts, or a dash when one of them is not a whole number of zero or more.
+function sum(...values) {
+  if (!values.every((value) => Number.isInteger(value) && value >= 0)) return "–";
+  return count(values.reduce((total, value) => total + value, 0));
+}
+
+// A value of the data that should be an object, or an empty one in its place.
+function part(value) {
+  return value !== null && typeof value === "object" ? value : {};
+}
+
 function byKey(list, key, value) {
   for (const entry of Array.isArray(list) ? list : []) {
     if (entry && entry[key] === value) return entry;
@@ -97,6 +108,18 @@ function figures(comparison) {
   const order = comparison.order || {};
   const orderUnseen = comparison.order_unseen || {};
   const low = byKey(comparison.by_confidence, "confidence", "low");
+  const current = part(scans.length > 0 ? scans[scans.length - 1] : null);
+  const held = part(comparison.held);
+  const heldCounts = part(held.counts);
+  const heldBefore = part(held.read_before);
+  const heldFresh = part(held.fresh);
+  const heldOrder = part(held.order);
+  const heldLow = byKey(held.by_confidence, "confidence", "low");
+  const bothAgreed = sum(current.agrees, heldCounts.agrees);
+  const bothSettled = sum(current.settled, heldCounts.settled);
+  const bothKnown = bothAgreed !== "–" && bothSettled !== "–";
+  const noComparison = [current.not_scanned, current.not_settled];
+  const heldNoComparison = [heldCounts.not_scanned, heldCounts.not_settled];
   return {
     commit:
       typeof source.commit === "string" && COMMIT.test(source.commit)
@@ -126,6 +149,26 @@ function figures(comparison) {
     "low-rows": count(low.rows),
     "low-settled": count(low.settled),
     "low-agreed": count(low.agrees),
+    labels: count(source.labels),
+    "held-agreed": count(heldCounts.agrees),
+    "held-settled": count(heldCounts.settled),
+    "held-scan": scanText(heldCounts),
+    "held-not-scanned": count(heldCounts.not_scanned),
+    "held-not-settled": count(heldCounts.not_settled),
+    "held-no-comparison": sum(...heldNoComparison),
+    "held-scanned": sum(heldBefore.rows, heldFresh.rows),
+    "held-read-before": count(heldBefore.rows),
+    "held-fresh": count(heldFresh.rows),
+    "held-fresh-agreed": outOf(heldFresh.agrees, heldFresh.settled),
+    "held-low-rows": count(heldLow.rows),
+    "held-low-settled": count(heldLow.settled),
+    "held-order-rows": count(heldOrder.rows),
+    "held-order-read": count(heldOrder.read),
+    "held-order-agreed": count(heldOrder.agrees),
+    "held-order-not-scanned": count(heldOrder.not_scanned),
+    "both-agreed": bothKnown ? `${bothAgreed} of ${bothSettled}` : "–",
+    "both-differed": sum(current.differs, heldCounts.differs),
+    "both-no-comparison": sum(...noComparison, ...heldNoComparison),
   };
 }
 
@@ -149,17 +192,22 @@ function nameOf(row) {
   return labelFor(STATUS_LABELS, row.status) || "No source";
 }
 
-// The rows of the data that are objects. Anything else in the list is passed over.
-function rowsOf(comparison) {
-  const rows = Array.isArray(comparison.rows) ? comparison.rows : [];
+// The rows of a list that are objects. Anything else in the list is passed over.
+function rowsOf(list) {
+  const rows = Array.isArray(list) ? list : [];
   return rows.filter((row) => row !== null && typeof row === "object");
+}
+
+// The held rows, then the open ones.
+function everyRow(comparison) {
+  return [...rowsOf(part(comparison.held).rows), ...rowsOf(comparison.rows)];
 }
 
 // One line for each address whose verdict differs from their label.
 function showDifferences(comparison) {
   const list = document.querySelector("#comparison-differences");
   if (!list) return;
-  const items = rowsOf(comparison)
+  const items = everyRow(comparison)
     .filter((row) => row.outcome === "DIFFERS")
     .map((row) => {
       const item = document.createElement("li");
@@ -279,11 +327,12 @@ function verdictCell(row) {
   return td;
 }
 
-function showRows(comparison) {
-  const body = document.querySelector("#comparison-rows");
-  const table = document.querySelector("#comparison-table");
+// Fill one table with the rows of one half.
+function showRows(list, bodySelector, tableSelector) {
+  const body = document.querySelector(bodySelector);
+  const table = document.querySelector(tableSelector);
   if (!body || !table) return;
-  const rows = rowsOf(comparison);
+  const rows = rowsOf(list);
   body.replaceChildren(
     ...rows.map((row) => {
       const line = document.createElement("tr");
@@ -313,7 +362,8 @@ async function showComparison() {
     if (!comparison || typeof comparison !== "object") throw new Error("unreadable comparison");
     fill(figures(comparison));
     showDifferences(comparison);
-    showRows(comparison);
+    showRows(part(comparison.held).rows, "#comparison-held-rows", "#comparison-held-table");
+    showRows(comparison.rows, "#comparison-rows", "#comparison-table");
     if (status) status.hidden = true;
   } catch (_error) {
     if (status) {

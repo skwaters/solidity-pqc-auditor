@@ -48,7 +48,7 @@
       <header class="page-head">
         <h1>Do the verdicts match labels someone else wrote?</h1>
         <p class="lede">
-          Another project labelled 433 Ethereum contracts by how each checks a signature. Nobody who wrote those labels had seen this scanner. Half of their list is compared here.
+          Another project labelled 433 Ethereum contracts by how each checks a signature. Nobody who wrote those labels had seen this scanner. Half of their list was compared in the open and used to fix the scanner. The other half was held back and scanned once.
         </p>
       </header>
 
@@ -72,19 +72,19 @@
           <div>
             <div class="metrics">
               <div>
+                <strong data-fill="held-agreed">–</strong>
+                <span>Verdicts that agreed in the held half</span>
+                <span class="metric-count">of <span data-fill="held-settled">–</span> where the scanner gave a verdict. Scanned once, after the scanner's last change, with nothing about these addresses seen.</span>
+              </div>
+              <div>
                 <strong data-fill="first-agreed">–</strong>
-                <span>Verdicts that agreed on the first scan</span>
-                <span class="metric-count">of <span data-fill="first-settled">–</span> where the scanner gave a verdict. This is the measurement.</span>
+                <span>Verdicts that agreed on the first scan of the open half</span>
+                <span class="metric-count">of <span data-fill="first-settled">–</span> where the scanner gave a verdict. Made before any change.</span>
               </div>
               <div>
                 <strong data-fill="first-differed">–</strong>
-                <span>Verdicts that differed</span>
+                <span>Verdicts that differed on that first scan</span>
                 <span class="metric-count">Each was read. Seven were the scanner's error, and one is a difference in the question.</span>
-              </div>
-              <div>
-                <strong data-fill="held">–</strong>
-                <span>Addresses held back</span>
-                <span class="metric-count">Not scanned yet. They are kept to measure the scanner on answers it was not changed against.</span>
               </div>
             </div>
             <p>
@@ -95,7 +95,7 @@
 
         <div class="bench-block split">
           <div>
-            <h2 class="block-title">After the fixes</h2>
+            <h2 class="block-title">The open half, after the fixes</h2>
             <p>
               Reading the differences led to changes in the scanner, and the open half was scanned again after each. The later figures are not blind, because each change was made with the differences known. They show what the changes did.
             </p>
@@ -108,7 +108,27 @@
               <li><strong>Fourth scan.</strong> <span data-fill="scan-4">–</span>. An <code>ecrecover</code> call that checks an equation on a key is read as a key check again. A line that accepts a key holder or a contract signer says which check it tries first.</li>
             </ul>
             <p>
-              The fourth scan agrees at one address fewer than the third, and that was a choice. The third had stopped reading a Schnorr signature check as a check at all. Reading it again brought back two differences, which are listed next.
+              The fourth scan agrees at one address fewer than the third, and that was a choice. The third had stopped reading a Schnorr signature check as a check at all. Reading it again brought back two differences, which are listed below.
+            </p>
+          </div>
+        </div>
+
+        <div class="bench-block split">
+          <div>
+            <h2 class="block-title">The held half, scanned once</h2>
+            <p>
+              The held half was scanned on 22 December 2026, once, with the scanner that made the fourth scan of the open half. No source, verdict or label of these addresses had been looked at before. Nothing in the scanner or the rule was changed afterwards.
+            </p>
+          </div>
+          <div>
+            <ul class="plain-list">
+              <li><strong>The scan.</strong> <span data-fill="held-scan">–</span>.</li>
+              <li><strong>No comparison.</strong> <span data-fill="held-no-comparison">–</span> of the <span data-fill="held">–</span> addresses give none: <span data-fill="held-not-scanned">–</span> have no verified source the scanner can use, and <span data-fill="held-not-settled">–</span> verdicts are not settled.</li>
+              <li><strong>Code already read.</strong> An unseen address can run a contract that was seen. <span data-fill="held-read-before">–</span> of the <span data-fill="held-scanned">–</span> scanned addresses run only contracts already read in the open half. For the other <span data-fill="held-fresh">–</span>, the verdict agrees at <span data-fill="held-fresh-agreed">–</span>.</li>
+              <li><strong>Their least sure labels.</strong> They rate <span data-fill="held-low-rows">–</span> of the held rows low. The scanner gave a settled verdict for <span data-fill="held-low-settled">–</span> of them, so the figure says almost nothing about those.</li>
+            </ul>
+            <p>
+              The held half is not unseen any more. A change made to the scanner after this scan cannot be scored on it as a blind figure.
             </p>
           </div>
         </div>
@@ -128,6 +148,9 @@
               At EtherDelta every signature check is key-only, as the verdict says. A contract account can still trade there, through a function that checks no signature, as their label says.
             </p>
             <p>
+              Aztec's GovernanceProposer is the one difference in the held half, and it is the same kind. Its only signature check recovers a key. The proposer can also signal with a plain call and no signature, which is the other way their label names. The source was read after the scan was stored.
+            </p>
+            <p>
               The two Chainlink VRF coordinators verify a proof of randomness with <code>ecrecover</code>. No account's signature is checked, as their label says. The check does rest on a secp256k1 key, the oracle's, which is what the verdict reports. The scanner cannot tell this line from a Schnorr signature check by its text, so both get one answer.
             </p>
           </div>
@@ -143,23 +166,23 @@
           <div>
             <div class="metrics">
               <div>
+                <strong data-fill="held-order-agreed">–</strong>
+                <span>Held addresses where the order read is theirs</span>
+                <span class="metric-count">of <span data-fill="held-order-read">–</span> where an order was read. The reading and its rule were fixed before these sources were fetched.</span>
+              </div>
+              <div>
                 <strong data-fill="order-agreed">–</strong>
-                <span>Addresses where the order read is theirs</span>
-                <span class="metric-count">of <span data-fill="order-read">–</span> where an order was read.</span>
+                <span>Open addresses where the order read is theirs</span>
+                <span class="metric-count">of <span data-fill="order-read">–</span> where an order was read. Not a blind figure: the reading was built against these sources.</span>
               </div>
               <div>
                 <strong data-fill="order-not-read">–</strong>
-                <span>Where no order was read</span>
+                <span>Open address where no order was read</span>
                 <span class="metric-count">Both checks are on one line there, and the scanner does not put those in order.</span>
-              </div>
-              <div>
-                <strong data-fill="order-rows">–</strong>
-                <span>Open rows whose label names an order</span>
-                <span class="metric-count"><span data-fill="order-not-settled">–</span> have no settled verdict and <span data-fill="order-not-scanned">–</span> could not be scanned.</span>
               </div>
             </div>
             <p>
-              This is not a blind figure either. The reading of the order was built against these sources. Leaving out the addresses compared before the split, it is <span data-fill="order-unseen">–</span>. The held half is where it will be measured.
+              <span data-fill="held-order-rows">–</span> held rows have a label that names an order, and <span data-fill="held-order-not-scanned">–</span> of them could not be scanned. That is few rows. <span data-fill="order-rows">–</span> open rows name one: <span data-fill="order-not-settled">–</span> have no settled verdict and <span data-fill="order-not-scanned">–</span> could not be scanned. Leaving out the open addresses compared before the split, the open figure is <span data-fill="order-unseen">–</span>.
             </p>
           </div>
         </div>
@@ -189,17 +212,42 @@
           </div>
         </article>
         <article class="row">
-          <h2>The held half</h2>
-          <p>
-            <span data-fill="held">–</span> addresses have not been scanned, and their labels have not been set beside anything. The commands refuse to scan them without a flag. They will be scanned once, and what that scan finds will be stated here.
-          </p>
+          <h2>Both halves together</h2>
+          <div>
+            <p>
+              Across their whole list the verdict agrees at <span data-fill="both-agreed">–</span> settled addresses, and <span data-fill="both-differed">–</span> differ. Only the held half's part of that is blind.
+            </p>
+            <p class="muted">
+              <span data-fill="both-no-comparison">–</span> of the <span data-fill="labels">–</span> addresses gave no comparison at all. Agreement is by a coarse rule, so it says the two seldom contradict each other. It does not say every line was found.
+            </p>
+          </div>
         </article>
       </div>
+
+      <section class="panel survey-panel" aria-labelledby="comparison-held-title">
+        <h2 id="comparison-held-title">The held addresses</h2>
+        <p class="note">
+          Scanned once. Where the verdict differs from their label first, then the verdicts that are not settled, then the rest. An address opens on Etherscan in a new tab. Protocol names are theirs. Contract names come from each contract's verified source on Sourcify.
+        </p>
+        <div class="table-wrap">
+          <table class="survey-table compare-table" id="comparison-held-table" role="table" hidden>
+            <caption>Each held address, with their label and the scanner's verdict.</caption>
+            <thead role="rowgroup">
+              <tr role="row">
+                <th scope="col" role="columnheader">Contract</th>
+                <th scope="col" role="columnheader">Their label</th>
+                <th scope="col" role="columnheader">Verdict</th>
+              </tr>
+            </thead>
+            <tbody id="comparison-held-rows" role="rowgroup"></tbody>
+          </table>
+        </div>
+      </section>
 
       <section class="panel survey-panel" aria-labelledby="comparison-title">
         <h2 id="comparison-title">The open addresses</h2>
         <p class="note">
-          Where the verdict differs from their label first, then the verdicts that are not settled, then the rest. An address opens on Etherscan in a new tab. Protocol names are theirs. Contract names come from each contract's verified source on Sourcify.
+          As the fourth scan found them, in the same order as the held addresses.
         </p>
         <div class="table-wrap">
           <table class="survey-table compare-table" id="comparison-table" role="table" hidden>

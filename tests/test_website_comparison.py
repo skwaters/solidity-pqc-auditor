@@ -50,7 +50,7 @@ from evals.website_comparison import (
     render_website_comparison,
     write_website_comparison,
 )
-from evals.website_survey import MAX_NAME_CHARS
+from evals.website_survey import MAX_NAME_CHARS, display_name
 from pydantic import ValidationError
 
 from deployed.survey import KeyOnlyScope, Status, Verdict
@@ -88,6 +88,16 @@ def split() -> Split:
 @pytest.fixture(scope="module")
 def runs() -> list[CuratedRun]:
     return [load_run(path) for path in SCAN_PATHS]
+
+
+@pytest.fixture(scope="module")
+def held_run() -> CuratedRun:
+    return load_run(HELD_RESULTS_PATH)
+
+
+@pytest.fixture(scope="module")
+def held_rows(labels: TheirLabels, split: Split, held_run: CuratedRun) -> list[Row]:
+    return compare(labels, split, held_run)
 
 
 @pytest.fixture(scope="module")
@@ -134,10 +144,9 @@ def test_published_file_is_what_the_committed_scans_give(published: WebsiteCompa
     assert DEFAULT_OUTPUT.read_text(encoding="utf-8") == render_website_comparison(built)
 
 
-def test_published_file_is_out_of_step_when_a_scan_changes(
-    published: WebsiteComparison, labels: TheirLabels, split: Split, runs: list[CuratedRun]
-) -> None:
-    current = runs[-1]
+def _with_one_verdict_turned(run: CuratedRun) -> CuratedRun:
+    """``run`` with one address that reached no signature check given a key-only path."""
+    current = run
     differing = next(r for r in current.records if r.verdict == Verdict.NO_SIGNATURE_CHECK)
     place = current.records.index(differing)
     stored = json.loads(differing.model_dump_json())
@@ -147,8 +156,24 @@ def test_published_file_is_out_of_step_when_a_scan_changes(
     stored["verdict"] = "KEY_ONLY_PATH"
     records = [*current.records]
     records[place] = type(differing).model_validate(stored)
-    changed = current.model_copy(update={"records": records})
-    assert build_website_comparison(labels, split, [*runs[:-1], changed]) != published
+    return current.model_copy(update={"records": records})
+
+
+def test_published_file_is_out_of_step_when_a_scan_changes(
+    published: WebsiteComparison,
+    labels: TheirLabels,
+    split: Split,
+    runs: list[CuratedRun],
+    held_run: CuratedRun,
+) -> None:
+    assert build_website_comparison(labels, split, runs, held_run) == published
+    changed = [*runs[:-1], _with_one_verdict_turned(runs[-1])]
+    assert build_website_comparison(labels, split, changed, held_run) != published
+    held = _with_one_verdict_turned(held_run)
+    built = build_website_comparison(labels, split, runs, held)
+    assert built != published
+    assert built.rows == published.rows and built.scans == published.scans
+    assert built.held.counts.differs == published.held.counts.differs + 1
 
 
 def test_scans_are_the_four_stored_ones_in_order(
@@ -205,18 +230,155 @@ def test_source_and_split_are_those_committed(
         open=len(split.open),
         held=len(split.held),
         seen_before=len(split.seen_before),
-        held_scanned=False,
     )
     assert published.split.open + published.split.held == published.source.labels
 
 
-def test_file_says_the_held_half_is_scanned_only_when_its_result_exists(
-    labels: TheirLabels, split: Split, runs: list[CuratedRun]
+def test_held_figures_are_those_of_its_one_scan(
+    published: WebsiteComparison, held_rows: list[Row]
 ) -> None:
-    assert not HELD_RESULTS_PATH.exists()
-    assert build_committed_website_comparison().split.held_scanned is False
-    assert build_website_comparison(labels, split, runs).split.held_scanned is False
-    assert build_website_comparison(labels, split, runs, True).split.held_scanned is True
+    held = published.held
+    counted = tally(held_rows)
+    assert json.loads(held.counts.model_dump_json()) == {
+        "rows": counted.rows,
+        "settled": counted.answered,
+        "agrees": counted.agrees,
+        "strictly": counted.strictly,
+        "differs": counted.differs,
+        "not_settled": counted.not_settled,
+        "not_scanned": counted.not_scanned,
+    }
+    assert (held.counts.rows, held.counts.settled, held.counts.agrees) == (212, 133, 132)
+    assert (held.counts.differs, held.counts.not_settled, held.counts.not_scanned) == (1, 10, 69)
+    assert [part.confidence for part in held.by_confidence] == list(Confidence)
+    for part in held.by_confidence:
+        of_it = tally([row for row in held_rows if row.label.confidence == part.confidence])
+        assert (part.rows, part.settled, part.agrees, part.strictly, part.differs) == (
+            of_it.rows,
+            of_it.answered,
+            of_it.agrees,
+            of_it.strictly,
+            of_it.differs,
+        )
+        assert (part.not_settled, part.not_scanned) == (of_it.not_settled, of_it.not_scanned)
+    low = held.by_confidence[-1]
+    assert (low.rows, low.settled, low.not_scanned) == (33, 2, 26)
+    orders = order_tally(held_rows)
+    assert held.order == OrderCounts(
+        rows=orders.rows,
+        read=orders.read,
+        agrees=orders.agrees,
+        strictly=orders.strictly,
+        differs=orders.differs,
+        not_read=orders.not_read,
+        not_settled=orders.not_settled,
+        not_scanned=orders.not_scanned,
+    )
+    assert (held.order.rows, held.order.read, held.order.agrees) == (9, 7, 7)
+
+
+def test_held_figures_say_how_much_of_its_code_the_open_half_had_read(
+    published: WebsiteComparison, held_rows: list[Row], runs: list[CuratedRun]
+) -> None:
+    read = {found.sources_digest for record in runs[-1].records for found in record.contracts}
+    scanned = [row for row in held_rows if row.record.contracts]
+    before = [row for row in scanned if all(c.sources_digest in read for c in row.record.contracts)]
+    fresh = [row for row in scanned if row not in before]
+    held = published.held
+    for stated, rows in ((held.read_before, before), (held.fresh, fresh)):
+        counted = tally(rows)
+        assert (stated.rows, stated.settled, stated.agrees, stated.strictly) == (
+            counted.rows,
+            counted.answered,
+            counted.agrees,
+            counted.strictly,
+        )
+        assert (stated.differs, stated.not_settled, stated.not_scanned) == (
+            counted.differs,
+            counted.not_settled,
+            0,
+        )
+    assert (held.read_before.rows, held.read_before.agrees, held.read_before.not_settled) == (
+        32,
+        30,
+        2,
+    )
+    assert (held.fresh.rows, held.fresh.settled, held.fresh.agrees, held.fresh.differs) == (
+        111,
+        103,
+        102,
+        1,
+    )
+    assert held.read_before.rows + held.fresh.rows == held.counts.rows - held.counts.not_scanned
+
+
+def test_a_held_address_counts_as_read_before_only_while_the_open_half_holds_its_sources(
+    published: WebsiteComparison,
+    labels: TheirLabels,
+    split: Split,
+    runs: list[CuratedRun],
+    held_run: CuratedRun,
+) -> None:
+    read = {found.sources_digest for record in runs[-1].records for found in record.contracts}
+    alone = next(
+        record
+        for record in held_run.records
+        if len(record.contracts) == 1 and record.contracts[0].sources_digest in read
+    )
+    digest = alone.contracts[0].sources_digest
+    sharing = sum(
+        bool(record.contracts)
+        and all(found.sources_digest in read for found in record.contracts)
+        and any(found.sources_digest == digest for found in record.contracts)
+        for record in held_run.records
+    )
+    assert sharing >= 1
+    # The same open scan, as if it had read other sources where it read these.
+    stored = runs[-1].model_dump_json().replace(digest, "0" * 64)
+    built = build_website_comparison(
+        labels, split, [CuratedRun.model_validate_json(stored)], held_run
+    )
+    before, fresh = published.held.read_before, published.held.fresh
+    assert built.held.read_before.rows == before.rows - sharing
+    assert built.held.fresh.rows == fresh.rows + sharing
+    assert built.held.counts == published.held.counts
+    assert built.held.rows == published.held.rows
+
+
+def test_held_rows_are_its_records_beside_their_labels(
+    published: WebsiteComparison, held_rows: list[Row], split: Split
+) -> None:
+    by_address = {row.label.address: row for row in held_rows}
+    assert sorted(row.address for row in published.held.rows) == split.held
+    assert not {row.address for row in published.held.rows} & set(split.open)
+    assert not {row.address for row in published.rows} & set(split.held)
+    for shown in published.held.rows:
+        row = by_address[shown.address]
+        assert shown.label == row.label.ecdsa_order
+        assert shown.confidence == row.label.confidence
+        assert shown.status == row.record.status
+        assert shown.verdict == row.record.verdict
+        assert shown.key_only == row.record.scope
+        assert shown.outcome == row.outcome
+        assert shown.order == row.order
+        assert shown.orders == sorted(row.record.orders)
+        assert shown.seen_before is False
+        assert shown.behind_proxy == (len(row.record.contracts) > 1)
+        if row.record.contracts:
+            assert shown.name == display_name(row.record.contracts[-1].name)
+        else:
+            assert shown.name == ""
+        assert shown.protocol == display_name(row.label.protocol)
+    places = [(ROW_ORDER.index(row.outcome), row.address) for row in published.held.rows]
+    assert places == sorted(places)
+    first = published.held.rows[0]
+    assert (first.outcome, first.name, first.label, first.verdict, first.key_only) == (
+        Outcome.DIFFERS,
+        "GovernanceProposer",
+        EcdsaOrder.SIGNER_SELECTS_SCHEME,
+        Verdict.KEY_ONLY_PATH,
+        KeyOnlyScope.EVERY_CHECK,
+    )
 
 
 def test_figures_by_label_and_by_confidence_are_those_of_the_current_scan(
@@ -337,8 +499,18 @@ def test_published_file_holds_no_local_path_no_source_text_and_no_free_text_of_t
         "order",
         "order_unseen",
         "rows",
+        "held",
     }
-    assert {key for row in payload["rows"] for key in row} == {
+    assert set(payload["held"]) == {
+        "counts",
+        "read_before",
+        "fresh",
+        "by_confidence",
+        "order",
+        "rows",
+    }
+    every = [*payload["rows"], *payload["held"]["rows"]]
+    assert {key for row in every for key in row} == {
         "address",
         "protocol",
         "label",
@@ -366,30 +538,34 @@ def _with_protocol(labels: TheirLabels, address: str, protocol: str) -> TheirLab
     return labels.model_copy(update={"labels": changed})
 
 
+def _row_of(built: WebsiteComparison, address: str) -> ComparisonRow:
+    return next(row for row in [*built.rows, *built.held.rows] if row.address == address)
+
+
+@pytest.mark.parametrize("half", ["open", "held"])
 def test_a_long_name_of_theirs_reaches_the_file_cut(
-    labels: TheirLabels, split: Split, runs: list[CuratedRun]
+    labels: TheirLabels, split: Split, runs: list[CuratedRun], held_run: CuratedRun, half: str
 ) -> None:
-    address = split.open[0]
-    long_name = "P" * 120
-    built = build_website_comparison(_with_protocol(labels, address, long_name), split, runs)
-    row = next(row for row in built.rows if row.address == address)
+    address = (split.open if half == "open" else split.held)[0]
+    changed = _with_protocol(labels, address, "P" * 120)
+    row = _row_of(build_website_comparison(changed, split, runs, held_run), address)
     assert row.protocol == "P" * MAX_NAME_CHARS + "..."
     assert len(row.protocol) == MAX_NAME_CHARS + 3
 
 
+@pytest.mark.parametrize("half", ["open", "held"])
 def test_markup_in_a_name_of_theirs_stays_text_and_a_control_character_does_not_reach_the_file(
-    labels: TheirLabels, split: Split, runs: list[CuratedRun]
+    labels: TheirLabels, split: Split, runs: list[CuratedRun], held_run: CuratedRun, half: str
 ) -> None:
-    address = split.open[0]
+    address = (split.open if half == "open" else split.held)[0]
     markup = "<img src=x onerror=alert(1)>"
-    built = build_website_comparison(_with_protocol(labels, address, markup), split, runs)
-    row = next(row for row in built.rows if row.address == address)
+    built = build_website_comparison(_with_protocol(labels, address, markup), split, runs, held_run)
     # The file keeps the characters. The page writes them as text (see the script tests).
-    assert row.protocol == markup
+    assert _row_of(built, address).protocol == markup
     hidden = build_website_comparison(
-        _with_protocol(labels, address, "A\u202eB\x00C\nD"), split, runs
+        _with_protocol(labels, address, "A\u202eB\x00C\nD"), split, runs, held_run
     )
-    shown = next(row for row in hidden.rows if row.address == address).protocol
+    shown = _row_of(hidden, address).protocol
     assert shown == "A\ufffdB\ufffdC D"
     assert all(character.isprintable() for character in shown)
 
@@ -407,26 +583,47 @@ def test_a_name_too_long_for_the_page_is_refused_by_the_file(payload: dict[str, 
 # --- The builder's inputs -------------------------------------------------------------------------
 
 
-def test_builder_needs_a_scan(labels: TheirLabels, split: Split) -> None:
+def test_builder_needs_a_scan_of_the_open_half(
+    labels: TheirLabels, split: Split, held_run: CuratedRun
+) -> None:
     with pytest.raises(ValueError, match="at least one scan"):
-        build_website_comparison(labels, split, [])
+        build_website_comparison(labels, split, [], held_run)
 
 
 def test_builder_refuses_a_scan_for_other_labels_or_another_half(
-    labels: TheirLabels, split: Split, runs: list[CuratedRun]
+    labels: TheirLabels, split: Split, runs: list[CuratedRun], held_run: CuratedRun
 ) -> None:
     other = runs[-1].model_copy(update={"labels_sha256": "6" * 64})
     with pytest.raises(CuratedError, match="not for these labels"):
-        build_website_comparison(labels, split, [runs[0], other])
+        build_website_comparison(labels, split, [runs[0], other], held_run)
     short = runs[0].model_copy(update={"records": runs[0].records[:-1]})
     with pytest.raises(CuratedError, match="does not hold the addresses of its half"):
-        build_website_comparison(labels, split, [short, runs[-1]])
+        build_website_comparison(labels, split, [short, runs[-1]], held_run)
+    with pytest.raises(CuratedError, match="not for these labels"):
+        build_website_comparison(
+            labels, split, runs, held_run.model_copy(update={"labels_sha256": "6" * 64})
+        )
+    fewer = held_run.model_copy(update={"records": held_run.records[:-1]})
+    with pytest.raises(CuratedError, match="does not hold the addresses of its half"):
+        build_website_comparison(labels, split, runs, fewer)
+
+
+def test_builder_refuses_a_half_in_the_place_of_the_other(
+    labels: TheirLabels, split: Split, runs: list[CuratedRun], held_run: CuratedRun
+) -> None:
+    message = "runs must be of the open half and held of the held half"
+    with pytest.raises(ValueError, match=message):
+        build_website_comparison(labels, split, runs, runs[-1])
+    with pytest.raises(ValueError, match=message):
+        build_website_comparison(labels, split, [*runs, held_run], held_run)
+    with pytest.raises(ValueError, match=message):
+        build_website_comparison(labels, split, [held_run], held_run)
 
 
 def test_builder_with_one_scan_gives_it_as_first_and_current(
-    labels: TheirLabels, split: Split, runs: list[CuratedRun]
+    labels: TheirLabels, split: Split, runs: list[CuratedRun], held_run: CuratedRun
 ) -> None:
-    built = build_website_comparison(labels, split, runs[:1])
+    built = build_website_comparison(labels, split, runs[:1], held_run)
     assert [scan.scan for scan in built.scans] == [1]
     assert built.unseen == built.first_unseen
     assert sum(row.outcome == Outcome.DIFFERS for row in built.rows) == 8
@@ -435,7 +632,7 @@ def test_builder_with_one_scan_gives_it_as_first_and_current(
 
 
 def test_an_address_where_both_orders_were_read_gives_both_in_a_fixed_order(
-    labels: TheirLabels, split: Split, runs: list[CuratedRun]
+    labels: TheirLabels, split: Split, runs: list[CuratedRun], held_run: CuratedRun
 ) -> None:
     # No stored scan holds such an address, so one line of one is turned here.
     stored = json.loads(runs[-1].model_dump_json())
@@ -456,11 +653,11 @@ def test_an_address_where_both_orders_were_read_gives_both_in_a_fixed_order(
         if sink["order"] == "KEY_FIRST"
     )
     turned["order"] = "CODE_FIRST"
-    built = build_website_comparison(labels, split, [CuratedRun.model_validate(stored)])
+    built = build_website_comparison(labels, split, [CuratedRun.model_validate(stored)], held_run)
     row = next(row for row in built.rows if row.address == target["address"])
     assert row.orders == [SignerOrder.CODE_FIRST, SignerOrder.KEY_FIRST]
     assert row.order == OrderOutcome.AGREES
-    whole = build_website_comparison(labels, split, runs[-1:])
+    whole = build_website_comparison(labels, split, runs[-1:], held_run)
     assert built.order.agrees == whole.order.agrees
     assert built.order.strictly == whole.order.strictly - 1
 
@@ -488,6 +685,13 @@ def test_file_round_trips_through_json(published: WebsiteComparison) -> None:
         ["order"],
         ["order_unseen"],
         ["rows", 0],
+        ["held"],
+        ["held", "counts"],
+        ["held", "read_before"],
+        ["held", "fresh"],
+        ["held", "by_confidence", 0],
+        ["held", "order"],
+        ["held", "rows", 0],
     ],
 )
 def test_unknown_field_is_refused(payload: dict[str, Any], path: list[Any]) -> None:
@@ -501,12 +705,18 @@ def _field_paths(payload: dict[str, Any]) -> list[list[Any]]:
         paths += [[key, field] for field in payload[key]]
     for key in ("scans", "by_label", "by_confidence", "rows"):
         paths += [[key, 0, field] for field in payload[key][0]]
+    held = payload["held"]
+    paths += [["held", key] for key in held]
+    for key in ("counts", "read_before", "fresh", "order"):
+        paths += [["held", key, field] for field in held[key]]
+    for key in ("by_confidence", "rows"):
+        paths += [["held", key, 0, field] for field in held[key][0]]
     return paths
 
 
 def test_every_field_is_required(payload: dict[str, Any]) -> None:
     paths = _field_paths(payload)
-    assert len(paths) >= 80
+    assert len(paths) >= 130
     for path in paths:
         with pytest.raises(ValidationError):
             WebsiteComparison.model_validate(_without(payload, path))
@@ -625,7 +835,7 @@ def test_counts_refuse_a_negative_number_and_round_trip(field: str) -> None:
 
 
 def test_split_refuses_more_seen_addresses_than_it_has_open() -> None:
-    facts = {"seed": 1, "open": 3, "held": 2, "seen_before": 3, "held_scanned": False}
+    facts = {"seed": 1, "open": 3, "held": 2, "seen_before": 3}
     assert SplitFacts.model_validate(facts).seen_before == 3
     with pytest.raises(ValidationError, match="more addresses were seen before"):
         SplitFacts.model_validate(facts | {"seen_before": 4})
@@ -867,6 +1077,68 @@ BROKEN_FILES = {
         lambda p: _moved(p, ["order_unseen"], {"not_read": -1, "not_settled": 1}),
         "order_unseen is not the count of the rows not seen before",
     ),
+    "held confidences out of order": (
+        lambda p: _changed(p, ["held", "by_confidence"], p["held"]["by_confidence"][::-1]),
+        "by_confidence must hold each confidence once, in order",
+    ),
+    "held rows out of outcome order": (
+        lambda p: _changed(p, ["held", "rows"], p["held"]["rows"][::-1]),
+        "rows must be in order of outcome",
+    ),
+    "held row seen before": (
+        lambda p: _changed(p, ["held", "rows", 0, "seen_before"], True),
+        "no held address was compared before the split",
+    ),
+    "held miscounted": (
+        lambda p: _moved(p, ["held", "counts"], {"agrees": 1, "differs": -1}),
+        "the held counts are not those of the held rows",
+    ),
+    "held with fewer unsettled": (
+        lambda p: _moved(p, ["held", "counts"], {"not_settled": -1, "not_scanned": 1}),
+        "the held counts are not those of the held rows",
+    ),
+    "held confidence miscounted": (
+        lambda p: _moved(
+            p, ["held", "by_confidence", 0], {"agrees": -1, "strictly": -1, "differs": 1}
+        ),
+        "by_confidence does not count the rows of each confidence",
+    ),
+    "held order miscounted": (
+        lambda p: _moved(p, ["held", "order"], {"agrees": -1, "strictly": -1, "differs": 1}),
+        "order is not the count of the rows whose label names an order",
+    ),
+    "held fresh with an unscanned address": (
+        lambda p: _moved(p, ["held", "fresh"], {"rows": 1, "not_scanned": 1}),
+        "read_before and fresh count only addresses that were scanned",
+    ),
+    "held read before with an unscanned address": (
+        lambda p: _moved(p, ["held", "read_before"], {"rows": 1, "not_scanned": 1}),
+        "read_before and fresh count only addresses that were scanned",
+    ),
+    "held fresh miscounted": (
+        lambda p: _moved(p, ["held", "fresh"], {"agrees": 1, "differs": -1}),
+        "read_before and fresh must add up to the scanned rows",
+    ),
+    "held read before miscounted": (
+        lambda p: _moved(p, ["held", "read_before"], {"rows": 1, "not_settled": 1}),
+        "read_before and fresh must add up to the scanned rows",
+    ),
+    "held strictly miscounted": (
+        lambda p: _moved(p, ["held", "fresh"], {"strictly": -1}),
+        "read_before and fresh must add up to the scanned rows",
+    ),
+    "held half of another size": (
+        lambda p: _moved(p, ["split"], {"held": 1}),
+        "the held scan must hold the held half",
+    ),
+    "address in both halves": (
+        lambda p: _changed(p, ["held", "rows", 0], p["rows"][0] | {"seen_before": False}),
+        "an address is in both halves",
+    ),
+    "a label in neither half": (
+        lambda p: _moved(p, ["source"], {"labels": 1}),
+        "the two halves must hold every label",
+    ),
 }
 
 
@@ -918,6 +1190,7 @@ def test_command_writes_the_file_and_says_what_it_holds(
     out = capsys.readouterr().out
     assert f"Wrote {path}" in out
     assert "221 open addresses, 212 held" in out
+    assert "held half: 132 of 133 agree, 1 differ" in out
     assert "first scan: 138 of 146 settled verdicts agree" in out
     assert "scan 4: 139 of 142 agree, 3 differ" in out
     assert "order of the two checks: 9 of 9 read agree" in out
@@ -940,6 +1213,17 @@ def test_readme_says_where_the_page_is_and_how_to_rebuild_its_data() -> None:
     assert "python evals/website_comparison.py" in readme
     assert "`website/data/comparison.json`" in readme
     assert "(evals/curated/README.md)" in readme
+    held = load_website_comparison().held.counts
+    assert "The held half has not been scanned" not in readme
+    assert (
+        f"the verdict agrees with their label at {held.agrees} of the {held.settled} addresses "
+        "where the scanner gave a settled verdict" in readme
+    )
+    assert (
+        f"{held.not_scanned + held.not_settled} of its {held.rows} addresses gave no comparison"
+        in readme
+    )
+    assert "scanned once, on 22 December 2026" in readme
 
 
 # --- The page -------------------------------------------------------------------------------------
@@ -983,13 +1267,24 @@ def test_page_has_the_places_the_script_fills() -> None:
         "comparison-differences",
         "comparison-table",
         "comparison-rows",
+        "comparison-held-table",
+        "comparison-held-rows",
     ):
         assert page.count(f'id="{element_id}"') == 1
         assert f'"#{element_id}"' in _script()
+    for table_id in ("comparison-held-table", "comparison-table"):
+        assert (
+            f'<table class="survey-table compare-table" id="{table_id}" role="table" hidden>'
+            in page
+        )
+    # The held addresses, which are the blind half, come before the open ones.
+    assert page.index('id="comparison-held-table"') < page.index('id="comparison-table"')
+    show = _named_function(_script(), "showComparison")
     assert (
-        '<table class="survey-table compare-table" id="comparison-table" role="table" hidden>'
-        in page
+        'showRows(part(comparison.held).rows, "#comparison-held-rows", "#comparison-held-table");'
+        in show
     )
+    assert 'showRows(comparison.rows, "#comparison-rows", "#comparison-table");' in show
     assert 'id="comparison-status" role="status"' in page
 
 
@@ -1018,6 +1313,26 @@ FIGURE_SOURCES = {
     "low-rows": "count(low.rows)",
     "low-settled": "count(low.settled)",
     "low-agreed": "count(low.agrees)",
+    "labels": "count(source.labels)",
+    "held-agreed": "count(heldCounts.agrees)",
+    "held-settled": "count(heldCounts.settled)",
+    "held-scan": "scanText(heldCounts)",
+    "held-not-scanned": "count(heldCounts.not_scanned)",
+    "held-not-settled": "count(heldCounts.not_settled)",
+    "held-no-comparison": "sum(...heldNoComparison)",
+    "held-scanned": "sum(heldBefore.rows, heldFresh.rows)",
+    "held-read-before": "count(heldBefore.rows)",
+    "held-fresh": "count(heldFresh.rows)",
+    "held-fresh-agreed": "outOf(heldFresh.agrees, heldFresh.settled)",
+    "held-low-rows": "count(heldLow.rows)",
+    "held-low-settled": "count(heldLow.settled)",
+    "held-order-rows": "count(heldOrder.rows)",
+    "held-order-read": "count(heldOrder.read)",
+    "held-order-agreed": "count(heldOrder.agrees)",
+    "held-order-not-scanned": "count(heldOrder.not_scanned)",
+    "both-agreed": 'bothKnown ? `${bothAgreed} of ${bothSettled}` : "–"',
+    "both-differed": "sum(current.differs, heldCounts.differs)",
+    "both-no-comparison": "sum(...noComparison, ...heldNoComparison)",
 }
 """What the script reads for each figure on the page. No browser runs in the unit tests."""
 
@@ -1055,6 +1370,29 @@ def test_each_figure_is_read_from_its_own_field(published: WebsiteComparison) ->
     for field in re.findall(r"scan\.([a-z_]+)", scan):
         assert field in stored["scans"][0], field
     assert "if (!scan || !Number.isInteger(scan.settled)) return" in scan
+    # The held half, and the two halves together.
+    assert "const current = part(scans.length > 0 ? scans[scans.length - 1] : null);" in body
+    assert "const held = part(comparison.held);" in body
+    assert "const heldCounts = part(held.counts);" in body
+    assert "const heldBefore = part(held.read_before);" in body
+    assert "const heldFresh = part(held.fresh);" in body
+    assert "const heldOrder = part(held.order);" in body
+    assert 'const heldLow = byKey(held.by_confidence, "confidence", "low");' in body
+    assert "const bothAgreed = sum(current.agrees, heldCounts.agrees);" in body
+    assert "const bothSettled = sum(current.settled, heldCounts.settled);" in body
+    assert 'const bothKnown = bothAgreed !== "–" && bothSettled !== "–";' in body
+    assert "const noComparison = [current.not_scanned, current.not_settled];" in body
+    assert "const heldNoComparison = [heldCounts.not_scanned, heldCounts.not_settled];" in body
+    for field in re.findall(
+        r"\b(?:current|heldCounts|heldBefore|heldFresh|heldLow)\.([a-z_]+)", body
+    ):
+        assert field in stored["held"]["counts"], field
+    for field in re.findall(r"\bheldOrder\.([a-z_]+)", body):
+        assert field in stored["held"]["order"], field
+    for field in re.findall(r"\bheld\.([a-z_]+)", body):
+        assert field in stored["held"], field
+    total = _named_function(_script(), "sum")
+    assert "if (!values.every((value) => Number.isInteger(value) && value >= 0)) return" in total
 
 
 def test_page_has_a_line_for_each_scan_in_the_file(published: WebsiteComparison) -> None:
@@ -1114,11 +1452,19 @@ def test_script_shows_an_unknown_value_as_text_not_as_a_property() -> None:
 def test_script_passes_over_a_row_that_is_not_an_object() -> None:
     script = _script()
     rows = _named_function(script, "rowsOf")
-    assert "Array.isArray(comparison.rows) ? comparison.rows : []" in rows
+    assert "Array.isArray(list) ? list : []" in rows
     assert 'rows.filter((row) => row !== null && typeof row === "object")' in rows
-    # The list is read in that function and nowhere else.
-    assert script.count("= rowsOf(comparison)") == 2
+    # Each list of rows goes through that function before a row of it is read.
+    every = _named_function(script, "everyRow")
+    assert "return [...rowsOf(part(comparison.held).rows), ...rowsOf(comparison.rows)];" in every
+    assert "const rows = rowsOf(list);" in _named_function(script, "showRows")
+    assert "const items = everyRow(comparison)" in _named_function(script, "showDifferences")
     assert script.count("comparison.rows") == 2
+    assert script.count("part(comparison.held).rows") == 2
+    # A held half that is missing or is not an object gives no row and no error.
+    assert 'return value !== null && typeof value === "object" ? value : {};' in (
+        _named_function(script, "part")
+    )
 
 
 def test_script_reads_counts_as_numbers() -> None:
@@ -1195,14 +1541,17 @@ def test_page_without_scripts_shows_its_text_and_a_link_to_the_data() -> None:
 
 def test_table_keeps_its_meaning_when_a_narrow_screen_lays_it_out_as_blocks() -> None:
     page = _page()
-    table = page[page.index("<table") : page.index("</table>")]
-    assert table.count('role="columnheader"') == 3
-    assert re.findall(r'<th scope="col" role="columnheader">([^<]+)</th>', table) == [
-        "Contract",
-        "Their label",
-        "Verdict",
-    ]
-    assert '<thead role="rowgroup">' in table and 'role="rowgroup"></tbody>' in table
+    tables = re.findall(r"<table.*?</table>", page, re.DOTALL)
+    assert len(tables) == 2
+    for table in tables:
+        assert table.count('role="columnheader"') == 3
+        assert re.findall(r'<th scope="col" role="columnheader">([^<]+)</th>', table) == [
+            "Contract",
+            "Their label",
+            "Verdict",
+        ]
+        assert '<thead role="rowgroup">' in table and 'role="rowgroup"></tbody>' in table
+        assert "<caption>Each " in table
     script = _script()
     assert 'line.setAttribute("role", "row");' in script
     assert 'td.setAttribute("role", "cell");' in script
@@ -1225,10 +1574,12 @@ def test_what_the_page_says_in_words_holds_for_the_file(published: WebsiteCompar
     notes = " ".join(NOTES.read_text(encoding="utf-8").split())
     assert f"Another project labelled {published.source.labels} Ethereum contracts" in page
     assert f"It classified {published.source.labels} of them by hand" in page
-    assert published.split.held_scanned is False
-    assert "Not scanned yet." in page
-    assert "addresses have not been scanned" in page
-    assert "Half of their list is compared here." in page
+    for gone in ("Not scanned yet.", "have not been scanned", "will be scanned once"):
+        assert gone not in page
+    assert (
+        "Half of their list was compared in the open and used to fix the scanner. The other "
+        "half was held back and scanned once." in page
+    )
     assert abs(published.split.open - published.split.held) < 10
     # The eight differences of the first scan, as the notes settle them.
     assert published.scans[0].differs == 8
@@ -1237,7 +1588,7 @@ def test_what_the_page_says_in_words_holds_for_the_file(published: WebsiteCompar
         "Seven of the eight are the scanner's error and one is a difference in the question."
         in notes
     )
-    assert "This is the measurement." in page
+    assert "Made before any change." in page
     assert "The first scan is the measurement." in notes
     assert "The later figures are not blind" in page
     # One agreement fewer than the scan before, and why.
@@ -1251,8 +1602,52 @@ def test_what_the_page_says_in_words_holds_for_the_file(published: WebsiteCompar
     # The order.
     assert published.order.not_read == 1
     assert "Both checks are on one line there" in page
-    assert "This is not a blind figure either." in page
+    assert "Not a blind figure: the reading was built against these sources." in page
     assert "They are not recall or precision." in page
+
+
+def test_what_the_page_says_of_the_held_half_holds_for_the_file_and_the_notes(
+    published: WebsiteComparison,
+) -> None:
+    page = _flat_page()
+    notes = " ".join(NOTES.read_text(encoding="utf-8").split())
+    held = published.held
+    # When and how, as the notes state it.
+    assert "The held half was scanned on 22 December 2026, once" in page
+    assert "The held half was scanned on 22 December 2026, once." in notes
+    assert "with the scanner that made the fourth scan of the open half" in page
+    assert "No file under `src/` differs from the scanner that made the fourth scan" in notes
+    assert "No source, verdict or label of these addresses had been looked at before." in page
+    assert "Nothing in the scanner or the rule was changed afterwards." in page
+    assert "nothing in the scanner and no rule of the comparison was changed" in notes
+    assert "Scanned once, after the scanner's last change" in page
+    # The limits of the figure are on the page beside it.
+    assert "An unseen address can run a contract that was seen." in page
+    assert held.read_before.rows > 0 and held.fresh.differs == held.counts.differs
+    assert "so the figure says almost nothing about those" in page
+    assert held.by_confidence[-1].settled <= 2
+    assert "The held half is not unseen any more." in page
+    assert "cannot be scored on it as a blind figure" in page
+    assert "cannot be scored on it as a blind figure" in notes
+    # The order of the two checks.
+    assert "The reading and its rule were fixed before these sources were fetched." in page
+    assert "were fixed before these sources were fetched" in notes
+    assert held.order.rows < 10
+    assert "That is few rows." in page
+    assert (held.order.not_read, held.order.not_settled, held.order.differs) == (0, 0, 0)
+    # Both halves.
+    assert "Only the held half's part of that is blind." in page
+    assert "Only the held row is blind." in notes
+    assert "It does not say every line was found." in page
+    for heading in (
+        "The open half, after the fixes",
+        "The held half, scanned once",
+        "Both halves together",
+        "The held addresses",
+        "The open addresses",
+    ):
+        assert page.count(f">{heading}</h2>") == 1
+    assert page.index("The held half, scanned once</h2>") < page.index("Where they differ now")
 
 
 def test_page_explains_each_difference_it_lists(published: WebsiteComparison) -> None:
@@ -1263,7 +1658,17 @@ def test_page_explains_each_difference_it_lists(published: WebsiteComparison) ->
         ("VRFCoordinatorV2", "n/a", "KEY_ONLY_PATH"),
         ("VRFCoordinatorV2_5", "n/a", "KEY_ONLY_PATH"),
     ]
-    assert all(row.key_only == KeyOnlyScope.EVERY_CHECK for row in differing)
+    held = [row for row in published.held.rows if row.outcome == Outcome.DIFFERS]
+    assert [(row.name, row.label.value, row.verdict.value) for row in held] == [
+        ("GovernanceProposer", "signer_selects_scheme", "KEY_ONLY_PATH"),
+    ]
+    assert all(row.key_only == KeyOnlyScope.EVERY_CHECK for row in [*differing, *held])
+    assert "Aztec's GovernanceProposer is the one difference in the held half" in page
+    assert "Its only signature check recovers a key." in page
+    assert "The proposer can also signal with a plain call and no signature" in page
+    assert "The source was read after the scan was stored." in page
+    notes = " ".join(NOTES.read_text(encoding="utf-8").split())
+    assert "This reading was done after the scan was stored." in notes
     assert "At EtherDelta every signature check is key-only, as the verdict says." in page
     assert "The two Chainlink VRF coordinators verify a proof of randomness" in page
     assert "No account's signature is checked, as their label says." in page
