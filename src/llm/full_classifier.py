@@ -25,6 +25,7 @@ from schemas.audit_schema import (
     CryptographicFinding,
     MigrationDifficulty,
     UsageCategory,
+    settled_difficulty,
 )
 
 if TYPE_CHECKING:
@@ -35,10 +36,14 @@ _CITATION_HINTS = ("sink_line", "context_window", "line_number", "citation")
 
 
 def is_ambiguous_finding(finding: CryptographicFinding) -> bool:
-    """Return True when usage or difficulty still needs investigation."""
-    return (
-        finding.usage_category is UsageCategory.OTHER
-        or finding.migration_difficulty is MigrationDifficulty.UNKNOWN
+    """Return True when usage or difficulty still needs investigation.
+
+    A difficulty the scanner settled is not open to investigation, whatever its value:
+    another answer from the model would not change it.
+    """
+    return finding.usage_category is UsageCategory.OTHER or (
+        finding.migration_difficulty is MigrationDifficulty.UNKNOWN
+        and settled_difficulty(finding.signer_support) is None
     )
 
 

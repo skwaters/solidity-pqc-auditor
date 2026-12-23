@@ -15,6 +15,35 @@ const DIFFICULTY_LABELS = {
   HIGH: "High",
   UNKNOWN: "Unknown",
 };
+// The scanner settles a migration difficulty where its answer about the signer decides it.
+// Anywhere else the stored value is a model's estimate, and the page says so.
+const SETTLED_UNKNOWN_LABEL = "Depends on callers";
+const MODEL_ESTIMATE_SUFFIX = " (model's estimate)";
+// The figure is the third run of evals/classification, full mode: a test holds it to that run.
+const ESTIMATES_SHARED = "4 of the 13";
+const MODEL_ESTIMATE_NOTE =
+  "The scanner settles no difficulty for this line. This is the model's estimate, made with no" +
+  " definition to work from. In a test on 20 findings, two models gave the same estimate for " +
+  ESTIMATES_SHARED +
+  " that the scanner does not settle.";
+
+function settledByScanner(answer) {
+  return Boolean(answer) && answer.difficulty_by === "SCANNER";
+}
+
+function difficultyText(answer) {
+  if (!answer) return "";
+  const label = labelFor(DIFFICULTY_LABELS, answer.migration_difficulty);
+  if (!settledByScanner(answer)) return label ? label + MODEL_ESTIMATE_SUFFIX : "";
+  return answer.migration_difficulty === "UNKNOWN" ? SETTLED_UNKNOWN_LABEL : label;
+}
+
+function difficultyReason(answer) {
+  if (!answer) return "";
+  if (!settledByScanner(answer)) return MODEL_ESTIMATE_NOTE;
+  const reason = typeof answer.difficulty_reason === "string" ? answer.difficulty_reason : "";
+  return ("Settled by the scanner, with no model. " + reason).trim();
+}
 
 async function loadIndex() {
   const response = await fetch(INDEX_URL);
@@ -207,13 +236,14 @@ function lineLink(entry, finding, text) {
 
 function showClassification(answer) {
   setText("#i-usage", answer ? labelFor(USAGE_LABELS, answer.usage_category) : "Unclassified");
-  setText("#i-difficulty", answer ? labelFor(DIFFICULTY_LABELS, answer.migration_difficulty) : "");
+  setText("#i-difficulty", difficultyText(answer));
+  setText("#i-difficulty-reason", difficultyReason(answer));
   setText("#i-rationale", answer ? String(answer.rationale || "") : "");
   setText("#i-guidance", answer ? String(answer.migration_guidance || "") : "");
   setText("#i-model", answer ? String(answer.model || "") : "");
 }
 
-function describeClassified(classified, shown, total) {
+function describeClassified(classified, shown, total, settled) {
   const models = (Array.isArray(classified.usage) ? classified.usage : [])
     .map((record) => String(record.model))
     .join(" and ");
@@ -225,8 +255,14 @@ function describeClassified(classified, shown, total) {
     (models ? " by " + models : "") +
     " on " +
     String(classified.generated_on) +
-    ". The line and the quoted source come from the scanner. The usage, the difficulty and the" +
-    " reasons are a model's judgement and can be wrong."
+    ". The line and the quoted source come from the scanner. The usage and the reasons are a" +
+    " model's judgement and can be wrong. The migration difficulty of " +
+    String(settled) +
+    " of the " +
+    String(shown) +
+    " is settled by the scanner, from who can sign at the line. For the other " +
+    String(shown - settled) +
+    " it is a model's estimate, which a second model often does not share."
   );
 }
 
@@ -301,7 +337,7 @@ function findingRow(entry, finding, answer) {
     tableCell("td", lineLink(entry, finding, line) || line, "num"),
     tableCell("td", finding.primitive_type),
     tableCell("td", answer ? labelFor(USAGE_LABELS, answer.usage_category) : "Unclassified"),
-    tableCell("td", answer ? labelFor(DIFFICULTY_LABELS, answer.migration_difficulty) : "")
+    tableCell("td", difficultyText(answer))
   );
   tr.setAttribute("aria-expanded", "false");
   tr.addEventListener("click", (event) => {
@@ -352,8 +388,12 @@ function renderFindingsPage(index, classified) {
   const note = document.querySelector("#classified-note");
   const shown = rows.filter(({ finding }) => answers.has(finding.finding_id)).length;
   if (note && classified && shown > 0) {
-    note.textContent = describeClassified(classified, shown, rows.length);
+    const settled = rows.filter(({ finding }) =>
+      settledByScanner(answers.get(finding.finding_id))
+    ).length;
+    note.textContent = describeClassified(classified, shown, rows.length, settled);
     note.dataset.classifiedCount = String(shown);
+    note.dataset.settledCount = String(settled);
     note.hidden = false;
   }
 }

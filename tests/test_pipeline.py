@@ -29,7 +29,9 @@ from scanner.sink_scanner import scan_solidity_file
 from schemas.audit_schema import (
     AuditReport,
     MigrationDifficulty,
+    SignerSupport,
     UsageCategory,
+    settled_difficulty,
 )
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -213,7 +215,13 @@ def test_run_audit_full_with_mocked_client() -> None:
     report = run_audit(ECDSA_PATH, mode=AuditMode.FULL, client=client)
     assert report.finding_count == len(sinks)
     assert all(f.usage_category is UsageCategory.AUTH_SIGNER_CHECK for f in report.findings)
-    assert all(f.migration_difficulty is MigrationDifficulty.MEDIUM for f in report.findings)
+    # The model says MEDIUM. Where the scanner settles the difficulty, its value stands.
+    assert [f.migration_difficulty for f in report.findings] == [
+        settled_difficulty(f.signer_support) or MigrationDifficulty.MEDIUM for f in report.findings
+    ]
+    assert [f.signer_support for f in report.findings] == [SignerSupport.CALLERS_UNKNOWN]
+    assert report.findings[0].migration_difficulty is MigrationDifficulty.UNKNOWN
+    # A settled UNKNOWN is not investigated, so there is one call for each finding.
     assert len(client.calls) == len(sinks)
     # Citations must remain scanner-faithful after guarded classification.
     for finding, sink in zip(report.findings, sinks, strict=True):

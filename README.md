@@ -349,11 +349,16 @@ The evaluation above checks that an answer fits the schema and quotes the source
 python evals/classification_accuracy.py
 ```
 
-In the first run, on 22 December 2026, full mode with the router's choice of model named the labelled usage category for 16 of the 20 findings, and for 18 counting a category the label accepts where a stub does not show enough to decide. With `gpt-4o` answering every finding it was 18 of 20, and with `gpt-4o-mini` 16 of 20.
+In the third run, on 22 December 2026, full mode with the router's choice of model named the labelled usage category for 16 of the 20 findings, and for 18 counting a category the label accepts where a stub does not show enough to decide. With `gpt-4o` answering every finding it was 18 of 20, and with `gpt-4o-mini` 16 of 20.
 
-The two models gave the same migration difficulty for 6 of the 20 findings in full mode. `gpt-4o-mini` said MEDIUM for 17 and `gpt-4o` said HIGH for 16. So the difficulty shown beside a stored classification says more about which model the router chose than about the code.
+**Migration difficulty.** In the first run the two models gave the same migration difficulty for 6 of the 20 findings in full mode: `gpt-4o-mini` said MEDIUM for 17 and `gpt-4o` said HIGH for 16. The difficulty beside a finding said more about which model the router chose than about the code. Two changes were tried.
 
-The set is small and several of its fixtures are stubs. The labels were written by an AI model after it had read one run's answers, and nobody else has checked them. The run cost $0.1112 for 98 calls. Every answer, the labels and the limits are in [the notes of the measurement](evals/classification/README.md).
+- Giving the model a written definition of the levels and the scanner's answer about the signer (the second run). This was dropped. The usage category as routed fell from 16 of 20 to 6 of 20, and the two models still disagreed about the difficulty.
+- Letting the scanner settle the difficulty where its own answer decides it (the third run). This is what the code does. A line where a contract signer is accepted is LOW, a line where only a key holder can sign or the signature is passed on as `v, r, s` is HIGH, and a library line with no caller in its file is UNKNOWN. No model takes part, so the value is the same whichever model was asked.
+
+The scanner settles 7 of the 20 golden findings and 28 of the 45 stored classifications. For the rest the difficulty is still a model's estimate, and in the third run the two models gave the same estimate for 4 of those 13 findings. The site marks each of them as an estimate.
+
+The set is small and several of its fixtures are stubs. The labels were written by an AI model after it had read one run's answers, and nobody else has checked them. The settling rule is a rule the project chose and is not measured against anything. The three runs cost $0.3453 for 290 calls. Every answer, the labels and the limits are in [the notes of the measurement](evals/classification/README.md).
 
 ### Pilot survey of deployed contracts
 
@@ -472,10 +477,11 @@ PQC_LIVE_LLM_CLASSIFY=1 python -m llm.corpus_classifier --live --budget-usd 2.00
 - **Budget.** The default is 2.00 US dollars and the most a run accepts is 5.00. Before each call the worst cost of that call is reserved: every byte of the prompt counted as an input token, and the full output cap of 400 tokens. A call that could pass the budget is not made. A model with no recorded price is refused.
 - **Arithmetic.** At $0.15 / $0.60 per million tokens for `gpt-4o-mini` and $2.50 / $10.00 for `gpt-4o`, one call for each of the 45 stored findings is about $0.10. With every retry used (25 calls a finding) the ceiling is about $4.70, which is why the budget is enforced in code.
 - **What is sent.** Repository-relative paths and the public source text around each finding. A path of the local machine in a prompt stops the run.
-- **What is stored.** The usage category, the migration difficulty, a reason and guidance as one plain line each, and the model that gave them. The file also records the calls, tokens and cost of every run that wrote it.
+- **What is stored.** The usage category, the migration difficulty, a reason and guidance as one plain line each, and the model that gave them. `difficulty_by` says whether the scanner settled the difficulty or the model estimated it, and for a settled one `difficulty_reason` holds the scanner's sentence. The file also records the calls, tokens and cost of every run that wrote it.
+- **Settling.** `python -m llm.corpus_classifier --settle` applies the scanner's rule to the stored file again, after the rule or the scanner changes. It makes no call.
 - **Resuming.** The file is written after every finding. A later run classifies only the findings that have no current classification; `--all` starts again.
 
-The classification is a model's judgement and can be wrong. The line number and the quoted source always come from the scanner.
+The usage category, the reason and the guidance are a model's judgement and can be wrong. The line number and the quoted source always come from the scanner, and so does the migration difficulty where `difficulty_by` is `SCANNER`.
 
 ## Documentation & Decisions
 

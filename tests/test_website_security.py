@@ -501,6 +501,72 @@ def test_findings_script_says_the_classification_is_a_model_judgement() -> None:
     text = (WEBSITE / "index.js").read_text(encoding="utf-8")
     note = _named_function(text, "describeClassified")
     assert "come from the scanner" in note
-    assert "a model's judgement and can be wrong" in note or (
-        "a model's judgement and can be wrong" in note
+    assert "The usage and the reasons are a" in note
+    assert "model's judgement and can be wrong" in note
+    # The difficulty is no longer called a model's judgement as a whole: the note counts
+    # the findings the scanner settles and says the rest are a model's estimate.
+    assert "The usage, the difficulty" not in note
+    assert "is settled by the scanner, from who can sign at the line" in note
+    assert "String(shown - settled)" in note
+    assert "it is a model's estimate, which a second model often does not share." in note
+
+
+def test_findings_page_says_who_set_each_difficulty() -> None:
+    page = (WEBSITE / "findings.html").read_text(encoding="utf-8")
+    assert page.count('id="i-difficulty-reason"') == 1
+    assert (
+        '<dt>Migration set by</dt>\n            <dd class="prose" id="i-difficulty-reason">' in page
     )
+    text = (WEBSITE / "index.js").read_text(encoding="utf-8")
+    show = _named_function(text, "showClassification")
+    assert 'setText("#i-difficulty", difficultyText(answer));' in show
+    assert 'setText("#i-difficulty-reason", difficultyReason(answer));' in show
+    row = _named_function(text, "findingRow")
+    assert 'tableCell("td", difficultyText(answer))' in row
+
+
+def test_findings_note_counts_the_findings_the_scanner_settles() -> None:
+    text = (WEBSITE / "index.js").read_text(encoding="utf-8")
+    render = _named_function(text, "renderFindingsPage")
+    assert (
+        "    const settled = rows.filter(({ finding }) =>\n"
+        "      settledByScanner(answers.get(finding.finding_id))\n"
+        "    ).length;\n" in render
+    )
+    assert "describeClassified(classified, shown, rows.length, settled);" in render
+    assert "note.dataset.settledCount = String(settled);" in render
+    note = _named_function(text, "describeClassified")
+    assert note.startswith("function describeClassified(classified, shown, total, settled) {")
+    assert (
+        '    " model\'s judgement and can be wrong. The migration difficulty of " +\n'
+        "    String(settled) +\n"
+        '    " of the " +\n'
+        "    String(shown) +\n" in note
+    )
+
+
+def test_stored_difficulty_fields_reach_the_page_as_text_only() -> None:
+    """``difficulty_by`` is compared with one value and ``difficulty_reason`` is set as text."""
+    text = (WEBSITE / "index.js").read_text(encoding="utf-8")
+    assert text.count("difficulty_by") == 1
+    assert 'answer.difficulty_by === "SCANNER"' in _named_function(text, "settledByScanner")
+    reason = _named_function(text, "difficultyReason")
+    assert text.count("difficulty_reason") == 2
+    assert 'typeof answer.difficulty_reason === "string" ? answer.difficulty_reason : ""' in reason
+    assert "if (!settledByScanner(answer)) return MODEL_ESTIMATE_NOTE;" in reason
+    setter = _named_function(text, "setText")
+    assert "el.textContent = text" in setter
+    for name in ("difficultyReason", "difficultyText", "settledByScanner", "describeClassified"):
+        body = _named_function(text, name)
+        assert "innerHTML" not in body and "insertAdjacentHTML" not in body
+    assert "innerHTML" not in text
+
+
+def test_the_estimate_note_says_how_often_a_second_model_agrees() -> None:
+    text = (WEBSITE / "index.js").read_text(encoding="utf-8")
+    start = text.index("const MODEL_ESTIMATE_NOTE =")
+    note = text[start : text.index(";\n", start)]
+    assert "The scanner settles no difficulty for this line." in note
+    assert "made with no" in note and "definition to work from" in note
+    assert "ESTIMATES_SHARED" in note
+    assert 'const ESTIMATES_SHARED = "4 of the 13";' in text

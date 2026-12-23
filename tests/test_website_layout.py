@@ -14,6 +14,7 @@ import pytest
 from pipeline.sink_catalog import build_sink_catalog
 from scanner.sink_scanner import scan_solidity_source
 from scanner.web import WEB_WINDOW_SIZE
+from schemas.audit_schema import SETTLED_DIFFICULTY
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 WEBSITE = REPO_ROOT / "website"
@@ -455,10 +456,78 @@ def test_homepage_sample_shows_the_stored_kind_and_classification() -> None:
         item for item in stored["classifications"] if item["finding_id"] == finding["finding_id"]
     ]
     assert _card_field("card-usage") == _script_labels("USAGE_LABELS")[answer["usage_category"]]
+    assert _card_field("card-difficulty") == _difficulty_text(answer)
+    # The sample is a library line with no caller in its file, which the scanner settles.
+    assert answer["difficulty_by"] == "SCANNER"
+    assert _card_field("card-difficulty") == "Depends on callers"
+
+
+def _script_constant(name: str) -> str:
+    script = (WEBSITE / "index.js").read_text(encoding="utf-8")
+    match = re.search(rf'^const {name} = "([^"]+)";$', script, flags=re.MULTILINE)
+    assert match is not None, name
+    return match.group(1)
+
+
+def _difficulty_text(answer: dict[str, object]) -> str:
+    """What the script's ``difficultyText`` shows for a stored classification."""
+    label = _script_labels("DIFFICULTY_LABELS")[str(answer["migration_difficulty"])]
+    if answer["difficulty_by"] != "SCANNER":
+        return label + _script_constant("MODEL_ESTIMATE_SUFFIX")
+    if answer["migration_difficulty"] == "UNKNOWN":
+        return _script_constant("SETTLED_UNKNOWN_LABEL")
+    return label
+
+
+def test_script_shows_a_difficulty_by_who_decided_it() -> None:
+    """The Python reading above is the script's own rule, line for line."""
+    script = (WEBSITE / "index.js").read_text(encoding="utf-8")
+    body = _between(script, "function difficultyText(answer) {", "\n}\n")
+    assert [line.strip() for line in body.strip().splitlines()] == [
+        "function difficultyText(answer) {",
+        'if (!answer) return "";',
+        "const label = labelFor(DIFFICULTY_LABELS, answer.migration_difficulty);",
+        'if (!settledByScanner(answer)) return label ? label + MODEL_ESTIMATE_SUFFIX : "";',
+        'return answer.migration_difficulty === "UNKNOWN" ? SETTLED_UNKNOWN_LABEL : label;',
+        "}",
+    ]
+    settled = _between(script, "function settledByScanner(answer) {", "\n}\n")
+    assert 'return Boolean(answer) && answer.difficulty_by === "SCANNER";' in settled
+    assert _script_constant("MODEL_ESTIMATE_SUFFIX") == " (model's estimate)"
+    assert _script_constant("SETTLED_UNKNOWN_LABEL") == "Depends on callers"
+    stored = json.loads((WEBSITE / "data" / "classified_findings.json").read_text(encoding="utf-8"))
+    shown = {_difficulty_text(item) for item in stored["classifications"]}
+    assert shown == {
+        "Low",
+        "High",
+        "Depends on callers",
+        "High (model's estimate)",
+        "Medium (model's estimate)",
+    }
+
+
+def test_pages_describe_the_rule_the_code_applies() -> None:
+    home = (WEBSITE / "index.html").read_text(encoding="utf-8")
+    method = (WEBSITE / "method.html").read_text(encoding="utf-8")
     assert (
-        _card_field("card-difficulty")
-        == _script_labels("DIFFICULTY_LABELS")[answer["migration_difficulty"]]
+        "In full mode, a constrained model labels usage. Migration difficulty comes from the "
+        "scanner where it can settle it." in home
     )
+    assert (
+        "low where a contract signer is accepted, high where only a key holder can sign or the "
+        "signature is passed on as v, r, s, and dependent on the callers where no function in "
+        "the file reaches the line" in method
+    )
+    assert "Anywhere else the difficulty is the model's estimate." in method
+    assert "labels its usage and its migration difficulty" not in method
+    by_value: dict[str, set[str]] = {}
+    for support, difficulty in SETTLED_DIFFICULTY.items():
+        by_value.setdefault(difficulty.value, set()).add(support.value)
+    assert by_value == {
+        "LOW": {"KEY_OR_CONTRACT", "CONTRACT_ONLY"},
+        "HIGH": {"KEY_ONLY", "CALLEE_DECIDES"},
+        "UNKNOWN": {"CALLERS_UNKNOWN"},
+    }
 
 
 # --- The graphic of the stored scan ------------------------------------------------------------

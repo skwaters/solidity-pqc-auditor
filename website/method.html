@@ -61,7 +61,7 @@
         <li data-kind="model">
           <span class="flow-kind">02 · Model, full mode only</span>
           <h3>Classify</h3>
-          <p>A model reads one context window at a time and labels its usage and its migration difficulty.</p>
+          <p>A model reads one context window at a time and labels its usage. Its estimate of migration difficulty is kept only where the scanner settles none.</p>
         </li>
         <li data-kind="rule">
           <span class="flow-kind">03 · Rules</span>
@@ -86,6 +86,9 @@
           <h2>Constrained classification</h2>
           <p>
             Full mode asks a model to label usage, such as a signer check or proof verification, and to estimate migration difficulty. Scan-only leaves those fields as OTHER and UNKNOWN, shown here as unclassified.
+          </p>
+          <p>
+            Where the scanner's answer about the signer decides the difficulty, the scanner's value replaces the model's: low where a contract signer is accepted, high where only a key holder can sign or the signature is passed on as v, r, s, and dependent on the callers where no function in the file reaches the line. Anywhere else the difficulty is the model's estimate. Two models asked about the same line often give different estimates, so the Findings page marks each one.
           </p>
         </article>
         <article class="row">

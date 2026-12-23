@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from collections import Counter
 from pathlib import Path
 from typing import Any
 
@@ -23,6 +24,7 @@ from llm.corpus_classifier import (
     MAX_TEXT_CHARS,
     ClassifiedFindings,
     CorpusClassificationError,
+    DifficultySource,
     LocalPathError,
     PathGuardTransport,
     PlannedSink,
@@ -46,6 +48,8 @@ from llm.corpus_classifier import (
     prune,
     render_classified,
     repository_path,
+    scanner_difficulty,
+    settle,
     short_reason,
     stale_ids,
     to_stored,
@@ -59,7 +63,15 @@ from llm.metered import (
     ModelPrice,
     ModelUsage,
 )
-from schemas.audit_schema import CryptographicFinding, MigrationDifficulty, UsageCategory
+from schemas.audit_schema import (
+    SETTLED_DIFFICULTY,
+    SETTLED_DIFFICULTY_REASONS,
+    CryptographicFinding,
+    MigrationDifficulty,
+    SignerSupport,
+    UsageCategory,
+    signer_fields,
+)
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 DIGEST = "a" * 64
@@ -182,6 +194,7 @@ def _stored(**overrides: object) -> dict[str, object]:
         "context_sha256": DIGEST,
         "usage_category": "AUTH_SIGNER_CHECK",
         "migration_difficulty": "MEDIUM",
+        "difficulty_by": "MODEL",
         "rationale": "Recovers the signer.",
         "migration_guidance": "Use a verifier interface.",
         "model": "gpt-4o-mini",
@@ -204,7 +217,15 @@ def test_stored_classification_text_may_be_omitted() -> None:
 
 
 @pytest.mark.parametrize(
-    "field", ["finding_id", "context_sha256", "usage_category", "migration_difficulty", "model"]
+    "field",
+    [
+        "finding_id",
+        "context_sha256",
+        "usage_category",
+        "migration_difficulty",
+        "difficulty_by",
+        "model",
+    ],
 )
 def test_stored_classification_requires_its_fields(field: str) -> None:
     payload = _stored()
@@ -259,11 +280,115 @@ def test_stored_classification_accepts_values_at_the_limits() -> None:
         {"model": "-gpt"},
         {"model": "gpt-4o\n"},
         {"confidence": 0.9},
+        {"difficulty_by": "HUMAN"},
+        {"difficulty_by": "scanner"},
+        {"difficulty_by": ""},
+        {"difficulty_by": None},
+        # A model's difficulty carries no scanner reason.
+        {"difficulty_reason": SETTLED_DIFFICULTY_REASONS[SignerSupport.KEY_ONLY]},
+        {"difficulty_reason": "Because."},
+        {"difficulty_reason": None},
+        {"difficulty_reason": 5},
+        # A settled difficulty carries the scanner's own sentence for that value.
+        {"difficulty_by": "SCANNER"},
+        {"difficulty_by": "SCANNER", "difficulty_reason": ""},
+        {"difficulty_by": "SCANNER", "difficulty_reason": "Because."},
+        {
+            "difficulty_by": "SCANNER",
+            "migration_difficulty": "MEDIUM",
+            "difficulty_reason": SETTLED_DIFFICULTY_REASONS[SignerSupport.KEY_ONLY],
+        },
+        {
+            "difficulty_by": "SCANNER",
+            "migration_difficulty": "LOW",
+            "difficulty_reason": SETTLED_DIFFICULTY_REASONS[SignerSupport.KEY_ONLY],
+        },
+        {
+            "difficulty_by": "SCANNER",
+            "migration_difficulty": "HIGH",
+            "difficulty_reason": SETTLED_DIFFICULTY_REASONS[SignerSupport.KEY_OR_CONTRACT],
+        },
+        {
+            "difficulty_by": "SCANNER",
+            "migration_difficulty": "HIGH",
+            "difficulty_reason": SETTLED_DIFFICULTY_REASONS[SignerSupport.KEY_ONLY] + " ",
+        },
+        {
+            "difficulty_by": "SCANNER",
+            "migration_difficulty": "HIGH",
+            "difficulty_reason": "<b>" + SETTLED_DIFFICULTY_REASONS[SignerSupport.KEY_ONLY],
+        },
+        {
+            "difficulty_by": "SCANNER",
+            "migration_difficulty": "UNKNOWN",
+            "difficulty_reason": "x" * (MAX_TEXT_CHARS + 1),
+        },
     ],
 )
 def test_stored_classification_refuses_bad_values(overrides: dict[str, object]) -> None:
     with pytest.raises(ValidationError):
         StoredClassification.model_validate(_stored(**overrides))
+
+
+def _settled(support: SignerSupport, **overrides: object) -> dict[str, object]:
+    return _stored(
+        migration_difficulty=SETTLED_DIFFICULTY[support].value,
+        difficulty_by="SCANNER",
+        difficulty_reason=SETTLED_DIFFICULTY_REASONS[support],
+        **overrides,
+    )
+
+
+@pytest.mark.parametrize("support", list(SETTLED_DIFFICULTY))
+def test_a_settled_classification_round_trips_with_its_reason(support: SignerSupport) -> None:
+    stored = StoredClassification.model_validate(_settled(support))
+    assert stored.difficulty_by is DifficultySource.SCANNER
+    assert stored.migration_difficulty is SETTLED_DIFFICULTY[support]
+    assert stored.difficulty_reason == SETTLED_DIFFICULTY_REASONS[support]
+    assert StoredClassification.model_validate_json(stored.model_dump_json()) == stored
+
+
+@pytest.mark.parametrize("difficulty", list(MigrationDifficulty))
+def test_a_model_s_difficulty_may_be_any_value_and_has_no_reason(
+    difficulty: MigrationDifficulty,
+) -> None:
+    payload = _stored(migration_difficulty=difficulty.value)
+    stored = StoredClassification.model_validate(payload)
+    assert stored.difficulty_by is DifficultySource.MODEL
+    assert stored.difficulty_reason == ""
+    assert StoredClassification.model_validate({**payload, "difficulty_reason": ""}) == stored
+
+
+def test_a_reason_over_the_text_limit_is_refused_for_its_length() -> None:
+    payload = _stored(
+        difficulty_by="SCANNER",
+        migration_difficulty="UNKNOWN",
+        difficulty_reason="x" * (MAX_TEXT_CHARS + 1),
+    )
+    with pytest.raises(ValidationError) as caught:
+        StoredClassification.model_validate(payload)
+    assert [error["type"] for error in caught.value.errors()] == ["string_too_long"]
+    assert caught.value.errors()[0]["loc"] == ("difficulty_reason",)
+
+
+def test_difficulty_source_has_two_values() -> None:
+    assert [source.value for source in DifficultySource] == ["SCANNER", "MODEL"]
+
+
+@pytest.mark.parametrize("support", list(SignerSupport))
+def test_scanner_difficulty_gives_the_value_with_its_reason(support: SignerSupport) -> None:
+    found = scanner_difficulty(support)
+    if support in SETTLED_DIFFICULTY:
+        assert found == (SETTLED_DIFFICULTY[support], SETTLED_DIFFICULTY_REASONS[support])
+    else:
+        assert found is None
+
+
+def test_every_settled_reason_fits_the_stored_text_limit() -> None:
+    for reason in SETTLED_DIFFICULTY_REASONS.values():
+        assert len(reason) <= MAX_TEXT_CHARS
+        assert is_plain_text(reason)
+        assert clean_model_text(reason) == reason
 
 
 def _usage(**overrides: object) -> dict[str, object]:
@@ -575,7 +700,12 @@ def test_run_classifies_each_finding_and_sends_only_relative_paths(
     assert (outcome.failures, outcome.not_attempted, outcome.stopped_for_budget) == ([], [], False)
     first = outcome.classified[0]
     assert first.usage_category is UsageCategory.AUTH_SIGNER_CHECK
-    assert first.migration_difficulty is MigrationDifficulty.MEDIUM
+    # The model says MEDIUM. The first finding is a library line no function in its file
+    # reaches, so the scanner settles its difficulty and the model's value is not kept.
+    assert planned[0].sink["signer_support"] == "CALLERS_UNKNOWN"
+    assert first.migration_difficulty is MigrationDifficulty.UNKNOWN
+    assert first.difficulty_by is DifficultySource.SCANNER
+    assert first.difficulty_reason == SETTLED_DIFFICULTY_REASONS[SignerSupport.CALLERS_UNKNOWN]
     assert first.rationale == "Recovers the signer and compares it."
     assert first.model == planned[0].model
     assert first.context_sha256 == context_digest(str(planned[0].sink["context_window"]))
@@ -758,6 +888,40 @@ def test_to_stored_takes_the_model_from_the_plan(planned: list[PlannedSink]) -> 
     assert (stored.finding_id, stored.model) == (item.finding_id, item.model)
     assert (stored.rationale, stored.migration_guidance) == ("why", "")
     assert stored.usage_category is UsageCategory.MULTISIG_THRESHOLD
+    # The finding carries no signer answer, so the difficulty is the model's.
+    assert stored.difficulty_by is DifficultySource.MODEL
+    assert (stored.migration_difficulty, stored.difficulty_reason) == (MigrationDifficulty.LOW, "")
+
+
+def _finding_of(item: PlannedSink, support: SignerSupport, difficulty: str) -> CryptographicFinding:
+    return CryptographicFinding(
+        file_path=str(item.sink["file_path"]),
+        line_number=int(item.sink["line_number"]),
+        primitive_type="ECRECOVER",
+        usage_category="AUTH_SIGNER_CHECK",
+        migration_difficulty=difficulty,
+        matched_pattern=str(item.sink["matched_pattern"]),
+        sink_line=str(item.sink["sink_line"]),
+        context_window=str(item.sink["context_window"]),
+        signer_support=support,
+    )
+
+
+@pytest.mark.parametrize("support", list(SignerSupport))
+def test_to_stored_says_who_decided_the_difficulty(
+    planned: list[PlannedSink], support: SignerSupport
+) -> None:
+    settled = SETTLED_DIFFICULTY.get(support)
+    # The finding says MEDIUM, which the scanner never settles: a settled value is the rule's.
+    stored = to_stored(planned[0], _finding_of(planned[0], support, "MEDIUM"))
+    if settled is None:
+        assert stored.difficulty_by is DifficultySource.MODEL
+        assert stored.difficulty_reason == ""
+        assert stored.migration_difficulty is MigrationDifficulty.MEDIUM
+    else:
+        assert stored.difficulty_by is DifficultySource.SCANNER
+        assert stored.difficulty_reason == SETTLED_DIFFICULTY_REASONS[support]
+        assert stored.migration_difficulty is settled
 
 
 # --- Stored file and the index -------------------------------------------------------------
@@ -1160,3 +1324,274 @@ def test_published_text_has_no_markup_characters_to_misread() -> None:
     for entry in stored.classifications:
         assert is_plain_text(entry.rationale) and is_plain_text(entry.migration_guidance)
         assert len(entry.rationale) <= MAX_TEXT_CHARS
+
+
+# --- Settling --------------------------------------------------------------------------------
+
+
+def _support(item: PlannedSink) -> SignerSupport:
+    return signer_fields(item.sink)["signer_support"]
+
+
+def _first_with(planned: list[PlannedSink], settled: bool) -> PlannedSink:
+    return next(item for item in planned if (_support(item) in SETTLED_DIFFICULTY) is settled)
+
+
+def _entry(item: PlannedSink, **overrides: object) -> StoredClassification:
+    return StoredClassification.model_validate(
+        _stored(finding_id=item.finding_id, context_sha256=DIGEST, **overrides)
+    )
+
+
+def _file_of(*entries: StoredClassification) -> ClassifiedFindings:
+    return ClassifiedFindings(
+        generated_on="2026-12-01",
+        usage=[StoredModelUsage.model_validate(_usage(cost_usd=0.1))],
+        cost_usd=0.1,
+        classifications=list(entries),
+    )
+
+
+def test_settle_gives_a_model_s_entry_the_value_the_scanner_settles(
+    planned: list[PlannedSink],
+) -> None:
+    item = _first_with(planned, settled=True)
+    support = _support(item)
+    before = _file_of(_entry(item, migration_difficulty="MEDIUM", rationale="Kept."))
+    after = settle(before, planned)
+    (entry,) = after.classifications
+    assert entry.difficulty_by is DifficultySource.SCANNER
+    assert entry.migration_difficulty is SETTLED_DIFFICULTY[support]
+    assert entry.difficulty_reason == SETTLED_DIFFICULTY_REASONS[support]
+    # Everything the model wrote beside the difficulty is kept.
+    assert (entry.usage_category, entry.rationale, entry.model) == (
+        UsageCategory.AUTH_SIGNER_CHECK,
+        "Kept.",
+        "gpt-4o-mini",
+    )
+    assert (entry.finding_id, entry.context_sha256) == (item.finding_id, DIGEST)
+    assert (after.generated_on, after.usage, after.cost_usd) == (
+        before.generated_on,
+        before.usage,
+        before.cost_usd,
+    )
+
+
+def test_settle_keeps_a_model_s_entry_the_scanner_does_not_settle(
+    planned: list[PlannedSink],
+) -> None:
+    item = _first_with(planned, settled=False)
+    before = _file_of(_entry(item, migration_difficulty="HIGH"))
+    assert settle(before, planned) == before
+
+
+def test_settle_replaces_a_settled_value_the_scanner_now_settles_otherwise(
+    planned: list[PlannedSink],
+) -> None:
+    item = _first_with(planned, settled=True)
+    support = _support(item)
+    other = next(each for each in SETTLED_DIFFICULTY if each is not support)
+    stale = StoredClassification.model_validate(
+        _settled(other, finding_id=item.finding_id, context_sha256=DIGEST)
+    )
+    (entry,) = settle(_file_of(stale), planned).classifications
+    assert entry.migration_difficulty is SETTLED_DIFFICULTY[support]
+    assert entry.difficulty_reason == SETTLED_DIFFICULTY_REASONS[support]
+
+
+def test_settle_drops_an_entry_the_scanner_no_longer_settles(planned: list[PlannedSink]) -> None:
+    """Its model's value was replaced, so there is nothing left to show: classify it again."""
+    open_item = _first_with(planned, settled=False)
+    kept_item = _first_with(planned, settled=True)
+    once_settled = StoredClassification.model_validate(
+        _settled(SignerSupport.KEY_ONLY, finding_id=open_item.finding_id, context_sha256=DIGEST)
+    )
+    after = settle(_file_of(once_settled, _entry(kept_item)), planned)
+    assert [entry.finding_id for entry in after.classifications] == [kept_item.finding_id]
+
+
+def test_settle_leaves_an_entry_for_a_finding_that_is_gone(planned: list[PlannedSink]) -> None:
+    """Removing out-of-date entries is what --prune is for."""
+    gone = StoredClassification.model_validate(_stored(finding_id="gone:rev:Gone.sol:1:ecrecover"))
+    settled_gone = StoredClassification.model_validate(
+        _settled(SignerSupport.KEY_ONLY, finding_id="gone:rev:Gone.sol:2:ecrecover")
+    )
+    before = _file_of(gone, settled_gone)
+    assert settle(before, planned) == before
+    assert settle(before, []) == before
+
+
+def test_settle_twice_changes_nothing_more(planned: list[PlannedSink]) -> None:
+    entries = [_entry(item, migration_difficulty="MEDIUM") for item in planned]
+    once = settle(_file_of(*entries), planned)
+    assert settle(once, planned) == once
+    assert [entry.finding_id for entry in once.classifications] == [
+        item.finding_id for item in planned
+    ]
+    by_scanner = [entry for entry in once.classifications if entry.difficulty_by == "SCANNER"]
+    assert len(by_scanner) == sum(_support(item) in SETTLED_DIFFICULTY for item in planned)
+    assert 0 < len(by_scanner) < len(planned)
+
+
+def test_settle_command_rewrites_the_file_without_a_call(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], planned: list[PlannedSink]
+) -> None:
+    output = tmp_path / "classified.json"
+    settled_item = _first_with(planned, settled=True)
+    open_item = _first_with(planned, settled=False)
+    once_settled = StoredClassification.model_validate(
+        _settled(SignerSupport.KEY_ONLY, finding_id=open_item.finding_id, context_sha256=DIGEST)
+    )
+    order = {item.finding_id: place for place, item in enumerate(planned)}
+    entries = sorted(
+        [_entry(settled_item), once_settled], key=lambda entry: order[entry.finding_id]
+    )
+    write_classified(_file_of(*entries), output)
+    code, _output, transport = _run(tmp_path, "--settle")
+    assert code == 0
+    assert transport.calls == []
+    (entry,) = load_classified(output).classifications
+    assert entry.finding_id == settled_item.finding_id
+    assert entry.difficulty_by is DifficultySource.SCANNER
+    printed = capsys.readouterr().out
+    assert (
+        "1 of 1 difficulties are settled by the scanner in classified.json; "
+        "1 classifications were dropped" in printed
+    )
+    assert output.read_text(encoding="utf-8") == render_classified(load_classified(output))
+
+
+def test_settle_command_counts_only_what_the_scanner_settles(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], planned: list[PlannedSink]
+) -> None:
+    output = tmp_path / "classified.json"
+    order = {item.finding_id: place for place, item in enumerate(planned)}
+    entries = sorted(
+        [_entry(_first_with(planned, settled=True)), _entry(_first_with(planned, settled=False))],
+        key=lambda entry: order[entry.finding_id],
+    )
+    write_classified(_file_of(*entries), output)
+    code, _output, transport = _run(tmp_path, "--settle")
+    assert code == 0 and transport.calls == []
+    assert (
+        "1 of 2 difficulties are settled by the scanner in classified.json; "
+        "0 classifications were dropped" in capsys.readouterr().out
+    )
+    sources = [entry.difficulty_by.value for entry in load_classified(output).classifications]
+    assert sorted(sources) == ["MODEL", "SCANNER"]
+
+
+def test_settle_command_needs_no_switch_and_no_key(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, planned: list[PlannedSink]
+) -> None:
+    monkeypatch.delenv("LLM_API_KEY", raising=False)
+    output = tmp_path / "classified.json"
+    write_classified(_file_of(_entry(_first_with(planned, settled=False))), output)
+    before = output.read_text(encoding="utf-8")
+    assert main(["--output", str(output), "--settle"], env={}, today="2026-12-11") == 0
+    assert output.read_text(encoding="utf-8") == before
+
+
+def test_settle_command_with_no_file_does_nothing(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    code, output, transport = _run(tmp_path, "--settle")
+    assert code == 0
+    assert not output.exists()
+    assert transport.calls == []
+    assert "no stored classifications to settle" in capsys.readouterr().out
+
+
+def test_settle_command_stops_on_a_file_written_before_the_field_existed(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    payload = _file()
+    assert payload["classifications"], "the builder holds one classification"
+    for entry in payload["classifications"]:  # type: ignore[union-attr]
+        del entry["difficulty_by"]
+    (tmp_path / "classified.json").write_text(json.dumps(payload), encoding="utf-8")
+    code, output, transport = _run(tmp_path, "--settle")
+    assert code == 2
+    assert transport.calls == []
+    assert "invalid stored classifications" in capsys.readouterr().err
+    assert "difficulty_by" not in output.read_text(encoding="utf-8")
+
+
+def test_live_command_stores_who_decided_each_difficulty(
+    tmp_path: Path, planned: list[PlannedSink]
+) -> None:
+    """The fake model gives one difficulty throughout; the scanner's stands where it settles."""
+    env = {LIVE_FLAG: "1", "LLM_API_KEY": "sk-test"}
+    code, output, _transport = _run(tmp_path, "--live", env=env)
+    assert code == 0
+    stored = load_classified(output)
+    said = MigrationDifficulty(json.loads(ANSWER)["migration_difficulty"])
+    supports = {item.finding_id: _support(item) for item in planned}
+    assert len(stored.classifications) == len(planned)
+    for entry in stored.classifications:
+        support = supports[entry.finding_id]
+        if support in SETTLED_DIFFICULTY:
+            assert entry.difficulty_by is DifficultySource.SCANNER
+            assert entry.migration_difficulty is SETTLED_DIFFICULTY[support]
+            assert entry.difficulty_reason == SETTLED_DIFFICULTY_REASONS[support]
+        else:
+            assert entry.difficulty_by is DifficultySource.MODEL
+            assert entry.migration_difficulty is said
+            assert entry.difficulty_reason == ""
+    assert settle(stored, planned) == stored
+
+
+# --- The published file, settled ---------------------------------------------------------------
+
+
+def test_published_difficulties_are_what_the_scanner_settles_now(
+    planned: list[PlannedSink],
+) -> None:
+    stored = load_classified()
+    assert settle(stored, planned) == stored, "run: python -m llm.corpus_classifier --settle"
+    supports = {item.finding_id: _support(item) for item in planned}
+    for entry in stored.classifications:
+        support = supports[entry.finding_id]
+        if entry.difficulty_by is DifficultySource.SCANNER:
+            assert entry.migration_difficulty is SETTLED_DIFFICULTY[support]
+            assert entry.difficulty_reason == SETTLED_DIFFICULTY_REASONS[support]
+        else:
+            assert support not in SETTLED_DIFFICULTY
+            assert entry.difficulty_reason == ""
+
+
+def test_published_difficulties_by_who_decided_them(planned: list[PlannedSink]) -> None:
+    stored = load_classified()
+    counts = Counter(
+        (entry.difficulty_by.value, entry.migration_difficulty.value)
+        for entry in stored.classifications
+    )
+    assert counts == {
+        ("SCANNER", "HIGH"): 13,
+        ("SCANNER", "UNKNOWN"): 8,
+        ("SCANNER", "LOW"): 7,
+        ("MODEL", "HIGH"): 10,
+        ("MODEL", "MEDIUM"): 7,
+    }
+    supports = Counter(_support(item).value for item in planned)
+    assert supports == {
+        "NOT_APPLICABLE": 17,
+        "KEY_ONLY": 11,
+        "CALLERS_UNKNOWN": 8,
+        "KEY_OR_CONTRACT": 7,
+        "CALLEE_DECIDES": 2,
+    }
+
+
+def test_published_lines_of_one_function_have_one_difficulty(planned: list[PlannedSink]) -> None:
+    """The three Safe checks were HIGH, HIGH and MEDIUM when two models answered them."""
+    stored = {entry.finding_id: entry for entry in load_classified().classifications}
+    safe = [
+        stored[item.finding_id]
+        for item in planned
+        if str(item.sink["file_path"]).endswith("/Safe.sol") and item.finding_id in stored
+    ]
+    assert len(safe) >= 3
+    assert len({entry.model for entry in safe}) == 2
+    assert {entry.migration_difficulty for entry in safe} == {MigrationDifficulty.LOW}
+    assert {entry.difficulty_by for entry in safe} == {DifficultySource.SCANNER}
