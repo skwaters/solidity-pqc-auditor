@@ -13,7 +13,9 @@ from evals.guidance_quality import (
     FOURTH_RUN_PATH,
     LIVE_FLAG,
     MAX_POINTS,
+    MAX_RATIONALE_CHARS,
     POINTS_PATH,
+    SAME_CALL_RUN_PATH,
     SECOND_RUN_PATH,
     STORED_RUNS,
     THIRD_RUN_PATH_GUIDANCE,
@@ -815,9 +817,10 @@ def test_command_prints_every_stored_run_and_makes_no_call(
     transport = FakeTransport()
     assert main([], env={LIVE_FLAG: "1"}, transport=transport) == 0
     out = capsys.readouterr().out
-    for path in STORED_RUNS:
+    for path in (*STORED_RUNS, SAME_CALL_RUN_PATH):
         assert path.name in out
-    assert out.count("the classification call (full mode, as routed): 2 of 46 points made") == 4
+    assert out.index(FOURTH_RUN_PATH.name) < out.index(SAME_CALL_RUN_PATH.name)
+    assert out.count("the classification call (full mode, as routed): 2 of 46 points made") == 5
     assert transport.calls == []
 
 
@@ -955,3 +958,122 @@ def test_a_run_sends_every_prompt_through_the_path_guard(
     with pytest.raises(LocalPathError):
         run_guidance(transport, usage_run)
     assert transport.calls == []
+
+
+# --- The run that asked for the reason too -----------------------------------------------
+
+REASON = "In the function check, the line calls ecrecover to find who signed."
+
+
+def _with_reasons(**overrides: object) -> dict[str, object]:
+    payload = _run(
+        reasons_sha256=DIGEST,
+        arms=[
+            _arm(model="gpt-4o-mini", answers=[_answer(routed=False, rationale=REASON)]),
+            _arm(answers=[_answer(rationale=REASON)]),
+        ],
+    )
+    payload.update(overrides)
+    return payload
+
+
+def test_an_answer_may_carry_the_reason_written_in_the_same_call() -> None:
+    assert GuidanceAnswer.model_validate(_answer()).rationale == ""
+    assert GuidanceAnswer.model_validate(_answer(rationale=REASON)).rationale == REASON
+    assert GuidanceAnswer.model_validate(_answer(rationale="r" * MAX_RATIONALE_CHARS))
+    assert MAX_RATIONALE_CHARS == 400
+
+
+@pytest.mark.parametrize(
+    "payload",
+    [
+        _answer(rationale="r" * (MAX_RATIONALE_CHARS + 1)),
+        _answer(rationale="two\nlines"),
+        _answer(rationale="hidden\u202e"),
+        _answer(rationale=" padded"),
+        _answer(rationale=None),
+        _failure(rationale=REASON),
+    ],
+)
+def test_a_bad_reason_in_an_answer_is_refused(payload: dict[str, object]) -> None:
+    with pytest.raises(ValidationError):
+        GuidanceAnswer.model_validate(payload)
+
+
+def test_a_run_with_reasons_round_trips_and_says_it_has_them() -> None:
+    run = GuidanceRun.model_validate(_with_reasons())
+    assert GuidanceRun.model_validate_json(render_run(run)) == run
+    assert run.reasons_sha256 == DIGEST
+    assert GuidanceRun.model_validate(_run()).reasons_sha256 == ""
+
+
+@pytest.mark.parametrize(
+    "overrides",
+    [
+        # Reasons with no digest of what they are scored by, and a digest with no reasons.
+        {"reasons_sha256": ""},
+        {"reasons_sha256": "C" * 64},
+        {"reasons_sha256": "c" * 63},
+        {
+            "arms": [
+                _arm(model="gpt-4o-mini", answers=[_answer(routed=False)]),
+                _arm(answers=[_answer(rationale=REASON)]),
+            ]
+        },
+        {"arms": _run()["arms"]},
+    ],
+)
+def test_a_run_carries_reasons_for_all_its_guidance_with_their_digest_or_none(
+    overrides: dict[str, object],
+) -> None:
+    with pytest.raises(ValidationError):
+        GuidanceRun.model_validate(_with_reasons(**overrides))
+
+
+def test_a_failure_beside_guidance_with_reasons_is_allowed() -> None:
+    run = GuidanceRun.model_validate(
+        _with_reasons(
+            arms=[
+                _arm(model="gpt-4o-mini", answers=[_failure(routed=False)]),
+                _arm(answers=[_answer(rationale=REASON)]),
+            ]
+        )
+    )
+    assert run.arms[0].answers[0].failure
+
+
+# (points made, every point made, contradictions, written)
+SAME_CALL_SCORES = {
+    "gpt-4o-mini": (41, 16, 0, 20),
+    "gpt-4o": (36, 12, 0, 18),
+    "routed": (39, 15, 0, 19),
+}
+
+
+def test_the_same_call_run_is_kept_as_a_record_and_is_not_the_run_that_ships(
+    points: ExpectedPoints, usage_run: AccuracyRun, readme: str
+) -> None:
+    assert SAME_CALL_RUN_PATH.name == "fifth_run.json"
+    assert SAME_CALL_RUN_PATH not in STORED_RUNS
+    run = load_guidance_run(SAME_CALL_RUN_PATH)
+    assert run != load_guidance_run()
+    texts = {arm.model: step_guidance(arm.answers) for arm in run.arms}
+    texts["routed"] = step_guidance(run.routed())
+    for name, (made, every, contradictions, written) in SAME_CALL_SCORES.items():
+        score = score_texts(texts[name], points)
+        assert (
+            score.points_made,
+            score.every_point_made,
+            score.contradictions,
+            score.written,
+        ) == (made, every, contradictions, written), name
+    assert (run.calls, round(run.cost_usd, 4)) == (47, 0.0996)
+    failed = [answer.key for arm in run.arms for answer in arm.answers if answer.failure]
+    assert failed == [("Modexp.sol", 6, "0x05"), ("P256.sol", 126, "P256.recovery")]
+    assert all(
+        answer.rationale for arm in run.arms for answer in arm.answers if answer.migration_guidance
+    )
+    # Its prompt asked for two keys and is not today's, so all of it is out of date.
+    assert len(out_of_date(run, usage_run)) == 20
+    assert "Its guidance made 36 of 46 points and every point for 12 findings." in readme
+    assert "the guidance prompt was put back byte for byte" in readme

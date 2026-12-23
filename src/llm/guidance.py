@@ -269,7 +269,16 @@ def check_guidance(
     into repeating would be shown beside the project's own findings. And it does not
     say the opposite of a difficulty the scanner settled (``against_the_scanner``).
     """
-    given = " ".join(note.text for note in notes)
+    return check_text(text, finding, " ".join(note.text for note in notes))
+
+
+def check_text(text: str, finding: CryptographicFinding, given: str) -> list[str]:
+    """Return what is wrong with a text a model wrote about a finding.
+
+    ``given`` is what the model was shown besides the quoted source: the notes for
+    guidance (``check_guidance``), the scanner's own lines for a reason
+    (``llm.reason``). What a text may name is taken from it as that function says.
+    """
     problems: list[str] = []
     unknown = standards_named(text) - standards_named(given + " " + finding.context_window)
     if unknown:

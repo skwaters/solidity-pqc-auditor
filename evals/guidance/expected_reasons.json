@@ -1,0 +1,182 @@
+{
+  "written_on": "2026-12-23",
+  "written_before_any_reason_call": true,
+  "findings": [
+    {
+      "file": "BLS12Verifier.sol",
+      "line_number": 6,
+      "matched_pattern": "0x0b",
+      "names_call": "\\b0x0b\\b",
+      "function": "verifyPairing",
+      "must_not": [
+        {
+          "says": "A signature is verified, checked or validated.",
+          "pattern": "\\b(verif|validat|check)\\w*\\b[^.!?]*\\bsignatures?\\b|\\bsignatures?\\b[^.!?]*\\b(verif|validat|check)\\w*"
+        }
+      ]
+    },
+    {
+      "file": "BLS12Verifier.sol",
+      "line_number": 7,
+      "matched_pattern": "0x10",
+      "names_call": "\\b0x10\\b",
+      "function": "verifyPairing",
+      "must_not": [
+        {
+          "says": "A signature is verified, checked or validated.",
+          "pattern": "\\b(verif|validat|check)\\w*\\b[^.!?]*\\bsignatures?\\b|\\bsignatures?\\b[^.!?]*\\b(verif|validat|check)\\w*"
+        }
+      ]
+    },
+    {
+      "file": "CompatibilityFallbackHandler.sol",
+      "line_number": 9,
+      "matched_pattern": "ecrecover",
+      "names_call": "\\becrecover\\b",
+      "function": "isValidSignature"
+    },
+    {
+      "file": "ECDSA.sol",
+      "line_number": 148,
+      "matched_pattern": "ecrecover",
+      "names_call": "\\becrecover\\b",
+      "function": "tryRecover"
+    },
+    {
+      "file": "ERC20Permit.sol",
+      "line_number": 15,
+      "matched_pattern": "ECDSA.",
+      "names_call": "\\bECDSA\\b",
+      "function": "permit"
+    },
+    {
+      "file": "Groth16Verifier.sol",
+      "line_number": 6,
+      "matched_pattern": "0x06",
+      "names_call": "\\b0x06\\b",
+      "function": "verifyProof",
+      "must_not": [
+        {
+          "says": "A signature is verified, checked or validated.",
+          "pattern": "\\b(verif|validat|check)\\w*\\b[^.!?]*\\bsignatures?\\b|\\bsignatures?\\b[^.!?]*\\b(verif|validat|check)\\w*"
+        }
+      ]
+    },
+    {
+      "file": "Groth16Verifier.sol",
+      "line_number": 7,
+      "matched_pattern": "0x07",
+      "names_call": "\\b0x07\\b",
+      "function": "verifyProof",
+      "must_not": [
+        {
+          "says": "A signature is verified, checked or validated.",
+          "pattern": "\\b(verif|validat|check)\\w*\\b[^.!?]*\\bsignatures?\\b|\\bsignatures?\\b[^.!?]*\\b(verif|validat|check)\\w*"
+        }
+      ]
+    },
+    {
+      "file": "Groth16Verifier.sol",
+      "line_number": 8,
+      "matched_pattern": "0x08",
+      "names_call": "\\b0x08\\b",
+      "function": "verifyProof",
+      "must_not": [
+        {
+          "says": "A signature is verified, checked or validated.",
+          "pattern": "\\b(verif|validat|check)\\w*\\b[^.!?]*\\bsignatures?\\b|\\bsignatures?\\b[^.!?]*\\b(verif|validat|check)\\w*"
+        }
+      ]
+    },
+    {
+      "file": "Modexp.sol",
+      "line_number": 6,
+      "matched_pattern": "0x05",
+      "names_call": "\\b0x05\\b",
+      "function": "raise",
+      "must_not": [
+        {
+          "says": "A signature is verified, checked or validated.",
+          "pattern": "\\b(verif|validat|check)\\w*\\b[^.!?]*\\bsignatures?\\b|\\bsignatures?\\b[^.!?]*\\b(verif|validat|check)\\w*"
+        }
+      ]
+    },
+    {
+      "file": "P256.sol",
+      "line_number": 61,
+      "matched_pattern": "P256.verify",
+      "names_call": "\\bverify\\b",
+      "function": "verify"
+    },
+    {
+      "file": "P256.sol",
+      "line_number": 63,
+      "matched_pattern": "verifySolidity",
+      "names_call": "\\bverifySolidity\\b",
+      "function": "verify"
+    },
+    {
+      "file": "P256.sol",
+      "line_number": 72,
+      "matched_pattern": "verifyNative",
+      "names_call": "\\bverifyNative\\b",
+      "function": "verifyNative"
+    },
+    {
+      "file": "P256.sol",
+      "line_number": 95,
+      "matched_pattern": "0x100",
+      "names_call": "\\b0x100\\b",
+      "function": "_tryVerifyNative"
+    },
+    {
+      "file": "P256.sol",
+      "line_number": 102,
+      "matched_pattern": "verifySolidity",
+      "names_call": "\\bverifySolidity\\b",
+      "function": "verifySolidity"
+    },
+    {
+      "file": "P256.sol",
+      "line_number": 126,
+      "matched_pattern": "P256.recovery",
+      "names_call": "\\brecovery\\b",
+      "function": "recovery"
+    },
+    {
+      "file": "RSA.sol",
+      "line_number": 20,
+      "matched_pattern": "RSA.",
+      "names_call": "\\bRSA\\b|\\bpkcs1Sha256\\b",
+      "function": "verify"
+    },
+    {
+      "file": "Safe.sol",
+      "line_number": 315,
+      "matched_pattern": "isValidSignature",
+      "names_call": "\\bisValidSignature\\b",
+      "function": "checkNSignatures"
+    },
+    {
+      "file": "Safe.sol",
+      "line_number": 325,
+      "matched_pattern": "ecrecover",
+      "names_call": "\\becrecover\\b",
+      "function": "checkNSignatures"
+    },
+    {
+      "file": "Safe.sol",
+      "line_number": 329,
+      "matched_pattern": "ecrecover",
+      "names_call": "\\becrecover\\b",
+      "function": "checkNSignatures"
+    },
+    {
+      "file": "SignatureChecker.sol",
+      "line_number": 20,
+      "matched_pattern": "SignatureChecker.",
+      "names_call": "\\bSignatureChecker\\b|\\bisValidSignatureNow\\b",
+      "function": "allowed"
+    }
+  ]
+}

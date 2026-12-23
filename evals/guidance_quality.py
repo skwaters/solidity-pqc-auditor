@@ -21,6 +21,12 @@ Run it for real. It is metered, so it needs both switches and stops at a budget:
     PQC_LIVE_LLM_GUIDANCE=1 python evals/guidance_quality.py --live --budget-usd 0.30 \\
         --output evals/guidance/another_run.json
 
+``evals/guidance/fifth_run.json`` is a run of another kind, kept as a record: one call
+was asked for the reason and the guidance together. Its guidance scored below the runs
+before it, so that prompt did not ship, and the reason is written in a call of its own
+(``llm.reason``, measured by ``evals/reason_quality.py``). The command prints its scores
+after the four.
+
 What the measure is: a keyword check. It shows whether a text states a point in one of
 the wordings foreseen, and it cannot tell a true sentence from a false one that uses
 the same words. ``evals/guidance/README.md`` says what follows from that.
@@ -108,6 +114,9 @@ FIRST_RUN_PATH = GUIDANCE_DIR / "first_run.json"
 SECOND_RUN_PATH = GUIDANCE_DIR / "second_run.json"
 THIRD_RUN_PATH_GUIDANCE = GUIDANCE_DIR / "third_run.json"
 FOURTH_RUN_PATH = GUIDANCE_DIR / "fourth_run.json"
+# One call wrote the reason and the guidance. Its prompt did not ship. Kept as a record.
+SAME_CALL_RUN_PATH = GUIDANCE_DIR / "fifth_run.json"
+MAX_RATIONALE_CHARS = 400
 # The first two runs were made with earlier prompts and notes. They are kept as a record.
 STORED_RUNS = (FIRST_RUN_PATH, SECOND_RUN_PATH, THIRD_RUN_PATH_GUIDANCE, FOURTH_RUN_PATH)
 LIVE_FLAG = "PQC_LIVE_LLM_GUIDANCE"
@@ -242,18 +251,23 @@ def check_points_cover(points: ExpectedPoints, keys: Sequence[FindingKey]) -> No
 
 
 class GuidanceAnswer(StrictAuditModel):
-    """The guidance one model wrote for one finding, or why there is none."""
+    """The guidance one model wrote for one finding, or why there is none.
+
+    ``rationale`` is the reason written in the same call, which only the fifth run asked
+    for. In every other run it is empty.
+    """
 
     file: str = Field(..., pattern=_FILE_PATTERN)
     line_number: int = Field(..., ge=1, le=MAX_LINE_NUMBER)
     matched_pattern: str = Field(..., min_length=1, max_length=MAX_PATTERN_CHARS)
     routed: bool
+    rationale: str = Field(default="", max_length=MAX_RATIONALE_CHARS)
     migration_guidance: str = Field(default="", max_length=MAX_GUIDANCE_CHARS)
     note_ids: list[str] = Field(default_factory=list, max_length=MAX_NOTE_IDS)
     prompt_sha256: str = Field(default="", pattern=r"^([0-9a-f]{64})?$")
     failure: str = Field(default="", max_length=MAX_REASON_CHARS)
 
-    @field_validator("migration_guidance", "failure")
+    @field_validator("rationale", "migration_guidance", "failure")
     @classmethod
     def _text_is_plain(cls, value: str) -> str:
         if value and not is_plain_text(value):
@@ -268,6 +282,8 @@ class GuidanceAnswer(StrictAuditModel):
             raise ValueError("guidance carries the digest of its prompt, and a failure none")
         if self.failure and self.note_ids:
             raise ValueError("a failure carries no notes")
+        if self.failure and self.rationale:
+            raise ValueError("a failure carries no reason")
         return self
 
     @property
@@ -292,11 +308,14 @@ class GuidanceRun(StrictAuditModel):
 
     ``usage_from`` names the stored classification run whose usage labels the findings
     carried, and ``usage_prompts_sha256`` is that run's own prompt digest.
+    ``reasons_sha256`` is set only for the run that asked for reasons too: the digest of
+    the expected reasons file as it was when that run was made.
     """
 
     run_on: str
     usage_from: str = Field(..., pattern=r"^[a-z_]{1,40}\.json$")
     usage_prompts_sha256: str = Field(..., pattern=_SHA256_PATTERN)
+    reasons_sha256: str = Field(default="", pattern=r"^([0-9a-f]{64})?$")
     arms: list[GuidanceArm] = Field(..., min_length=1, max_length=4)
 
     @field_validator("run_on")
@@ -318,6 +337,16 @@ class GuidanceRun(StrictAuditModel):
         routed = [answer.key for arm in self.arms for answer in arm.answers if answer.routed]
         if sorted(routed) != sorted(first):
             raise ValueError("each finding is routed to exactly one model")
+        reasons = {
+            bool(answer.rationale)
+            for arm in self.arms
+            for answer in arm.answers
+            if answer.migration_guidance
+        }
+        if len(reasons) > 1:
+            raise ValueError("every guidance of a run carries a reason, or none does")
+        if (True in reasons) != bool(self.reasons_sha256):
+            raise ValueError("a run with reasons carries the digest of what they are scored by")
         return self
 
     @property
@@ -639,7 +668,7 @@ def main(
         usage_run = load_run(THIRD_RUN_PATH)
         check_points_cover(points, usage_run.keys())
         if not args.live:
-            for path in STORED_RUNS:
+            for path in (*STORED_RUNS, SAME_CALL_RUN_PATH):
                 print(f"{path.name}")
                 print(format_scores(load_guidance_run(path), usage_run, points))
             return 0
