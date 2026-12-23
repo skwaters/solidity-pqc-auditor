@@ -28,7 +28,7 @@ source .venv/bin/activate
 pip install -e ".[dev]"
 ruff check .
 ruff format --check .
-mypy src
+mypy src evals
 pytest -q
 ```
 

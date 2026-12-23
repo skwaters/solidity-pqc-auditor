@@ -40,3 +40,21 @@ def test_ci_workflow_job_names_match_required_checks() -> None:
     assert "name: Lint, typecheck, test (${{ matrix.python-version }})" in workflow
     assert 'python-version: ["3.11", "3.12"]' in workflow
     assert "name: Secrets scan" in workflow
+
+
+TYPE_CHECK = "mypy src evals"
+
+
+def test_type_check_covers_the_evaluation_code_and_the_docs_name_the_same_command() -> None:
+    """``evals/`` was checked by hand only, so a pull request could break its types (#212)."""
+    workflow = (REPO_ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
+    runs = [line.strip() for line in workflow.splitlines() if line.strip().startswith("run: mypy")]
+    assert runs == [f"run: {TYPE_CHECK}"]
+    contributing = (REPO_ROOT / "CONTRIBUTING.md").read_text(encoding="utf-8")
+    assert [line for line in contributing.splitlines() if line.startswith("mypy")] == [TYPE_CHECK]
+    rules = (REPO_ROOT / "AGENTS.md").read_text(encoding="utf-8")
+    assert [line for line in rules.splitlines() if line.startswith("* mypy")] == [
+        "* mypy on `src/` and `evals/`"
+    ]
+    for directory in TYPE_CHECK.split()[1:]:
+        assert any((REPO_ROOT / directory).rglob("*.py")), directory
