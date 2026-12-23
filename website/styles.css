@@ -1485,6 +1485,23 @@ tbody tr.detail-row > td {
   }
 }
 
+/* The Comparison page's table has no rank: a contract, their label, and the verdict. */
+.compare-table .theirs code {
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 700px) {
+  .compare-table tbody tr {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .compare-table .theirs,
+  .compare-table .outcome {
+    grid-column: 1;
+    padding-top: 0;
+  }
+}
+
 /* On a narrow screen the table keeps the line, the pattern and the signer answer.
    The primitive is in the detail of the selected finding. */
 @media (max-width: 700px) {

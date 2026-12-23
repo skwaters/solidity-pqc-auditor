@@ -1,0 +1,322 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; worker-src 'self'; connect-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Comparison · PQC Auditor</title>
+    <meta name="description" content="The scanner's verdicts set beside labels that the pq-chain-analysis project wrote by reading Ethereum contracts, with every difference listed." />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="PQC Auditor" />
+    <meta property="og:title" content="Comparison · PQC Auditor" />
+    <meta property="og:description" content="The scanner's verdicts set beside labels that the pq-chain-analysis project wrote by reading Ethereum contracts, with every difference listed." />
+    <meta property="og:url" content="https://skwaters.github.io/solidity-pqc-auditor/comparison.html" />
+    <meta property="og:image" content="https://skwaters.github.io/solidity-pqc-auditor/og-image.png" />
+    <meta property="og:image:type" content="image/png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="PQC Auditor. Find signatures quantum computers can break. A sample finding marks ecrecover on line 148 of ECDSA.sol." />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="icon" href="favicon-32.png" type="image/png" sizes="32x32" />
+    <link rel="icon" href="favicon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="apple-touch-icon.png" />
+    <link rel="preload" href="fonts/figtree-latin.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="fonts/jetbrains-mono-latin.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <a class="skip" href="#content">Skip to content</a>
+    <header class="site-header">
+      <div class="wrap">
+        <a class="wordmark" href="index.html">PQC <span>Auditor</span></a>
+        <button class="btn btn-quiet nav-toggle" type="button" aria-expanded="false" aria-controls="site-nav">
+          Menu
+        </button>
+        <nav class="nav" id="site-nav" aria-label="Primary">
+          <a href="findings.html">Findings</a>
+          <a href="auditor.html">Auditor</a>
+          <a href="survey.html">Survey</a>
+          <a href="comparison.html" aria-current="page">Comparison</a>
+          <a href="method.html">Method</a>
+          <a href="docs.html">Docs</a>
+          <a class="btn btn-accent" href="auditor.html">Open auditor</a>
+        </nav>
+      </div>
+    </header>
+
+    <main id="content" class="wrap page-body">
+      <header class="page-head">
+        <h1>Do the verdicts match labels someone else wrote?</h1>
+        <p class="lede">
+          Another project labelled 433 Ethereum contracts by how each checks a signature. Nobody who wrote those labels had seen this scanner. Half of their list was compared in the open and used to fix the scanner. The other half was held back and scanned once.
+        </p>
+      </header>
+
+      <p class="status page-status" id="comparison-status" role="status">Loading the stored comparison.</p>
+      <noscript>
+        <p class="note page-status">
+          This page fills in its figures and its table with a script. Without one, the text below still reads as written, and the figures are in
+          <a href="data/comparison.json">the comparison data file</a> and in
+          <a href="https://github.com/skwaters/solidity-pqc-auditor/blob/main/evals/curated/README.md">the notes of the comparison</a>.
+        </p>
+      </noscript>
+
+      <div class="bench">
+        <div class="bench-block split">
+          <div>
+            <h2 class="block-title">What was compared</h2>
+            <p>
+              The <a href="https://github.com/ethereum/pq-chain-analysis">pq-chain-analysis</a> project publishes a <a href="https://ethereum.github.io/pq-chain-analysis/">census</a> of pre-quantum cryptography in Ethereum mainnet contracts. It classified 433 of them by hand, from verified source or bytecode, and one of the labels it gave each says how the contract checks an ECDSA signature. The scanner gives each address one verdict. A rule that was fixed before any of these addresses was scanned says which verdict agrees with which label.
+            </p>
+          </div>
+          <div>
+            <div class="metrics">
+              <div>
+                <strong data-fill="held-agreed">–</strong>
+                <span>Verdicts that agreed in the held half</span>
+                <span class="metric-count">of <span data-fill="held-settled">–</span> where the scanner gave a verdict. Scanned once, after the scanner's last change, with nothing about these addresses seen.</span>
+              </div>
+              <div>
+                <strong data-fill="first-agreed">–</strong>
+                <span>Verdicts that agreed on the first scan of the open half</span>
+                <span class="metric-count">of <span data-fill="first-settled">–</span> where the scanner gave a verdict. Made before any change.</span>
+              </div>
+              <div>
+                <strong data-fill="first-differed">–</strong>
+                <span>Verdicts that differed on that first scan</span>
+                <span class="metric-count">Each was read. Seven were the scanner's error, and one is a difference in the question.</span>
+              </div>
+            </div>
+            <p>
+              Their list was divided in two with seed <span data-fill="seed">–</span>: <span data-fill="open">–</span> addresses are open and <span data-fill="held">–</span> are held. Of the open addresses, <span data-fill="not-scanned">–</span> have no verified source on Sourcify that the scanner can use, and <span data-fill="first-not-settled">–</span> got no settled verdict on the first scan. <span data-fill="seen-before">–</span> open addresses had been compared before the split. Leaving those out, the first scan agreed on <span data-fill="first-unseen">–</span>.
+            </p>
+          </div>
+        </div>
+
+        <div class="bench-block split">
+          <div>
+            <h2 class="block-title">The open half, after the fixes</h2>
+            <p>
+              Reading the differences led to changes in the scanner, and the open half was scanned again after each. The later figures are not blind, because each change was made with the differences known. They show what the changes did.
+            </p>
+          </div>
+          <div>
+            <ul class="plain-list">
+              <li><strong>First scan.</strong> <span data-fill="scan-1">–</span>. The measurement.</li>
+              <li><strong>Second scan.</strong> <span data-fill="scan-2">–</span>. A contract whose fallback function hands calls to code that was not scanned is no longer said to check no signature.</li>
+              <li><strong>Third scan.</strong> <span data-fill="scan-3">–</span>. A signature function called through an interface is read. An <code>ecrecover</code> call that does arithmetic on a curve point is no longer read as a signer's key.</li>
+              <li><strong>Fourth scan.</strong> <span data-fill="scan-4">–</span>. An <code>ecrecover</code> call that checks an equation on a key is read as a key check again. A line that accepts a key holder or a contract signer says which check it tries first.</li>
+            </ul>
+            <p>
+              The fourth scan agrees at one address fewer than the third, and that was a choice. The third had stopped reading a Schnorr signature check as a check at all. Reading it again brought back two differences, which are listed below.
+            </p>
+          </div>
+        </div>
+
+        <div class="bench-block split">
+          <div>
+            <h2 class="block-title">The held half, scanned once</h2>
+            <p>
+              The held half was scanned on 22 December 2026, once, with the scanner that made the fourth scan of the open half. No source, verdict or label of these addresses had been looked at before. Nothing in the scanner or the rule was changed afterwards.
+            </p>
+          </div>
+          <div>
+            <ul class="plain-list">
+              <li><strong>The scan.</strong> <span data-fill="held-scan">–</span>.</li>
+              <li><strong>No comparison.</strong> <span data-fill="held-no-comparison">–</span> of the <span data-fill="held">–</span> addresses give none: <span data-fill="held-not-scanned">–</span> have no verified source the scanner can use, and <span data-fill="held-not-settled">–</span> verdicts are not settled.</li>
+              <li><strong>Code already read.</strong> An unseen address can run a contract that was seen. <span data-fill="held-read-before">–</span> of the <span data-fill="held-scanned">–</span> scanned addresses run only contracts already read in the open half. For the other <span data-fill="held-fresh">–</span>, the verdict agrees at <span data-fill="held-fresh-agreed">–</span>.</li>
+              <li><strong>Their least sure labels.</strong> They rate <span data-fill="held-low-rows">–</span> of the held rows low. The scanner gave a settled verdict for <span data-fill="held-low-settled">–</span> of them, so the figure says almost nothing about those.</li>
+            </ul>
+            <p>
+              The held half is not unseen any more. A change made to the scanner after this scan cannot be scored on it as a blind figure.
+            </p>
+          </div>
+        </div>
+
+        <div class="bench-block split">
+          <div>
+            <h2 class="block-title">Where they differ now</h2>
+            <p>
+              A difference is a question, not an error on either side. Their label says what a contract was seen to do on chain, for the use that put it on their list. A verdict describes every signature check the contract's source reaches.
+            </p>
+          </div>
+          <div>
+            <ul class="plain-list" id="comparison-differences">
+              <li>Pending.</li>
+            </ul>
+            <p>
+              At EtherDelta every signature check is key-only, as the verdict says. A contract account can still trade there, through a function that checks no signature, as their label says.
+            </p>
+            <p>
+              Aztec's GovernanceProposer is the one difference in the held half, and it is the same kind. Its only signature check recovers a key. The proposer can also signal with a plain call and no signature, which is the other way their label names. The source was read after the scan was stored.
+            </p>
+            <p>
+              The two Chainlink VRF coordinators verify a proof of randomness with <code>ecrecover</code>. No account's signature is checked, as their label says. The check does rest on a secp256k1 key, the oracle's, which is what the verdict reports. The scanner cannot tell this line from a Schnorr signature check by its text, so both get one answer.
+            </p>
+          </div>
+        </div>
+
+        <div class="bench-block split">
+          <div>
+            <h2 class="block-title">Which check comes first</h2>
+            <p>
+              Two of their labels say which check a contract tries first: the key and then ERC-1271, or a test of the account's code before either. The scanner reads the same from the source. Where the key is tried first, an account that keeps its key after it gets code, as EIP-7702 allows, is still open to that key.
+            </p>
+          </div>
+          <div>
+            <div class="metrics">
+              <div>
+                <strong data-fill="held-order-agreed">–</strong>
+                <span>Held addresses where the order read is theirs</span>
+                <span class="metric-count">of <span data-fill="held-order-read">–</span> where an order was read. The reading and its rule were fixed before these sources were fetched.</span>
+              </div>
+              <div>
+                <strong data-fill="order-agreed">–</strong>
+                <span>Open addresses where the order read is theirs</span>
+                <span class="metric-count">of <span data-fill="order-read">–</span> where an order was read. Not a blind figure: the reading was built against these sources.</span>
+              </div>
+              <div>
+                <strong data-fill="order-not-read">–</strong>
+                <span>Open address where no order was read</span>
+                <span class="metric-count">Both checks are on one line there, and the scanner does not put those in order.</span>
+              </div>
+            </div>
+            <p>
+              <span data-fill="held-order-rows">–</span> held rows have a label that names an order, and <span data-fill="held-order-not-scanned">–</span> of them could not be scanned. That is few rows. <span data-fill="order-rows">–</span> open rows name one: <span data-fill="order-not-settled">–</span> have no settled verdict and <span data-fill="order-not-scanned">–</span> could not be scanned. Leaving out the open addresses compared before the split, the open figure is <span data-fill="order-unseen">–</span>.
+            </p>
+          </div>
+        </div>
+      </div>
+
+      <div class="rows">
+        <article class="row">
+          <h2>The rule</h2>
+          <div>
+            <p>
+              Their label <code>ecrecover_only</code> agrees with a key-only path. Their labels <code>signer_selects_scheme</code>, <code>ecrecover_first_then_1271</code> and <code>code_check_first</code> agree with a verdict that accepts a contract signer, or with a key-only path beside a check that accepts one. Their label <code>n/a</code> agrees with no signature check.
+            </p>
+            <p class="muted">
+              An undetermined verdict is counted as not settled, whatever lies beneath it. It never counts as agreeing.
+            </p>
+          </div>
+        </article>
+        <article class="row">
+          <h2>What the figures are not</h2>
+          <div>
+            <p>
+              They are not recall or precision. One verdict is set beside one label for each address, and no line is checked. The survey page has the checks that were made line by line.
+            </p>
+            <p class="muted">
+              The addresses that could not be scanned are not a sample of the rest. Their labels are written by agents, and they rate <span data-fill="low-rows">–</span> of the open rows low, mostly where a contract has no verified source. The scanner gave a settled verdict for <span data-fill="low-settled">–</span> of those, and <span data-fill="low-agreed">–</span> of them agree.
+            </p>
+          </div>
+        </article>
+        <article class="row">
+          <h2>Both halves together</h2>
+          <div>
+            <p>
+              Across their whole list the verdict agrees at <span data-fill="both-agreed">–</span> settled addresses, and <span data-fill="both-differed">–</span> differ. Only the held half's part of that is blind.
+            </p>
+            <p class="muted">
+              <span data-fill="both-no-comparison">–</span> of the <span data-fill="labels">–</span> addresses gave no comparison at all. Agreement is by a coarse rule, so it says the two seldom contradict each other. It does not say every line was found.
+            </p>
+          </div>
+        </article>
+      </div>
+
+      <section class="panel survey-panel" aria-labelledby="comparison-held-title">
+        <h2 id="comparison-held-title">The held addresses</h2>
+        <p class="note">
+          Scanned once. Where the verdict differs from their label first, then the verdicts that are not settled, then the rest. An address opens on Etherscan in a new tab. Protocol names are theirs. Contract names come from each contract's verified source on Sourcify.
+        </p>
+        <div class="table-wrap">
+          <table class="survey-table compare-table" id="comparison-held-table" role="table" hidden>
+            <caption>Each held address, with their label and the scanner's verdict.</caption>
+            <thead role="rowgroup">
+              <tr role="row">
+                <th scope="col" role="columnheader">Contract</th>
+                <th scope="col" role="columnheader">Their label</th>
+                <th scope="col" role="columnheader">Verdict</th>
+              </tr>
+            </thead>
+            <tbody id="comparison-held-rows" role="rowgroup"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="panel survey-panel" aria-labelledby="comparison-title">
+        <h2 id="comparison-title">The open addresses</h2>
+        <p class="note">
+          As the fourth scan found them, in the same order as the held addresses.
+        </p>
+        <div class="table-wrap">
+          <table class="survey-table compare-table" id="comparison-table" role="table" hidden>
+            <caption>Each open address, with their label and the scanner's verdict.</caption>
+            <thead role="rowgroup">
+              <tr role="row">
+                <th scope="col" role="columnheader">Contract</th>
+                <th scope="col" role="columnheader">Their label</th>
+                <th scope="col" role="columnheader">Verdict</th>
+              </tr>
+            </thead>
+            <tbody id="comparison-rows" role="rowgroup"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <div class="rows">
+        <article class="row">
+          <h2>Their work</h2>
+          <div>
+            <p>
+              The labels are from the curated list of pq-chain-analysis, read at commit <code data-fill="commit">–</code> and published under CC0 1.0. This page uses their address, their name for the protocol and their label for each contract. It does not speak for them, and they have not reviewed it.
+            </p>
+            <p class="muted">
+              Their census starts from a trace of mainnet transactions, so a label of theirs describes what a contract was seen to do on chain. This comparison reads source, and only for the contracts that are verified on Sourcify.
+            </p>
+            <a class="more" href="https://github.com/skwaters/solidity-pqc-auditor/blob/main/evals/curated/README.md">Read the notes of the comparison and the stored scans</a>
+          </div>
+        </article>
+      </div>
+    </main>
+
+    <footer class="site-footer">
+      <div class="wrap">
+        <div class="footer-grid">
+          <div class="footer-brand">
+            <a class="wordmark" href="index.html">PQC <span>Auditor</span></a>
+            <p>
+              Finds the signature checks and precompile calls in Solidity that a quantum computer could break, and cites each one by file and line.
+            </p>
+          </div>
+          <nav class="footer-col" aria-label="Site">
+            <h2>Site</h2>
+            <ul>
+              <li><a href="findings.html">Findings</a></li>
+              <li><a href="auditor.html">Auditor</a></li>
+              <li><a href="survey.html">Survey</a></li>
+              <li><a href="comparison.html">Comparison</a></li>
+              <li><a href="method.html">Method</a></li>
+              <li><a href="docs.html">Docs</a></li>
+            </ul>
+          </nav>
+          <nav class="footer-col" aria-label="Project">
+            <h2>Project</h2>
+            <ul>
+              <li><a href="https://github.com/skwaters/solidity-pqc-auditor">Source on GitHub</a></li>
+              <li><a href="https://github.com/skwaters/solidity-pqc-auditor/blob/main/README.md">README</a></li>
+              <li><a href="https://github.com/skwaters/solidity-pqc-auditor/blob/main/CHANGELOG.md">Changelog</a></li>
+              <li><a href="https://github.com/skwaters/solidity-pqc-auditor/blob/main/LICENSE">MIT licence</a></li>
+            </ul>
+          </nav>
+        </div>
+        <p class="footer-base">
+          <span>solidity-pqc-auditor</span>
+          <span>Open source. Not a full security audit.</span>
+        </p>
+      </div>
+    </footer>
+    <script src="site.js"></script>
+    <script src="comparison.js"></script>
+  </body>
+</html>

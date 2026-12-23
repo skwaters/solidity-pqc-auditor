@@ -19,7 +19,14 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 WEBSITE = REPO_ROOT / "website"
 PAGE_NAMES = sorted(path.name for path in WEBSITE.glob("*.html"))
 REPOSITORY = "https://github.com/skwaters/solidity-pqc-auditor"
-NAV_PAGES = ["findings.html", "auditor.html", "survey.html", "method.html", "docs.html"]
+NAV_PAGES = [
+    "findings.html",
+    "auditor.html",
+    "survey.html",
+    "comparison.html",
+    "method.html",
+    "docs.html",
+]
 FONT_FACE = re.compile(r"@font-face\s*\{([^{}]*)\}")
 
 _COMMENT = re.compile(r"/\*.*?\*/", re.DOTALL)
@@ -105,11 +112,11 @@ def test_page_has_the_shared_header(name: str) -> None:
         "href": "index.html",
         **({"aria-current": "page"} if name == "index.html" else {}),
     }
-    assert [attrs["href"] for attrs in links[1:6]] == NAV_PAGES
-    action = links[6]
+    assert [attrs["href"] for attrs in links[1:7]] == NAV_PAGES
+    action = links[7]
     assert action["class"] == "btn btn-accent"
     assert action["href"] == ("#scan" if name == "auditor.html" else "auditor.html")
-    assert len(links) == 7
+    assert len(links) == 8
     # Exactly one link is marked as the page being read.
     current = [attrs["href"] for attrs in links if attrs.get("aria-current") == "page"]
     assert current == [name]
@@ -130,14 +137,14 @@ def test_every_page_has_the_same_footer() -> None:
     assert len(set(footers.values())) == 1
     footer = footers["index.html"]
     links = [attrs["href"] for tag, attrs in _tags(footer) if tag == "a"]
-    assert links[:6] == ["index.html", *NAV_PAGES]
-    assert links[6:] == [
+    assert links[:7] == ["index.html", *NAV_PAGES]
+    assert links[7:] == [
         REPOSITORY,
         f"{REPOSITORY}/blob/main/README.md",
         f"{REPOSITORY}/blob/main/CHANGELOG.md",
         f"{REPOSITORY}/blob/main/LICENSE",
     ]
-    for link in links[7:]:
+    for link in links[8:]:
         assert (REPO_ROOT / link.removeprefix(f"{REPOSITORY}/blob/main/")).is_file(), link
     assert "MIT" in (REPO_ROOT / "LICENSE").read_text(encoding="utf-8")
     assert "Not a full security audit." in footer
