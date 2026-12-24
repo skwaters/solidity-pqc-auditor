@@ -168,10 +168,9 @@ def test_stored_text_is_cut_to_the_schema_s_limit_and_written_as_text() -> None:
     cut = " ".join(_function(script, "answerText").split())
     assert 'return typeof value === "string" ? value.slice(0, MAX_ANSWER_TEXT_CHARS) : "";' in cut
     show = _function(script, "showAnswer")
-    assert (
-        'querySelector("#d-reason").textContent = answer ? answerText(answer.rationale) : "";'
-        in (show)
-    )
+    assert 'querySelector("#d-reason").textContent = reasonShown(answer);' in show
+    reason = " ".join(_function(script, "reasonShown").split())
+    assert "return answerText(answer.rationale);" in reason
     assert "? answerText(answer.migration_guidance)" in show
     assert 'querySelector("#d-model").textContent = answeredBy(answer);' in show
     for sink in ("innerHTML", "outerHTML", "insertAdjacentHTML", "document.write", "eval("):

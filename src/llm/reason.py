@@ -11,8 +11,10 @@ fixed beforehand and did not meet it any time (``evals/guidance/README.md``), so
 reason a finding carries is still the classification call's. The last run met every
 score and failed the reading by hand: on four lines that are function headers it said
 the line "calls" what the line defines, which no check here looks for. The step and its checks
-are kept here because the measure runs them, and because ``check_reason`` can be run
-over the stored reasons at no cost to count the ones it refuses.
+are kept here because the measure runs them, and because the checks can be run over the
+stored reasons at no cost. Two of them find a statement that is false and not only vague
+(``false_statements``). Where a stored reason makes one, the site shows the scanner's
+own note in its place (``llm.stored_reasons``).
 
 Asking for the reason inside the guidance call was tried first and made the guidance
 worse. So this step asks for the reason alone. The model is given:
@@ -57,6 +59,9 @@ from llm.classifier import (
     error_feedback,
 )
 from llm.guidance import SIGNER_PHRASES, USAGE_PHRASES, check_text
+from scanner.functions import find_functions, function_index_at_line
+from scanner.lexer import prepare_source_for_scan
+from scanner.source_lines import line_starts
 from schemas.audit_schema import (
     CryptographicFinding,
     PrimitiveType,
@@ -294,6 +299,62 @@ def denies_an_account_check(text: str) -> bool:
     return _DENIES_AN_ACCOUNT_CHECK.search(text) is not None
 
 
+def function_of_the_line(source: str, line_number: int) -> str | None:
+    """Return the name of the function a line of a whole file is in, as the scanner reads it.
+
+    ``None`` when the line is in no function, in one with no name (a constructor,
+    ``fallback``, ``receive``), or not in the file.
+    """
+    prepared = prepare_source_for_scan(source)
+    starts = line_starts(prepared)
+    if not 1 <= line_number <= len(starts):
+        return None
+    start = starts[line_number - 1]
+    end = starts[line_number] - 1 if line_number < len(starts) else len(prepared)
+    functions = find_functions(prepared)
+    index = function_index_at_line(
+        functions, [function.start for function in functions], start, max(start, end)
+    )
+    return None if index is None else functions[index].name or None
+
+
+def false_statements(
+    text: str, finding: CryptographicFinding, *, source: str | None = None
+) -> list[str]:
+    """Return what a reason says about its line that the scanner's facts show is false.
+
+    * It speaks of a function whose header comes after the line in the quoted source
+      (``functions_below_the_line``), which places the line in a function it is not in.
+    * It says a signature is verified or a signer recovered where the scanner found key
+      recovery that checks no account's signature (``recovers_no_signer``).
+
+    These are the two problems of ``check_reason`` that make a reason wrong. The others
+    make it vague, or are about what a reason may mention. A false statement in words
+    these patterns do not foresee is not found.
+
+    ``source`` is the whole file the finding is from, where it is at hand. The quoted
+    source is a window, and the header of the line's own function can be above it. When
+    a function of the same name also starts below the line, as with an overload, the
+    window alone makes a true reason look false. With the whole file, the name of the
+    function the line is in (``function_of_the_line``) is never counted as below it.
+    """
+    problems = []
+    below = [name for name in functions_below_the_line(finding) if speaks_of_function(text, name)]
+    if below and source is not None:
+        own = function_of_the_line(source, finding.line_number)
+        below = [name for name in below if name != own]
+    if below:
+        problems.append(
+            "it names a function that starts below the line, which the line is not in: "
+            + ", ".join(below)
+        )
+    if recovers_no_signer(finding) and says_a_signature_is_checked(text):
+        problems.append(
+            "it says a signature is checked, and the line checks no account's signature"
+        )
+    return problems
+
+
 def describe_line(finding: CryptographicFinding) -> list[str]:
     """Return the lines that state what is known about the matched line, for the prompt.
 
@@ -384,14 +445,19 @@ def check_reason(text: str, finding: CryptographicFinding) -> list[str]:
       a call to a bare address is not explained as "a call";
     * not deny an account's signature check on a line the reader is shown has none
       (``checks_no_account``), which tells the reader nothing new;
-    * not speak of a function whose header comes after the line in the quoted source
-      (``functions_below_the_line``), which is how a line gets placed in the function
-      that follows its own;
-    * not say a signature is verified or a signer recovered where the scanner found
-      key recovery that checks no account's signature, as when it multiplies a point.
+    * not say something false about the line (``false_statements``): speak of a
+      function whose header comes after the line in the quoted source, which is how a
+      line gets placed in the function that follows its own, or say a signature is
+      verified or a signer recovered where the scanner found key recovery that checks
+      no account's signature, as when it multiplies a point.
 
     What it cannot see: a function named wrongly whose header is not below the line in
     the quoted source, and a wrong statement in words these patterns do not foresee.
+    What it gets wrong: it reads the quoted source alone, so it refuses a reason that
+    names the line's own function when that function's header is above the quoted
+    source and a function of the same name starts below the line. One stored reason
+    is refused that way (``WebAuthn.sol`` line 142, in ``verify``, with an overload
+    below). ``false_statements`` given the whole file does not make that mistake.
     """
     problems = check_text(text, finding, " ".join(describe_line(finding)))
     if _A_MODEL.search(text):
@@ -406,16 +472,7 @@ def check_reason(text: str, finding: CryptographicFinding) -> list[str]:
         problems.append(
             f"it does not say what kind of cryptography is on the line, written {kind.written}"
         )
-    below = [name for name in functions_below_the_line(finding) if speaks_of_function(text, name)]
-    if below:
-        problems.append(
-            "it names a function that starts below the line, which the line is not in: "
-            + ", ".join(below)
-        )
-    if recovers_no_signer(finding) and says_a_signature_is_checked(text):
-        problems.append(
-            "it says a signature is checked, and the line checks no account's signature"
-        )
+    problems.extend(false_statements(text, finding))
     if checks_no_account(finding) and denies_an_account_check(text):
         problems.append("it says what the line does not check, which the reader is already shown")
     return problems
