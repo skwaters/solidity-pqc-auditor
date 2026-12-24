@@ -78,6 +78,7 @@ from pipeline.discovery import discover_solidity_files
 from scanner.citation_guardrails import CitationGuardrailError, load_source_text
 from scanner.sink_scanner import scan_solidity_file
 from schemas.audit_schema import (
+    MAX_SIGNER_NOTE_CHARS,
     SETTLED_DIFFICULTY,
     SETTLED_DIFFICULTY_REASONS,
     CryptographicFinding,
@@ -99,6 +100,8 @@ MAX_TEXT_CHARS = 1_500
 MAX_FINDING_ID_CHARS = 600
 MAX_MODEL_NAME_CHARS = 100
 MAX_REASON_CHARS = 200
+# What a check found false in a reason: a short sentence with the names it found.
+MAX_REFUSAL_CHARS = 400
 MAX_GUIDANCE_NOTES = 12
 
 # The estimate counts 3 characters to a token and 300 output tokens to a call.
@@ -183,6 +186,11 @@ class StoredClassification(StrictAuditModel):
     ``guidance_prompt_sha256``, which showed it the notes in ``guidance_note_ids``. The
     three are given together. With none of them, the guidance is what the classification
     call wrote.
+
+    ``rationale`` is always what ``model`` said. Where a check found a false statement
+    in it, ``rationale_refused`` says what the check found and ``scanner_note`` holds
+    the scanner's own note on the line, which the site shows in its place
+    (``llm.stored_reasons``). The two are given together, or neither is given.
     """
 
     finding_id: str = Field(..., min_length=1, max_length=MAX_FINDING_ID_CHARS)
@@ -197,6 +205,8 @@ class StoredClassification(StrictAuditModel):
     guidance_model: str = Field(default="", max_length=MAX_MODEL_NAME_CHARS)
     guidance_prompt_sha256: str = ""
     guidance_note_ids: list[str] = Field(default_factory=list, max_length=MAX_GUIDANCE_NOTES)
+    rationale_refused: str = Field(default="", max_length=MAX_REFUSAL_CHARS)
+    scanner_note: str = Field(default="", max_length=MAX_SIGNER_NOTE_CHARS)
 
     @field_validator("context_sha256")
     @classmethod
@@ -234,6 +244,23 @@ class StoredClassification(StrictAuditModel):
         if not is_plain_text(value):
             raise ValueError("model text must be one plain line")
         return value
+
+    @field_validator("rationale_refused", "scanner_note")
+    @classmethod
+    def _shown_text_is_plain(cls, value: str) -> str:
+        if not is_plain_text(value):
+            raise ValueError("text shown in place of a reason must be one plain line")
+        return value
+
+    @model_validator(mode="after")
+    def _a_refused_reason_has_a_note_to_show(self) -> StoredClassification:
+        if bool(self.rationale_refused) != bool(self.scanner_note):
+            raise ValueError(
+                "rationale_refused and scanner_note are given together, or neither is given"
+            )
+        if self.rationale_refused and not self.rationale:
+            raise ValueError("there is no rationale to refuse")
+        return self
 
     @field_validator("model")
     @classmethod

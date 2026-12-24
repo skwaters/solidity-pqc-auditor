@@ -27,6 +27,11 @@ const MODEL_ESTIMATE_NOTE =
   ESTIMATES_SHARED +
   " that the scanner does not settle.";
 
+// Stored text is cut to the longest the stored file may hold.
+const MAX_STORED_TEXT_CHARS = 1500;
+const SCANNER_NOTE_SHOWN =
+  " (This is the scanner's note. A check refused the model's sentence: ";
+
 function settledByScanner(answer) {
   return Boolean(answer) && answer.difficulty_by === "SCANNER";
 }
@@ -237,11 +242,49 @@ function lineLink(entry, finding, text) {
   );
 }
 
+// Whether a check found the model's sentence about a finding false. The stored file then
+// holds what the check found and the scanner's own note on the line.
+function reasonRefused(answer) {
+  return (
+    Boolean(answer) &&
+    typeof answer.rationale_refused === "string" &&
+    answer.rationale_refused !== "" &&
+    typeof answer.scanner_note === "string" &&
+    answer.scanner_note !== ""
+  );
+}
+
+// The reason shown for a stored answer: the model's sentence, or the scanner's note
+// where a check refused that sentence, with what the check found.
+function reasonText(answer) {
+  if (!answer) return "";
+  if (!reasonRefused(answer)) return typeof answer.rationale === "string" ? answer.rationale : "";
+  return (
+    answer.scanner_note.slice(0, MAX_STORED_TEXT_CHARS) +
+    SCANNER_NOTE_SHOWN +
+    answer.rationale_refused.slice(0, MAX_STORED_TEXT_CHARS) +
+    ".)"
+  );
+}
+
+// What the note under the table says about the reasons that are the scanner's, or ""
+// when every reason shown is the model's.
+function describeRefused(answers) {
+  const count = answers.filter(reasonRefused).length;
+  if (count === 0) return "";
+  return (
+    " For " +
+    String(count) +
+    " of the findings the reason shown is the scanner's own note, because a check found" +
+    " the model's sentence false."
+  );
+}
+
 function showClassification(answer) {
   setText("#i-usage", answer ? labelFor(USAGE_LABELS, answer.usage_category) : "Unclassified");
   setText("#i-difficulty", difficultyText(answer));
   setText("#i-difficulty-reason", difficultyReason(answer));
-  setText("#i-rationale", answer ? String(answer.rationale || "") : "");
+  setText("#i-rationale", reasonText(answer));
   setText("#i-guidance", answer ? String(answer.migration_guidance || "") : "");
   setText("#i-model", answer ? String(answer.model || "") : "");
   setText("#i-guidance-model", guidanceBy(answer));
@@ -420,6 +463,9 @@ function renderFindingsPage(index, classified) {
     ).length;
     note.textContent = describeClassified(classified, shown, rows.length, settled);
     note.textContent += describeGuidance(classified, Array.from(answers.values()));
+    note.textContent += describeRefused(
+      rows.map(({ finding }) => answers.get(finding.finding_id) || null)
+    );
     note.dataset.classifiedCount = String(shown);
     note.dataset.settledCount = String(settled);
     note.hidden = false;

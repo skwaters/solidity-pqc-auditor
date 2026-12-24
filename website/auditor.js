@@ -103,6 +103,8 @@ const NOT_SETTLED_NOTE =
   " model. Full mode, run from the command line, asks one.";
 // The longest text a stored answer may hold, and the shapes of its other values.
 const MAX_ANSWER_TEXT_CHARS = 1500;
+const REASON_NOT_SHOWN = "Not shown. A check refused the model's sentence: ";
+const REASON_SEE_WHY = ". What the line does is in the scanner's note, under Why.";
 const MODEL_NAME_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,99}$/;
 const SHA256_PATTERN = /^[0-9a-f]{64}$/;
 
@@ -291,6 +293,16 @@ function describeFinding(finding, answer) {
   return shown;
 }
 
+// The model's reason for a stored answer. Where a check found that sentence false, the
+// stored file says what the check found. The sentence is then left out, and the
+// scanner's own note is already in the row above.
+function reasonShown(answer) {
+  if (!answer) return "";
+  const refused = answerText(answer.rationale_refused);
+  if (!refused) return answerText(answer.rationale);
+  return REASON_NOT_SHOWN + refused + REASON_SEE_WHY;
+}
+
 // Which model gave a stored answer, or "" when the name is not a plain model name.
 function answeredBy(answer) {
   if (!answer || typeof answer.model !== "string" || !MODEL_NAME_PATTERN.test(answer.model)) {
@@ -366,7 +378,7 @@ function showAnswer(finding, answer) {
   document.querySelector("#d-usage").textContent = shown.usage;
   document.querySelector("#d-mig").textContent = shown.migration;
   document.querySelector("#d-mig-by").textContent = shown.setBy;
-  document.querySelector("#d-reason").textContent = answer ? answerText(answer.rationale) : "";
+  document.querySelector("#d-reason").textContent = reasonShown(answer);
   document.querySelector("#d-guidance").textContent = answer
     ? answerText(answer.migration_guidance)
     : "";

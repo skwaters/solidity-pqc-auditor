@@ -189,6 +189,24 @@ below it, and 1 says a signature is verified where the scanner found a point mul
 With the two checks added since, it refuses 35: 10 more do not say what kind of cryptography
 the line uses, which makes a reason vague and not wrong.
 
+Two of the checks find a statement that is false: the function that starts below the line,
+and the signature that is not checked. Issue #224 read each of the 8 reasons they refuse
+against its file before acting on them. 7 are false. 1 is true: `WebAuthn.sol` line 142 is in
+a function `verify` whose header is above the quoted source, and an overload of the same name
+starts below the line. `check_reason` reads the quoted source alone and still refuses that
+one. `false_statements` is given the whole file, takes the function the line is in from the
+scanner's own parser, and does not.
+
+For the 7, the site shows the scanner's note on the line in place of the model's sentence, and
+says that it does: 6 on the Findings page, and on the Auditor page the same line as one of
+the 6. No model takes part. The model's sentence stays in the stored file with what the check
+found. The other reasons the checks refuse are not shown to be false and are left as they are.
+
+```bash
+python -m llm.stored_reasons            # which stored reasons are marked, and which are out of date
+python -m llm.stored_reasons --write    # write the marks
+```
+
 Print the scores of the stored runs. No call is made:
 
 ```bash

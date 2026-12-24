@@ -35,6 +35,8 @@ from llm.reason import (
     checks_no_account,
     denies_an_account_check,
     describe_line,
+    false_statements,
+    function_of_the_line,
     functions_below_the_line,
     kind_of,
     names_the_call,
@@ -1112,3 +1114,205 @@ def test_a_refused_denial_is_asked_for_again_and_the_model_is_told_why() -> None
     reason = write_reason(_proof_finding(), client, model="gpt-4o")
     assert reason.text == good and len(client.calls) == 2
     assert "it says what the line does not check" in client.calls[1][1]
+
+
+# --- What a reason says that is false ------------------------------------------------------
+
+OVERLOADED = (
+    "library WebAuthn {\n"
+    "    function verify(bytes memory challenge, bool strict) internal view returns (bool ok) {\n"
+    "        bytes32 messageHash = sha256(challenge);\n"
+    "        // function fake() is only named in a comment\n"
+    "        ok = P256.verifySignature(messageHash, r, s, x, y);\n"
+    "    }\n"
+    "\n"
+    "    function verify(bytes memory challenge) internal view returns (bool) {\n"
+    "        return verify(challenge, true);\n"
+    "    }\n"
+    "\n"
+    "    uint256 internal constant LIMIT = 5;\n"
+    "\n"
+    "    constructor() {\n"
+    "        owner = msg.sender;\n"
+    "    }\n"
+    "\n"
+    "    modifier onlyOwner() {\n"
+    "        require(msg.sender == owner);\n"
+    "        _;\n"
+    "    }\n"
+    "}\n"
+)
+OVERLOADED_LINE = "        ok = P256.verifySignature(messageHash, r, s, x, y);"
+IN_VERIFY = "This code uses P256.verifySignature in the verify function to check a signature."
+
+
+def _overloaded_finding(**overrides: object) -> CryptographicFinding:
+    """A line of ``verify`` quoted without its header, with an overload of ``verify`` below."""
+    fields: dict[str, object] = {
+        "line_number": 5,
+        "primitive_type": PrimitiveType.P256,
+        "matched_pattern": "P256.",
+        "sink_line": OVERLOADED_LINE,
+        "context_window": "\n".join(OVERLOADED.splitlines()[2:10]),
+        "signer_support": SignerSupport.NOT_APPLICABLE,
+        "signer_note": "Works on a key passed to it. No account is recovered or asked.",
+    }
+    fields.update(overrides)
+    return _finding(**fields)
+
+
+@pytest.mark.parametrize(
+    ("line_number", "name"),
+    [
+        (2, "verify"),  # the header itself
+        (3, "verify"),
+        (5, "verify"),
+        (6, "verify"),  # the closing brace
+        (8, "verify"),
+        (9, "verify"),
+        (19, "onlyOwner"),
+    ],
+)
+def test_the_function_of_a_line_is_the_one_the_scanner_s_parser_puts_it_in(
+    line_number: int, name: str
+) -> None:
+    assert function_of_the_line(OVERLOADED, line_number) == name
+
+
+@pytest.mark.parametrize(
+    "line_number",
+    [
+        1,  # the library's own line
+        7,  # between two functions
+        12,  # a constant
+        15,  # inside the constructor, which has no name
+        22,  # the library's closing brace
+        0,
+        -1,
+        23,
+        10_000,
+    ],
+)
+def test_a_line_in_no_named_function_or_not_in_the_file_has_no_function(line_number: int) -> None:
+    assert function_of_the_line(OVERLOADED, line_number) is None
+
+
+def test_a_function_named_only_in_a_comment_or_a_string_is_not_the_function_of_a_line() -> None:
+    source = (
+        "contract C {\n"
+        "    // function ghost() {\n"
+        '    string constant S = "function quoted() {";\n'
+        "    uint256 x = 1;\n"
+        "    // }\n"
+        "}\n"
+    )
+    assert [function_of_the_line(source, line) for line in range(1, 7)] == [None] * 6
+    assert function_of_the_line("", 1) is None
+
+
+@pytest.mark.parametrize("line_number", [0, -1, -3, 4, 5])
+def test_a_line_number_outside_a_file_that_ends_inside_a_function_has_no_function(
+    line_number: int,
+) -> None:
+    """A number below 1 must not count from the end of the file."""
+    source = "contract C {\n    function f() public {\n        x = 1; }}"
+    assert function_of_the_line(source, 3) == "f"
+    assert function_of_the_line(source, line_number) is None
+
+
+def test_a_false_statement_is_the_wrong_function_or_a_signature_that_is_not_checked() -> None:
+    wrong_function = (
+        "This code uses the ecrecover function to verify signatures, specifically in the "
+        "recover function."
+    )
+    assert false_statements(wrong_function, _library_finding()) == [
+        "it names a function that starts below the line, which the line is not in: recover"
+    ]
+    multiplies = _finding(
+        signer_support=SignerSupport.NOT_APPLICABLE,
+        signer_note="Calls ecrecover with a zero hash, which multiplies a secp256k1 point.",
+    )
+    assert false_statements("The line calls ecrecover to verify a signature.", multiplies) == [
+        "it says a signature is checked, and the line checks no account's signature"
+    ]
+    both = "In the recover function the line calls ecrecover to verify a signature."
+    assert false_statements(
+        both, _library_finding(signer_support=SignerSupport.NOT_APPLICABLE)
+    ) == [
+        "it names a function that starts below the line, which the line is not in: recover",
+        "it says a signature is checked, and the line checks no account's signature",
+    ]
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        # Vague: it names neither what was matched nor a function.
+        "This code checks who signed the message before it goes on.",
+        # About what a reason may mention, not about the line.
+        "The model says the line calls ecrecover in the function tryRecover.",
+        "The line calls ecrecover in the function tryRecover, see https://example.org/x.",
+        "The line calls ecrecover in tryRecover and must move to ML-DSA.",
+        "",
+    ],
+)
+def test_a_reason_that_is_vague_or_mentions_what_it_may_not_says_nothing_false(text: str) -> None:
+    assert false_statements(text, _library_finding()) == []
+
+
+def test_the_false_statements_are_among_the_problems_of_a_reason_in_the_same_words() -> None:
+    finding = _library_finding(signer_support=SignerSupport.NOT_APPLICABLE)
+    text = "In the recover function the code verifies a signature, as a model would say."
+    problems = check_reason(text, finding)
+    false = false_statements(text, finding)
+    assert len(false) == 2
+    assert [problem for problem in problems if problem in false] == false
+    assert "it mentions a model" in problems
+    assert "it does not name what is on the line, written ecrecover" in problems
+    assert problems.index("it does not name what is on the line, written ecrecover") < min(
+        problems.index(problem) for problem in false
+    )
+
+
+def test_a_true_reason_is_not_called_false_when_an_overload_starts_below_the_line() -> None:
+    """Regression: a stored reason said a line of verify is in verify, and was refused.
+
+    The header of the line's own function is above the quoted source, and another
+    function of the same name starts below the line. The quoted source alone cannot
+    tell them apart. The whole file can.
+    """
+    finding = _overloaded_finding()
+    assert functions_below_the_line(finding) == ["verify"]
+    alone = false_statements(IN_VERIFY, finding)
+    assert alone == [
+        "it names a function that starts below the line, which the line is not in: verify"
+    ]
+    assert false_statements(IN_VERIFY, finding, source=OVERLOADED) == []
+    # check_reason reads the quoted source alone, and still refuses it.
+    assert alone[0] in check_reason(IN_VERIFY, finding)
+
+
+def test_the_whole_file_excuses_only_the_function_the_line_is_in() -> None:
+    source = OVERLOADED.replace(
+        "    function verify(bytes memory challenge) internal", "    function later() internal"
+    )
+    finding = _overloaded_finding(context_window="\n".join(source.splitlines()[2:10]))
+    wrong = "This code uses P256.verifySignature in the later function to check a signature."
+    refused = ["it names a function that starts below the line, which the line is not in: later"]
+    assert false_statements(wrong, finding) == refused
+    assert false_statements(wrong, finding, source=source) == refused
+    # A file that does not hold the line in any function excuses nothing.
+    assert false_statements(IN_VERIFY, _overloaded_finding(), source="") == [
+        "it names a function that starts below the line, which the line is not in: verify"
+    ]
+    assert false_statements(IN_VERIFY, _overloaded_finding(line_number=12), source=OVERLOADED) == [
+        "it names a function that starts below the line, which the line is not in: verify"
+    ]
+
+
+def test_the_whole_file_does_not_excuse_a_signature_that_is_not_checked() -> None:
+    multiplies = _finding(signer_support=SignerSupport.NOT_APPLICABLE)
+    text = "In the function check the line calls ecrecover to verify a signature."
+    assert false_statements(text, multiplies, source=SOURCE) == [
+        "it says a signature is checked, and the line checks no account's signature"
+    ]

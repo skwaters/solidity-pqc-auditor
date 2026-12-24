@@ -1036,7 +1036,15 @@ def test_the_checks_refuse_as_many_stored_reasons_as_the_write_up_says(readme: s
 def test_the_project_readme_says_the_reason_did_not_ship_and_gives_the_same_numbers() -> None:
     text = " ".join((REPO_ROOT / "README.md").read_text(encoding="utf-8").split())
     for sentence in (
-        "**The reason shown above the guidance is still the classification call's.**",
+        "**The reason shown above the guidance is the classification call's, except where a "
+        "check finds it false.**",
+        "Each of the 8 reasons they refuse was read against its file. 7 are false. 1 is true: "
+        "`WebAuthn.sol` line 142 is in a function `verify` whose header is above the quoted "
+        "source, and an overload of the same name starts below the line",
+        "For those the site shows the scanner's own note on the line, written with no model, "
+        "and says so: 6 on the Findings page, and on the Auditor page the same line as one of "
+        "the 6 (`python -m llm.stored_reasons`, which makes no call).",
+        "The model's sentence stays in the stored file.",
         "the rule was not met, so nothing was switched on.",
         "name what the scanner matched for 15 findings and place the line in the right "
         "function for 18 and in a wrong one for 1.",
@@ -1059,14 +1067,20 @@ def test_the_project_readme_says_the_reason_did_not_ship_and_gives_the_same_numb
 
 
 def test_full_mode_and_the_stored_answers_do_not_use_the_reason_step() -> None:
-    """Nothing was switched on: only the measure and its tests import the step."""
+    """Nothing was switched on: no model writes a reason outside the measure.
+
+    ``llm.stored_reasons`` imports the step's module for one check, which it runs over
+    the stored reasons without a call.
+    """
     users = sorted(
         path.relative_to(REPO_ROOT).as_posix()
         for folder in ("src", "evals")
         for path in (REPO_ROOT / folder).rglob("*.py")
         if re.search(r"^(from|import) llm\.reason\b", path.read_text(encoding="utf-8"), re.M)
     )
-    assert users == ["evals/reason_quality.py"]
+    assert users == ["evals/reason_quality.py", "src/llm/stored_reasons.py"]
+    marker = (REPO_ROOT / "src" / "llm" / "stored_reasons.py").read_text(encoding="utf-8")
+    assert re.findall(r"^from llm\.reason import (.+)$", marker, re.M) == ["false_statements"]
     step = (REPO_ROOT / "src" / "llm" / "reason.py").read_text(encoding="utf-8")
     assert "**Full mode does not use this step yet.**" in step
 

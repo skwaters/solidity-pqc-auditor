@@ -33,7 +33,9 @@
       "guidance_prompt_sha256": "333d1a3b460a9fb52463e48b1c0242d8e565d542016be25a279d518221b535cd",
       "guidance_note_ids": [
         "note-bls12-general"
-      ]
+      ],
+      "rationale_refused": "",
+      "scanner_note": ""
     },
     {
       "finding_id": "BLS12Verifier.sol:7:0x10",
@@ -49,7 +51,9 @@
       "guidance_prompt_sha256": "932ab95a02603f2233fb20e0a506709667c6e438a2199edcae910e92f4816f7b",
       "guidance_note_ids": [
         "note-bls12-general"
-      ]
+      ],
+      "rationale_refused": "",
+      "scanner_note": ""
     },
     {
       "finding_id": "CompatibilityFallbackHandler.sol:9:ecrecover",
@@ -68,7 +72,9 @@
         "note-ecrecover-general",
         "note-signer-key-only",
         "note-account-migration-plan"
-      ]
+      ],
+      "rationale_refused": "",
+      "scanner_note": ""
     },
     {
       "finding_id": "ECDSA.sol:148:ecrecover",
@@ -86,7 +92,9 @@
         "note-ecrecover-auth",
         "note-ecrecover-general",
         "note-signer-callers-unknown"
-      ]
+      ],
+      "rationale_refused": "it names a function that starts below the line, which the line is not in: recover",
+      "scanner_note": "Recovers the signer of a secp256k1 signature in library function tryRecover. No external or public function of a contract in this file reaches it, so what its callers accept is not known."
     },
     {
       "finding_id": "ERC20Permit.sol:15:ECDSA.",
@@ -105,7 +113,9 @@
         "note-ecdsa-general",
         "note-signer-key-only",
         "note-account-migration-plan"
-      ]
+      ],
+      "rationale_refused": "",
+      "scanner_note": ""
     },
     {
       "finding_id": "Groth16Verifier.sol:6:0x06",
@@ -121,7 +131,9 @@
       "guidance_prompt_sha256": "48278c8c026c217d26ff2cc330884d2ff695688e82143b9bb9788760b6ea917a",
       "guidance_note_ids": [
         "note-bn254-general"
-      ]
+      ],
+      "rationale_refused": "",
+      "scanner_note": ""
     },
     {
       "finding_id": "Groth16Verifier.sol:7:0x07",
@@ -137,7 +149,9 @@
       "guidance_prompt_sha256": "557a5fd05f29df030460b7409c3d69c4c0c7cac7a3bddbbec9c32ebc442fce9f",
       "guidance_note_ids": [
         "note-bn254-general"
-      ]
+      ],
+      "rationale_refused": "",
+      "scanner_note": ""
     },
     {
       "finding_id": "Groth16Verifier.sol:8:0x08",
@@ -153,7 +167,9 @@
       "guidance_prompt_sha256": "521e95849104f71e5a5eab89f8df563c7ecf939a2100ba90338152299ac4605a",
       "guidance_note_ids": [
         "note-bn254-general"
-      ]
+      ],
+      "rationale_refused": "",
+      "scanner_note": ""
     },
     {
       "finding_id": "Modexp.sol:6:0x05",
@@ -169,7 +185,9 @@
       "guidance_prompt_sha256": "15d6afc7a2918e8840249ff408ce127e0022f32282cb304b8b75f76e6e662c6e",
       "guidance_note_ids": [
         "note-modexp-general"
-      ]
+      ],
+      "rationale_refused": "",
+      "scanner_note": ""
     },
     {
       "finding_id": "P256.sol:61:P256.verify",
@@ -185,7 +203,9 @@
       "guidance_prompt_sha256": "54adcb46d636f016e3dfedd96666a901a72f668201e9166e3e695c40bb059628",
       "guidance_note_ids": [
         "note-p256-general"
-      ]
+      ],
+      "rationale_refused": "",
+      "scanner_note": ""
     },
     {
       "finding_id": "P256.sol:63:verifySolidity",
@@ -201,7 +221,9 @@
       "guidance_prompt_sha256": "be82cf0b1300ffd019e31978275fcf273702be2d2b54299b877564fb27c833b1",
       "guidance_note_ids": [
         "note-p256-general"
-      ]
+      ],
+      "rationale_refused": "",
+      "scanner_note": ""
     },
     {
       "finding_id": "P256.sol:72:verifyNative",
@@ -217,7 +239,9 @@
       "guidance_prompt_sha256": "afad430f07e7fb6d9d0f3a4b37c821c5e6435c9091699acda69fe87af6d0cee1",
       "guidance_note_ids": [
         "note-p256-general"
-      ]
+      ],
+      "rationale_refused": "",
+      "scanner_note": ""
     },
     {
       "finding_id": "P256.sol:95:0x100",
@@ -233,7 +257,9 @@
       "guidance_prompt_sha256": "a9214182223469484a127dbf53910a8304873d1c1737285550d12e420fc316a9",
       "guidance_note_ids": [
         "note-p256-general"
-      ]
+      ],
+      "rationale_refused": "",
+      "scanner_note": ""
     },
     {
       "finding_id": "P256.sol:102:verifySolidity",
@@ -249,7 +275,9 @@
       "guidance_prompt_sha256": "127f6f748fb0e7e054d9f1e99fc88b8a29497feaa48cb7cc13d055545b7109dd",
       "guidance_note_ids": [
         "note-p256-general"
-      ]
+      ],
+      "rationale_refused": "",
+      "scanner_note": ""
     },
     {
       "finding_id": "P256.sol:126:P256.recovery",
@@ -265,7 +293,9 @@
       "guidance_prompt_sha256": "f7128c83c1275289a46957f62807996133b781a258e8009c33f86e34f314bad9",
       "guidance_note_ids": [
         "note-p256-general"
-      ]
+      ],
+      "rationale_refused": "",
+      "scanner_note": ""
     },
     {
       "finding_id": "RSA.sol:20:RSA.",
@@ -281,7 +311,9 @@
       "guidance_prompt_sha256": "31cd8127b3af591476e96ec41a20c3957cc7adee79b95adcbf2301723843cec5",
       "guidance_note_ids": [
         "note-rsa-general"
-      ]
+      ],
+      "rationale_refused": "",
+      "scanner_note": ""
     },
     {
       "finding_id": "Safe.sol:315:isValidSignature",
@@ -298,7 +330,9 @@
       "guidance_note_ids": [
         "note-erc1271-general",
         "note-signer-key-or-contract"
-      ]
+      ],
+      "rationale_refused": "",
+      "scanner_note": ""
     },
     {
       "finding_id": "Safe.sol:325:ecrecover",
@@ -315,7 +349,9 @@
       "guidance_note_ids": [
         "note-ecrecover-general",
         "note-signer-key-or-contract"
-      ]
+      ],
+      "rationale_refused": "",
+      "scanner_note": ""
     },
     {
       "finding_id": "Safe.sol:329:ecrecover",
@@ -333,7 +369,9 @@
         "note-ecrecover-auth",
         "note-ecrecover-general",
         "note-signer-key-or-contract"
-      ]
+      ],
+      "rationale_refused": "",
+      "scanner_note": ""
     },
     {
       "finding_id": "SignatureChecker.sol:20:SignatureChecker.",
@@ -350,7 +388,9 @@
       "guidance_note_ids": [
         "note-signature-checker",
         "note-signer-key-or-contract"
-      ]
+      ],
+      "rationale_refused": "",
+      "scanner_note": ""
     }
   ]
 }

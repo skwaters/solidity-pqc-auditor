@@ -35,7 +35,9 @@
         "note-ecrecover-auth",
         "note-ecrecover-general",
         "note-signer-callers-unknown"
-      ]
+      ],
+      "rationale_refused": "it names a function that starts below the line, which the line is not in: recover",
+      "scanner_note": "Recovers the signer of a secp256k1 signature in library function tryRecover. No external or public function of a contract in this file reaches it, so what its callers accept is not known."
     },
     {
       "finding_id": "safe-smart-account:bf943f80fec5ac647159d26161446ac5d716a294:Safe.sol:315:isValidSignature",
@@ -52,7 +54,9 @@
       "guidance_note_ids": [
         "note-erc1271-general",
         "note-signer-key-or-contract"
-      ]
+      ],
+      "rationale_refused": "",
+      "scanner_note": ""
     },
     {
       "finding_id": "safe-smart-account:bf943f80fec5ac647159d26161446ac5d716a294:Safe.sol:325:ecrecover",
@@ -69,7 +73,9 @@
       "guidance_note_ids": [
         "note-ecrecover-general",
         "note-signer-key-or-contract"
-      ]
+      ],
+      "rationale_refused": "",
+      "scanner_note": ""
     },
     {
       "finding_id": "safe-smart-account:bf943f80fec5ac647159d26161446ac5d716a294:Safe.sol:329:ecrecover",
@@ -87,7 +93,9 @@
         "note-ecrecover-auth",
         "note-ecrecover-general",
         "note-signer-key-or-contract"
-      ]
+      ],
+      "rationale_refused": "",
+      "scanner_note": ""
     },
     {
       "finding_id": "openzeppelin-p256:69c8def5f222ff96f2b5beff05dfba996368aa79:P256.sol:61:P256.verify",
@@ -103,7 +111,9 @@
       "guidance_prompt_sha256": "54adcb46d636f016e3dfedd96666a901a72f668201e9166e3e695c40bb059628",
       "guidance_note_ids": [
         "note-p256-general"
-      ]
+      ],
+      "rationale_refused": "",
+      "scanner_note": ""
     },
     {
       "finding_id": "openzeppelin-p256:69c8def5f222ff96f2b5beff05dfba996368aa79:P256.sol:63:verifySolidity",
@@ -119,7 +129,9 @@
       "guidance_prompt_sha256": "be82cf0b1300ffd019e31978275fcf273702be2d2b54299b877564fb27c833b1",
       "guidance_note_ids": [
         "note-p256-general"
-      ]
+      ],
+      "rationale_refused": "",
+      "scanner_note": ""
     },
     {
       "finding_id": "openzeppelin-p256:69c8def5f222ff96f2b5beff05dfba996368aa79:P256.sol:72:verifyNative",
@@ -135,7 +147,9 @@
       "guidance_prompt_sha256": "afad430f07e7fb6d9d0f3a4b37c821c5e6435c9091699acda69fe87af6d0cee1",
       "guidance_note_ids": [
         "note-p256-general"
-      ]
+      ],
+      "rationale_refused": "",
+      "scanner_note": ""
     },
     {
       "finding_id": "openzeppelin-p256:69c8def5f222ff96f2b5beff05dfba996368aa79:P256.sol:95:0x100",
@@ -151,7 +165,9 @@
       "guidance_prompt_sha256": "a9214182223469484a127dbf53910a8304873d1c1737285550d12e420fc316a9",
       "guidance_note_ids": [
         "note-p256-general"
-      ]
+      ],
+      "rationale_refused": "",
+      "scanner_note": ""
     },
     {
       "finding_id": "openzeppelin-p256:69c8def5f222ff96f2b5beff05dfba996368aa79:P256.sol:102:verifySolidity",
@@ -167,7 +183,9 @@
       "guidance_prompt_sha256": "127f6f748fb0e7e054d9f1e99fc88b8a29497feaa48cb7cc13d055545b7109dd",
       "guidance_note_ids": [
         "note-p256-general"
-      ]
+      ],
+      "rationale_refused": "",
+      "scanner_note": ""
     },
     {
       "finding_id": "openzeppelin-p256:69c8def5f222ff96f2b5beff05dfba996368aa79:P256.sol:126:P256.recovery",
@@ -183,7 +201,9 @@
       "guidance_prompt_sha256": "f7128c83c1275289a46957f62807996133b781a258e8009c33f86e34f314bad9",
       "guidance_note_ids": [
         "note-p256-general"
-      ]
+      ],
+      "rationale_refused": "",
+      "scanner_note": ""
     },
     {
       "finding_id": "openzeppelin-signature-checker:69c8def5f222ff96f2b5beff05dfba996368aa79:SignatureChecker.sol:24:ECDSA.",
@@ -200,7 +220,9 @@
       "guidance_note_ids": [
         "note-ecdsa-general",
         "note-signer-key-or-contract"
-      ]
+      ],
+      "rationale_refused": "",
+      "scanner_note": ""
     },
     {
       "finding_id": "openzeppelin-signature-checker:69c8def5f222ff96f2b5beff05dfba996368aa79:SignatureChecker.sol:43:isValidSignature",
@@ -217,7 +239,9 @@
       "guidance_note_ids": [
         "note-erc1271-general",
         "note-signer-callers-unknown"
-      ]
+      ],
+      "rationale_refused": "",
+      "scanner_note": ""
     },
     {
       "finding_id": "groth16-pairing-verifier:eval-fixture-v1:Groth16Verifier.sol:6:0x06",
@@ -233,7 +257,9 @@
       "guidance_prompt_sha256": "48278c8c026c217d26ff2cc330884d2ff695688e82143b9bb9788760b6ea917a",
       "guidance_note_ids": [
         "note-bn254-general"
-      ]
+      ],
+      "rationale_refused": "",
+      "scanner_note": ""
     },
     {
       "finding_id": "groth16-pairing-verifier:eval-fixture-v1:Groth16Verifier.sol:7:0x07",
@@ -249,7 +275,9 @@
       "guidance_prompt_sha256": "557a5fd05f29df030460b7409c3d69c4c0c7cac7a3bddbbec9c32ebc442fce9f",
       "guidance_note_ids": [
         "note-bn254-general"
-      ]
+      ],
+      "rationale_refused": "",
+      "scanner_note": ""
     },
     {
       "finding_id": "groth16-pairing-verifier:eval-fixture-v1:Groth16Verifier.sol:8:0x08",
@@ -265,7 +293,9 @@
       "guidance_prompt_sha256": "521e95849104f71e5a5eab89f8df563c7ecf939a2100ba90338152299ac4605a",
       "guidance_note_ids": [
         "note-bn254-general"
-      ]
+      ],
+      "rationale_refused": "",
+      "scanner_note": ""
     },
     {
       "finding_id": "openzeppelin-erc20-permit:69c8def5f222ff96f2b5beff05dfba996368aa79:ERC20Permit.sol:61:ECDSA.",
@@ -284,7 +314,9 @@
         "note-ecdsa-general",
         "note-signer-key-only",
         "note-account-migration-plan"
-      ]
+      ],
+      "rationale_refused": "",
+      "scanner_note": ""
     },
     {
       "finding_id": "openzeppelin-math:69c8def5f222ff96f2b5beff05dfba996368aa79:Math.sol:358:0x05",
@@ -300,7 +332,9 @@
       "guidance_prompt_sha256": "d6b5a6b7d6ba20f025d062538e9357b441104bbee8c86cd931caee8357356034",
       "guidance_note_ids": [
         "note-modexp-general"
-      ]
+      ],
+      "rationale_refused": "",
+      "scanner_note": ""
     },
     {
       "finding_id": "openzeppelin-math:69c8def5f222ff96f2b5beff05dfba996368aa79:Math.sol:392:0x05",
@@ -316,7 +350,9 @@
       "guidance_prompt_sha256": "6b3dc687eefe6dd45a0c053440532432d6f74713754e703e0af69c93d6e6f8fe",
       "guidance_note_ids": [
         "note-modexp-general"
-      ]
+      ],
+      "rationale_refused": "",
+      "scanner_note": ""
     },
     {
       "finding_id": "solady-p256:ca783f241435e5c4662b0175a1fae58f8cf7e3c5:P256.sol:62:0x100",
@@ -332,7 +368,9 @@
       "guidance_prompt_sha256": "cac2ade7e96f0ae9c5f202a3aa721875c4d3c0a60d94fb74f4e668b90d3a67ed",
       "guidance_note_ids": [
         "note-p256-general"
-      ]
+      ],
+      "rationale_refused": "",
+      "scanner_note": ""
     },
     {
       "finding_id": "solady-p256:ca783f241435e5c4662b0175a1fae58f8cf7e3c5:P256.sol:95:0x100",
@@ -348,7 +386,9 @@
       "guidance_prompt_sha256": "5f145f7ceb6da317d624a2b6d73e8d8c8d93d66f74f5348d325a149a6c5c459c",
       "guidance_note_ids": [
         "note-p256-general"
-      ]
+      ],
+      "rationale_refused": "",
+      "scanner_note": ""
     },
     {
       "finding_id": "solady-p256:ca783f241435e5c4662b0175a1fae58f8cf7e3c5:P256.sol:126:0x100",
@@ -364,7 +404,9 @@
       "guidance_prompt_sha256": "61f5954a6671d5f474b3fa2c9560a0540381d7f91a579f2cb71870c0b31c8784",
       "guidance_note_ids": [
         "note-p256-general"
-      ]
+      ],
+      "rationale_refused": "",
+      "scanner_note": ""
     },
     {
       "finding_id": "solady-webauthn:ca783f241435e5c4662b0175a1fae58f8cf7e3c5:WebAuthn.sol:142:P256.",
@@ -380,7 +422,9 @@
       "guidance_prompt_sha256": "5329339dd20d7c664d4c5bd0258646763716a9382595067d245d2078ffb4c4e1",
       "guidance_note_ids": [
         "note-p256-general"
-      ]
+      ],
+      "rationale_refused": "",
+      "scanner_note": ""
     },
     {
       "finding_id": "solady-erc20:ca783f241435e5c4662b0175a1fae58f8cf7e3c5:ERC20.sol:448:0x01",
@@ -399,7 +443,9 @@
         "note-ecrecover-general",
         "note-signer-key-only",
         "note-account-migration-plan"
-      ]
+      ],
+      "rationale_refused": "",
+      "scanner_note": ""
     },
     {
       "finding_id": "solady-safe-transfer-lib:ca783f241435e5c4662b0175a1fae58f8cf7e3c5:SafeTransferLib.sol:575:permit",
@@ -416,7 +462,9 @@
       "guidance_note_ids": [
         "note-erc2612-permit-general",
         "note-signer-callee-decides"
-      ]
+      ],
+      "rationale_refused": "",
+      "scanner_note": ""
     },
     {
       "finding_id": "solady-safe-transfer-lib:ca783f241435e5c4662b0175a1fae58f8cf7e3c5:SafeTransferLib.sol:583:permit",
@@ -433,7 +481,9 @@
       "guidance_note_ids": [
         "note-erc2612-permit-general",
         "note-signer-callee-decides"
-      ]
+      ],
+      "rationale_refused": "it names a function that starts below the line, which the line is not in: simplePermit2",
+      "scanner_note": "Passes v, r and s to another contract, which decides how to check them. The three values hold one 65-byte signature."
     },
     {
       "finding_id": "solady-safe-transfer-lib:ca783f241435e5c4662b0175a1fae58f8cf7e3c5:SafeTransferLib.sol:636:Permit2.",
@@ -450,7 +500,9 @@
       "guidance_note_ids": [
         "note-permit2-general",
         "note-signer-key-or-contract"
-      ]
+      ],
+      "rationale_refused": "",
+      "scanner_note": ""
     },
     {
       "finding_id": "solady-erc1271:ca783f241435e5c4662b0175a1fae58f8cf7e3c5:ERC1271.sol:71:SignatureCheckerLib.",
@@ -467,7 +519,9 @@
       "guidance_note_ids": [
         "note-signature-checker",
         "note-signer-key-or-contract"
-      ]
+      ],
+      "rationale_refused": "",
+      "scanner_note": ""
     },
     {
       "finding_id": "chainlink-vrf:e162754ee3348c8c44a691669f710a06761dd67f:VRF.sol:160:0x05",
@@ -483,7 +537,9 @@
       "guidance_prompt_sha256": "3d9b6f79435b74d7df40596f2cbeb929686b00c12c45c6f776399508d4b0bcd0",
       "guidance_note_ids": [
         "note-modexp-general"
-      ]
+      ],
+      "rationale_refused": "",
+      "scanner_note": ""
     },
     {
       "finding_id": "chainlink-vrf:e162754ee3348c8c44a691669f710a06761dd67f:VRF.sol:298:ecrecover",
@@ -499,7 +555,9 @@
       "guidance_prompt_sha256": "820989d53484c5623caaa0bf4b6fc721f938a185b988de2ebe2041954c1e95fb",
       "guidance_note_ids": [
         "note-ecrecover-point-multiplication"
-      ]
+      ],
+      "rationale_refused": "it says a signature is checked, and the line checks no account's signature",
+      "scanner_note": "Calls ecrecover with a zero hash, which multiplies a secp256k1 point. Anyone can work that product out, so no signature is checked on this line."
     },
     {
       "finding_id": "chainlink-vrf:e162754ee3348c8c44a691669f710a06761dd67f:VRF.sol:461:ecrecover",
@@ -517,7 +575,9 @@
         "note-ecrecover-auth",
         "note-ecrecover-general",
         "note-signer-callers-unknown"
-      ]
+      ],
+      "rationale_refused": "it names a function that starts below the line, which the line is not in: _linearCombination",
+      "scanner_note": "Checks an equation on a secp256k1 key with ecrecover, as a Schnorr signature or a proof made with that key is verified in function _verifyLinearCombinationWithGenerator. No external or public function of a contract in this file reaches it, so what its callers accept is not known."
     },
     {
       "finding_id": "chainlink-ocr2-base:e162754ee3348c8c44a691669f710a06761dd67f:OCR2Base.sol:328:ecrecover",
@@ -536,7 +596,9 @@
         "note-ecrecover-general",
         "note-signer-key-only",
         "note-account-migration-plan"
-      ]
+      ],
+      "rationale_refused": "",
+      "scanner_note": ""
     },
     {
       "finding_id": "chainlink-llo-verifier:e162754ee3348c8c44a691669f710a06761dd67f:Verifier.sol:259:ecrecover",
@@ -555,7 +617,9 @@
         "note-ecrecover-general",
         "note-signer-key-only",
         "note-account-migration-plan"
-      ]
+      ],
+      "rationale_refused": "",
+      "scanner_note": ""
     },
     {
       "finding_id": "hyperlane-ecdsa-stake-registry:e2801570c5ea3b14151c073a41577178047ffe41:ECDSAStakeRegistry.sol:585:SignatureChecker.",
@@ -572,7 +636,9 @@
       "guidance_note_ids": [
         "note-signature-checker",
         "note-signer-key-or-contract"
-      ]
+      ],
+      "rationale_refused": "",
+      "scanner_note": ""
     },
     {
       "finding_id": "hyperlane-validator-announce:e2801570c5ea3b14151c073a41577178047ffe41:ValidatorAnnounce.sol:74:ECDSA.",
@@ -590,7 +656,9 @@
         "note-ecdsa-general",
         "note-signer-key-only",
         "note-account-migration-plan"
-      ]
+      ],
+      "rationale_refused": "",
+      "scanner_note": ""
     },
     {
       "finding_id": "hyperlane-abstract-weighted-multisig-ism:e2801570c5ea3b14151c073a41577178047ffe41:AbstractWeightedMultisigIsm.sol:73:ECDSA.",
@@ -608,7 +676,9 @@
         "note-ecdsa-general",
         "note-signer-key-only",
         "note-account-migration-plan"
-      ]
+      ],
+      "rationale_refused": "",
+      "scanner_note": ""
     },
     {
       "finding_id": "axelar-ecdsa:30196ca7cb9479fd5f79f0668523bd2a488093ed:ECDSA.sol:62:ecrecover",
@@ -626,7 +696,9 @@
         "note-ecrecover-auth",
         "note-ecrecover-general",
         "note-signer-callers-unknown"
-      ]
+      ],
+      "rationale_refused": "",
+      "scanner_note": ""
     },
     {
       "finding_id": "axelar-base-weighted-multisig:30196ca7cb9479fd5f79f0668523bd2a488093ed:BaseWeightedMultisig.sol:204:ECDSA.",
@@ -643,7 +715,9 @@
       "guidance_note_ids": [
         "note-ecdsa-general",
         "note-signer-callers-unknown"
-      ]
+      ],
+      "rationale_refused": "",
+      "scanner_note": ""
     },
     {
       "finding_id": "eas-eip712-proxy:d223e17208aa110dd5ec694d77324a2321d93201:EIP712Proxy.sol:388:ECDSA.",
@@ -661,7 +735,9 @@
         "note-ecdsa-general",
         "note-signer-key-only",
         "note-account-migration-plan"
-      ]
+      ],
+      "rationale_refused": "it names a function that starts below the line, which the line is not in: _verifyRevoke",
+      "scanner_note": "Recovers the signer of a secp256k1 signature. Function attestByDelegation reaches this line and no ERC-1271 check: a contract account cannot be the signer this line recovers."
     },
     {
       "finding_id": "eas-eip712-proxy:d223e17208aa110dd5ec694d77324a2321d93201:EIP712Proxy.sol:429:ECDSA.",
@@ -679,7 +755,9 @@
         "note-ecdsa-general",
         "note-signer-key-only",
         "note-account-migration-plan"
-      ]
+      ],
+      "rationale_refused": "it names a function that starts below the line, which the line is not in: _verifyUnusedSignature",
+      "scanner_note": "Recovers the signer of a secp256k1 signature. Function revokeByDelegation reaches this line and no ERC-1271 check: a contract account cannot be the signer this line recovers."
     },
     {
       "finding_id": "thirdweb-signature-mint-erc20:5c96c223f53a6b3e9c9db2c0a8d1766727d901c1:SignatureMintERC20.sol:52:ECDSA.",
@@ -697,7 +775,9 @@
         "note-ecdsa-general",
         "note-signer-key-only",
         "note-account-migration-plan"
-      ]
+      ],
+      "rationale_refused": "",
+      "scanner_note": ""
     },
     {
       "finding_id": "thirdweb-account-core:5c96c223f53a6b3e9c9db2c0a8d1766727d901c1:AccountCore.sol:215:ECDSA.",
@@ -714,7 +794,9 @@
       "guidance_note_ids": [
         "note-ecdsa-general",
         "note-signer-callers-unknown"
-      ]
+      ],
+      "rationale_refused": "",
+      "scanner_note": ""
     },
     {
       "finding_id": "thirdweb-forwarder:5c96c223f53a6b3e9c9db2c0a8d1766727d901c1:Forwarder.sol:47:ECDSA.",
@@ -732,7 +814,9 @@
         "note-ecdsa-general",
         "note-signer-key-only",
         "note-account-migration-plan"
-      ]
+      ],
+      "rationale_refused": "",
+      "scanner_note": ""
     },
     {
       "finding_id": "thirdweb-account:5c96c223f53a6b3e9c9db2c0a8d1766727d901c1:Account.sol:76:ECDSA.",
@@ -750,7 +834,9 @@
         "note-ecdsa-general",
         "note-signer-key-only",
         "note-account-migration-plan"
-      ]
+      ],
+      "rationale_refused": "",
+      "scanner_note": ""
     },
     {
       "finding_id": "optimism-safe-signers:e6d1ee00cff31b4648361455617d519438886b28:SafeSigners.sol:76:ecrecover",
@@ -767,7 +853,9 @@
       "guidance_note_ids": [
         "note-ecrecover-general",
         "note-signer-callers-unknown"
-      ]
+      ],
+      "rationale_refused": "",
+      "scanner_note": ""
     },
     {
       "finding_id": "optimism-safe-signers:e6d1ee00cff31b4648361455617d519438886b28:SafeSigners.sol:80:ecrecover",
@@ -785,7 +873,9 @@
         "note-ecrecover-auth",
         "note-ecrecover-general",
         "note-signer-callers-unknown"
-      ]
+      ],
+      "rationale_refused": "",
+      "scanner_note": ""
     }
   ]
 }
