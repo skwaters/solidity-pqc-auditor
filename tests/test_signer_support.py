@@ -12,6 +12,7 @@ from typing import Any
 import pytest
 from pydantic import ValidationError
 
+from corpus.index import IndexedFinding
 from llm.classifier import (
     ClassificationPayload,
     map_matched_pattern_to_primitive,
@@ -49,10 +50,13 @@ from scanner.signer_support import (
 from scanner.sink_scanner import scan_solidity_file, scan_solidity_source, scanner_patterns
 from scanner.web import scan_to_json
 from schemas.audit_schema import (
+    MAX_KEY_CHECK_NOTE_CHARS,
     MAX_SIGNER_NOTE_CHARS,
     AuditReport,
     CryptographicFinding,
+    ExpectedSigner,
     PrimitiveType,
+    SignatureForm,
     SignerOrder,
     SignerSupport,
     signer_fields,
@@ -1017,7 +1021,7 @@ def test_support_values_are_the_schema_values() -> None:
     assert list(SUPPORT_VALUES) == [member.value for member in SignerSupport]
 
 
-def test_scan_keeps_its_five_keys_and_adds_the_three_signer_keys() -> None:
+def test_scan_keeps_its_five_keys_and_adds_the_signer_and_key_check_keys() -> None:
     (finding,) = scan_solidity_source(_contract(f"function f() external {{ {RECOVER} }}"))
     assert list(finding) == [
         "file_path",
@@ -1028,6 +1032,9 @@ def test_scan_keeps_its_five_keys_and_adds_the_three_signer_keys() -> None:
         "signer_support",
         "signer_note",
         "signer_order",
+        "expected_signer",
+        "signature_form",
+        "key_check_note",
     ]
 
 
@@ -1244,6 +1251,9 @@ def test_signer_fields_reads_the_keys_of_a_scanner_finding() -> None:
         "signer_support": SignerSupport.KEY_OR_CONTRACT,
         "signer_note": "Why.",
         "signer_order": SignerOrder.KEY_FIRST,
+        "expected_signer": ExpectedSigner.NOT_READ,
+        "signature_form": SignatureForm.NOT_READ,
+        "key_check_note": "",
     }
 
 
@@ -1252,6 +1262,9 @@ def test_signer_fields_of_a_finding_without_an_order_has_none_read() -> None:
         "signer_support": SignerSupport.KEY_ONLY,
         "signer_note": "Why.",
         "signer_order": SignerOrder.NOT_READ,
+        "expected_signer": ExpectedSigner.NOT_READ,
+        "signature_form": SignatureForm.NOT_READ,
+        "key_check_note": "",
     }
 
 
@@ -1260,6 +1273,9 @@ def test_signer_fields_of_a_finding_without_them_is_not_assessed() -> None:
         "signer_support": SignerSupport.NOT_ASSESSED,
         "signer_note": "",
         "signer_order": SignerOrder.NOT_READ,
+        "expected_signer": ExpectedSigner.NOT_READ,
+        "signature_form": SignatureForm.NOT_READ,
+        "key_check_note": "",
     }
 
 
@@ -1273,6 +1289,170 @@ def test_signer_fields_refuses_a_value_that_is_not_a_signer_order(value: object)
 def test_signer_fields_refuses_a_value_that_is_not_a_signer_support(value: object) -> None:
     with pytest.raises(ValueError, match="SignerSupport"):
         signer_fields({"signer_support": value})
+
+
+def test_signer_fields_reads_the_key_check_of_a_scanner_finding() -> None:
+    fields = signer_fields(
+        {
+            "signer_support": "KEY_ONLY",
+            "signer_note": "Why.",
+            "expected_signer": "FROM_SIGNATURE",
+            "signature_form": "FIXED_VALUES",
+            "key_check_note": "What a fix needs.",
+        }
+    )
+    assert fields["expected_signer"] is ExpectedSigner.FROM_SIGNATURE
+    assert fields["signature_form"] is SignatureForm.FIXED_VALUES
+    assert fields["key_check_note"] == "What a fix needs."
+
+
+@pytest.mark.parametrize("value", ["", "named", "KEY", "KNOWN", None, 3])
+def test_signer_fields_refuses_a_value_that_is_not_an_expected_signer(value: object) -> None:
+    with pytest.raises(ValueError, match="ExpectedSigner"):
+        signer_fields({"signer_support": "KEY_ONLY", "expected_signer": value})
+
+
+@pytest.mark.parametrize("value", ["", "bytes", "V_R_S", "FIXED", None, 3])
+def test_signer_fields_refuses_a_value_that_is_not_a_signature_form(value: object) -> None:
+    with pytest.raises(ValueError, match="SignatureForm"):
+        signer_fields({"signer_support": "KEY_ONLY", "signature_form": value})
+
+
+# --- The key check in the report schema -------------------------------------------------------
+
+
+def test_key_check_fields_default_when_omitted() -> None:
+    finding = CryptographicFinding.model_validate(_finding_payload())
+    assert finding.expected_signer is ExpectedSigner.NOT_READ
+    assert finding.signature_form is SignatureForm.NOT_READ
+    assert finding.key_check_note == ""
+
+
+@pytest.mark.parametrize("signer", list(ExpectedSigner))
+@pytest.mark.parametrize("form", list(SignatureForm))
+def test_each_key_check_value_is_accepted_and_round_trips(
+    signer: ExpectedSigner, form: SignatureForm
+) -> None:
+    finding = CryptographicFinding.model_validate(
+        _finding_payload(
+            expected_signer=signer.value, signature_form=form.value, key_check_note="A note."
+        )
+    )
+    assert finding.expected_signer is signer
+    assert finding.signature_form is form
+    again = CryptographicFinding.model_validate_json(finding.model_dump_json())
+    assert again == finding
+    dumped = json.loads(finding.model_dump_json())
+    assert dumped["expected_signer"] == signer.value
+    assert dumped["signature_form"] == form.value
+    assert dumped["key_check_note"] == "A note."
+
+
+def test_the_key_check_values_are_the_ones_the_scanner_writes() -> None:
+    assert {member.value for member in ExpectedSigner} == {"NAMED", "FROM_SIGNATURE", "NOT_READ"}
+    assert {member.value for member in SignatureForm} == {"BYTES", "FIXED_VALUES", "NOT_READ"}
+
+
+@pytest.mark.parametrize("value", ["", "named", "KEY", "BYTES", None, 1, ["NAMED"]])
+def test_unknown_expected_signer_value_is_refused(value: object) -> None:
+    with pytest.raises(ValidationError):
+        CryptographicFinding.model_validate(_finding_payload(expected_signer=value))
+
+
+@pytest.mark.parametrize("value", ["", "bytes", "NAMED", "V_R_S", None, 1, ["BYTES"]])
+def test_unknown_signature_form_value_is_refused(value: object) -> None:
+    with pytest.raises(ValidationError):
+        CryptographicFinding.model_validate(_finding_payload(signature_form=value))
+
+
+@pytest.mark.parametrize("value", [None, 1, ["a note"]])
+def test_key_check_note_that_is_not_text_is_refused(value: object) -> None:
+    with pytest.raises(ValidationError):
+        CryptographicFinding.model_validate(_finding_payload(key_check_note=value))
+
+
+def test_key_check_note_at_the_limit_is_accepted_and_one_past_it_is_refused() -> None:
+    CryptographicFinding.model_validate(
+        _finding_payload(key_check_note="n" * MAX_KEY_CHECK_NOTE_CHARS)
+    )
+    with pytest.raises(ValidationError):
+        CryptographicFinding.model_validate(
+            _finding_payload(key_check_note="n" * (MAX_KEY_CHECK_NOTE_CHARS + 1))
+        )
+
+
+def test_unknown_field_beside_the_key_check_fields_is_refused() -> None:
+    with pytest.raises(ValidationError):
+        CryptographicFinding.model_validate(_finding_payload(key_check="NAMED"))
+
+
+def test_report_with_key_check_fields_round_trips() -> None:
+    report = AuditReport.model_validate(
+        {
+            "findings": [
+                _finding_payload(
+                    signer_support="KEY_ONLY",
+                    expected_signer="NAMED",
+                    signature_form="BYTES",
+                    key_check_note="What a fix needs.",
+                )
+            ]
+        }
+    )
+    again = AuditReport.model_validate_json(report.model_dump_json())
+    assert again == report
+    assert again.findings[0].key_check_note == "What a fix needs."
+
+
+# --- The key check in the published index -----------------------------------------------------
+
+
+def _indexed(**overrides: object) -> dict[str, object]:
+    payload: dict[str, object] = {
+        "finding_id": "corpus:File.sol:1",
+        "corpus_id": "corpus",
+        "revision": "r1",
+        "file_path": "File.sol",
+        "line_number": 1,
+        "primitive_type": "ECRECOVER",
+        "matched_pattern": "ecrecover",
+        "sink_line": "ecrecover(h, v, r, s);",
+        "context_window": "ecrecover(h, v, r, s);",
+        "usage_category": "AUTH_SIGNER_CHECK",
+        "migration_difficulty": "HIGH",
+    }
+    payload.update(overrides)
+    return payload
+
+
+def test_indexed_finding_key_check_fields_default_when_omitted() -> None:
+    finding = IndexedFinding.model_validate(_indexed())
+    assert finding.expected_signer is ExpectedSigner.NOT_READ
+    assert finding.signature_form is SignatureForm.NOT_READ
+    assert finding.key_check_note == ""
+
+
+def test_indexed_finding_with_a_key_check_round_trips() -> None:
+    finding = IndexedFinding.model_validate(
+        _indexed(expected_signer="NAMED", signature_form="FIXED_VALUES", key_check_note="A note.")
+    )
+    assert IndexedFinding.model_validate_json(finding.model_dump_json()) == finding
+    assert json.loads(finding.model_dump_json())["key_check_note"] == "A note."
+
+
+@pytest.mark.parametrize("field", ["expected_signer", "signature_form"])
+@pytest.mark.parametrize("value", ["", "named", "KEY_ONLY", None, 1])
+def test_indexed_finding_refuses_an_unknown_key_check_value(field: str, value: object) -> None:
+    with pytest.raises(ValidationError):
+        IndexedFinding.model_validate(_indexed(**{field: value}))
+
+
+def test_indexed_finding_key_check_note_is_limited() -> None:
+    IndexedFinding.model_validate(_indexed(key_check_note="n" * MAX_KEY_CHECK_NOTE_CHARS))
+    with pytest.raises(ValidationError):
+        IndexedFinding.model_validate(_indexed(key_check_note="n" * (MAX_KEY_CHECK_NOTE_CHARS + 1)))
+    with pytest.raises(ValidationError):
+        IndexedFinding.model_validate(_indexed(key_check_note=None))
 
 
 # --- Reports -----------------------------------------------------------------------------------

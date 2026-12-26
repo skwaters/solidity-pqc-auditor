@@ -105,6 +105,33 @@ What the answer cannot see:
 
 The answer agrees with 68 of 68 hand labels: every finding in the held-out and untouched sources that recovers a key, asks a contract signer or calls a signature checker library (`evals/signer_support_labels.json`). The labels were written by reading each file, and committed, before the answer was first run on those sources. Four of the 68 are the exception: they were changed to `CONTRACT_FIXED_LENGTH` when that answer was added, after the scanner's answer for those lines was seen, so 64 labels are a check made beforehand and 4 are not. The labels record what the definition above gives for a file on its own. They do not record whether a contract account can use the deployed system, which depends on code in other files.
 
+### What a key-only check would need
+
+A `KEY_ONLY` check has to change before its signer can move to another scheme. What the change is depends on two things in the source, and the scanner reads both for a key recovery. No model is asked.
+
+| Field | Value | Meaning |
+| :--- | :--- | :--- |
+| `expected_signer` | `NAMED` | The recovered address is required to equal one plain name, as in `require(ECDSA.recover(digest, signature) == validator)`. The code holds an address before it checks, so that address could be asked through ERC-1271. |
+| | `FROM_SIGNATURE` | The recovered address is used to look something up, as in `s_oracles[signer]`, and is required to equal no name. Only the signature says who signed, so there is no address to ask until a call names one. |
+| `signature_form` | `BYTES` | The recovery is given one `bytes` parameter of the function, which can be of any length. |
+| | `FIXED_VALUES` | The recovery is given two `bytes32` parameters of the function, or elements of `bytes32[]` parameters, as `r` and `s`. A call to the function cannot carry a longer signature. |
+| both | `NOT_READ` | The scanner did not read it. This is the value on every finding that is not `KEY_ONLY`. |
+
+`key_check_note` puts the two together in a few sentences and names the function, the signer and the parameters. It is empty when neither field was read. The website shows it under "What a fix needs" and shows no row where it is empty.
+
+The four cases call for different work. OpenZeppelin's `ERC20Permit.permit` names `owner` and takes `r` and `s`, so it can ask `owner` through ERC-1271 once it has a parameter that carries a signature of any length. thirdweb's `Forwarder.verify` names `req.from` and takes `bytes`, so it can ask with the parameters it has. Chainlink's `OCR2Base.transmit` looks the recovered address up in `s_oracles` and takes `rs` and `ss`, so a call would have to say who each signer is and carry longer signatures, and neither fits in its parameters.
+
+Of the 11 `KEY_ONLY` findings in the tracked sources, 8 have a note: both fields were read on 5, and one field on 3. Each of the 11 was checked against its source by hand.
+
+A wrong answer is worse here than none, so the reader gives up early. What it does not read:
+
+- **A comparison with anything but a plain name or `address(0)`**, such as an element of a list (`signer != validators[i]`).
+- **A comparison whose statement it cannot place.** `==` counts as a requirement in `require`, `assert` and `return`, and `!=` counts in an `if` that is followed by `revert` or `return`. The other way round is a refusal, as a duplicate check is, and names no expected signer. A comparison kept in a `bool` is not read.
+- **A recovered address used in two ways**: required to equal a name and also used to look something up, or compared with two names.
+- **A recovered address that is passed to another function or returned**, and a recovery whose result is not kept in one local that is given a value once.
+- **A signature that reaches the recovery as anything but the function's own parameters**, such as a field of a struct or a local split from `bytes`, and a recovery in a function that cannot be called from outside.
+- **What the note does not say.** It says what the interface can carry and whom the check could ask. It does not say whether the deployed contract can be changed, what a passing signature allows, or how a contract signer would be told apart from a key holder.
+
 ### Which check is tried first
 
 A line answered `KEY_OR_CONTRACT` also carries `signer_order`. Two contracts that both accept a key holder or a contract signer can differ in a way that matters for moving off ECDSA.

@@ -29,6 +29,8 @@ const MODEL_ESTIMATE_NOTE =
 
 // Stored text is cut to the longest the stored file may hold.
 const MAX_STORED_TEXT_CHARS = 1500;
+// The longest key check note the report schema allows.
+const MAX_KEY_CHECK_NOTE_CHARS = 600;
 const SCANNER_NOTE_SHOWN =
   " (This is the scanner's note. A check refused the model's sentence: ";
 
@@ -363,6 +365,23 @@ function closeFinding() {
   if (detail) detail.hidden = true;
 }
 
+// What the scanner read about a key-only check and what accepting a contract
+// signer would need. It is the scanner's own text, shown as text. Empty for
+// every other finding, and for anything that is not a string.
+function keyCheckNote(finding) {
+  const note = finding && typeof finding === "object" ? finding.key_check_note : "";
+  return typeof note === "string" ? note.slice(0, MAX_KEY_CHECK_NOTE_CHARS) : "";
+}
+
+// The row is hidden where there is no note, so no finding shows an empty one.
+function showKeyCheck(finding) {
+  const note = keyCheckNote(finding);
+  setText("#i-key-check", note);
+  document.querySelectorAll("#index-detail .key-check").forEach((element) => {
+    element.hidden = !note;
+  });
+}
+
 function showFinding(tr, entry, finding, answer) {
   const detail = document.querySelector("#index-detail");
   if (!detail) return;
@@ -372,6 +391,7 @@ function showFinding(tr, entry, finding, answer) {
   }
   if (openRow) openRow.setAttribute("aria-expanded", "false");
   showClassification(answer);
+  showKeyCheck(finding);
   setText("#i-corpus", finding.corpus_id);
   setText("#i-file", finding.file_path);
   setText("#i-line", String(finding.line_number));

@@ -25,6 +25,8 @@ const SCAN_TIMEOUT_MS = 10000;
 const PASTED_NAME = "pasted.sol";
 // The longest signer note the report schema allows.
 const MAX_SIGNER_NOTE_CHARS = 600;
+// The longest key check note the report schema allows.
+const MAX_KEY_CHECK_NOTE_CHARS = 600;
 
 // Which signers a check accepts, in the words the page shows. The keys are the
 // scanner's answers, in the order the summary lists them.
@@ -252,6 +254,7 @@ function readOutcome(payload, kinds) {
       sink_line: String(item.sink_line),
       context_window: String(item.context_window),
       ...signerOf(item),
+      key_check_note: keyCheckNote(item),
     };
   });
 }
@@ -373,6 +376,23 @@ async function answersFor(fileName, findings) {
   );
 }
 
+// What the scanner read about a key-only check and what accepting a contract
+// signer would need. It is the scanner's own text, shown as text. Empty for
+// every other finding, and for anything that is not a string.
+function keyCheckNote(finding) {
+  const note = finding && typeof finding === "object" ? finding.key_check_note : "";
+  return typeof note === "string" ? note.slice(0, MAX_KEY_CHECK_NOTE_CHARS) : "";
+}
+
+// The row is hidden where there is no note, so no finding shows an empty one.
+function showKeyCheck(finding) {
+  const note = keyCheckNote(finding);
+  document.querySelector("#d-key-check").textContent = note;
+  document.querySelectorAll("#detail .key-check").forEach((element) => {
+    element.hidden = !note;
+  });
+}
+
 function showAnswer(finding, answer) {
   const shown = describeFinding(finding, answer);
   document.querySelector("#d-usage").textContent = shown.usage;
@@ -447,6 +467,7 @@ function renderFindings(fileName, findings, how, stored) {
       document.querySelector("#d-primitive").textContent = String(finding.primitive_type);
       document.querySelector("#d-signer").textContent = SIGNER_LABELS[signer.signer_support];
       document.querySelector("#d-signer-note").textContent = signer.signer_note;
+      showKeyCheck(finding);
       showAnswer(finding, answer);
       showContext(
         document.querySelector("#d-context"),
