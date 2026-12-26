@@ -91,8 +91,12 @@ def test_the_auditor_shows_the_note_when_a_row_is_opened() -> None:
 def test_the_auditor_keeps_the_note_of_a_scan_run_in_the_browser() -> None:
     """Regression: the note of a live scan was dropped, so pasted code never showed the row."""
     body = _flat(_read("auditor.js"), "readOutcome")
-    assert "...signerOf(item), key_check_note: keyCheckNote(item), };" in body
+    assert (
+        "...signerOf(item), key_check_note: keyCheckNote(item),"
+        " key_check_call: keyCheckCall(item), };" in body
+    )
     assert "item.key_check_note" not in body
+    assert "item.key_check_call" not in body
 
 
 @pytest.mark.parametrize("script", ["index.js", "auditor.js"])

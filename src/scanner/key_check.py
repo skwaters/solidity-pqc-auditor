@@ -39,6 +39,30 @@ function that an account or another contract can call directly.
     elements of ``bytes32[]`` parameters, as ``r`` and ``s``. A call to the
     function cannot carry a longer signature.
 
+**What a call that asks the named signer would be given**, read only where the
+signer is ``NAMED`` and the form is ``BYTES``. Such a check can ask the signer
+with what the function already has, and the call needs the hash the recovery is
+given and nothing left over from the recovery:
+
+``KeyCheck.hash_name``
+    The hash, when it is written as one plain name: ``digest`` in
+    ``ECDSA.recover(digest, signature)`` and in ``digest.recover(signature)``.
+    Anything longer is not given back: prepared source has its strings masked,
+    so a longer expression cannot be quoted as it was written.
+
+``KeyCheck.only_compared``
+    Whether the recovered address is used for nothing but its comparison with
+    the named signer and with ``address(0)``. A recovery written inside its
+    comparison is. One kept in a local is when the local is declared in the
+    function as an ``address``, on its own and not in a tuple, and every later
+    use of it is such a comparison.
+    Where it is not, a call that replaces the recovery would leave a use
+    without a value.
+
+``KeyCheck.pure``
+    Whether the function is declared ``pure``. A call that asks a contract
+    reads state, so such a function would have to become ``view``.
+
 Everything else is ``NOT_READ``, and a wrong answer is worse here than none, so
 the reader gives up early. It does not read:
 
@@ -108,6 +132,10 @@ _VALUE_COUNTS = (3, 4)
 
 _PATH = rf"{IDENTIFIER}(?:\s*\.\s*{IDENTIFIER})*"
 _NAME_ONLY = re.compile(rf"\s*(?P<name>{IDENTIFIER})\s*")
+# A hash written as one plain name, or as a member of one: ``digest``, ``req.hash``.
+_PATH_ONLY = re.compile(rf"\s*(?P<path>{_PATH})\s*")
+# ``pure`` among the words between a function's parameters and its body.
+_PURE = re.compile(r"(?<![\w$])pure(?![\w$])")
 # One value handed to a recovery: a name, or one element of a name.
 _VALUE = re.compile(rf"\s*(?P<name>{IDENTIFIER})\s*(?P<index>\[[^\[\]]*\])?\s*")
 # One parameter: its type, then its data location and its name.
@@ -130,6 +158,8 @@ _OPERATOR_BEFORE = re.compile(r"\s*=(?P<operator>[!=])(?![=!<>])\s*")
 _ZERO_BEFORE = re.compile(r"\)\s*(?:0+x)?0\s*\(\s*sserdda(?![\w$])")
 _NAME_BEFORE = re.compile(rf"(?P<path>{_BACK_PATH})(?![\w$])(?!\s*[.\])])")
 _ASSIGNED_BEFORE = re.compile(rf"\s*=\s*(?P<name>{_BACK_NAME})(?![\w$])(?!\s*\.)")
+# ``address `` or ``address payable `` before the name of a local: its declaration.
+_ADDRESS_BEFORE = re.compile(r"\s+(?:elbayap\s+)?sserdda(?![\w$.])")
 # ``table[`` before a value, or ``][`` where the value is a second index.
 _TABLE_BEFORE = re.compile(rf"\s*\[\s*(?:(?P<path>{_BACK_PATH})|\])")
 _TABLE_AFTER = re.compile(r"\s*\]")
@@ -162,12 +192,22 @@ class KeyCheck:
             that is not a plain name.
         form: One of ``FORM_VALUES``.
         carried_by: The parameters that hold the signature, when a form was read.
+        hash_name: For ``NAMED`` and ``BYTES``, the hash the recovery is given
+            when it is written as one plain name. ``""`` otherwise.
+        only_compared: For ``NAMED`` and ``BYTES``, whether the recovered address
+            is used for nothing but comparisons with the named signer and with
+            ``address(0)``. ``False`` otherwise.
+        pure: For ``NAMED`` and ``BYTES``, whether the function is declared
+            ``pure``. ``False`` otherwise.
     """
 
     signer: str = NOT_READ
     signer_name: str = ""
     form: str = NOT_READ
     carried_by: tuple[str, ...] = ()
+    hash_name: str = ""
+    only_compared: bool = False
+    pure: bool = False
 
     @property
     def read(self) -> bool:
@@ -202,6 +242,7 @@ class KeyCheckReader:
         self._source = source
         self._budget = SCAN_FACTOR * len(source) + SCAN_FIXED
         self._parameters: dict[int, dict[str, str]] = {}
+        self._pure: dict[int, bool] = {}
 
     def read(self, function: FunctionScope, line_start: int, line_end: int) -> KeyCheck:
         """What the one key recovery on a line of ``function`` would need.
@@ -227,8 +268,20 @@ class KeyCheckReader:
         # The form costs little to read, so it is read first and is not lost
         # when reading the signer uses the budget up.
         form, carried_by = self._form(function, brackets, call.group("name"), open_index)
-        signer, name = self._signer(function, brackets, call.start(), close_index + 1)
-        return KeyCheck(signer, name, form, carried_by)
+        signer, name, only_compared = self._signer(
+            function, brackets, call.start(), close_index + 1
+        )
+        if signer != NAMED or form != BYTES:
+            return KeyCheck(signer, name, form, carried_by)
+        return KeyCheck(
+            signer,
+            name,
+            form,
+            carried_by,
+            self._hash_name(brackets, call.start(), open_index),
+            only_compared,
+            self._is_pure(function),
+        )
 
     def _spend(self, cost: int) -> bool:
         """Take ``cost`` characters of scanning from the budget; ``False`` when it is used up."""
@@ -275,6 +328,42 @@ class KeyCheckReader:
                 names.append(value.group("name"))
         return FIXED_VALUES, tuple(names)
 
+    def _hash_name(self, brackets: BracketMap, at: int, open_index: int) -> str:
+        """The hash a recovery that takes its signature as bytes is given, when it is one name.
+
+        ``at`` is where the name of the call is written. With two arguments the
+        hash is the first. With one, the call is written on the hash, which is
+        then everything before the dot. ``""`` for a hash that is not one plain
+        name or a member of one.
+        """
+        source = self._source
+        spans = brackets.argument_spans(open_index)
+        if spans is None or len(spans) not in _BYTES_COUNTS:
+            return ""
+        if len(spans) == 2:
+            start, end = spans[0]
+        else:
+            chain = _chain_start(source, brackets, at)
+            if chain is None or chain == at:
+                return ""
+            start, end = chain, _skip_space_back(source, at - 1)
+        if not _short(start, end) or not self._spend(end - start):
+            return ""
+        path = _PATH_ONLY.fullmatch(source, start, end)
+        return "" if path is None else "".join(path.group("path").split())
+
+    def _is_pure(self, function: FunctionScope) -> bool:
+        """Whether ``pure`` is among the words between a function's parameters and its body."""
+        if function.start in self._pure:
+            return self._pure[function.start]
+        found = False
+        if self._spend(function.body_start - function.header_start):
+            found = (
+                _PURE.search(self._source, function.header_start, function.body_start) is not None
+            )
+        self._pure[function.start] = found
+        return found
+
     def _parameters_of(self, function: FunctionScope, brackets: BracketMap) -> dict[str, str]:
         """Parameter name -> its type without spaces, for the named parameters of a function.
 
@@ -307,86 +396,109 @@ class KeyCheckReader:
 
     def _signer(
         self, function: FunctionScope, brackets: BracketMap, at: int, end: int
-    ) -> tuple[str, str]:
+    ) -> tuple[str, str, bool]:
         """Whether the address recovered by the call from ``at`` to ``end`` is named.
 
         ``at`` is where the name of the call is written and ``end`` is the offset
-        after its closing bracket.
+        after its closing bracket. The third value says, for a named signer,
+        whether the address is used for nothing but comparisons with that name
+        and with ``address(0)``.
         """
         source = self._source
         start = _chain_start(source, brackets, at)
         if start is None or not self._spend(_LOOK_COST):
-            return NOT_READ, ""
+            return NOT_READ, "", False
         compared = _compared_at(source, start, end)
         if compared is not None:
             if compared.other == _NAME and self._required(function, brackets, compared):
-                return NAMED, compared.name
-            return NOT_READ, ""
+                return NAMED, compared.name, True
+            return NOT_READ, "", False
         table = _table_of(source, start, end)
         if table is not None:
-            return FROM_SIGNATURE, table
+            return FROM_SIGNATURE, table, False
         holder = self._holder(start, end)
         if holder is None:
-            return NOT_READ, ""
+            return NOT_READ, "", False
         return self._uses(function, brackets, *holder)
 
-    def _holder(self, start: int, end: int) -> tuple[str, int] | None:
+    def _holder(self, start: int, end: int) -> tuple[str, int, bool] | None:
         """The local that is given the value written from ``start`` to ``end``, and nothing else.
 
         With how many plain assignments to it the function may then have: one
         for ``address name = <value>;`` and none for a name declared in a tuple.
+        And with whether the name is declared there as an ``address`` on its
+        own: one that is not was declared elsewhere, such as among the values a
+        function returns, or shares a tuple with other names.
         """
         source = self._source
         if _STATEMENT_END.match(source, end) is None:
             return None
         low = max(0, start - _LOOK_BACK_CHARS)
         before = source[low:start]
-        assigned = _ASSIGNED_BEFORE.match(before[::-1])
+        back = before[::-1]
+        assigned = _ASSIGNED_BEFORE.match(back)
         if assigned is not None and (assigned.end() < len(before) or low == 0):
-            return assigned.group("name")[::-1], 1
+            declared = _ADDRESS_BEFORE.match(back, assigned.end()) is not None
+            return assigned.group("name")[::-1], 1, declared
         in_tuple = _TUPLE_BEFORE.search(before)
         if in_tuple is not None:
-            return in_tuple.group("name"), 0
+            # The other names of the tuple, such as an error, are used on their own.
+            return in_tuple.group("name"), 0, False
         return None
 
     def _uses(
-        self, function: FunctionScope, brackets: BracketMap, holder: str, writes: int
-    ) -> tuple[str, str]:
-        """What the function does with the local that holds the recovered address."""
+        self,
+        function: FunctionScope,
+        brackets: BracketMap,
+        holder: str,
+        writes: int,
+        declared: bool,
+    ) -> tuple[str, str, bool]:
+        """What the function does with the local that holds the recovered address.
+
+        The third value is for a named signer: whether the local is declared
+        here and is then only compared, with that name or with ``address(0)``.
+        Its declaration is the one place it is written without a comparison.
+        """
         source = self._source
         body = (function.body_start, function.body_end)
         if not self._spend(_BODY_READS * (body[1] - body[0])):
-            return NOT_READ, ""
+            return NOT_READ, "", False
         name = re.escape(holder)
         written = re.compile(rf"(?<![\w$.]){name}\s*(?::=|=(?!=))").findall(source, *body)
         if len(written) != writes:
-            return NOT_READ, ""
+            return NOT_READ, "", False
         uses = list(re.compile(rf"(?<![\w$.]){name}(?![\w$])").finditer(source, *body))
         if not self._spend(_LOOK_COST * len(uses)):
-            return NOT_READ, ""
+            return NOT_READ, "", False
         names: set[str] = set()
         tables: list[str] = []
+        uncompared = 0
+        refused = False
         for use in uses:
             compared = _compared_at(source, use.start(), use.end())
             if compared is None:
                 table = _table_of(source, use.start(), use.end())
                 if table is not None:
                     tables.append(table)
+                uncompared += 1
                 continue
             if compared.other == _ZERO:
                 continue
             if compared.other == _OTHER:
-                return NOT_READ, ""
+                return NOT_READ, "", False
             required = self._required(function, brackets, compared)
             if required is None:
-                return NOT_READ, ""
+                return NOT_READ, "", False
             if required:
                 names.add(compared.name)
+            else:
+                refused = True
         if len(names) == 1 and not tables:
-            return NAMED, names.pop()
+            return NAMED, names.pop(), declared and uncompared == 1 and not refused
         if not names and tables:
-            return FROM_SIGNATURE, tables[0]
-        return NOT_READ, ""
+            return FROM_SIGNATURE, tables[0], False
+        return NOT_READ, "", False
 
     def _required(
         self, function: FunctionScope, brackets: BracketMap, compared: _Compared

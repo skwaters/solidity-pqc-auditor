@@ -280,6 +280,7 @@ def scan_deployed_source_set(
             finding["expected_signer"] = answer.expected_signer
             finding["signature_form"] = answer.signature_form
             finding["key_check_note"] = answer.key_note
+            finding["key_check_call"] = answer.key_call
     return DeployedSetScan(findings=findings, contract_found=True, forwards_calls=forwards)
 
 

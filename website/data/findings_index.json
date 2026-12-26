@@ -22,7 +22,8 @@
           "upstream_url": "https://github.com/OpenZeppelin/openzeppelin-contracts/blob/69c8def5f222ff96f2b5beff05dfba996368aa79/contracts/utils/cryptography/ECDSA.sol#L148",
           "expected_signer": "NOT_READ",
           "signature_form": "NOT_READ",
-          "key_check_note": ""
+          "key_check_note": "",
+          "key_check_call": ""
         }
       ],
       "error": "",
@@ -57,7 +58,8 @@
           "upstream_url": "https://github.com/safe-global/safe-smart-account/blob/bf943f80fec5ac647159d26161446ac5d716a294/contracts/Safe.sol#L315",
           "expected_signer": "NOT_READ",
           "signature_form": "NOT_READ",
-          "key_check_note": ""
+          "key_check_note": "",
+          "key_check_call": ""
         },
         {
           "finding_id": "safe-smart-account:bf943f80fec5ac647159d26161446ac5d716a294:Safe.sol:325:ecrecover",
@@ -75,7 +77,8 @@
           "upstream_url": "https://github.com/safe-global/safe-smart-account/blob/bf943f80fec5ac647159d26161446ac5d716a294/contracts/Safe.sol#L325",
           "expected_signer": "NOT_READ",
           "signature_form": "NOT_READ",
-          "key_check_note": ""
+          "key_check_note": "",
+          "key_check_call": ""
         },
         {
           "finding_id": "safe-smart-account:bf943f80fec5ac647159d26161446ac5d716a294:Safe.sol:329:ecrecover",
@@ -93,7 +96,8 @@
           "upstream_url": "https://github.com/safe-global/safe-smart-account/blob/bf943f80fec5ac647159d26161446ac5d716a294/contracts/Safe.sol#L329",
           "expected_signer": "NOT_READ",
           "signature_form": "NOT_READ",
-          "key_check_note": ""
+          "key_check_note": "",
+          "key_check_call": ""
         }
       ],
       "error": "",
@@ -144,7 +148,8 @@
           "upstream_url": "https://github.com/OpenZeppelin/openzeppelin-contracts/blob/69c8def5f222ff96f2b5beff05dfba996368aa79/contracts/utils/cryptography/P256.sol#L61",
           "expected_signer": "NOT_READ",
           "signature_form": "NOT_READ",
-          "key_check_note": ""
+          "key_check_note": "",
+          "key_check_call": ""
         },
         {
           "finding_id": "openzeppelin-p256:69c8def5f222ff96f2b5beff05dfba996368aa79:P256.sol:63:verifySolidity",
@@ -162,7 +167,8 @@
           "upstream_url": "https://github.com/OpenZeppelin/openzeppelin-contracts/blob/69c8def5f222ff96f2b5beff05dfba996368aa79/contracts/utils/cryptography/P256.sol#L63",
           "expected_signer": "NOT_READ",
           "signature_form": "NOT_READ",
-          "key_check_note": ""
+          "key_check_note": "",
+          "key_check_call": ""
         },
         {
           "finding_id": "openzeppelin-p256:69c8def5f222ff96f2b5beff05dfba996368aa79:P256.sol:72:verifyNative",
@@ -180,7 +186,8 @@
           "upstream_url": "https://github.com/OpenZeppelin/openzeppelin-contracts/blob/69c8def5f222ff96f2b5beff05dfba996368aa79/contracts/utils/cryptography/P256.sol#L72",
           "expected_signer": "NOT_READ",
           "signature_form": "NOT_READ",
-          "key_check_note": ""
+          "key_check_note": "",
+          "key_check_call": ""
         },
         {
           "finding_id": "openzeppelin-p256:69c8def5f222ff96f2b5beff05dfba996368aa79:P256.sol:95:0x100",
@@ -198,7 +205,8 @@
           "upstream_url": "https://github.com/OpenZeppelin/openzeppelin-contracts/blob/69c8def5f222ff96f2b5beff05dfba996368aa79/contracts/utils/cryptography/P256.sol#L95",
           "expected_signer": "NOT_READ",
           "signature_form": "NOT_READ",
-          "key_check_note": ""
+          "key_check_note": "",
+          "key_check_call": ""
         },
         {
           "finding_id": "openzeppelin-p256:69c8def5f222ff96f2b5beff05dfba996368aa79:P256.sol:102:verifySolidity",
@@ -216,7 +224,8 @@
           "upstream_url": "https://github.com/OpenZeppelin/openzeppelin-contracts/blob/69c8def5f222ff96f2b5beff05dfba996368aa79/contracts/utils/cryptography/P256.sol#L102",
           "expected_signer": "NOT_READ",
           "signature_form": "NOT_READ",
-          "key_check_note": ""
+          "key_check_note": "",
+          "key_check_call": ""
         },
         {
           "finding_id": "openzeppelin-p256:69c8def5f222ff96f2b5beff05dfba996368aa79:P256.sol:126:P256.recovery",
@@ -234,7 +243,8 @@
           "upstream_url": "https://github.com/OpenZeppelin/openzeppelin-contracts/blob/69c8def5f222ff96f2b5beff05dfba996368aa79/contracts/utils/cryptography/P256.sol#L126",
           "expected_signer": "NOT_READ",
           "signature_form": "NOT_READ",
-          "key_check_note": ""
+          "key_check_note": "",
+          "key_check_call": ""
         }
       ],
       "error": "",
@@ -269,7 +279,8 @@
           "upstream_url": "https://github.com/OpenZeppelin/openzeppelin-contracts/blob/69c8def5f222ff96f2b5beff05dfba996368aa79/contracts/utils/cryptography/SignatureChecker.sol#L24",
           "expected_signer": "NOT_READ",
           "signature_form": "NOT_READ",
-          "key_check_note": ""
+          "key_check_note": "",
+          "key_check_call": ""
         },
         {
           "finding_id": "openzeppelin-signature-checker:69c8def5f222ff96f2b5beff05dfba996368aa79:SignatureChecker.sol:43:isValidSignature",
@@ -287,7 +298,8 @@
           "upstream_url": "https://github.com/OpenZeppelin/openzeppelin-contracts/blob/69c8def5f222ff96f2b5beff05dfba996368aa79/contracts/utils/cryptography/SignatureChecker.sol#L43",
           "expected_signer": "NOT_READ",
           "signature_form": "NOT_READ",
-          "key_check_note": ""
+          "key_check_note": "",
+          "key_check_call": ""
         }
       ],
       "error": "",
@@ -338,7 +350,8 @@
           "upstream_url": null,
           "expected_signer": "NOT_READ",
           "signature_form": "NOT_READ",
-          "key_check_note": ""
+          "key_check_note": "",
+          "key_check_call": ""
         },
         {
           "finding_id": "groth16-pairing-verifier:eval-fixture-v1:Groth16Verifier.sol:7:0x07",
@@ -356,7 +369,8 @@
           "upstream_url": null,
           "expected_signer": "NOT_READ",
           "signature_form": "NOT_READ",
-          "key_check_note": ""
+          "key_check_note": "",
+          "key_check_call": ""
         },
         {
           "finding_id": "groth16-pairing-verifier:eval-fixture-v1:Groth16Verifier.sol:8:0x08",
@@ -374,7 +388,8 @@
           "upstream_url": null,
           "expected_signer": "NOT_READ",
           "signature_form": "NOT_READ",
-          "key_check_note": ""
+          "key_check_note": "",
+          "key_check_call": ""
         }
       ],
       "error": "",
@@ -404,7 +419,8 @@
           "upstream_url": "https://github.com/OpenZeppelin/openzeppelin-contracts/blob/69c8def5f222ff96f2b5beff05dfba996368aa79/contracts/token/ERC20/extensions/ERC20Permit.sol#L61",
           "expected_signer": "NAMED",
           "signature_form": "FIXED_VALUES",
-          "key_check_note": "Function permit requires the recovered address to equal owner, so the code names the signer it expects. It takes the signature as 32-byte values (r, s), so a call to it cannot carry a longer signature. To accept a contract signer, this check can ask owner through ERC-1271, but the function first needs a parameter that carries a signature of any length."
+          "key_check_note": "Function permit requires the recovered address to equal owner, so the code names the signer it expects. It takes the signature as 32-byte values (r, s), so a call to it cannot carry a longer signature. To accept a contract signer, this check can ask owner through ERC-1271, but the function first needs a parameter that carries a signature of any length.",
+          "key_check_call": ""
         }
       ],
       "error": "",
@@ -439,7 +455,8 @@
           "upstream_url": "https://github.com/OpenZeppelin/openzeppelin-contracts/blob/69c8def5f222ff96f2b5beff05dfba996368aa79/contracts/utils/math/Math.sol#L358",
           "expected_signer": "NOT_READ",
           "signature_form": "NOT_READ",
-          "key_check_note": ""
+          "key_check_note": "",
+          "key_check_call": ""
         },
         {
           "finding_id": "openzeppelin-math:69c8def5f222ff96f2b5beff05dfba996368aa79:Math.sol:392:0x05",
@@ -457,7 +474,8 @@
           "upstream_url": "https://github.com/OpenZeppelin/openzeppelin-contracts/blob/69c8def5f222ff96f2b5beff05dfba996368aa79/contracts/utils/math/Math.sol#L392",
           "expected_signer": "NOT_READ",
           "signature_form": "NOT_READ",
-          "key_check_note": ""
+          "key_check_note": "",
+          "key_check_call": ""
         }
       ],
       "error": "",
@@ -508,7 +526,8 @@
           "upstream_url": "https://github.com/vectorized/solady/blob/ca783f241435e5c4662b0175a1fae58f8cf7e3c5/src/utils/P256.sol#L62",
           "expected_signer": "NOT_READ",
           "signature_form": "NOT_READ",
-          "key_check_note": ""
+          "key_check_note": "",
+          "key_check_call": ""
         },
         {
           "finding_id": "solady-p256:ca783f241435e5c4662b0175a1fae58f8cf7e3c5:P256.sol:95:0x100",
@@ -526,7 +545,8 @@
           "upstream_url": "https://github.com/vectorized/solady/blob/ca783f241435e5c4662b0175a1fae58f8cf7e3c5/src/utils/P256.sol#L95",
           "expected_signer": "NOT_READ",
           "signature_form": "NOT_READ",
-          "key_check_note": ""
+          "key_check_note": "",
+          "key_check_call": ""
         },
         {
           "finding_id": "solady-p256:ca783f241435e5c4662b0175a1fae58f8cf7e3c5:P256.sol:126:0x100",
@@ -544,7 +564,8 @@
           "upstream_url": "https://github.com/vectorized/solady/blob/ca783f241435e5c4662b0175a1fae58f8cf7e3c5/src/utils/P256.sol#L126",
           "expected_signer": "NOT_READ",
           "signature_form": "NOT_READ",
-          "key_check_note": ""
+          "key_check_note": "",
+          "key_check_call": ""
         }
       ],
       "error": "",
@@ -579,7 +600,8 @@
           "upstream_url": "https://github.com/vectorized/solady/blob/ca783f241435e5c4662b0175a1fae58f8cf7e3c5/src/utils/WebAuthn.sol#L142",
           "expected_signer": "NOT_READ",
           "signature_form": "NOT_READ",
-          "key_check_note": ""
+          "key_check_note": "",
+          "key_check_call": ""
         }
       ],
       "error": "",
@@ -614,7 +636,8 @@
           "upstream_url": "https://github.com/vectorized/solady/blob/ca783f241435e5c4662b0175a1fae58f8cf7e3c5/src/tokens/ERC20.sol#L448",
           "expected_signer": "NOT_READ",
           "signature_form": "NOT_READ",
-          "key_check_note": ""
+          "key_check_note": "",
+          "key_check_call": ""
         }
       ],
       "error": "",
@@ -649,7 +672,8 @@
           "upstream_url": "https://github.com/vectorized/solady/blob/ca783f241435e5c4662b0175a1fae58f8cf7e3c5/src/utils/SafeTransferLib.sol#L575",
           "expected_signer": "NOT_READ",
           "signature_form": "NOT_READ",
-          "key_check_note": ""
+          "key_check_note": "",
+          "key_check_call": ""
         },
         {
           "finding_id": "solady-safe-transfer-lib:ca783f241435e5c4662b0175a1fae58f8cf7e3c5:SafeTransferLib.sol:583:permit",
@@ -667,7 +691,8 @@
           "upstream_url": "https://github.com/vectorized/solady/blob/ca783f241435e5c4662b0175a1fae58f8cf7e3c5/src/utils/SafeTransferLib.sol#L583",
           "expected_signer": "NOT_READ",
           "signature_form": "NOT_READ",
-          "key_check_note": ""
+          "key_check_note": "",
+          "key_check_call": ""
         },
         {
           "finding_id": "solady-safe-transfer-lib:ca783f241435e5c4662b0175a1fae58f8cf7e3c5:SafeTransferLib.sol:636:Permit2.",
@@ -685,7 +710,8 @@
           "upstream_url": "https://github.com/vectorized/solady/blob/ca783f241435e5c4662b0175a1fae58f8cf7e3c5/src/utils/SafeTransferLib.sol#L636",
           "expected_signer": "NOT_READ",
           "signature_form": "NOT_READ",
-          "key_check_note": ""
+          "key_check_note": "",
+          "key_check_call": ""
         }
       ],
       "error": "",
@@ -736,7 +762,8 @@
           "upstream_url": "https://github.com/vectorized/solady/blob/ca783f241435e5c4662b0175a1fae58f8cf7e3c5/src/accounts/ERC1271.sol#L71",
           "expected_signer": "NOT_READ",
           "signature_form": "NOT_READ",
-          "key_check_note": ""
+          "key_check_note": "",
+          "key_check_call": ""
         }
       ],
       "error": "",
@@ -787,7 +814,8 @@
           "upstream_url": "https://github.com/smartcontractkit/chainlink-evm/blob/e162754ee3348c8c44a691669f710a06761dd67f/contracts/src/v0.8/vrf/VRF.sol#L160",
           "expected_signer": "NOT_READ",
           "signature_form": "NOT_READ",
-          "key_check_note": ""
+          "key_check_note": "",
+          "key_check_call": ""
         },
         {
           "finding_id": "chainlink-vrf:e162754ee3348c8c44a691669f710a06761dd67f:VRF.sol:298:ecrecover",
@@ -805,7 +833,8 @@
           "upstream_url": "https://github.com/smartcontractkit/chainlink-evm/blob/e162754ee3348c8c44a691669f710a06761dd67f/contracts/src/v0.8/vrf/VRF.sol#L298",
           "expected_signer": "NOT_READ",
           "signature_form": "NOT_READ",
-          "key_check_note": ""
+          "key_check_note": "",
+          "key_check_call": ""
         },
         {
           "finding_id": "chainlink-vrf:e162754ee3348c8c44a691669f710a06761dd67f:VRF.sol:461:ecrecover",
@@ -823,7 +852,8 @@
           "upstream_url": "https://github.com/smartcontractkit/chainlink-evm/blob/e162754ee3348c8c44a691669f710a06761dd67f/contracts/src/v0.8/vrf/VRF.sol#L461",
           "expected_signer": "NOT_READ",
           "signature_form": "NOT_READ",
-          "key_check_note": ""
+          "key_check_note": "",
+          "key_check_call": ""
         }
       ],
       "error": "",
@@ -858,7 +888,8 @@
           "upstream_url": "https://github.com/smartcontractkit/chainlink-evm/blob/e162754ee3348c8c44a691669f710a06761dd67f/contracts/src/v0.8/shared/ocr2/OCR2Base.sol#L328",
           "expected_signer": "FROM_SIGNATURE",
           "signature_form": "FIXED_VALUES",
-          "key_check_note": "Function transmit looks the recovered address up in s_oracles and requires it to equal no name, so only the signature says who signed. It takes the signature as 32-byte values (rs, ss), so a call to it cannot carry a longer signature. To accept a contract signer, a call has to say who the signer is and carry a signature of any length. Neither fits in the parameters the function has."
+          "key_check_note": "Function transmit looks the recovered address up in s_oracles and requires it to equal no name, so only the signature says who signed. It takes the signature as 32-byte values (rs, ss), so a call to it cannot carry a longer signature. To accept a contract signer, a call has to say who the signer is and carry a signature of any length. Neither fits in the parameters the function has.",
+          "key_check_call": ""
         }
       ],
       "error": "",
@@ -893,7 +924,8 @@
           "upstream_url": "https://github.com/smartcontractkit/chainlink-evm/blob/e162754ee3348c8c44a691669f710a06761dd67f/contracts/src/v0.8/llo-feeds/v0.5.1/Verifier.sol#L259",
           "expected_signer": "FROM_SIGNATURE",
           "signature_form": "NOT_READ",
-          "key_check_note": "Function _verifySignatures looks the recovered address up in config.oracles and requires it to equal no name, so only the signature says who signed. To accept a contract signer, a call first has to say who the signer is: there is no address to ask through ERC-1271."
+          "key_check_note": "Function _verifySignatures looks the recovered address up in config.oracles and requires it to equal no name, so only the signature says who signed. To accept a contract signer, a call first has to say who the signer is: there is no address to ask through ERC-1271.",
+          "key_check_call": ""
         }
       ],
       "error": "",
@@ -928,7 +960,8 @@
           "upstream_url": "https://github.com/hyperlane-xyz/hyperlane-monorepo/blob/e2801570c5ea3b14151c073a41577178047ffe41/solidity/contracts/avs/ECDSAStakeRegistry.sol#L585",
           "expected_signer": "NOT_READ",
           "signature_form": "NOT_READ",
-          "key_check_note": ""
+          "key_check_note": "",
+          "key_check_call": ""
         }
       ],
       "error": "",
@@ -963,7 +996,8 @@
           "upstream_url": "https://github.com/hyperlane-xyz/hyperlane-monorepo/blob/e2801570c5ea3b14151c073a41577178047ffe41/solidity/contracts/isms/multisig/ValidatorAnnounce.sol#L74",
           "expected_signer": "NAMED",
           "signature_form": "BYTES",
-          "key_check_note": "Function announce requires the recovered address to equal _validator, so the code names the signer it expects. It takes the signature as bytes (_signature), which can be of any length. To accept a contract signer, this check can ask _validator through ERC-1271 with the parameters the function already has."
+          "key_check_note": "Function announce requires the recovered address to equal _validator, so the code names the signer it expects. It takes the signature as bytes (_signature), which can be of any length. To accept a contract signer, this check can ask _validator through ERC-1271 with the parameters the function already has.",
+          "key_check_call": "With OpenZeppelin SignatureChecker, the recovery and its comparison with _validator become one call: SignatureChecker.isValidSignatureNow(_validator, _announcementDigest, _signature)."
         }
       ],
       "error": "",
@@ -998,7 +1032,8 @@
           "upstream_url": "https://github.com/hyperlane-xyz/hyperlane-monorepo/blob/e2801570c5ea3b14151c073a41577178047ffe41/solidity/contracts/isms/multisig/AbstractWeightedMultisigIsm.sol#L73",
           "expected_signer": "NOT_READ",
           "signature_form": "NOT_READ",
-          "key_check_note": ""
+          "key_check_note": "",
+          "key_check_call": ""
         }
       ],
       "error": "",
@@ -1033,7 +1068,8 @@
           "upstream_url": "https://github.com/axelarnetwork/axelar-gmp-sdk-solidity/blob/30196ca7cb9479fd5f79f0668523bd2a488093ed/contracts/libs/ECDSA.sol#L62",
           "expected_signer": "NOT_READ",
           "signature_form": "NOT_READ",
-          "key_check_note": ""
+          "key_check_note": "",
+          "key_check_call": ""
         }
       ],
       "error": "",
@@ -1068,7 +1104,8 @@
           "upstream_url": "https://github.com/axelarnetwork/axelar-gmp-sdk-solidity/blob/30196ca7cb9479fd5f79f0668523bd2a488093ed/contracts/governance/BaseWeightedMultisig.sol#L204",
           "expected_signer": "NOT_READ",
           "signature_form": "NOT_READ",
-          "key_check_note": ""
+          "key_check_note": "",
+          "key_check_call": ""
         }
       ],
       "error": "",
@@ -1103,7 +1140,8 @@
           "upstream_url": "https://github.com/ethereum-attestation-service/eas-contracts/blob/d223e17208aa110dd5ec694d77324a2321d93201/contracts/eip712/proxy/EIP712Proxy.sol#L388",
           "expected_signer": "NAMED",
           "signature_form": "NOT_READ",
-          "key_check_note": "Function _verifyAttest requires the recovered address to equal request.attester, so the code names the signer it expects. To accept a contract signer, this check can ask request.attester through ERC-1271. How the signature reaches the function was not read."
+          "key_check_note": "Function _verifyAttest requires the recovered address to equal request.attester, so the code names the signer it expects. To accept a contract signer, this check can ask request.attester through ERC-1271. How the signature reaches the function was not read.",
+          "key_check_call": ""
         },
         {
           "finding_id": "eas-eip712-proxy:d223e17208aa110dd5ec694d77324a2321d93201:EIP712Proxy.sol:429:ECDSA.",
@@ -1121,7 +1159,8 @@
           "upstream_url": "https://github.com/ethereum-attestation-service/eas-contracts/blob/d223e17208aa110dd5ec694d77324a2321d93201/contracts/eip712/proxy/EIP712Proxy.sol#L429",
           "expected_signer": "NAMED",
           "signature_form": "NOT_READ",
-          "key_check_note": "Function _verifyRevoke requires the recovered address to equal request.revoker, so the code names the signer it expects. To accept a contract signer, this check can ask request.revoker through ERC-1271. How the signature reaches the function was not read."
+          "key_check_note": "Function _verifyRevoke requires the recovered address to equal request.revoker, so the code names the signer it expects. To accept a contract signer, this check can ask request.revoker through ERC-1271. How the signature reaches the function was not read.",
+          "key_check_call": ""
         }
       ],
       "error": "",
@@ -1156,7 +1195,8 @@
           "upstream_url": "https://github.com/thirdweb-dev/contracts/blob/5c96c223f53a6b3e9c9db2c0a8d1766727d901c1/contracts/extension/SignatureMintERC20.sol#L52",
           "expected_signer": "NOT_READ",
           "signature_form": "NOT_READ",
-          "key_check_note": ""
+          "key_check_note": "",
+          "key_check_call": ""
         }
       ],
       "error": "",
@@ -1191,7 +1231,8 @@
           "upstream_url": "https://github.com/thirdweb-dev/contracts/blob/5c96c223f53a6b3e9c9db2c0a8d1766727d901c1/contracts/prebuilts/account/utils/AccountCore.sol#L215",
           "expected_signer": "NOT_READ",
           "signature_form": "NOT_READ",
-          "key_check_note": ""
+          "key_check_note": "",
+          "key_check_call": ""
         }
       ],
       "error": "",
@@ -1226,7 +1267,8 @@
           "upstream_url": "https://github.com/thirdweb-dev/contracts/blob/5c96c223f53a6b3e9c9db2c0a8d1766727d901c1/contracts/infra/forwarder/Forwarder.sol#L47",
           "expected_signer": "NAMED",
           "signature_form": "BYTES",
-          "key_check_note": "Function verify requires the recovered address to equal req.from, so the code names the signer it expects. It takes the signature as bytes (signature), which can be of any length. To accept a contract signer, this check can ask req.from through ERC-1271 with the parameters the function already has."
+          "key_check_note": "Function verify requires the recovered address to equal req.from, so the code names the signer it expects. It takes the signature as bytes (signature), which can be of any length. To accept a contract signer, this check can ask req.from through ERC-1271 with the parameters the function already has.",
+          "key_check_call": "With OpenZeppelin SignatureChecker, the recovery and its comparison with req.from become one call: SignatureChecker.isValidSignatureNow(req.from, digest, signature), where digest stands for the hash the recovery is given now."
         }
       ],
       "error": "",
@@ -1261,7 +1303,8 @@
           "upstream_url": "https://github.com/thirdweb-dev/contracts/blob/5c96c223f53a6b3e9c9db2c0a8d1766727d901c1/contracts/prebuilts/account/non-upgradeable/Account.sol#L76",
           "expected_signer": "FROM_SIGNATURE",
           "signature_form": "BYTES",
-          "key_check_note": "Function isValidSignature looks the recovered address up in approvedTargets and requires it to equal no name, so only the signature says who signed. It takes the signature as bytes (_signature), which can be of any length. To accept a contract signer, a call first has to say who the signer is: there is no address to ask through ERC-1271. The bytes the function already takes could carry the signer's address."
+          "key_check_note": "Function isValidSignature looks the recovered address up in approvedTargets and requires it to equal no name, so only the signature says who signed. It takes the signature as bytes (_signature), which can be of any length. To accept a contract signer, a call first has to say who the signer is: there is no address to ask through ERC-1271. The bytes the function already takes could carry the signer's address.",
+          "key_check_call": ""
         }
       ],
       "error": "",
@@ -1296,7 +1339,8 @@
           "upstream_url": "https://github.com/ethereum-optimism/optimism/blob/e6d1ee00cff31b4648361455617d519438886b28/packages/contracts-bedrock/src/Safe/SafeSigners.sol#L76",
           "expected_signer": "NOT_READ",
           "signature_form": "NOT_READ",
-          "key_check_note": ""
+          "key_check_note": "",
+          "key_check_call": ""
         },
         {
           "finding_id": "optimism-safe-signers:e6d1ee00cff31b4648361455617d519438886b28:SafeSigners.sol:80:ecrecover",
@@ -1314,7 +1358,8 @@
           "upstream_url": "https://github.com/ethereum-optimism/optimism/blob/e6d1ee00cff31b4648361455617d519438886b28/packages/contracts-bedrock/src/Safe/SafeSigners.sol#L80",
           "expected_signer": "NOT_READ",
           "signature_form": "NOT_READ",
-          "key_check_note": ""
+          "key_check_note": "",
+          "key_check_call": ""
         }
       ],
       "error": "",

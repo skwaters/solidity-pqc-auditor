@@ -379,6 +379,21 @@ _KEY_NEEDS = {
         f"signature of any length. {_SIGNER_NOT_READ}"
     ),
 }
+# The call that would ask a named signer, in the code's own names: ``{name}`` is the
+# signer, ``{hash}`` the hash the recovery is given and ``{signature}`` the parameter
+# that holds the signature. OpenZeppelin's ``SignatureChecker.isValidSignatureNow``
+# takes the signer's address, the hash and the signature as bytes, in that order.
+_KEY_CALL = "SignatureChecker.isValidSignatureNow({name}, {hash}, {signature})"
+_KEY_CALL_TEXT = (
+    "With OpenZeppelin SignatureChecker, the recovery and its comparison with {name} "
+    f"become one call: {_KEY_CALL}"
+)
+_KEY_CALL_STAND_IN = ", where {hash} stands for the hash the recovery is given now"
+_KEY_CALL_PURE = (
+    " The function is declared pure and has to become view, because the call can call the signer."
+)
+# What the hash is called in the call where the code gives it no name of its own.
+_HASH_STAND_INS = ("digest", "hash", "messageHash")
 _UNKNOWN_LABEL_NOTE = "This kind of finding has no signer answer."
 _NO_FUNCTION_NOTE = "The function this line belongs to could not be determined."
 
@@ -400,6 +415,9 @@ class SignerAnswer:
             function: one of ``scanner.key_check.FORM_VALUES``.
         key_note: What the two say, and what accepting a contract signer would
             need. Empty when neither was read.
+        key_call: The call that would ask the named signer, in the code's own
+            names. Empty unless the code names the signer, takes the signature
+            as bytes and uses the recovered address for nothing else.
     """
 
     support: str
@@ -408,6 +426,7 @@ class SignerAnswer:
     expected_signer: str = NOT_READ
     signature_form: str = NOT_READ
     key_note: str = ""
+    key_call: str = ""
 
 
 def line_kind(matched_pattern: str, prepared_line: str) -> str | None:
@@ -686,9 +705,38 @@ def _with_key_checks(
                     check.signer,
                     check.form,
                     _key_note(check, scope),
+                    _key_call(check),
                 )
         marked[name] = changed
     return marked
+
+
+def _key_call(check: KeyCheck) -> str:
+    """The call that would ask the signer a key-only check names, or ``""`` for none.
+
+    Written only where nothing has to be guessed: the code names the signer, the
+    function takes the signature as bytes in one parameter, and the recovered
+    address is used for nothing but its comparison. A name too long to quote
+    whole leaves no call, since a cut name is not the code's own, and so does
+    one name read for two of the three, which no code that compiles has. A
+    hash that is not one name is given a stand-in, and the sentence says so.
+    """
+    if check.signer != NAMED or check.form != BYTES or not check.only_compared:
+        return ""
+    if len(check.carried_by) != 1:
+        return ""
+    name, signature = check.signer_name, check.carried_by[0]
+    given = [name, signature] + ([check.hash_name] if check.hash_name else [])
+    if any(not part or len(part) > MAX_NOTE_NAME_CHARS for part in given):
+        return ""
+    if len(set(given)) != len(given):
+        return ""
+    taken = {name, signature}
+    stand_in = next(word for word in _HASH_STAND_INS if word not in taken)
+    text = _KEY_CALL_TEXT.format(name=name, hash=check.hash_name or stand_in, signature=signature)
+    if not check.hash_name:
+        text += _KEY_CALL_STAND_IN.format(hash=stand_in)
+    return text + "." + (_KEY_CALL_PURE if check.pure else "")
 
 
 def _key_note(check: KeyCheck, scope: FunctionScope) -> str:

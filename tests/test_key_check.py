@@ -492,7 +492,7 @@ def test_a_call_longer_than_the_span_that_is_read_is_not_read() -> None:
 
 def test_nothing_is_read_once_the_budget_is_used_up(monkeypatch: pytest.MonkeyPatch) -> None:
     source = _source("address signer = ECDSA.recover(h, sig);\nrequire(signer == owner);")
-    assert _read_in(source) == KeyCheck(NAMED, "owner", BYTES, ("sig",))
+    assert _read_in(source) == KeyCheck(NAMED, "owner", BYTES, ("sig",), "h", True, False)
     monkeypatch.setattr(key_check, "SCAN_FIXED", 0)
     monkeypatch.setattr(key_check, "SCAN_FACTOR", 0)
     assert _read_in(source) == KeyCheck()

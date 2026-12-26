@@ -18,6 +18,10 @@ MAX_SIGNER_NOTE_CHARS = 600
 MAX_KEY_CHECK_NOTE_CHARS = 600
 """Longest key check note. The scanner writes three sentences and cuts a long name."""
 
+MAX_KEY_CHECK_CALL_CHARS = 500
+"""Longest key check call. The scanner writes two sentences around three names of at
+most 64 characters, and writes none where a name is longer."""
+
 
 class StrictAuditModel(BaseModel):
     """Base model that rejects unknown fields (important for LLM JSON)."""
@@ -256,6 +260,7 @@ class SignerFields(TypedDict):
     expected_signer: ExpectedSigner
     signature_form: SignatureForm
     key_check_note: str
+    key_check_call: str
 
 
 def signer_fields(sink: Mapping[str, object]) -> SignerFields:
@@ -263,7 +268,7 @@ def signer_fields(sink: Mapping[str, object]) -> SignerFields:
 
     A finding without ``signer_support`` and ``signer_note``, as from an older
     scanner, is not assessed. One without ``signer_order`` has no order read, and
-    one without the key check fields has neither of them read and no note.
+    one without the key check fields has neither of them read, no note and no call.
 
     Raises:
         ValueError: ``signer_support`` is not a value of ``SignerSupport``,
@@ -282,6 +287,7 @@ def signer_fields(sink: Mapping[str, object]) -> SignerFields:
         "expected_signer": ExpectedSigner(str(expected)),
         "signature_form": SignatureForm(str(form)),
         "key_check_note": str(sink.get("key_check_note", "")),
+        "key_check_call": str(sink.get("key_check_call", "")),
     }
 
 
@@ -310,6 +316,7 @@ class CryptographicFinding(StrictAuditModel):
     expected_signer: ExpectedSigner = ExpectedSigner.NOT_READ
     signature_form: SignatureForm = SignatureForm.NOT_READ
     key_check_note: str = Field(default="", max_length=MAX_KEY_CHECK_NOTE_CHARS)
+    key_check_call: str = Field(default="", max_length=MAX_KEY_CHECK_CALL_CHARS)
 
     @field_validator("line_number")
     @classmethod
