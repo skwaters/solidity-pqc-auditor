@@ -441,7 +441,7 @@ def test_the_published_files_are_marked_as_today_s_checks_mark_them(
     assert out_of_date(published_samples, samples) == []
     assert with_marks(published, planned) == published
     assert with_marks(published_samples, samples) == published_samples
-    assert (len(published.classifications), len(published_samples.classifications)) == (45, 20)
+    assert (len(published.classifications), len(published_samples.classifications)) == (45, 23)
 
 
 def test_the_published_files_mark_the_seven_false_reasons_and_no_other(
@@ -567,7 +567,7 @@ def test_command_without_write_prints_what_is_out_of_date_and_writes_nothing(
     assert [path.read_bytes() for path in copies] == before
     printed = capsys.readouterr().out
     assert "classified_findings.json: 45 stored reasons" in printed
-    assert "sample_classifications.json: 20 stored reasons" in printed
+    assert "sample_classifications.json: 23 stored reasons" in printed
     assert printed.count("a check finds false, so the scanner's note is shown: 6") == 1
     assert printed.count("a check finds false, so the scanner's note is shown: 1") == 1
     assert "  out of date: 6\n" in printed and "  out of date: 1\n" in printed

@@ -4,17 +4,17 @@
 
 The MIT licence in [`LICENSE`](LICENSE) covers the code, tests and documents written for this project.
 
-The repository also holds 108 copies of Solidity files from 59 upstream revisions. They are inputs for the scanner: the tracked corpus, the held-out benchmark, the untouched benchmark split, and the golden fixtures and website samples that are copies of corpus files. Each copy is unmodified, keeps its own licence header, and stays under its own licence. The project's MIT licence does not apply to them.
+The repository also holds 111 copies of Solidity files from 59 upstream revisions. They are inputs for the scanner: the tracked corpus, the held-out benchmark, the untouched benchmark split, and the golden fixtures and website samples that are copies of corpus files. Each copy is unmodified, keeps its own licence header, and stays under its own licence. The project's MIT licence does not apply to them.
 
 ## Licences of the copied files
 
 | Licence | Copied files | Standard text |
 | :--- | ---: | :--- |
-| Apache-2.0 | 15 | [`third_party/licenses/spdx/Apache-2.0.txt`](third_party/licenses/spdx/Apache-2.0.txt) |
+| Apache-2.0 | 17 | [`third_party/licenses/spdx/Apache-2.0.txt`](third_party/licenses/spdx/Apache-2.0.txt) |
 | BSD-3-Clause | 2 | [`third_party/licenses/spdx/BSD-3-Clause.txt`](third_party/licenses/spdx/BSD-3-Clause.txt) |
 | GPL-3.0-only | 0 | [`third_party/licenses/spdx/GPL-3.0-only.txt`](third_party/licenses/spdx/GPL-3.0-only.txt) |
 | LGPL-3.0-only | 3 | [`third_party/licenses/spdx/LGPL-3.0-only.txt`](third_party/licenses/spdx/LGPL-3.0-only.txt) |
-| MIT | 93 | [`third_party/licenses/spdx/MIT.txt`](third_party/licenses/spdx/MIT.txt) |
+| MIT | 95 | [`third_party/licenses/spdx/MIT.txt`](third_party/licenses/spdx/MIT.txt) |
 
 A file that names two licences, as a choice or together, is counted under both. LGPL-3.0 is written as a set of additions to GPL-3.0, so the GPL-3.0 text is included although no file is under it alone. The standard texts come from the SPDX licence list, version v3.29.0.
 
@@ -61,7 +61,7 @@ The last column links to the licence and notice files copied from the upstream r
 | [get-smooth/crypto-lib](https://github.com/get-smooth/crypto-lib) | `5d261bd33446a6eb974f4478e36ff7dacf924120` | MIT | 4 | [`third_party/licenses/get-smooth__crypto-lib/5d261bd33446a6eb974f4478e36ff7dacf924120/LICENSE`](third_party/licenses/get-smooth__crypto-lib/5d261bd33446a6eb974f4478e36ff7dacf924120/LICENSE) |
 | [get-smooth/secp256r1-verify](https://github.com/get-smooth/secp256r1-verify) | `02e1cba5752abb8df37c3b9f54b44ee72f68a2e7` | MIT | 3 | [`third_party/licenses/get-smooth__secp256r1-verify/02e1cba5752abb8df37c3b9f54b44ee72f68a2e7/LICENSE.md`](third_party/licenses/get-smooth__secp256r1-verify/02e1cba5752abb8df37c3b9f54b44ee72f68a2e7/LICENSE.md) |
 | [hyperlane-xyz/hyperlane-monorepo](https://github.com/hyperlane-xyz/hyperlane-monorepo) | `219a7a438152f26ab227f2e60ed92c0cbb6e685b` | MIT or Apache-2.0 | 1 | [`third_party/licenses/hyperlane-xyz__hyperlane-monorepo/219a7a438152f26ab227f2e60ed92c0cbb6e685b/LICENSE.md`](third_party/licenses/hyperlane-xyz__hyperlane-monorepo/219a7a438152f26ab227f2e60ed92c0cbb6e685b/LICENSE.md) |
-| [hyperlane-xyz/hyperlane-monorepo](https://github.com/hyperlane-xyz/hyperlane-monorepo) | `e2801570c5ea3b14151c073a41577178047ffe41` | MIT, MIT or Apache-2.0 | 3 | [`third_party/licenses/hyperlane-xyz__hyperlane-monorepo/e2801570c5ea3b14151c073a41577178047ffe41/LICENSE.md`](third_party/licenses/hyperlane-xyz__hyperlane-monorepo/e2801570c5ea3b14151c073a41577178047ffe41/LICENSE.md) |
+| [hyperlane-xyz/hyperlane-monorepo](https://github.com/hyperlane-xyz/hyperlane-monorepo) | `e2801570c5ea3b14151c073a41577178047ffe41` | MIT, MIT or Apache-2.0 | 4 | [`third_party/licenses/hyperlane-xyz__hyperlane-monorepo/e2801570c5ea3b14151c073a41577178047ffe41/LICENSE.md`](third_party/licenses/hyperlane-xyz__hyperlane-monorepo/e2801570c5ea3b14151c073a41577178047ffe41/LICENSE.md) |
 | [JhChoy/uniswap-v3-lp-locker](https://github.com/JhChoy/uniswap-v3-lp-locker) | `6b155c15b76b0f32f7eb0ae2c92f1214579039ac` | MIT | 1 | [`third_party/licenses/jhchoy__uniswap-v3-lp-locker/6b155c15b76b0f32f7eb0ae2c92f1214579039ac/LICENSE`](third_party/licenses/jhchoy__uniswap-v3-lp-locker/6b155c15b76b0f32f7eb0ae2c92f1214579039ac/LICENSE) |
 | [KyberNetwork/ks-common-sc](https://github.com/KyberNetwork/ks-common-sc) | `5ed40b137934a86ef2d2879bfe4869e4378026ce` | MIT | 1 | None at this commit |
 | [Layr-Labs/eigenlayer-middleware](https://github.com/Layr-Labs/eigenlayer-middleware) | `a7a5492b5a0107745c7f4938d37a8f64985274d6` | MIT | 1 | [`third_party/licenses/layr-labs__eigenlayer-middleware/a7a5492b5a0107745c7f4938d37a8f64985274d6/LICENSE`](third_party/licenses/layr-labs__eigenlayer-middleware/a7a5492b5a0107745c7f4938d37a8f64985274d6/LICENSE) |
@@ -81,12 +81,12 @@ The last column links to the licence and notice files copied from the upstream r
 | [rdubois-crypto/FreshCryptoLib](https://github.com/rdubois-crypto/FreshCryptoLib) | `b1bf47c4c9d120e7cf8502af40f9eed36dd7a6be` | MIT | 1 | [`third_party/licenses/rdubois-crypto__freshcryptolib/b1bf47c4c9d120e7cf8502af40f9eed36dd7a6be/LICENSE`](third_party/licenses/rdubois-crypto__freshcryptolib/b1bf47c4c9d120e7cf8502af40f9eed36dd7a6be/LICENSE) |
 | [safe-global/safe-smart-account](https://github.com/safe-global/safe-smart-account) | `bf943f80fec5ac647159d26161446ac5d716a294` | LGPL-3.0-only | 3 | [`third_party/licenses/safe-global__safe-smart-account/bf943f80fec5ac647159d26161446ac5d716a294/LICENSE`](third_party/licenses/safe-global__safe-smart-account/bf943f80fec5ac647159d26161446ac5d716a294/LICENSE) |
 | [semaphore-protocol/semaphore](https://github.com/semaphore-protocol/semaphore) | `cffa357aea3de26119713fdef9edf675b720c453` | MIT | 1 | [`third_party/licenses/semaphore-protocol__semaphore/cffa357aea3de26119713fdef9edf675b720c453/LICENSE`](third_party/licenses/semaphore-protocol__semaphore/cffa357aea3de26119713fdef9edf675b720c453/LICENSE) |
-| [smartcontractkit/chainlink-evm](https://github.com/smartcontractkit/chainlink-evm) | `e162754ee3348c8c44a691669f710a06761dd67f` | MIT | 3 | [`third_party/licenses/smartcontractkit__chainlink-evm/e162754ee3348c8c44a691669f710a06761dd67f/LICENSE`](third_party/licenses/smartcontractkit__chainlink-evm/e162754ee3348c8c44a691669f710a06761dd67f/LICENSE) |
+| [smartcontractkit/chainlink-evm](https://github.com/smartcontractkit/chainlink-evm) | `e162754ee3348c8c44a691669f710a06761dd67f` | MIT | 4 | [`third_party/licenses/smartcontractkit__chainlink-evm/e162754ee3348c8c44a691669f710a06761dd67f/LICENSE`](third_party/licenses/smartcontractkit__chainlink-evm/e162754ee3348c8c44a691669f710a06761dd67f/LICENSE) |
 | [smartcontractkit/libocr](https://github.com/smartcontractkit/libocr) | `7112dc75ac4720640a4aa9816ded8fc2ee398f7c` | MIT | 1 | [`third_party/licenses/smartcontractkit__libocr/7112dc75ac4720640a4aa9816ded8fc2ee398f7c/LICENSE`](third_party/licenses/smartcontractkit__libocr/7112dc75ac4720640a4aa9816ded8fc2ee398f7c/LICENSE) |
 | [Sol-DAO/solbase](https://github.com/Sol-DAO/solbase) | `e12d00b9ff196667e3199d61971907510948583b` | MIT | 1 | [`third_party/licenses/sol-dao__solbase/e12d00b9ff196667e3199d61971907510948583b/LICENSE`](third_party/licenses/sol-dao__solbase/e12d00b9ff196667e3199d61971907510948583b/LICENSE) |
 | [soundxyz/sound-protocol](https://github.com/soundxyz/sound-protocol) | `cd04022e178d071c3e86d201106335bc960161c4` | MIT | 1 | [`third_party/licenses/soundxyz__sound-protocol/cd04022e178d071c3e86d201106335bc960161c4/LICENSE`](third_party/licenses/soundxyz__sound-protocol/cd04022e178d071c3e86d201106335bc960161c4/LICENSE) |
 | [succinctlabs/sp1-contracts](https://github.com/succinctlabs/sp1-contracts) | `d3629729c3216eb51bd4859d027a8eb729399fa4` | Apache-2.0 | 1 | None at this commit |
-| [thirdweb-dev/contracts](https://github.com/thirdweb-dev/contracts) | `5c96c223f53a6b3e9c9db2c0a8d1766727d901c1` | Apache-2.0 | 4 | [`third_party/licenses/thirdweb-dev__contracts/5c96c223f53a6b3e9c9db2c0a8d1766727d901c1/LICENSE.md`](third_party/licenses/thirdweb-dev__contracts/5c96c223f53a6b3e9c9db2c0a8d1766727d901c1/LICENSE.md) |
+| [thirdweb-dev/contracts](https://github.com/thirdweb-dev/contracts) | `5c96c223f53a6b3e9c9db2c0a8d1766727d901c1` | Apache-2.0 | 5 | [`third_party/licenses/thirdweb-dev__contracts/5c96c223f53a6b3e9c9db2c0a8d1766727d901c1/LICENSE.md`](third_party/licenses/thirdweb-dev__contracts/5c96c223f53a6b3e9c9db2c0a8d1766727d901c1/LICENSE.md) |
 | [Uniswap/permit2](https://github.com/Uniswap/permit2) | `a9f1e5cd88aa4899b027861837498353857a1f50` | MIT | 1 | [`third_party/licenses/uniswap__permit2/a9f1e5cd88aa4899b027861837498353857a1f50/LICENSE`](third_party/licenses/uniswap__permit2/a9f1e5cd88aa4899b027861837498353857a1f50/LICENSE) |
 | [Uniswap/v4-core](https://github.com/Uniswap/v4-core) | `bea7f6d1c11cd5dc4f0d5151ffa37a1c239feee6` | MIT | 1 | [`third_party/licenses/uniswap__v4-core/bea7f6d1c11cd5dc4f0d5151ffa37a1c239feee6/MIT_LICENSE`](third_party/licenses/uniswap__v4-core/bea7f6d1c11cd5dc4f0d5151ffa37a1c239feee6/MIT_LICENSE) |
 | [Uniswap/v4-periphery](https://github.com/Uniswap/v4-periphery) | `b7cab4b22d5df30ba2ab947aa1fcc9e878ad0fef` | MIT | 2 | [`third_party/licenses/uniswap__v4-periphery/b7cab4b22d5df30ba2ab947aa1fcc9e878ad0fef/LICENSE`](third_party/licenses/uniswap__v4-periphery/b7cab4b22d5df30ba2ab947aa1fcc9e878ad0fef/LICENSE) |
@@ -212,8 +212,11 @@ For these upstreams the licence file at the repository root names a different li
 | `evals/untouched_dataset/sources/wallet-contracts/bd0db973a66023ad734e5ea7ac2837a27ba42834/SignatureValidator.sol` | Apache-2.0 | 0xsequence/wallet-contracts |
 | `website/samples/ECDSA.sol` | MIT | OpenZeppelin/openzeppelin-contracts |
 | `website/samples/ERC20.sol` | MIT | OpenZeppelin/openzeppelin-contracts |
+| `website/samples/Forwarder.sol` | Apache-2.0 | thirdweb-dev/contracts |
+| `website/samples/OCR2Base.sol` | MIT | smartcontractkit/chainlink-evm |
 | `website/samples/P256.sol` | MIT | OpenZeppelin/openzeppelin-contracts |
 | `website/samples/Safe.sol` | LGPL-3.0-only | safe-global/safe-smart-account |
+| `website/samples/ValidatorAnnounce.sol` | MIT or Apache-2.0 | hyperlane-xyz/hyperlane-monorepo |
 
 ## Fixtures written for this project
 

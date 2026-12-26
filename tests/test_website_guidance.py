@@ -68,7 +68,7 @@ def test_auditor_shows_the_names_as_text() -> None:
 
 def test_the_published_sample_answers_have_names_the_auditor_page_accepts() -> None:
     answers = _stored("sample_classifications.json")["classifications"]
-    assert isinstance(answers, list) and len(answers) == 20
+    assert isinstance(answers, list) and len(answers) == 23
     for answer in answers:
         assert MODEL_NAME.fullmatch(answer["model"])
         assert MODEL_NAME.fullmatch(answer["guidance_model"])

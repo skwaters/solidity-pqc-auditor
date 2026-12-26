@@ -133,6 +133,33 @@
     ],
     "summary": "scan-only: 1 cryptographic sink(s); semantic fields unset (OTHER / UNKNOWN)"
   },
+  "Forwarder.sol": {
+    "findings": [
+      {
+        "file_path": "website/samples/Forwarder.sol",
+        "line_number": 47,
+        "primitive_type": "ECDSA",
+        "usage_category": "OTHER",
+        "migration_difficulty": "UNKNOWN",
+        "matched_pattern": "ECDSA.",
+        "sink_line": "        ).recover(signature);",
+        "context_window": "\n    bytes32 private constant TYPEHASH =\n        keccak256(\"ForwardRequest(address from,address to,uint256 value,uint256 gas,uint256 nonce,bytes data)\");\n\n    mapping(address => uint256) private _nonces;\n\n    constructor() EIP712(\"GSNv2 Forwarder\", \"0.0.1\") {}\n\n    function getNonce(address from) public view returns (uint256) {\n        return _nonces[from];\n    }\n\n    function verify(ForwardRequest calldata req, bytes calldata signature) public view returns (bool) {\n        address signer = _hashTypedDataV4(\n            keccak256(abi.encode(TYPEHASH, req.from, req.to, req.value, req.gas, req.nonce, keccak256(req.data)))\n        ).recover(signature);\n\n        return _nonces[req.from] == req.nonce && signer == req.from;\n    }\n\n    function execute(\n        ForwardRequest calldata req,\n        bytes calldata signature\n    ) public payable returns (bool, bytes memory) {\n        require(verify(req, signature), \"MinimalForwarder: signature does not match request\");\n        _nonces[req.from] = req.nonce + 1;\n\n        // solhint-disable-next-line avoid-low-level-calls\n        (bool success, bytes memory result) = req.to.call{ gas: req.gas, value: req.value }(\n            abi.encodePacked(req.data, req.from)\n        );\n",
+        "rationale": "",
+        "migration_guidance": "",
+        "reference_note_ids": [],
+        "notes_attached": false,
+        "similar_finding_ids": [],
+        "signer_support": "KEY_ONLY",
+        "signer_note": "Recovers the signer of a secp256k1 signature. Function verify reaches this line and no ERC-1271 check: a contract account cannot be the signer this line recovers.",
+        "signer_order": "NOT_READ",
+        "expected_signer": "NAMED",
+        "signature_form": "BYTES",
+        "key_check_note": "Function verify requires the recovered address to equal req.from, so the code names the signer it expects. It takes the signature as bytes (signature), which can be of any length. To accept a contract signer, this check can ask req.from through ERC-1271 with the parameters the function already has.",
+        "key_check_call": "With OpenZeppelin SignatureChecker, the recovery and its comparison with req.from become one call: SignatureChecker.isValidSignatureNow(req.from, digest, signature), where digest stands for the hash the recovery is given now."
+      }
+    ],
+    "summary": "scan-only: 1 cryptographic sink(s); semantic fields unset (OTHER / UNKNOWN)"
+  },
   "Groth16Verifier.sol": {
     "findings": [
       {
@@ -226,6 +253,33 @@
         "expected_signer": "NOT_READ",
         "signature_form": "NOT_READ",
         "key_check_note": "",
+        "key_check_call": ""
+      }
+    ],
+    "summary": "scan-only: 1 cryptographic sink(s); semantic fields unset (OTHER / UNKNOWN)"
+  },
+  "OCR2Base.sol": {
+    "findings": [
+      {
+        "file_path": "website/samples/OCR2Base.sol",
+        "line_number": 328,
+        "primitive_type": "ECRECOVER",
+        "usage_category": "OTHER",
+        "migration_difficulty": "UNKNOWN",
+        "matched_pattern": "ecrecover",
+        "sink_line": "        address signer = ecrecover(h, uint8(rawVs[i]) + 27, rs[i], ss[i]);",
+        "context_window": "      require( // Check that sender is authorized to report\n        transmitter.role == Role.Transmitter && msg.sender == s_transmitters[transmitter.index],\n        \"unauthorized transmitter\"\n      );\n    }\n\n    address[MAX_NUM_ORACLES] memory signed;\n    uint8 signerCount = 0;\n\n    {\n      // Verify signatures attached to report\n      bytes32 h = keccak256(abi.encodePacked(keccak256(report), reportContext));\n\n      Oracle memory o;\n      for (uint256 i = 0; i < rs.length; ++i) {\n        address signer = ecrecover(h, uint8(rawVs[i]) + 27, rs[i], ss[i]);\n        o = s_oracles[signer];\n        require(o.role == Role.Signer, \"address not authorized to sign\");\n        require(signed[o.index] == address(0), \"non-unique signature\");\n        signed[o.index] = signer;\n        signerCount += 1;\n      }\n    }\n\n    _report(initialGas, msg.sender, signerCount, signed, report);\n  }\n}\n",
+        "rationale": "",
+        "migration_guidance": "",
+        "reference_note_ids": [],
+        "notes_attached": false,
+        "similar_finding_ids": [],
+        "signer_support": "KEY_ONLY",
+        "signer_note": "Recovers the signer of a secp256k1 signature. Function transmit reaches this line and no ERC-1271 check: a contract account cannot be the signer this line recovers.",
+        "signer_order": "NOT_READ",
+        "expected_signer": "FROM_SIGNATURE",
+        "signature_form": "FIXED_VALUES",
+        "key_check_note": "Function transmit looks the recovered address up in s_oracles and requires it to equal no name, so only the signature says who signed. It takes the signature as 32-byte values (rs, ss), so a call to it cannot carry a longer signature. To accept a contract signer, a call has to say who the signer is and carry a signature of any length. Neither fits in the parameters the function has.",
         "key_check_call": ""
       }
     ],
@@ -489,6 +543,33 @@
         "signature_form": "NOT_READ",
         "key_check_note": "",
         "key_check_call": ""
+      }
+    ],
+    "summary": "scan-only: 1 cryptographic sink(s); semantic fields unset (OTHER / UNKNOWN)"
+  },
+  "ValidatorAnnounce.sol": {
+    "findings": [
+      {
+        "file_path": "website/samples/ValidatorAnnounce.sol",
+        "line_number": 74,
+        "primitive_type": "ECDSA",
+        "usage_category": "OTHER",
+        "migration_difficulty": "UNKNOWN",
+        "matched_pattern": "ECDSA.",
+        "sink_line": "        address _signer = ECDSA.recover(_announcementDigest, _signature);",
+        "context_window": "    function announce(\n        address _validator,\n        string calldata _storageLocation,\n        bytes calldata _signature\n    ) external returns (bool) {\n        // Ensure that the same storage metadata isn't being announced\n        // multiple times for the same validator.\n        bytes32 _replayId = keccak256(\n            abi.encodePacked(_validator, _storageLocation)\n        );\n        require(replayProtection[_replayId] == false, \"replay\");\n        replayProtection[_replayId] = true;\n\n        // Verify that the signature matches the declared validator\n        bytes32 _announcementDigest = getAnnouncementDigest(_storageLocation);\n        address _signer = ECDSA.recover(_announcementDigest, _signature);\n        require(_signer == _validator, \"!signature\");\n\n        // Store the announcement\n        if (!validators.contains(_validator)) {\n            validators.add(_validator);\n        }\n        storageLocations[_validator].push(_storageLocation);\n        emit ValidatorAnnouncement(_validator, _storageLocation);\n        return true;\n    }\n\n    /**\n     * @notice Returns a list of all announced storage locations\n     * @param _validators The list of validators to get registrations for\n     * @return A list of registered storage metadata\n",
+        "rationale": "",
+        "migration_guidance": "",
+        "reference_note_ids": [],
+        "notes_attached": false,
+        "similar_finding_ids": [],
+        "signer_support": "KEY_ONLY",
+        "signer_note": "Recovers the signer of a secp256k1 signature. Function announce reaches this line and no ERC-1271 check: a contract account cannot be the signer this line recovers.",
+        "signer_order": "NOT_READ",
+        "expected_signer": "NAMED",
+        "signature_form": "BYTES",
+        "key_check_note": "Function announce requires the recovered address to equal _validator, so the code names the signer it expects. It takes the signature as bytes (_signature), which can be of any length. To accept a contract signer, this check can ask _validator through ERC-1271 with the parameters the function already has.",
+        "key_check_call": "With OpenZeppelin SignatureChecker, the recovery and its comparison with _validator become one call: SignatureChecker.isValidSignatureNow(_validator, _announcementDigest, _signature)."
       }
     ],
     "summary": "scan-only: 1 cryptographic sink(s); semantic fields unset (OTHER / UNKNOWN)"

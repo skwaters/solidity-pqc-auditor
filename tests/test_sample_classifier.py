@@ -189,7 +189,7 @@ def test_plan_names_every_finding_the_page_shows_for_a_sample(samples: list[Plan
         for finding in report.findings
     ]
     assert [item.finding_id for item in samples] == [name for name, _finding in shown]
-    assert len(samples) == 20
+    assert len(samples) == 23
     for item, (_name, finding) in zip(samples, shown, strict=True):
         assert item.sink["context_window"] == finding.context_window
         assert item.sink["file_path"] == finding.file_path
@@ -366,16 +366,19 @@ def test_an_out_of_date_or_missing_corpus_answer_is_not_taken(tmp_path: Path) ->
     assert corpus_answers([], tracked, _file(_answer(tracked[0])), root=tmp_path) == {}
 
 
-def test_the_published_samples_take_thirteen_answers_from_the_corpus(
+def test_the_published_samples_take_sixteen_answers_from_the_corpus(
     samples: list[PlannedSink], corpus: list[PlannedSink]
 ) -> None:
     taken = corpus_answers(samples, corpus, load_classified(CORPUS_ANSWERS))
-    assert len(taken) == 13
+    assert len(taken) == 16
     assert {name.split(":", 1)[0] for name in taken} == {
         "ECDSA.sol",
+        "Forwarder.sol",
         "Groth16Verifier.sol",
+        "OCR2Base.sol",
         "P256.sol",
         "Safe.sol",
+        "ValidatorAnnounce.sol",
     }
 
 
@@ -540,10 +543,10 @@ def test_command_prints_the_state_and_writes_nothing(
     assert code == 0
     assert transport.calls == []
     assert not output.exists()
-    assert "Sample findings: 20" in printed
-    assert "with a stored answer: 13" in printed
-    assert "answer taken from the tracked corpus: 13" in printed
-    assert "difficulty settled by the scanner: 4" in printed
+    assert "Sample findings: 23" in printed
+    assert "with a stored answer: 16" in printed
+    assert "answer taken from the tracked corpus: 16" in printed
+    assert "difficulty settled by the scanner: 7" in printed
     assert "with no answer yet: 7" in printed
     assert "one call per finding: 7 calls" in printed
     assert f"enforced budget: ${DEFAULT_SAMPLE_BUDGET_USD:.2f}" in printed
@@ -561,7 +564,7 @@ def test_refresh_command_writes_the_corpus_answers_and_makes_no_call(
     assert code == 0
     assert transport.calls == []
     written = load_classified(output)
-    assert len(written.classifications) == 13
+    assert len(written.classifications) == 16
     assert written.generated_on == "2026-12-24"
     assert written.usage == [] and written.cost_usd == 0.0
     by_id = {entry.finding_id: entry for entry in stored.classifications}
@@ -615,7 +618,7 @@ def test_live_command_classifies_only_the_findings_the_corpus_does_not_answer(
     expected = 3 * PRICES["gpt-4o"].cost(500, 60) + 4 * PRICES["gpt-4o-mini"].cost(500, 60)
     assert written.cost_usd == pytest.approx(expected, abs=1e-6)
     assert "Classified 7 findings in 7 calls" in printed
-    assert "Wrote answers.json: 20 answers" in printed
+    assert "Wrote answers.json: 23 answers" in printed
     prompts = "".join(prompt for _model, prompt in transport.calls)
     assert str(Path.home()) not in prompts
     assert "website/samples/Modexp.sol" in prompts
@@ -648,8 +651,8 @@ def test_live_command_classifies_every_finding_when_the_corpus_has_no_answers(
         env={LIVE_FLAG: "1"},
     )
     assert code == 0
-    assert len(transport.calls) == 20
-    assert len(load_classified(output).classifications) == 20
+    assert len(transport.calls) == 23
+    assert len(load_classified(output).classifications) == 23
 
 
 def test_live_command_stops_at_its_budget_and_keeps_what_it_paid_for(
@@ -663,7 +666,7 @@ def test_live_command_stops_at_its_budget_and_keeps_what_it_paid_for(
     assert code == 1
     assert len(transport.calls) == 1
     written = load_classified(output)
-    assert len(written.classifications) == 14
+    assert len(written.classifications) == 17
     assert written.cost_usd == pytest.approx(PRICES["gpt-4o"].cost(300_000, 60))
     assert "stopped at the budget with 6 not attempted" in printed
     assert "enforced budget: $0.05" in printed
@@ -685,14 +688,14 @@ def test_live_command_keeps_paid_answers_when_the_run_is_cut_short(
     with pytest.raises(KeyboardInterrupt):
         _run(tmp_path, "--live", env={LIVE_FLAG: "1"}, transport=_Dies())
     written = load_classified(tmp_path / "answers.json")
-    assert len(written.classifications) == 16
+    assert len(written.classifications) == 19
     assert sum(record.calls for record in written.usage) == 3
     # The next run carries on from there.
     code, output, resumed = _run(tmp_path, "--live", env={LIVE_FLAG: "1"})
     assert code == 0
     assert len(resumed.calls) == 4
     final = load_classified(output)
-    assert len(final.classifications) == 20
+    assert len(final.classifications) == 23
     assert sum(record.calls for record in final.usage) == 7
 
 
@@ -704,7 +707,7 @@ def test_live_command_reports_failures_and_exits_non_zero(
     )
     printed = capsys.readouterr().out
     assert code == 1
-    assert len(load_classified(output).classifications) == 13
+    assert len(load_classified(output).classifications) == 16
     assert printed.count("  failed: ") == 7
 
 
@@ -790,7 +793,7 @@ def test_published_difficulties_are_the_scanner_s_wherever_it_settles_one(
             assert entry.difficulty_by is DifficultySource.SCANNER
             assert entry.migration_difficulty is settled
             assert entry.difficulty_reason == SETTLED_DIFFICULTY_REASONS[_support(item)]
-    assert by_scanner == 7
+    assert by_scanner == 10
 
 
 def test_published_answers_agree_with_the_findings_page_on_the_same_line(
@@ -812,7 +815,7 @@ def test_published_answers_agree_with_the_findings_page_on_the_same_line(
         if item.finding_id in answers
     }
     places = {item.finding_id: item.sink for item in samples}
-    assert len(from_corpus) == 13
+    assert len(from_corpus) == 16
     for name, taken in from_corpus.items():
         assert by_id[name] == taken
         place = places[name]
@@ -826,7 +829,8 @@ def test_published_answers_agree_with_the_findings_page_on_the_same_line(
 
 
 def test_published_file_records_what_its_run_cost(stored: ClassifiedFindings) -> None:
-    assert stored.generated_on == "2026-12-23"
+    # The day of the last refresh: the three samples of issue #232 took corpus answers then.
+    assert stored.generated_on == "2026-12-26"
     # 10 calls classified the 7 findings ($0.0098). 9 more wrote their guidance, and 1
     # rewrote the guidance of the key-only check the scanner read (issue #228).
     assert {record.model: record.calls for record in stored.usage} == {
@@ -840,7 +844,7 @@ def test_published_file_records_what_its_run_cost(stored: ClassifiedFindings) ->
     assert "The other 7 were classified on 23 December 2026 in 10 calls for $0.0098." in readme
     assert "Their guidance was written the same day in 9 more calls for $0.0267." in readme
     assert "One of those texts was rewritten on 26 December in 1 call for $0.0036" in readme
-    assert "13 of the 20 sample findings are also findings of the tracked corpus" in readme
+    assert "16 of the 23 sample findings are also findings of the tracked corpus" in readme
 
 
 def test_published_file_round_trips_and_names_no_local_path(stored: ClassifiedFindings) -> None:

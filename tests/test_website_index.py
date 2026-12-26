@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 from pathlib import Path
 
 from corpus.index import proportion_without_named_sinks, scan_corpus
@@ -91,6 +92,25 @@ SCORED_SAMPLES = (
 )
 
 
+# Samples that are copies of a tracked source: sample name -> (corpus folder, revision).
+TRACKED_SAMPLES = {
+    "ValidatorAnnounce.sol": ("hyperlane-monorepo", "e2801570c5ea3b14151c073a41577178047ffe41"),
+    "Forwarder.sol": ("thirdweb-contracts", "5c96c223f53a6b3e9c9db2c0a8d1766727d901c1"),
+    "OCR2Base.sol": ("chainlink-evm", "e162754ee3348c8c44a691669f710a06761dd67f"),
+}
+ALL_SAMPLES = (*SCORED_SAMPLES, *TRACKED_SAMPLES)
+
+
+def test_a_tracked_sample_has_the_bytes_of_its_tracked_source() -> None:
+    """The two cannot drift apart: a sample that differs takes no stored answer."""
+    html = (WEBSITE / "auditor.html").read_text(encoding="utf-8")
+    for name, (folder, revision) in TRACKED_SAMPLES.items():
+        assert f'<option value="{name}">{name}</option>' in html
+        tracked = REPO_ROOT / "corpus" / "sources" / folder / revision / name
+        assert (WEBSITE / "samples" / name).read_bytes() == tracked.read_bytes()
+    assert len(re.findall(r'<option value="[^"]+"', html)) == len(ALL_SAMPLES) == 14
+
+
 def test_auditor_lists_scored_golden_samples() -> None:
     html = (WEBSITE / "auditor.html").read_text(encoding="utf-8")
     for name in SCORED_SAMPLES:
@@ -103,14 +123,14 @@ def test_auditor_lists_scored_golden_samples() -> None:
 
 def test_auditor_sample_files_are_solidity_sources() -> None:
     samples = sorted((WEBSITE / "samples").glob("*.sol"))
-    assert {path.name for path in samples} >= set(SCORED_SAMPLES)
+    assert {path.name for path in samples} == set(ALL_SAMPLES)
     assert all(path.read_text(encoding="utf-8").strip() for path in samples)
 
 
 def test_stored_sample_scans_match_website_samples() -> None:
     published = json.loads((WEBSITE / "data" / "sample_scans.json").read_text(encoding="utf-8"))
-    assert set(published) == set(SCORED_SAMPLES)
-    for name in SCORED_SAMPLES:
+    assert set(published) == set(ALL_SAMPLES)
+    for name in ALL_SAMPLES:
         expected = json.loads(
             build_scan_only_report(
                 scan_solidity_file(str(WEBSITE / "samples" / name))
