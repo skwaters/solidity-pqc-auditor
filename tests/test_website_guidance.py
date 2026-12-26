@@ -183,7 +183,7 @@ def test_readme_gives_the_same_scores_and_the_arithmetic_of_the_added_call() -> 
     assert "it cost $0.0031 a call" in readme and "(20 calls for $0.0624)" in readme
     # Counted from the notes file: the README once said 24 after a 25th note was added.
     notes = load_reference_notes()
-    assert len(notes) == 25
+    assert len(notes) == 27
     assert f"reference_notes.json`: {len(notes)} short notes on the standards" in readme
     assert len(re.findall(r"\b\d+ short notes\b", readme)) == 1
     assert "Writing it for the 52 stored findings cost $0.2268 in 68 calls" in readme

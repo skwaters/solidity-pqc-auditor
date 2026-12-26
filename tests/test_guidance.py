@@ -228,6 +228,9 @@ def test_prompt_states_what_the_scanner_read_about_a_key_check_after_the_why_lin
     lines = describe_scanner_answer(finding)
     assert lines[2] == "- Why: Compares the recovered address with an owner."
     assert lines[3] == f"- {KEY_CHECK_LINE}: {KEY_NOTE}"
+    assert KEY_CHECK_LINE == (
+        "What the scanner read about this check, and what accepting a contract signer needs"
+    )
     assert len(lines) == 5
     prompt = build_guidance_prompt(finding, [_note()])
     facts = prompt.split("Take it as fact and do not contradict it:\n")[1].split("\n\n")[0]

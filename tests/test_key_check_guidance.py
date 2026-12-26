@@ -155,6 +155,14 @@ def test_a_missing_or_empty_text_makes_no_point_and_is_not_written() -> None:
     assert score == _score(written=0, points_made=0, every_point_made=0)
 
 
+def test_a_finding_with_no_text_makes_no_point_even_one_an_empty_text_would_match() -> None:
+    points = KeyCheckPoints.model_validate(
+        _points(findings=[{"finding_id": "a", "points": [_point("x*")], "must_not": []}])
+    )
+    assert score_texts({}, points).points_made == 0
+    assert score_texts({"a": "Anything."}, points).points_made == 1
+
+
 def test_a_contradiction_is_counted_once_for_a_finding() -> None:
     points = KeyCheckPoints.model_validate(_points())
     score = score_texts({"b": "It needs a new parameter. A new parameter, with ERC-1271."}, points)
