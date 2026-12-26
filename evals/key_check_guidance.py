@@ -1,0 +1,216 @@
+"""Score stored guidance for key-only checks against points written beforehand.
+
+The scanner says, for a key-only check, whether the code names the signer it expects
+and how the signature reaches the function (``scanner.key_check``). Guidance for such a
+finding should use that: ask the signer the code names, say that a call first has to
+say who signed where the code names none, and say that the function has to take a
+longer signature only where it cannot already.
+
+``evals/guidance/key_check_points.json`` holds, for each published finding the scanner
+read something about, the points good guidance makes and the statements that would
+contradict the scanner. Each is a regular expression, matched without regard to case.
+They were written before any call that used the scanner's note.
+``evals/guidance/key_check_before.json`` keeps the guidance those findings had then.
+
+Print both scores. No call is made:
+
+    python evals/key_check_guidance.py
+
+What the measure is: a keyword check, as ``evals/guidance_quality.py`` is. It shows
+whether a text states a point in a wording that was foreseen. It cannot tell a true
+sentence from a false one that uses the same words, so the texts were also read.
+"""
+
+from __future__ import annotations
+
+import json
+import sys
+from collections.abc import Mapping
+from dataclasses import dataclass
+from datetime import date
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+if str(ROOT / "src") not in sys.path:
+    sys.path.insert(0, str(ROOT / "src"))
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+from pydantic import Field, field_validator, model_validator  # noqa: E402
+
+from evals.guidance_quality import MAX_POINTS, Point  # noqa: E402
+from llm.guidance import MAX_GUIDANCE_CHARS  # noqa: E402
+from schemas.audit_schema import StrictAuditModel  # noqa: E402
+
+GUIDANCE_DIR = ROOT / "evals" / "guidance"
+POINTS_PATH = GUIDANCE_DIR / "key_check_points.json"
+BEFORE_PATH = GUIDANCE_DIR / "key_check_before.json"
+STORED_PATHS = (
+    ROOT / "website" / "data" / "classified_findings.json",
+    ROOT / "website" / "data" / "sample_classifications.json",
+)
+MAX_KEY_CHECK_FINDINGS = 60
+MAX_FINDING_ID_CHARS = 300
+MAX_RECORDED_FROM_CHARS = 300
+
+
+class KeyCheckGuidanceError(Exception):
+    """Raised when the points or the stored texts cannot be used as asked."""
+
+
+def _iso_date(value: str) -> str:
+    if date.fromisoformat(value).isoformat() != value:
+        raise ValueError("a date is written YYYY-MM-DD")
+    return value
+
+
+class ExpectedOfFinding(StrictAuditModel):
+    """The points guidance for one finding makes, and what it must not say."""
+
+    finding_id: str = Field(..., min_length=1, max_length=MAX_FINDING_ID_CHARS)
+    points: list[Point] = Field(..., min_length=1, max_length=MAX_POINTS)
+    must_not: list[Point] = Field(default_factory=list, max_length=MAX_POINTS)
+
+
+class KeyCheckPoints(StrictAuditModel):
+    """The points for every published finding the scanner read a key check for."""
+
+    written_on: str
+    written_before_any_guidance_call: bool
+    findings: list[ExpectedOfFinding] = Field(..., min_length=1, max_length=MAX_KEY_CHECK_FINDINGS)
+
+    _written_on_is_a_date = field_validator("written_on")(_iso_date)
+
+    @model_validator(mode="after")
+    def _each_finding_is_listed_once(self) -> KeyCheckPoints:
+        ids = [finding.finding_id for finding in self.findings]
+        if len(set(ids)) != len(ids):
+            raise ValueError("a finding is listed twice")
+        return self
+
+
+class TextsBefore(StrictAuditModel):
+    """The guidance the findings had before the scanner's note was in the prompt."""
+
+    recorded_on: str
+    recorded_from: str = Field(..., min_length=1, max_length=MAX_RECORDED_FROM_CHARS)
+    texts: dict[str, str] = Field(..., min_length=1, max_length=MAX_KEY_CHECK_FINDINGS)
+
+    _recorded_on_is_a_date = field_validator("recorded_on")(_iso_date)
+
+    @field_validator("texts")
+    @classmethod
+    def _texts_are_guidance(cls, value: dict[str, str]) -> dict[str, str]:
+        for finding_id, text in value.items():
+            if not 0 < len(finding_id) <= MAX_FINDING_ID_CHARS:
+                raise ValueError("a finding id is empty or too long")
+            if not 0 < len(text) <= MAX_GUIDANCE_CHARS:
+                raise ValueError("a text is empty or longer than guidance can be")
+        return value
+
+
+@dataclass(frozen=True)
+class KeyCheckScore:
+    """How one text per finding did against the points."""
+
+    findings: int
+    written: int
+    points: int
+    points_made: int
+    every_point_made: int
+    checked_for_contradiction: int
+    contradictions: int
+
+
+def load_points(path: Path = POINTS_PATH) -> KeyCheckPoints:
+    """Load the expected points."""
+    return KeyCheckPoints.model_validate_json(path.read_text(encoding="utf-8"))
+
+
+def load_before(path: Path = BEFORE_PATH) -> dict[str, str]:
+    """Load the guidance the findings had before, by finding id."""
+    return TextsBefore.model_validate_json(path.read_text(encoding="utf-8")).texts
+
+
+def stored_texts(paths: tuple[Path, ...] = STORED_PATHS) -> dict[str, str]:
+    """Return the published guidance of every stored classification, by finding id.
+
+    Raises:
+        KeyCheckGuidanceError: A file does not hold a list of classifications, or two
+            classifications share a finding id.
+    """
+    texts: dict[str, str] = {}
+    for path in paths:
+        stored = json.loads(path.read_text(encoding="utf-8"))
+        entries = stored.get("classifications") if isinstance(stored, dict) else None
+        if not isinstance(entries, list):
+            raise KeyCheckGuidanceError(f"{path.name} holds no list of classifications")
+        for entry in entries:
+            finding_id = entry.get("finding_id") if isinstance(entry, dict) else None
+            text = entry.get("migration_guidance") if isinstance(entry, dict) else None
+            if not isinstance(finding_id, str) or not isinstance(text, str):
+                raise KeyCheckGuidanceError(f"{path.name} holds an entry without its text")
+            if finding_id in texts:
+                raise KeyCheckGuidanceError(f"{finding_id} is stored twice")
+            texts[finding_id] = text
+    return texts
+
+
+def score_texts(texts: Mapping[str, str], points: KeyCheckPoints) -> KeyCheckScore:
+    """Score one text per finding. A finding with no text makes no point.
+
+    Texts for findings that have no points are not scored.
+    """
+    made = every = contradictions = total = checked = written = 0
+    for expected in points.findings:
+        text = texts.get(expected.finding_id, "")
+        hits = sum(point.found_in(text) for point in expected.points) if text else 0
+        written += bool(text)
+        total += len(expected.points)
+        made += hits
+        every += hits == len(expected.points)
+        checked += bool(expected.must_not)
+        contradictions += bool(text) and any(point.found_in(text) for point in expected.must_not)
+    return KeyCheckScore(
+        findings=len(points.findings),
+        written=written,
+        points=total,
+        points_made=made,
+        every_point_made=every,
+        checked_for_contradiction=checked,
+        contradictions=contradictions,
+    )
+
+
+def is_better(new: KeyCheckScore, old: KeyCheckScore) -> bool:
+    """Whether new guidance may replace old: more points, no finding left, nothing contradicted."""
+    return (
+        new.written == new.findings
+        and new.points_made > old.points_made
+        and new.every_point_made >= old.every_point_made
+        and new.contradictions == 0
+    )
+
+
+def format_score(name: str, score: KeyCheckScore) -> str:
+    """Return one line for a score."""
+    return (
+        f"{name}: {score.points_made} of {score.points} points, every point for "
+        f"{score.every_point_made} of {score.findings} findings, "
+        f"{score.contradictions} of {score.checked_for_contradiction} contradicted"
+    )
+
+
+def main() -> int:
+    """Print the score of the guidance before and of the guidance published now."""
+    points = load_points()
+    before = score_texts(load_before(), points)
+    now = score_texts(stored_texts(), points)
+    print(format_score("before", before))
+    print(format_score("now", now))
+    print("now is better than before" if is_better(now, before) else "now is not better")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

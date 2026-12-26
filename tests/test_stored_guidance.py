@@ -39,11 +39,12 @@ from llm.guidance import (
     MAX_GUIDANCE_CHARS,
     check_guidance,
     guidance_prompt_digest,
+    notes_shown,
     schemes_named,
     standards_named,
 )
 from llm.metered import PRICES, MeteredClient, ModelPrice, ModelUsage
-from llm.reference_notes import load_reference_notes, notes_for_finding
+from llm.reference_notes import load_reference_notes
 from llm.sample_classifier import DEFAULT_OUTPUT as SAMPLE_ANSWERS
 from llm.sample_classifier import add_run, corpus_answers, plan_sample_sinks, refresh
 from llm.stored_guidance import (
@@ -60,7 +61,12 @@ from llm.stored_guidance import (
     usage_since,
     write_stored_guidance,
 )
-from schemas.audit_schema import MigrationDifficulty, SignerSupport, settled_difficulty
+from schemas.audit_schema import (
+    CryptographicFinding,
+    MigrationDifficulty,
+    SignerSupport,
+    settled_difficulty,
+)
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 DIGEST = "a" * 64
@@ -275,11 +281,11 @@ def test_other_passes_over_a_stored_file_keep_its_guidance(
     samples: list[PlannedSink],
     published_samples: ClassifiedFindings,
 ) -> None:
-    assert published.guidance_written_on == "2026-12-23"
+    assert published.guidance_written_on == "2026-12-26"
     assert prune(published, index) == published
     assert settle(published, planned) == published
     merged = merge_run(published, RunOutcome(), {}, index=index, today="2027-01-01")
-    assert merged.guidance_written_on == "2026-12-23"
+    assert merged.guidance_written_on == "2026-12-26"
     assert merged.classifications == published.classifications
     assert (
         merge_run(None, RunOutcome(), {}, index=index, today="2027-01-01").guidance_written_on == ""
@@ -314,10 +320,9 @@ def test_current_digest_is_of_today_s_prompt_with_today_s_notes(
 ) -> None:
     entry = published.classifications[0]
     finding = stored_finding(planned[0], entry)
-    notes = notes_for_finding(
-        finding.primitive_type, finding.usage_category, finding.signer_support
+    assert current_digest(planned[0], entry) == guidance_prompt_digest(
+        finding, notes_shown(finding)
     )
-    assert current_digest(planned[0], entry) == guidance_prompt_digest(finding, notes)
 
 
 def test_a_classification_the_guidance_step_has_not_written_for_is_out_of_date(
@@ -351,15 +356,15 @@ def test_guidance_is_out_of_date_when_a_note_it_was_shown_changes(
     published: ClassifiedFindings,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    def reworded(*args: Any, **kwargs: Any) -> list[Any]:
+    def reworded(finding: CryptographicFinding) -> list[Any]:
         return [
             note.model_copy(update={"text": note.text + " And one more fact."})
             if note.note_id == "note-signer-key-only"
             else note
-            for note in notes_for_finding(*args, **kwargs)
+            for note in notes_shown(finding)
         ]
 
-    monkeypatch.setattr(stored_guidance, "notes_for_finding", reworded)
+    monkeypatch.setattr(stored_guidance, "notes_shown", reworded)
     stale = {item.finding_id for item in out_of_date(published, planned)}
     shown = {
         entry.finding_id
@@ -805,7 +810,7 @@ def test_every_published_guidance_names_who_wrote_it_and_from_what(
 ) -> None:
     known = {note.note_id for note in load_reference_notes()}
     for stored in (published, published_samples):
-        assert stored.guidance_written_on == "2026-12-23"
+        assert stored.guidance_written_on == "2026-12-26"
         for entry in stored.classifications:
             assert entry.guidance_model == "gpt-4o", entry.finding_id
             assert entry.guidance_note_ids, entry.finding_id

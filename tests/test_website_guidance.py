@@ -115,8 +115,10 @@ def test_findings_note_says_who_wrote_the_guidance_and_from_what() -> None:
         'if (typeof day !== "string" || !ISO_DATE_PATTERN.test(day) || models.length === 0)'
         ' return "";' in body
     )
-    assert '" The guidance was written on "' in body
-    assert "in a call of its own. That call is told what the scanner found" in body
+    assert '" The guidance was written by " + models.join(" and ") +' in body
+    # One day is stored for the file, and a later run rewrites only what is out of date.
+    assert '", in a call of its own, the newest of it on " + day +' in body
+    assert '". That call is told what the scanner found, and it may name"' in body
     assert "only where one of the project's sourced notes does." in body
     assert script.count("guidance_written_on") == 1
     render = _function(script, "renderFindingsPage")
@@ -183,17 +185,19 @@ def test_readme_gives_the_same_scores_and_the_arithmetic_of_the_added_call() -> 
     assert "it cost $0.0031 a call" in readme and "(20 calls for $0.0624)" in readme
     # Counted from the notes file: the README once said 24 after a 25th note was added.
     notes = load_reference_notes()
-    assert len(notes) == 25
+    assert len(notes) == 27
     assert f"reference_notes.json`: {len(notes)} short notes on the standards" in readme
     assert len(re.findall(r"\b\d+ short notes\b", readme)) == 1
-    assert "Writing it for the 52 stored findings cost $0.2268 in 68 calls" in readme
+    assert "Writing it for the 52 stored findings cost $0.2617 in 77 calls" in readme
+    assert "In the 237 calls made for this work, one answer was refused" in readme
     corpus = _stored("classified_findings.json")
     samples = _stored("sample_classifications.json")
     before = 80 + 10  # calls the two classification runs recorded
     after = sum(r["calls"] for r in corpus["usage"]) + sum(r["calls"] for r in samples["usage"])
-    assert after - before == 68
+    assert after - before == 77
+    assert 160 + (after - before) == 237  # the four measured runs and the stored guidance
     spent = float(corpus["cost_usd"]) + float(samples["cost_usd"]) - 0.132083 - 0.0098
-    assert round(spent, 4) == 0.2268
+    assert round(spent, 4) == 0.2617
 
 
 def test_a_row_s_second_paragraph_sits_under_its_first() -> None:

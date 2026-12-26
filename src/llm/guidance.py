@@ -108,6 +108,10 @@ MUST_CHANGE: dict[MigrationDifficulty, str] = {
 }
 """What a difficulty the scanner settled says about this code, as the prompt states it."""
 
+# The line of the prompt that holds what the scanner read about a key-only check.
+KEY_CHECK_LINE = (
+    "What the scanner read about this check, and what accepting a contract signer needs"
+)
 NOT_SETTLED = (
     "The scanner does not say. Take it from the notes: it has to change where a note says the "
     "check cannot be kept or turned into another, and it depends on the use only where a note "
@@ -183,13 +187,21 @@ def schemes_named(text: str) -> set[str]:
 
 
 def describe_scanner_answer(finding: CryptographicFinding) -> list[str]:
-    """Return the lines that state what the scanner found, for the prompt."""
+    """Return the lines that state what the scanner found, for the prompt.
+
+    A key-only check the scanner read something about (``scanner.key_check``) has a line
+    more: whether the code names the signer it expects, how the signature reaches the
+    function, and what accepting a contract signer would need. A finding without that
+    note gets the lines it had before the note existed.
+    """
     lines = [
         f"- The line: `{finding.matched_pattern}` on line {finding.line_number}.",
         f"- Who can pass this check: {SIGNER_PHRASES[finding.signer_support]}.",
     ]
     if finding.signer_note:
         lines.append(f"- Why: {finding.signer_note}")
+    if finding.key_check_note:
+        lines.append(f"- {KEY_CHECK_LINE}: {finding.key_check_note}")
     settled = settled_difficulty(finding.signer_support)
     if settled is None:
         lines.append(f"- Does this code have to change: {NOT_SETTLED}")
@@ -199,6 +211,17 @@ def describe_scanner_answer(finding: CryptographicFinding) -> list[str]:
             f"{SETTLED_DIFFICULTY_REASONS[finding.signer_support]}"
         )
     return lines
+
+
+def notes_shown(finding: CryptographicFinding) -> list[ReferenceNote]:
+    """Return the notes the guidance step is shown for a finding."""
+    return notes_for_finding(
+        finding.primitive_type,
+        finding.usage_category,
+        finding.signer_support,
+        expected_signer=finding.expected_signer,
+        signature_form=finding.signature_form,
+    )
 
 
 def build_guidance_prompt(
@@ -367,13 +390,7 @@ def write_guidance(
     """
     if max_attempts < 1:
         raise ValueError("max_attempts must be >= 1")
-    shown = (
-        list(notes)
-        if notes is not None
-        else notes_for_finding(
-            finding.primitive_type, finding.usage_category, finding.signer_support
-        )
-    )
+    shown = list(notes) if notes is not None else notes_shown(finding)
     digest = guidance_prompt_digest(finding, shown)
     error: str | None = None
     for _ in range(max_attempts):

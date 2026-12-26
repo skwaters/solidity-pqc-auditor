@@ -78,6 +78,7 @@ from llm.guidance import (
     check_guidance,
     guidance_model,
     guidance_prompt_digest,
+    notes_shown,
     write_guidance,
 )
 from llm.metered import (
@@ -90,7 +91,7 @@ from llm.metered import (
     UnpricedModelError,
     validate_budget,
 )
-from llm.reference_notes import ReferenceNote, notes_for_finding
+from llm.reference_notes import ReferenceNote
 from llm.sample_classifier import DEFAULT_OUTPUT as SAMPLE_ANSWERS
 from llm.sample_classifier import corpus_answers, plan_sample_sinks, refresh
 from pipeline.sample_scans import SAMPLES_DIR, SampleScansError
@@ -115,7 +116,7 @@ def stored_finding(item: PlannedSink, entry: StoredClassification) -> Cryptograp
 
 
 def _notes(finding: CryptographicFinding) -> list[ReferenceNote]:
-    return notes_for_finding(finding.primitive_type, finding.usage_category, finding.signer_support)
+    return notes_shown(finding)
 
 
 def current_digest(item: PlannedSink, entry: StoredClassification) -> str:

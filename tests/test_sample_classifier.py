@@ -827,16 +827,19 @@ def test_published_answers_agree_with_the_findings_page_on_the_same_line(
 
 def test_published_file_records_what_its_run_cost(stored: ClassifiedFindings) -> None:
     assert stored.generated_on == "2026-12-23"
-    # 10 calls classified the 7 findings ($0.0098). 9 more wrote their guidance.
+    # 10 calls classified the 7 findings ($0.0098). 9 more wrote their guidance, and 1
+    # rewrote the guidance of the key-only check the scanner read (issue #228).
     assert {record.model: record.calls for record in stored.usage} == {
-        "gpt-4o": 6 + 9,
+        "gpt-4o": 6 + 9 + 1,
         "gpt-4o-mini": 4,
     }
-    assert stored.cost_usd == 0.036472
-    assert round(stored.cost_usd - 0.0098, 4) == 0.0267
+    assert stored.cost_usd == 0.040052
+    assert round(0.036472 - 0.0098, 4) == 0.0267
+    assert round(stored.cost_usd - 0.036472, 4) == 0.0036
     readme = (REPO_ROOT / "README.md").read_text(encoding="utf-8")
     assert "The other 7 were classified on 23 December 2026 in 10 calls for $0.0098." in readme
     assert "Their guidance was written the same day in 9 more calls for $0.0267." in readme
+    assert "One of those texts was rewritten on 26 December in 1 call for $0.0036" in readme
     assert "13 of the 20 sample findings are also findings of the tracked corpus" in readme
 
 

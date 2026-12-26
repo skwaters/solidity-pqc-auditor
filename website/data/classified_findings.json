@@ -1,13 +1,13 @@
 {
   "generated_on": "2026-12-12",
-  "guidance_written_on": "2026-12-23",
+  "guidance_written_on": "2026-12-26",
   "usage": [
     {
       "model": "gpt-4o",
-      "calls": 106,
-      "prompt_tokens": 97732,
-      "completion_tokens": 8301,
-      "cost_usd": 0.32734
+      "calls": 114,
+      "prompt_tokens": 107288,
+      "completion_tokens": 9050,
+      "cost_usd": 0.35872
     },
     {
       "model": "gpt-4o-mini",
@@ -17,7 +17,7 @@
       "cost_usd": 0.004847
     }
   ],
-  "cost_usd": 0.332187,
+  "cost_usd": 0.363567,
   "classifications": [
     {
       "finding_id": "openzeppelin-ecdsa:69c8def5f222ff96f2b5beff05dfba996368aa79:ECDSA.sol:148:ecrecover",
@@ -305,15 +305,16 @@
       "difficulty_by": "SCANNER",
       "difficulty_reason": "Only a key holder can be the signer here. This code has to change, and the signers have to move to accounts it can then accept.",
       "rationale": "This code uses ECDSA for signature verification in the permit function, allowing token approvals based on signed messages.",
-      "migration_guidance": "Yes, this code has to change. The permit function currently only accepts secp256k1 key holders, which is vulnerable to quantum attacks. To support contract accounts as signers, the function should be updated to validate signatures through ERC-1271 or use OpenZeppelin SignatureChecker. Additionally, a new permit function that accepts signatures as bytes is needed to accommodate different signature schemes.",
+      "migration_guidance": "Yes, this code has to change. The permit function currently only accepts secp256k1 ECDSA signatures, which are vulnerable to quantum attacks. To accept contract signers, the function needs to be updated to validate signatures through ERC-1271 or use OpenZeppelin SignatureChecker. Additionally, a new permit function should be created to accept signatures as bytes, allowing for different signature lengths. Until these changes are made, contract accounts must approve transactions on-chain using the approve function.",
       "model": "gpt-4o-mini",
       "guidance_model": "gpt-4o",
-      "guidance_prompt_sha256": "3a8caca369f7131e28471af5e22a565ad37f52ee14f43406a225ee93d9dcd238",
+      "guidance_prompt_sha256": "b725826a9674a1754a31a823069f3086d621f4f050d3dcf674ce2f8af7386463",
       "guidance_note_ids": [
         "note-ecdsa-permit",
         "note-ecdsa-general",
         "note-signer-key-only",
-        "note-account-migration-plan"
+        "note-account-migration-plan",
+        "note-key-check-fixed-values"
       ],
       "rationale_refused": "",
       "scanner_note": ""
@@ -587,15 +588,17 @@
       "difficulty_by": "SCANNER",
       "difficulty_reason": "Only a key holder can be the signer here. This code has to change, and the signers have to move to accounts it can then accept.",
       "rationale": "This code uses ecrecover to verify signatures attached to a report in the function that checks if the sender is authorized to report.",
-      "migration_guidance": "This code has to change because it relies on ecrecover, which only verifies secp256k1 key holders. To support signers using other schemes, modify the signature verification to use ERC-1271 or a library like OpenZeppelin SignatureChecker in the signature verification loop. This allows contract accounts to be signers. If the contract cannot be upgraded, a new deployment is necessary, and signers must migrate to accounts that the new verification method accepts.",
+      "migration_guidance": "Yes, this code has to change. The ecrecover function on line 328 only verifies secp256k1 key holders, so to accept contract signers, the code must be updated to use ERC-1271 or a library like OpenZeppelin SignatureChecker. The function must also be modified to accept the signer's address or index and a signature as bytes, allowing for signatures of any length. This change will require updates to the callers and tools that sign for it.",
       "model": "gpt-4o-mini",
       "guidance_model": "gpt-4o",
-      "guidance_prompt_sha256": "6ab98c5ee9a6481a08fd3adc0447d678b5951afe4a0765fd510bb4873d9a9de6",
+      "guidance_prompt_sha256": "64a750e4fe2ae96822cb28333278b0b09ad6507c64f89e129ff95203359da4d1",
       "guidance_note_ids": [
         "note-ecrecover-auth",
         "note-ecrecover-general",
         "note-signer-key-only",
-        "note-account-migration-plan"
+        "note-account-migration-plan",
+        "note-key-check-signer-from-signature",
+        "note-key-check-fixed-values"
       ],
       "rationale_refused": "",
       "scanner_note": ""
@@ -608,15 +611,16 @@
       "difficulty_by": "SCANNER",
       "difficulty_reason": "Only a key holder can be the signer here. This code has to change, and the signers have to move to accounts it can then accept.",
       "rationale": "This code uses ecrecover to verify signatures from multiple signers in the private view function. It ensures that the signatures correspond to valid signers before proceeding with the verification process.",
-      "migration_guidance": "Yes, this code has to change. The ecrecover function on line 259 only verifies signatures from secp256k1 key holders, which is vulnerable to quantum attacks. To support contract accounts as signers, integrate ERC-1271 checks or use a library like OpenZeppelin SignatureChecker. This will allow the contract to accept signatures from accounts using different schemes.",
+      "migration_guidance": "Yes, this code has to change. The ecrecover function only verifies secp256k1 key holders, so to accept contract signers, the code must be updated to use ERC-1271 or a library like OpenZeppelin SignatureChecker. The function _verifySignatures should be modified to first identify the signer before checking, allowing for contract accounts to be validated.",
       "model": "gpt-4o-mini",
       "guidance_model": "gpt-4o",
-      "guidance_prompt_sha256": "220a27b3984aee93e6f3c625b90df99f7256fb02b4fff9380dbd29e36d654e50",
+      "guidance_prompt_sha256": "2b80870e00ae7e1a039a7646f6b8dcec287853396377b3fd88c49bc7bd5a4d22",
       "guidance_note_ids": [
         "note-ecrecover-auth",
         "note-ecrecover-general",
         "note-signer-key-only",
-        "note-account-migration-plan"
+        "note-account-migration-plan",
+        "note-key-check-signer-from-signature"
       ],
       "rationale_refused": "",
       "scanner_note": ""
@@ -648,10 +652,10 @@
       "difficulty_by": "SCANNER",
       "difficulty_reason": "Only a key holder can be the signer here. This code has to change, and the signers have to move to accounts it can then accept.",
       "rationale": "This code uses ECDSA to verify that the signature matches the declared validator in the announce function.",
-      "migration_guidance": "Yes, this code has to change. The announce function currently relies on ECDSA recovery, which only accepts secp256k1 key holders and is vulnerable to quantum attacks. To support contract accounts and other schemes, update the function to use OpenZeppelin SignatureChecker, which includes ERC-1271 validation. If the contract cannot be upgraded, deploy a new version and migrate signers to accounts that the new check accepts.",
+      "migration_guidance": "Yes, this code has to change. The announce function currently only accepts secp256k1 key holders as signers. To accept contract signers, update the signature verification to use OpenZeppelin's SignatureChecker, which supports ERC-1271. If the contract cannot be upgraded, deploy a new version and migrate signers to accounts that the new check accepts.",
       "model": "gpt-4o-mini",
       "guidance_model": "gpt-4o",
-      "guidance_prompt_sha256": "1169e83abd148f27ba98001ab0d96398dd9d5ff3f38e5f0c4a961cb57e744293",
+      "guidance_prompt_sha256": "36d0a722532c612802ac5da26c6f6200980d12d5de7fbd3a46b6bf7e5e9f2467",
       "guidance_note_ids": [
         "note-ecdsa-general",
         "note-signer-key-only",
@@ -727,10 +731,10 @@
       "difficulty_by": "SCANNER",
       "difficulty_reason": "Only a key holder can be the signer here. This code has to change, and the signers have to move to accounts it can then accept.",
       "rationale": "This code uses ECDSA to verify the signature of a delegated revocation request in the _verifyRevoke function.",
-      "migration_guidance": "Yes, this code has to change. The ECDSA.recover function on line 388 should be replaced with a validation method that supports contract accounts, such as OpenZeppelin SignatureChecker, to allow for ERC-1271 checks. This change ensures that signers can be contract accounts, not just secp256k1 key holders. Additionally, signers must migrate to accounts that the new validation method can accept.",
+      "migration_guidance": "Yes, this code has to change. The function _verifyAttest should be updated to use a library like OpenZeppelin SignatureChecker, which can handle both key holders and contract signers through ERC-1271. This will allow the contract to accept signers that are contract accounts, not just secp256k1 key holders. If the contract cannot be upgraded, a new deployment is necessary, and signers must move to accounts that the new check can accept.",
       "model": "gpt-4o-mini",
       "guidance_model": "gpt-4o",
-      "guidance_prompt_sha256": "7ee253b34cdefc0b8087f5fc7e7ddcbf7499245a1c7aa44f1e54bd1636b860d2",
+      "guidance_prompt_sha256": "d9d8cc5dd55f398b76aea4a3b19fa0809235bf6289cf8e7a3f5b5382715627c2",
       "guidance_note_ids": [
         "note-ecdsa-general",
         "note-signer-key-only",
@@ -747,10 +751,10 @@
       "difficulty_by": "SCANNER",
       "difficulty_reason": "Only a key holder can be the signer here. This code has to change, and the signers have to move to accounts it can then accept.",
       "rationale": "This code uses ECDSA to verify the authenticity of a signature in the _verifyUnusedSignature function. It checks if the signature corresponds to the expected revoker.",
-      "migration_guidance": "Yes, this code has to change. The current implementation only allows secp256k1 key holders to pass the signature check, which is vulnerable to quantum attacks. To support contract accounts as signers and enhance security, replace the ECDSA.recover check with a validation method that supports ERC-1271, such as the OpenZeppelin SignatureChecker library. This change will allow the contract to accept signers using different schemes. If the contract cannot be upgraded, a new deployment is necessary, and signers must migrate to accounts that the new check accepts.",
+      "migration_guidance": "Yes, this code has to change. The function _verifyRevoke should use OpenZeppelin SignatureChecker to validate signatures, allowing contract accounts to be signers through ERC-1271. If the contract cannot be upgraded, a new deployment is necessary, and signers must migrate to accounts that the new check accepts.",
       "model": "gpt-4o-mini",
       "guidance_model": "gpt-4o",
-      "guidance_prompt_sha256": "504ea57e1265a37a8e9c953b9b19a9c985f509c7a395dbc3e3a8065ee9008b5b",
+      "guidance_prompt_sha256": "ad8dd13fa5dd459123558bfff385142d835a10d8cf9f9ec790aa4466285762e6",
       "guidance_note_ids": [
         "note-ecdsa-general",
         "note-signer-key-only",
@@ -806,10 +810,10 @@
       "difficulty_by": "SCANNER",
       "difficulty_reason": "Only a key holder can be the signer here. This code has to change, and the signers have to move to accounts it can then accept.",
       "rationale": "This code uses ECDSA signatures to verify the authenticity of a forwarded request in the verify function.",
-      "migration_guidance": "Yes, this code has to change. The verify function currently only accepts secp256k1 key holders, which is vulnerable to quantum attacks. Update the verification process to use a library like OpenZeppelin SignatureChecker, which supports ERC-1271, allowing contract accounts to be signers. If the contract cannot be upgraded, deploy a new version and migrate signers to accounts that the new verification method accepts.",
+      "migration_guidance": "Yes, this code has to change. The verify function currently only accepts secp256k1 key holders as signers, which is vulnerable to quantum attacks. To accept contract signers, modify the verify function to use the OpenZeppelin SignatureChecker library, which supports ERC-1271 checks. This allows the contract to accept signers that are contract accounts, ensuring compatibility with future post-quantum account validation methods.",
       "model": "gpt-4o-mini",
       "guidance_model": "gpt-4o",
-      "guidance_prompt_sha256": "647ed1f85c822812193f392213d05a12e6467725b21f23c86451d096da38495c",
+      "guidance_prompt_sha256": "7dca00c71fd5baf047d55085e4c41d4eab89e746d49f35e212466c2f67827dea",
       "guidance_note_ids": [
         "note-ecdsa-general",
         "note-signer-key-only",
@@ -826,14 +830,15 @@
       "difficulty_by": "SCANNER",
       "difficulty_reason": "Only a key holder can be the signer here. This code has to change, and the signers have to move to accounts it can then accept.",
       "rationale": "This code uses ECDSA signatures to verify if a caller is an approved target in the isValidSignature function.",
-      "migration_guidance": "Yes, this code has to change. The isValidSignature function currently relies on ECDSA recovery, which only accepts secp256k1 key holders and is vulnerable to quantum attacks. To support contract accounts as signers and enhance security, integrate ERC-1271 validation or use the OpenZeppelin SignatureChecker library. If the contract cannot be upgraded, a new deployment is necessary, and signers must migrate to accounts that the new validation method accepts.",
+      "migration_guidance": "Yes, this code has to change. The isValidSignature function currently only accepts secp256k1 key holders, which is vulnerable to quantum attacks. To accept contract signers, modify the function to use OpenZeppelin SignatureChecker or ERC-1271, ensuring the signature includes the signer's address or index. This change allows the contract to validate signers that are contract accounts, preparing it for post-quantum security measures.",
       "model": "gpt-4o-mini",
       "guidance_model": "gpt-4o",
-      "guidance_prompt_sha256": "47646f9f28ac13a0904c0c7b4c2948d31ecabac5688f07d934d0daedad8b6821",
+      "guidance_prompt_sha256": "b734d85d83ca4db00a6964c65bcc5c76607d21052ff7b55065498a498a78b0b8",
       "guidance_note_ids": [
         "note-ecdsa-general",
         "note-signer-key-only",
-        "note-account-migration-plan"
+        "note-account-migration-plan",
+        "note-key-check-signer-from-signature"
       ],
       "rationale_refused": "",
       "scanner_note": ""

@@ -18,7 +18,9 @@ from llm.reference_notes import (
 )
 from schemas.audit_schema import (
     SETTLED_DIFFICULTY,
+    ExpectedSigner,
     PrimitiveType,
+    SignatureForm,
     SignerSupport,
     UsageCategory,
 )
@@ -195,10 +197,10 @@ def test_a_note_refuses_bad_values(overrides: dict[str, object]) -> None:
 
 def test_every_published_note_is_sourced_and_dated() -> None:
     notes = load_reference_notes()
-    assert len(notes) == 25
+    assert len(notes) == 27
     for note in notes:
         assert note.sources, note.note_id
-        assert note.checked_on == "2026-12-23", note.note_id
+        assert note.checked_on == ("2026-12-26" if note.narrowed else "2026-12-23"), note.note_id
         assert len(note.text) >= 100, note.note_id
 
 
@@ -347,3 +349,194 @@ def test_a_signer_answer_s_notes_do_not_include_a_note_for_another_primitive() -
     ]
     shown = notes_for_finding(PrimitiveType.RSA, None, SignerSupport.KEY_ONLY, notes=catalog)
     assert [note.note_id for note in shown] == ["note-a", "note-b"]
+
+
+# --- Notes for what the scanner read about a key-only check ------------------------------
+
+
+def _narrowed(**overrides: object) -> dict[str, object]:
+    payload = _note(primitive=None, signer_support="KEY_ONLY")
+    payload.update(overrides)
+    return payload
+
+
+def test_a_note_names_no_expected_signer_or_signature_form_unless_it_says_so() -> None:
+    note = ReferenceNote.model_validate(_note())
+    assert note.expected_signer is None
+    assert note.signature_form is None
+    assert note.narrowed is False
+    assert all(note.fits(signer, form) for signer in ExpectedSigner for form in SignatureForm)
+
+
+@pytest.mark.parametrize(
+    ("signer", "form"),
+    [
+        ("NAMED", None),
+        ("FROM_SIGNATURE", None),
+        (None, "BYTES"),
+        (None, "FIXED_VALUES"),
+        ("FROM_SIGNATURE", "FIXED_VALUES"),
+    ],
+)
+def test_a_narrowed_note_round_trips_and_fits_only_what_it_names(
+    signer: str | None, form: str | None
+) -> None:
+    note = ReferenceNote.model_validate(_narrowed(expected_signer=signer, signature_form=form))
+    assert note.narrowed is True
+    assert ReferenceNote.model_validate_json(note.model_dump_json()) == note
+    fits = {
+        (read_signer.value, read_form.value)
+        for read_signer in ExpectedSigner
+        for read_form in SignatureForm
+        if note.fits(read_signer, read_form)
+    }
+    assert fits == {
+        (read_signer.value, read_form.value)
+        for read_signer in ExpectedSigner
+        for read_form in SignatureForm
+        if signer in (None, read_signer.value) and form in (None, read_form.value)
+    }
+    assert ("NOT_READ", "NOT_READ") not in fits
+
+
+@pytest.mark.parametrize("field", ["expected_signer", "signature_form"])
+@pytest.mark.parametrize("value", ["", "named", "KEY_ONLY", "V_R_S", 1, ["NAMED"]])
+def test_a_narrowed_note_refuses_a_value_the_scanner_does_not_write(
+    field: str, value: object
+) -> None:
+    with pytest.raises(ValidationError):
+        ReferenceNote.model_validate(_narrowed(**{field: value}))
+
+
+@pytest.mark.parametrize("field", ["expected_signer", "signature_form"])
+def test_a_note_cannot_be_keyed_by_a_value_the_scanner_did_not_read(field: str) -> None:
+    with pytest.raises(ValidationError, match="did not read"):
+        ReferenceNote.model_validate(_narrowed(**{field: "NOT_READ"}))
+
+
+@pytest.mark.parametrize(
+    "keys",
+    [
+        {"primitive": "ECRECOVER", "signer_support": "KEY_ONLY"},
+        {"primitive": "ECRECOVER", "signer_support": None},
+        {"primitive": None, "signer_support": "KEY_OR_CONTRACT"},
+        {"primitive": None, "signer_support": "CONTRACT_ONLY"},
+        {"primitive": None, "signer_support": "NOT_APPLICABLE"},
+    ],
+)
+@pytest.mark.parametrize("narrowing", [{"expected_signer": "NAMED"}, {"signature_form": "BYTES"}])
+def test_a_narrowed_note_is_keyed_by_the_key_only_answer_and_no_primitive(
+    keys: dict[str, object], narrowing: dict[str, object]
+) -> None:
+    with pytest.raises(ValidationError, match="key-only signer answer"):
+        ReferenceNote.model_validate(_note(**keys, **narrowing))
+
+
+CATALOG = [
+    ReferenceNote(note_id="note-a", primitive=PrimitiveType.ECDSA, text="About ECDSA."),
+    ReferenceNote(note_id="note-b", signer_support=SignerSupport.KEY_ONLY, text="Key only."),
+    ReferenceNote(
+        note_id="note-c",
+        signer_support=SignerSupport.KEY_ONLY,
+        expected_signer=ExpectedSigner.FROM_SIGNATURE,
+        text="No address to ask.",
+    ),
+    ReferenceNote(
+        note_id="note-d",
+        signer_support=SignerSupport.KEY_ONLY,
+        signature_form=SignatureForm.FIXED_VALUES,
+        text="Cannot carry more.",
+    ),
+    ReferenceNote(
+        note_id="note-e",
+        signer_support=SignerSupport.KEY_ONLY,
+        expected_signer=ExpectedSigner.NAMED,
+        signature_form=SignatureForm.BYTES,
+        text="Ask the named signer.",
+    ),
+]
+
+
+@pytest.mark.parametrize(
+    ("signer", "form", "expected"),
+    [
+        ("NOT_READ", "NOT_READ", ["note-a", "note-b"]),
+        ("FROM_SIGNATURE", "NOT_READ", ["note-a", "note-b", "note-c"]),
+        ("FROM_SIGNATURE", "BYTES", ["note-a", "note-b", "note-c"]),
+        ("FROM_SIGNATURE", "FIXED_VALUES", ["note-a", "note-b", "note-c", "note-d"]),
+        ("NAMED", "FIXED_VALUES", ["note-a", "note-b", "note-d"]),
+        ("NOT_READ", "FIXED_VALUES", ["note-a", "note-b", "note-d"]),
+        ("NAMED", "BYTES", ["note-a", "note-b", "note-e"]),
+        ("NAMED", "NOT_READ", ["note-a", "note-b"]),
+        ("NOT_READ", "BYTES", ["note-a", "note-b"]),
+    ],
+)
+def test_a_narrowed_note_is_shown_only_for_what_the_scanner_read(
+    signer: str, form: str, expected: list[str]
+) -> None:
+    shown = notes_for_finding(
+        PrimitiveType.ECDSA,
+        None,
+        SignerSupport.KEY_ONLY,
+        expected_signer=ExpectedSigner(signer),
+        signature_form=SignatureForm(form),
+        notes=CATALOG,
+    )
+    assert [note.note_id for note in shown] == expected
+
+
+def test_a_finding_the_scanner_read_nothing_about_is_shown_no_narrowed_note() -> None:
+    plain = notes_for_finding(PrimitiveType.ECDSA, None, SignerSupport.KEY_ONLY, notes=CATALOG)
+    assert [note.note_id for note in plain] == ["note-a", "note-b"]
+    for primitive in PrimitiveType:
+        for usage in (None, *UsageCategory):
+            for support in SignerSupport:
+                assert not any(
+                    note.narrowed for note in notes_for_finding(primitive, usage, support)
+                )
+
+
+def test_a_narrowed_note_is_not_shown_under_another_signer_answer() -> None:
+    for support in SignerSupport:
+        shown = notes_for_finding(
+            PrimitiveType.ECDSA,
+            None,
+            support,
+            expected_signer=ExpectedSigner.FROM_SIGNATURE,
+            signature_form=SignatureForm.FIXED_VALUES,
+        )
+        assert any(note.narrowed for note in shown) == (support is SignerSupport.KEY_ONLY)
+
+
+def test_a_narrowed_note_is_left_out_of_plain_retrieval() -> None:
+    for primitive in PrimitiveType:
+        for usage in (None, *UsageCategory):
+            ids = retrieve_reference_notes(primitive, usage).note_ids
+            assert not any(note_id.startswith("note-key-check-") for note_id in ids)
+
+
+def test_the_two_published_notes_on_a_key_check_say_what_a_fix_needs_first() -> None:
+    shown = notes_for_finding(
+        PrimitiveType.ECRECOVER,
+        UsageCategory.AUTH_SIGNER_CHECK,
+        SignerSupport.KEY_ONLY,
+        expected_signer=ExpectedSigner.FROM_SIGNATURE,
+        signature_form=SignatureForm.FIXED_VALUES,
+    )
+    assert [note.note_id for note in shown] == [
+        "note-ecrecover-auth",
+        "note-ecrecover-general",
+        "note-signer-key-only",
+        "note-account-migration-plan",
+        "note-key-check-signer-from-signature",
+        "note-key-check-fixed-values",
+    ]
+    from_signature, fixed = shown[-2:]
+    assert "cannot be put in its place as the code stands" in from_signature.text
+    assert "takes the signer's address as an argument" in from_signature.text
+    assert "as an address or as an index into the registered signers" in from_signature.text
+    assert "needs a parameter that takes the signature as bytes" in fixed.text
+    assert "2,420 bytes (FIPS 204)" in fixed.text
+    assert standards_named(from_signature.text) == {"1271"}
+    assert standards_named(fixed.text) == {"1271", "204"}
+    assert schemes_named(fixed.text) == {"ML-DSA"}

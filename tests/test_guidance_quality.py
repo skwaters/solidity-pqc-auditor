@@ -46,14 +46,20 @@ from evals.guidance_quality import (
 from pydantic import ValidationError
 
 from llm.classifier import Completion, ModelRouterConfig
-from llm.guidance import GUIDANCE_PROMPT_OPENING, MAX_GUIDANCE_CHARS, check_guidance
+from llm.guidance import (
+    GUIDANCE_PROMPT_OPENING,
+    MAX_GUIDANCE_CHARS,
+    check_guidance,
+    notes_shown,
+)
 from llm.metered import BudgetExceededError
-from llm.reference_notes import notes_for_finding
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 README = REPO_ROOT / "evals" / "guidance" / "README.md"
 DIGEST = "c" * 64
 NEUTRAL = "Signers move to an account contract that is asked for its own check, on another scheme."
+# The one golden finding the scanner reads a key check for. Its prompt holds what was read.
+KEY_CHECK_FINDING = ("ERC20Permit.sol", 15, "ECDSA.")
 
 
 class FakeTransport:
@@ -688,9 +694,15 @@ def test_the_classification_prompts_are_the_ones_the_stored_runs_were_made_with(
 def test_the_last_stored_run_was_written_from_today_s_prompts_and_passes_today_s_checks(
     usage_run: AccuracyRun,
 ) -> None:
-    """Fails when a note or the prompt changes without a new measured run."""
+    """Fails when a note or the prompt changes without a new measured run.
+
+    One finding is out of date since issue #228: the scanner reads how its signature
+    reaches the function, and the prompt now says so. The guidance written from that
+    prompt is measured by ``evals/key_check_guidance.py``. The other 19 prompts are the
+    ones the run was made with.
+    """
     run = load_guidance_run(FOURTH_RUN_PATH)
-    assert out_of_date(run, usage_run) == []
+    assert out_of_date(run, usage_run) == [KEY_CHECK_FINDING]
     findings = {
         (
             finding.file_path.rsplit("/", 1)[-1],
@@ -703,9 +715,7 @@ def test_the_last_stored_run_was_written_from_today_s_prompts_and_passes_today_s
     large = next(arm for arm in run.arms if arm.model == "gpt-4o")
     for answer in large.answers:
         finding = findings[answer.key]
-        notes = notes_for_finding(
-            finding.primitive_type, finding.usage_category, finding.signer_support
-        )
+        notes = notes_shown(finding)
         assert [note.note_id for note in notes] == answer.note_ids
         assert check_guidance(answer.migration_guidance, finding, notes) == [], answer.key
 
@@ -713,7 +723,8 @@ def test_the_last_stored_run_was_written_from_today_s_prompts_and_passes_today_s
 def test_an_earlier_stored_run_is_out_of_date_and_kept_as_a_record(usage_run: AccuracyRun) -> None:
     assert len(out_of_date(load_guidance_run(FIRST_RUN_PATH), usage_run)) == 20
     assert out_of_date(load_guidance_run(THIRD_RUN_PATH_GUIDANCE), usage_run) == [
-        ("ECDSA.sol", 148, "ecrecover")
+        ("ECDSA.sol", 148, "ecrecover"),
+        KEY_CHECK_FINDING,
     ]
 
 
@@ -902,8 +913,8 @@ def test_the_write_up_gives_the_cost_of_everything_the_work_spent(readme: str) -
     total = sum(STORED_COSTS.values())
     assert round(total, 4) == 0.2583
     assert "The four runs cost $0.2583 in 160 calls: " in readme
-    assert "$0.2268 in 68 calls" in readme
-    assert "$0.4851" in readme
+    assert "$0.2617 in 77 calls" in readme
+    assert "$0.5200" in readme
 
 
 # --- Added after seeded faults -------------------------------------------------------------

@@ -1,13 +1,13 @@
 {
   "generated_on": "2026-12-23",
-  "guidance_written_on": "2026-12-23",
+  "guidance_written_on": "2026-12-26",
   "usage": [
     {
       "model": "gpt-4o",
-      "calls": 15,
-      "prompt_tokens": 9609,
-      "completion_tokens": 1201,
-      "cost_usd": 0.036032
+      "calls": 16,
+      "prompt_tokens": 10649,
+      "completion_tokens": 1299,
+      "cost_usd": 0.039612
     },
     {
       "model": "gpt-4o-mini",
@@ -17,7 +17,7 @@
       "cost_usd": 0.00044
     }
   ],
-  "cost_usd": 0.036472,
+  "cost_usd": 0.040052,
   "classifications": [
     {
       "finding_id": "BLS12Verifier.sol:6:0x0b",
@@ -104,10 +104,10 @@
       "difficulty_by": "SCANNER",
       "difficulty_reason": "Only a key holder can be the signer here. This code has to change, and the signers have to move to accounts it can then accept.",
       "rationale": "This code uses ECDSA for signature verification in the permit function of the ERC20Permit contract.",
-      "migration_guidance": "Yes, this code has to change. The permit function currently relies on ECDSA recovery, which only accepts secp256k1 key holders and is vulnerable to quantum attacks. To support contract accounts as signers, the function should validate signatures through ERC-1271 or use OpenZeppelin SignatureChecker. Additionally, a new permit function that accepts signatures as bytes is needed to accommodate different signature schemes.",
+      "migration_guidance": "Yes, this code has to change. The permit function currently uses ECDSA.recover, which only accepts secp256k1 key holders and is vulnerable to quantum attacks. To accept contract accounts as signers, update the permit function to validate signatures through ERC-1271 or use OpenZeppelin SignatureChecker, which supports both key holders and contract accounts. Additionally, ensure the function can handle signatures as bytes to accommodate different signature lengths.",
       "model": "gpt-4o-mini",
       "guidance_model": "gpt-4o",
-      "guidance_prompt_sha256": "ee48cafa6a92861f0f622fb7e30ecd65c7fc285a2823b8a97eb4dd573fb50045",
+      "guidance_prompt_sha256": "cf4161e913637cd2a2a3592667e50637a8368246d948adfc365ccdb99e5057d3",
       "guidance_note_ids": [
         "note-ecdsa-permit",
         "note-ecdsa-general",

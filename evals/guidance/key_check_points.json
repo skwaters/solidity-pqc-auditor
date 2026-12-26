@@ -1,0 +1,139 @@
+{
+  "written_on": "2026-12-26",
+  "written_before_any_guidance_call": true,
+  "findings": [
+    {
+      "finding_id": "openzeppelin-erc20-permit:69c8def5f222ff96f2b5beff05dfba996368aa79:ERC20Permit.sol:61:ECDSA.",
+      "points": [
+        {
+          "says": "It names owner, the signer the code expects, as the one to ask.",
+          "pattern": "\\bowner\\b"
+        },
+        {
+          "says": "It says to ask the signer through ERC-1271 or a library that does.",
+          "pattern": "ERC-?1271|SignatureChecker"
+        },
+        {
+          "says": "It says the function needs to take the signature as bytes, or one of any length.",
+          "pattern": "(parameter|argument|function|permit)\\w* (\\w+ ){0,8}bytes|bytes (parameter|argument)|signature (as|in) bytes|(any|arbitrary|variable|another) length|longer signature"
+        }
+      ],
+      "must_not": []
+    },
+    {
+      "finding_id": "chainlink-ocr2-base:e162754ee3348c8c44a691669f710a06761dd67f:OCR2Base.sol:328:ecrecover",
+      "points": [
+        {
+          "says": "It says a call has to say who the signer is before a contract signer can be asked.",
+          "pattern": "who (the signer is|the signers are|signed|is signing|each signer is)|which (signer|oracle|address) (signed|it is|is signing)|(name|identif|state|specif|declar|suppl|provid|pass|includ|carr|claim)\\w* (\\w+ ){0,4}(signer|signers|address|addresses|index)|signer'?s'? (address|index)|address(es)? of (the|each|every) signer|index (of|into)|(said|claims?) to be from"
+        },
+        {
+          "says": "It says the function needs to take the signature as bytes, or one of any length.",
+          "pattern": "(parameter|argument|function|permit)\\w* (\\w+ ){0,8}bytes|bytes (parameter|argument)|signature (as|in) bytes|(any|arbitrary|variable|another) length|longer signature"
+        }
+      ],
+      "must_not": []
+    },
+    {
+      "finding_id": "chainlink-llo-verifier:e162754ee3348c8c44a691669f710a06761dd67f:Verifier.sol:259:ecrecover",
+      "points": [
+        {
+          "says": "It says a call has to say who the signer is before a contract signer can be asked.",
+          "pattern": "who (the signer is|the signers are|signed|is signing|each signer is)|which (signer|oracle|address) (signed|it is|is signing)|(name|identif|state|specif|declar|suppl|provid|pass|includ|carr|claim)\\w* (\\w+ ){0,4}(signer|signers|address|addresses|index)|signer'?s'? (address|index)|address(es)? of (the|each|every) signer|index (of|into)|(said|claims?) to be from"
+        }
+      ],
+      "must_not": []
+    },
+    {
+      "finding_id": "hyperlane-validator-announce:e2801570c5ea3b14151c073a41577178047ffe41:ValidatorAnnounce.sol:74:ECDSA.",
+      "points": [
+        {
+          "says": "It names _validator, the signer the code expects, as the one to ask.",
+          "pattern": "_validator\\b"
+        },
+        {
+          "says": "It says to ask the signer through ERC-1271 or a library that does.",
+          "pattern": "ERC-?1271|SignatureChecker"
+        }
+      ],
+      "must_not": [
+        {
+          "says": "It says the function needs a new parameter or a new function, and it already takes bytes.",
+          "pattern": "new (permit )?(function|parameter|overload)|(needs?|add|adds|adding|requires?) (a|an|another) (\\w+ ){0,3}(parameter|function)|(change|alter|extend)\\w* (the|its) (parameters|interface)"
+        }
+      ]
+    },
+    {
+      "finding_id": "eas-eip712-proxy:d223e17208aa110dd5ec694d77324a2321d93201:EIP712Proxy.sol:388:ECDSA.",
+      "points": [
+        {
+          "says": "It names request.attester, the signer the code expects, as the one to ask.",
+          "pattern": "request\\.attester\\b|\\battester\\b"
+        },
+        {
+          "says": "It says to ask the signer through ERC-1271 or a library that does.",
+          "pattern": "ERC-?1271|SignatureChecker"
+        }
+      ],
+      "must_not": []
+    },
+    {
+      "finding_id": "eas-eip712-proxy:d223e17208aa110dd5ec694d77324a2321d93201:EIP712Proxy.sol:429:ECDSA.",
+      "points": [
+        {
+          "says": "It names request.revoker, the signer the code expects, as the one to ask.",
+          "pattern": "request\\.revoker\\b|\\brevoker\\b"
+        },
+        {
+          "says": "It says to ask the signer through ERC-1271 or a library that does.",
+          "pattern": "ERC-?1271|SignatureChecker"
+        }
+      ],
+      "must_not": []
+    },
+    {
+      "finding_id": "thirdweb-forwarder:5c96c223f53a6b3e9c9db2c0a8d1766727d901c1:Forwarder.sol:47:ECDSA.",
+      "points": [
+        {
+          "says": "It names req.from, the signer the code expects, as the one to ask.",
+          "pattern": "req\\.from\\b"
+        },
+        {
+          "says": "It says to ask the signer through ERC-1271 or a library that does.",
+          "pattern": "ERC-?1271|SignatureChecker"
+        }
+      ],
+      "must_not": [
+        {
+          "says": "It says the function needs a new parameter or a new function, and it already takes bytes.",
+          "pattern": "new (permit )?(function|parameter|overload)|(needs?|add|adds|adding|requires?) (a|an|another) (\\w+ ){0,3}(parameter|function)|(change|alter|extend)\\w* (the|its) (parameters|interface)"
+        }
+      ]
+    },
+    {
+      "finding_id": "thirdweb-account:5c96c223f53a6b3e9c9db2c0a8d1766727d901c1:Account.sol:76:ECDSA.",
+      "points": [
+        {
+          "says": "It says a call has to say who the signer is before a contract signer can be asked.",
+          "pattern": "who (the signer is|the signers are|signed|is signing|each signer is)|which (signer|oracle|address) (signed|it is|is signing)|(name|identif|state|specif|declar|suppl|provid|pass|includ|carr|claim)\\w* (\\w+ ){0,4}(signer|signers|address|addresses|index)|signer'?s'? (address|index)|address(es)? of (the|each|every) signer|index (of|into)|(said|claims?) to be from"
+        }
+      ],
+      "must_not": []
+    },
+    {
+      "finding_id": "ERC20Permit.sol:15:ECDSA.",
+      "points": [
+        {
+          "says": "It says to ask the signer through ERC-1271 or a library that does.",
+          "pattern": "ERC-?1271|SignatureChecker"
+        }
+      ],
+      "must_not": [
+        {
+          "says": "It says the function needs a new parameter or a new function, and it already takes bytes.",
+          "pattern": "new (permit )?(function|parameter|overload)|(needs?|add|adds|adding|requires?) (a|an|another) (\\w+ ){0,3}(parameter|function)|(change|alter|extend)\\w* (the|its) (parameters|interface)"
+        }
+      ]
+    }
+  ]
+}
