@@ -474,6 +474,9 @@ def test_finding_matches_a_scan_of_the_one_source() -> None:
         "signer_support",
         "signer_note",
         "signer_order",
+        "expected_signer",
+        "signature_form",
+        "key_check_note",
     }
 
 

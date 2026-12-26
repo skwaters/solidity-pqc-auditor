@@ -151,6 +151,9 @@ def test_scan_to_json_reports_findings() -> None:
             "no ERC-1271 check: a contract account cannot be the signer this line recovers."
         ),
         "signer_order": "NOT_READ",
+        "expected_signer": "NOT_READ",
+        "signature_form": "NOT_READ",
+        "key_check_note": "",
     }
 
 

@@ -17,7 +17,10 @@
         "similar_finding_ids": [],
         "signer_support": "NOT_APPLICABLE",
         "signer_note": "Works on a key, a proof or a number passed to it. No account is recovered or asked.",
-        "signer_order": "NOT_READ"
+        "signer_order": "NOT_READ",
+        "expected_signer": "NOT_READ",
+        "signature_form": "NOT_READ",
+        "key_check_note": ""
       },
       {
         "file_path": "website/samples/BLS12Verifier.sol",
@@ -35,7 +38,10 @@
         "similar_finding_ids": [],
         "signer_support": "NOT_APPLICABLE",
         "signer_note": "Works on a key, a proof or a number passed to it. No account is recovered or asked.",
-        "signer_order": "NOT_READ"
+        "signer_order": "NOT_READ",
+        "expected_signer": "NOT_READ",
+        "signature_form": "NOT_READ",
+        "key_check_note": ""
       }
     ],
     "summary": "scan-only: 2 cryptographic sink(s); semantic fields unset (OTHER / UNKNOWN)"
@@ -58,7 +64,10 @@
         "similar_finding_ids": [],
         "signer_support": "KEY_ONLY",
         "signer_note": "Recovers the signer of a secp256k1 signature. Function isValidSignature reaches this line and no ERC-1271 check: a contract account cannot be the signer this line recovers.",
-        "signer_order": "NOT_READ"
+        "signer_order": "NOT_READ",
+        "expected_signer": "NOT_READ",
+        "signature_form": "NOT_READ",
+        "key_check_note": ""
       }
     ],
     "summary": "scan-only: 1 cryptographic sink(s); semantic fields unset (OTHER / UNKNOWN)"
@@ -81,7 +90,10 @@
         "similar_finding_ids": [],
         "signer_support": "CALLERS_UNKNOWN",
         "signer_note": "Recovers the signer of a secp256k1 signature in library function tryRecover. No external or public function of a contract in this file reaches it, so what its callers accept is not known.",
-        "signer_order": "NOT_READ"
+        "signer_order": "NOT_READ",
+        "expected_signer": "NOT_READ",
+        "signature_form": "NOT_READ",
+        "key_check_note": ""
       }
     ],
     "summary": "scan-only: 1 cryptographic sink(s); semantic fields unset (OTHER / UNKNOWN)"
@@ -108,7 +120,10 @@
         "similar_finding_ids": [],
         "signer_support": "KEY_ONLY",
         "signer_note": "Recovers the signer of a secp256k1 signature. Function permit reaches this line and no ERC-1271 check: a contract account cannot be the signer this line recovers.",
-        "signer_order": "NOT_READ"
+        "signer_order": "NOT_READ",
+        "expected_signer": "NOT_READ",
+        "signature_form": "BYTES",
+        "key_check_note": "Function permit takes the signature as bytes (signature), which can be of any length. Whether the code names the signer it expects was not read."
       }
     ],
     "summary": "scan-only: 1 cryptographic sink(s); semantic fields unset (OTHER / UNKNOWN)"
@@ -131,7 +146,10 @@
         "similar_finding_ids": [],
         "signer_support": "NOT_APPLICABLE",
         "signer_note": "Works on a key, a proof or a number passed to it. No account is recovered or asked.",
-        "signer_order": "NOT_READ"
+        "signer_order": "NOT_READ",
+        "expected_signer": "NOT_READ",
+        "signature_form": "NOT_READ",
+        "key_check_note": ""
       },
       {
         "file_path": "website/samples/Groth16Verifier.sol",
@@ -149,7 +167,10 @@
         "similar_finding_ids": [],
         "signer_support": "NOT_APPLICABLE",
         "signer_note": "Works on a key, a proof or a number passed to it. No account is recovered or asked.",
-        "signer_order": "NOT_READ"
+        "signer_order": "NOT_READ",
+        "expected_signer": "NOT_READ",
+        "signature_form": "NOT_READ",
+        "key_check_note": ""
       },
       {
         "file_path": "website/samples/Groth16Verifier.sol",
@@ -167,7 +188,10 @@
         "similar_finding_ids": [],
         "signer_support": "NOT_APPLICABLE",
         "signer_note": "Works on a key, a proof or a number passed to it. No account is recovered or asked.",
-        "signer_order": "NOT_READ"
+        "signer_order": "NOT_READ",
+        "expected_signer": "NOT_READ",
+        "signature_form": "NOT_READ",
+        "key_check_note": ""
       }
     ],
     "summary": "scan-only: 3 cryptographic sink(s); semantic fields unset (OTHER / UNKNOWN)"
@@ -190,7 +214,10 @@
         "similar_finding_ids": [],
         "signer_support": "NOT_APPLICABLE",
         "signer_note": "Works on a key, a proof or a number passed to it. No account is recovered or asked.",
-        "signer_order": "NOT_READ"
+        "signer_order": "NOT_READ",
+        "expected_signer": "NOT_READ",
+        "signature_form": "NOT_READ",
+        "key_check_note": ""
       }
     ],
     "summary": "scan-only: 1 cryptographic sink(s); semantic fields unset (OTHER / UNKNOWN)"
@@ -213,7 +240,10 @@
         "similar_finding_ids": [],
         "signer_support": "NOT_APPLICABLE",
         "signer_note": "Works on a key, a proof or a number passed to it. No account is recovered or asked.",
-        "signer_order": "NOT_READ"
+        "signer_order": "NOT_READ",
+        "expected_signer": "NOT_READ",
+        "signature_form": "NOT_READ",
+        "key_check_note": ""
       },
       {
         "file_path": "website/samples/P256.sol",
@@ -231,7 +261,10 @@
         "similar_finding_ids": [],
         "signer_support": "NOT_APPLICABLE",
         "signer_note": "Works on a key, a proof or a number passed to it. No account is recovered or asked.",
-        "signer_order": "NOT_READ"
+        "signer_order": "NOT_READ",
+        "expected_signer": "NOT_READ",
+        "signature_form": "NOT_READ",
+        "key_check_note": ""
       },
       {
         "file_path": "website/samples/P256.sol",
@@ -249,7 +282,10 @@
         "similar_finding_ids": [],
         "signer_support": "NOT_APPLICABLE",
         "signer_note": "Works on a key, a proof or a number passed to it. No account is recovered or asked.",
-        "signer_order": "NOT_READ"
+        "signer_order": "NOT_READ",
+        "expected_signer": "NOT_READ",
+        "signature_form": "NOT_READ",
+        "key_check_note": ""
       },
       {
         "file_path": "website/samples/P256.sol",
@@ -267,7 +303,10 @@
         "similar_finding_ids": [],
         "signer_support": "NOT_APPLICABLE",
         "signer_note": "Works on a key, a proof or a number passed to it. No account is recovered or asked.",
-        "signer_order": "NOT_READ"
+        "signer_order": "NOT_READ",
+        "expected_signer": "NOT_READ",
+        "signature_form": "NOT_READ",
+        "key_check_note": ""
       },
       {
         "file_path": "website/samples/P256.sol",
@@ -285,7 +324,10 @@
         "similar_finding_ids": [],
         "signer_support": "NOT_APPLICABLE",
         "signer_note": "Works on a key, a proof or a number passed to it. No account is recovered or asked.",
-        "signer_order": "NOT_READ"
+        "signer_order": "NOT_READ",
+        "expected_signer": "NOT_READ",
+        "signature_form": "NOT_READ",
+        "key_check_note": ""
       },
       {
         "file_path": "website/samples/P256.sol",
@@ -303,7 +345,10 @@
         "similar_finding_ids": [],
         "signer_support": "NOT_APPLICABLE",
         "signer_note": "Works on a key, a proof or a number passed to it. No account is recovered or asked.",
-        "signer_order": "NOT_READ"
+        "signer_order": "NOT_READ",
+        "expected_signer": "NOT_READ",
+        "signature_form": "NOT_READ",
+        "key_check_note": ""
       }
     ],
     "summary": "scan-only: 6 cryptographic sink(s); semantic fields unset (OTHER / UNKNOWN)"
@@ -326,7 +371,10 @@
         "similar_finding_ids": [],
         "signer_support": "NOT_APPLICABLE",
         "signer_note": "Works on a key, a proof or a number passed to it. No account is recovered or asked.",
-        "signer_order": "NOT_READ"
+        "signer_order": "NOT_READ",
+        "expected_signer": "NOT_READ",
+        "signature_form": "NOT_READ",
+        "key_check_note": ""
       }
     ],
     "summary": "scan-only: 1 cryptographic sink(s); semantic fields unset (OTHER / UNKNOWN)"
@@ -349,7 +397,10 @@
         "similar_finding_ids": [],
         "signer_support": "KEY_OR_CONTRACT",
         "signer_note": "Asks the signer contract through ERC-1271. Function checkNSignatures also holds a key recovery (line 325).",
-        "signer_order": "NOT_READ"
+        "signer_order": "NOT_READ",
+        "expected_signer": "NOT_READ",
+        "signature_form": "NOT_READ",
+        "key_check_note": ""
       },
       {
         "file_path": "website/samples/Safe.sol",
@@ -367,7 +418,10 @@
         "similar_finding_ids": [],
         "signer_support": "KEY_OR_CONTRACT",
         "signer_note": "Recovers the signer of a secp256k1 signature. Function checkNSignatures also holds an ERC-1271 check (line 315).",
-        "signer_order": "NOT_READ"
+        "signer_order": "NOT_READ",
+        "expected_signer": "NOT_READ",
+        "signature_form": "NOT_READ",
+        "key_check_note": ""
       },
       {
         "file_path": "website/samples/Safe.sol",
@@ -385,7 +439,10 @@
         "similar_finding_ids": [],
         "signer_support": "KEY_OR_CONTRACT",
         "signer_note": "Recovers the signer of a secp256k1 signature. Function checkNSignatures also holds an ERC-1271 check (line 315).",
-        "signer_order": "NOT_READ"
+        "signer_order": "NOT_READ",
+        "expected_signer": "NOT_READ",
+        "signature_form": "NOT_READ",
+        "key_check_note": ""
       }
     ],
     "summary": "scan-only: 3 cryptographic sink(s); semantic fields unset (OTHER / UNKNOWN)"
@@ -408,7 +465,10 @@
         "similar_finding_ids": [],
         "signer_support": "KEY_OR_CONTRACT",
         "signer_note": "The called code accepts a secp256k1 signature from a key holder, or asks a contract signer through ERC-1271.",
-        "signer_order": "NOT_READ"
+        "signer_order": "NOT_READ",
+        "expected_signer": "NOT_READ",
+        "signature_form": "NOT_READ",
+        "key_check_note": ""
       }
     ],
     "summary": "scan-only: 1 cryptographic sink(s); semantic fields unset (OTHER / UNKNOWN)"

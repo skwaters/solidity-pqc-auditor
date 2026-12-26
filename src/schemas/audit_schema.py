@@ -15,6 +15,9 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 MAX_SIGNER_NOTE_CHARS = 600
 """Longest signer note. The scanner writes two sentences and cuts a long name."""
 
+MAX_KEY_CHECK_NOTE_CHARS = 600
+"""Longest key check note. The scanner writes three sentences and cuts a long name."""
+
 
 class StrictAuditModel(BaseModel):
     """Base model that rejects unknown fields (important for LLM JSON)."""
@@ -153,6 +156,45 @@ class SignerOrder(StrEnum):
     NOT_READ = "NOT_READ"
 
 
+class ExpectedSigner(StrEnum):
+    """Whether a key-only check names the signer it expects, as the scanner reads it.
+
+    The values are those of ``scanner.key_check``, which says how each is read
+    and what is not. No model call takes part.
+
+    * ``NAMED``: the recovered address is required to equal one plain name, so
+      the code holds an address that could be asked through ERC-1271.
+    * ``FROM_SIGNATURE``: the recovered address is used to look something up and
+      is required to equal no name. The signature is the only thing that says
+      who signed, so there is no address to ask.
+    * ``NOT_READ``: neither was read. Every finding that is not a key recovery
+      answered ``KEY_ONLY`` has this value.
+    """
+
+    NAMED = "NAMED"
+    FROM_SIGNATURE = "FROM_SIGNATURE"
+    NOT_READ = "NOT_READ"
+
+
+class SignatureForm(StrEnum):
+    """How the signature reaches a key-only check, as the scanner reads it.
+
+    Read for a function that an account or another contract can call directly
+    (``scanner.key_check``). No model call takes part.
+
+    * ``BYTES``: the function takes the signature as one ``bytes`` parameter,
+      which can be of any length.
+    * ``FIXED_VALUES``: the function takes it as 32-byte values, ``r`` and ``s``,
+      so a call to the function cannot carry a longer signature.
+    * ``NOT_READ``: neither was read. Every finding that is not a key recovery
+      answered ``KEY_ONLY`` has this value.
+    """
+
+    BYTES = "BYTES"
+    FIXED_VALUES = "FIXED_VALUES"
+    NOT_READ = "NOT_READ"
+
+
 SETTLED_DIFFICULTY: dict[SignerSupport, MigrationDifficulty] = {
     SignerSupport.KEY_OR_CONTRACT: MigrationDifficulty.LOW,
     SignerSupport.CONTRACT_ONLY: MigrationDifficulty.LOW,
@@ -206,29 +248,40 @@ def settled_difficulty(signer_support: SignerSupport) -> MigrationDifficulty | N
 
 
 class SignerFields(TypedDict):
-    """The three signer fields of a finding, as keyword arguments for a model."""
+    """The scanner's signer fields of a finding, as keyword arguments for a model."""
 
     signer_support: SignerSupport
     signer_note: str
     signer_order: SignerOrder
+    expected_signer: ExpectedSigner
+    signature_form: SignatureForm
+    key_check_note: str
 
 
 def signer_fields(sink: Mapping[str, object]) -> SignerFields:
     """The signer fields of a scanner finding, for a model.
 
     A finding without ``signer_support`` and ``signer_note``, as from an older
-    scanner, is not assessed. One without ``signer_order`` has no order read.
+    scanner, is not assessed. One without ``signer_order`` has no order read, and
+    one without the key check fields has neither of them read and no note.
 
     Raises:
-        ValueError: ``signer_support`` is not a value of ``SignerSupport``, or
-            ``signer_order`` is not a value of ``SignerOrder``.
+        ValueError: ``signer_support`` is not a value of ``SignerSupport``,
+            ``signer_order`` is not a value of ``SignerOrder``, ``expected_signer``
+            is not a value of ``ExpectedSigner``, or ``signature_form`` is not a
+            value of ``SignatureForm``.
     """
     support = sink.get("signer_support", SignerSupport.NOT_ASSESSED.value)
     order = sink.get("signer_order", SignerOrder.NOT_READ.value)
+    expected = sink.get("expected_signer", ExpectedSigner.NOT_READ.value)
+    form = sink.get("signature_form", SignatureForm.NOT_READ.value)
     return {
         "signer_support": SignerSupport(str(support)),
         "signer_note": str(sink.get("signer_note", "")),
         "signer_order": SignerOrder(str(order)),
+        "expected_signer": ExpectedSigner(str(expected)),
+        "signature_form": SignatureForm(str(form)),
+        "key_check_note": str(sink.get("key_check_note", "")),
     }
 
 
@@ -254,6 +307,9 @@ class CryptographicFinding(StrictAuditModel):
     signer_support: SignerSupport = SignerSupport.NOT_ASSESSED
     signer_note: str = Field(default="", max_length=MAX_SIGNER_NOTE_CHARS)
     signer_order: SignerOrder = SignerOrder.NOT_READ
+    expected_signer: ExpectedSigner = ExpectedSigner.NOT_READ
+    signature_form: SignatureForm = SignatureForm.NOT_READ
+    key_check_note: str = Field(default="", max_length=MAX_KEY_CHECK_NOTE_CHARS)
 
     @field_validator("line_number")
     @classmethod

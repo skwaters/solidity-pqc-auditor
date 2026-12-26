@@ -69,6 +69,7 @@ from scanner.functions import (
     find_functions,
     function_index_at_line,
 )
+from scanner.key_check import BYTES, FIXED_VALUES, FROM_SIGNATURE, NAMED, KeyCheck, KeyCheckReader
 from scanner.limits import MAX_NOTE_NAME_CHARS
 from scanner.point_arithmetic import COMBINES, MULTIPLIES, FunctionWrites, point_arithmetic
 from scanner.signature_length import PACKED, REQUIRED, VALUES, FixedSignature, SignatureReader
@@ -331,6 +332,53 @@ _FIXED_BESIDE = (
     "The ERC-1271 check in the same function (line {line}) hands the contract signer "
     f"{{length}} bytes, {_TOO_SHORT}."
 )
+# What a key-only check would need before it could accept a contract signer
+# (``scanner.key_check``): the sentence for what was read about the signer, the one
+# for how the signature reaches the function, and what follows from the two.
+# ``{where}`` is the function, ``{name}`` the signer or the table, ``{carried}`` the parameters.
+_KEY_SIGNER_TEXT = {
+    NAMED: (
+        "{where} requires the recovered address to equal {name}, so the code names the "
+        "signer it expects."
+    ),
+    FROM_SIGNATURE: (
+        "{where} looks the recovered address up{table} and requires it to equal no name, so "
+        "only the signature says who signed."
+    ),
+}
+_KEY_FORM_TEXT = {
+    BYTES: "{where} takes the signature as bytes ({carried}), which can be of any length.",
+    FIXED_VALUES: (
+        "{where} takes the signature as 32-byte values ({carried}), so a call to it cannot "
+        "carry a longer signature."
+    ),
+}
+_ASK = "To accept a contract signer, this check can ask {name} through ERC-1271"
+_NO_ADDRESS = "there is no address to ask through ERC-1271"
+_SIGNER_NOT_READ = "Whether the code names the signer it expects was not read."
+_KEY_NEEDS = {
+    (NAMED, BYTES): f"{_ASK} with the parameters the function already has.",
+    (NAMED, FIXED_VALUES): (
+        f"{_ASK}, but the function first needs a parameter that carries a signature of any length."
+    ),
+    (NAMED, NOT_READ): f"{_ASK}. How the signature reaches the function was not read.",
+    (FROM_SIGNATURE, BYTES): (
+        f"To accept a contract signer, a call first has to say who the signer is: {_NO_ADDRESS}. "
+        "The bytes the function already takes could carry the signer's address."
+    ),
+    (FROM_SIGNATURE, FIXED_VALUES): (
+        "To accept a contract signer, a call has to say who the signer is and carry a "
+        "signature of any length. Neither fits in the parameters the function has."
+    ),
+    (FROM_SIGNATURE, NOT_READ): (
+        f"To accept a contract signer, a call first has to say who the signer is: {_NO_ADDRESS}."
+    ),
+    (NOT_READ, BYTES): _SIGNER_NOT_READ,
+    (NOT_READ, FIXED_VALUES): (
+        "To accept a contract signer, the function needs a parameter that carries a "
+        f"signature of any length. {_SIGNER_NOT_READ}"
+    ),
+}
 _UNKNOWN_LABEL_NOTE = "This kind of finding has no signer answer."
 _NO_FUNCTION_NOTE = "The function this line belongs to could not be determined."
 
@@ -345,11 +393,21 @@ class SignerAnswer:
         order: For a line that accepts a key holder or a contract signer, which
             of the two is tried first: one of ``scanner.check_order.ORDER_VALUES``.
             ``NOT_READ`` for every other answer, and where no order was read.
+        expected_signer: For a key recovery answered ``KEY_ONLY``, whether the
+            code names the signer it expects: one of
+            ``scanner.key_check.SIGNER_VALUES``. ``NOT_READ`` for every other answer.
+        signature_form: For the same answers, how the signature reaches the
+            function: one of ``scanner.key_check.FORM_VALUES``.
+        key_note: What the two say, and what accepting a contract signer would
+            need. Empty when neither was read.
     """
 
     support: str
     note: str
     order: str = NOT_READ
+    expected_signer: str = NOT_READ
+    signature_form: str = NOT_READ
+    key_note: str = ""
 
 
 def line_kind(matched_pattern: str, prepared_line: str) -> str | None:
@@ -573,6 +631,9 @@ def _assess(
                         answer = _apart_answer(kind, owner, functions, apart, words)
             answers[name].append(answer)
     answers = _with_fixed_length(sources, findings, kinds, line_starts, answers, units)
+    answers = _with_key_checks(
+        sources, findings, kinds, line_starts, equations, holders, functions, answers
+    )
     return {
         name: [
             _with_order(answer, holder, orders, functions)
@@ -580,6 +641,85 @@ def _assess(
         ]
         for name, found in answers.items()
     }
+
+
+def _with_key_checks(
+    sources: Mapping[str, str],
+    findings: Mapping[str, Sequence[tuple[int, str]]],
+    kinds: Mapping[str, Sequence[str | None]],
+    line_starts: Mapping[str, list[int]],
+    equations: Mapping[str, set[int]],
+    holders: Mapping[str, Sequence[tuple[int, int] | None]],
+    functions: list[FunctionScope],
+    answers: dict[str, list[SignerAnswer]],
+) -> dict[str, list[SignerAnswer]]:
+    """``answers`` with what each key-only recovery would need to accept a contract signer.
+
+    Read by ``scanner.key_check`` for a key recovery answered ``KEY_ONLY``. A
+    check made with arithmetic on a point recovers no signer and is left as it
+    is, as is every other answer. One reader, and so one budget, serves the
+    findings of one source.
+    """
+    marked: dict[str, list[SignerAnswer]] = {}
+    for name, found in findings.items():
+        reader: KeyCheckReader | None = None
+        changed = list(answers[name])
+        for position, (line_index, _pattern) in enumerate(found):
+            answer = changed[position]
+            holder = holders[name][position]
+            if (
+                kinds[name][position] != KEY
+                or answer.support != KEY_ONLY
+                or position in equations[name]
+                or holder is None
+            ):
+                continue
+            if reader is None:
+                reader = KeyCheckReader(sources[name])
+            scope = functions[holder[0]]
+            check = reader.read(scope, *_line_span(sources[name], line_starts[name], line_index))
+            if check.read:
+                changed[position] = SignerAnswer(
+                    answer.support,
+                    answer.note,
+                    answer.order,
+                    check.signer,
+                    check.form,
+                    _key_note(check, scope),
+                )
+        marked[name] = changed
+    return marked
+
+
+def _key_note(check: KeyCheck, scope: FunctionScope) -> str:
+    """What was read about a key-only check, and what accepting a contract signer would need.
+
+    The sentence on what it would need is always kept. The two before it are
+    left out, the one on the signature first, when the note would be longer
+    than a note may be.
+    """
+    where = _sentence_start(_describe(scope))
+    name = _cut(check.signer_name)
+    read: list[str] = []
+    if check.signer in _KEY_SIGNER_TEXT:
+        read.append(
+            _KEY_SIGNER_TEXT[check.signer].format(
+                where=where, name=name, table=f" in {name}" if name else ""
+            )
+        )
+    if check.form in _KEY_FORM_TEXT:
+        read.append(
+            _KEY_FORM_TEXT[check.form].format(
+                where="It" if read else where,
+                carried=", ".join(_cut(carrier) for carrier in check.carried_by),
+            )
+        )
+    needs = _KEY_NEEDS[(check.signer, check.form)].format(name=name)
+    for kept in (read, read[:1], []):
+        note = " ".join([*kept, needs])
+        if len(note) <= _MAX_NOTE_CHARS:
+            return note
+    return needs
 
 
 def _with_fixed_length(

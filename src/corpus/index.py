@@ -19,10 +19,14 @@ from llm.classifier import map_matched_pattern_to_primitive
 from pipeline.discovery import discover_solidity_files
 from scanner.sink_scanner import scan_solidity_file
 from schemas.audit_schema import (
+    MAX_KEY_CHECK_NOTE_CHARS,
+    ExpectedSigner,
     MigrationDifficulty,
     PrimitiveType,
+    SignatureForm,
     StrictAuditModel,
     UsageCategory,
+    signer_fields,
 )
 
 __all__ = ["CorpusError"]
@@ -44,6 +48,9 @@ class IndexedFinding(StrictAuditModel):
     migration_difficulty: MigrationDifficulty = MigrationDifficulty.UNKNOWN
     unclassified: bool = True
     upstream_url: str | None = None
+    expected_signer: ExpectedSigner = ExpectedSigner.NOT_READ
+    signature_form: SignatureForm = SignatureForm.NOT_READ
+    key_check_note: str = Field(default="", max_length=MAX_KEY_CHECK_NOTE_CHARS)
 
     @field_validator("upstream_url")
     @classmethod
@@ -148,6 +155,7 @@ def _scan_entry(entry: CorpusEntry, *, manifest_dir: Path, window_size: int) -> 
         for sink in scan_solidity_file(str(file_path), window_size=window_size):
             matched_pattern = str(sink["matched_pattern"])
             line_number = int(sink["line_number"])
+            key_check = signer_fields(sink)
             findings.append(
                 IndexedFinding(
                     finding_id=stable_finding_id(
@@ -168,6 +176,9 @@ def _scan_entry(entry: CorpusEntry, *, manifest_dir: Path, window_size: int) -> 
                     usage_category=UsageCategory.OTHER,
                     migration_difficulty=MigrationDifficulty.UNKNOWN,
                     unclassified=True,
+                    expected_signer=key_check["expected_signer"],
+                    signature_form=key_check["signature_form"],
+                    key_check_note=key_check["key_check_note"],
                 )
             )
     return CorpusEntryResult(

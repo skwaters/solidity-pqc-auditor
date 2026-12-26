@@ -285,4 +285,7 @@ def _scan(
         finding["signer_support"] = answer.support
         finding["signer_note"] = answer.note
         finding["signer_order"] = answer.order
+        finding["expected_signer"] = answer.expected_signer
+        finding["signature_form"] = answer.signature_form
+        finding["key_check_note"] = answer.key_note
     return findings
