@@ -306,11 +306,11 @@ function describeGuidance(classified, answers) {
   const models = Array.from(new Set(answers.map(guidanceBy).filter(Boolean))).sort();
   if (typeof day !== "string" || !ISO_DATE_PATTERN.test(day) || models.length === 0) return "";
   return (
-    " The guidance was written on " +
-    day +
-    " by " +
+    " The guidance was written by " +
     models.join(" and ") +
-    ", in a call of its own. That call is told what the scanner found, and it may name" +
+    ", in a call of its own, the newest of it on " +
+    day +
+    ". That call is told what the scanner found, and it may name" +
     " a standard or a scheme only where one of the project's sourced notes does."
   );
 }

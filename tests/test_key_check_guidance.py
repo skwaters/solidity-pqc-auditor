@@ -9,6 +9,7 @@ import pytest
 from evals.guidance_quality import Point
 from evals.key_check_guidance import (
     BEFORE_PATH,
+    GUIDANCE_DIR,
     POINTS_PATH,
     ExpectedOfFinding,
     KeyCheckGuidanceError,
@@ -298,5 +299,50 @@ def test_main_prints_both_scores_and_makes_no_call(capsys: pytest.CaptureFixture
     assert (
         lines[0] == "before: 7 of 16 points, every point for 1 of 9 findings, 1 of 3 contradicted"
     )
-    assert lines[1].startswith("now: ")
+    assert lines[1] == "now: 11 of 16 points, every point for 4 of 9 findings, 0 of 3 contradicted"
+    assert lines[2] == "now is better than before"
     assert len(lines) == 3
+
+
+def test_the_guidance_now_makes_eleven_points_and_contradicts_nothing() -> None:
+    points = load_points()
+    now = score_texts(stored_texts(), points)
+    assert now == KeyCheckScore(
+        findings=9,
+        written=9,
+        points=16,
+        points_made=11,
+        every_point_made=4,
+        checked_for_contradiction=3,
+        contradictions=0,
+    )
+    assert is_better(now, score_texts(load_before(), points))
+
+
+def test_no_text_now_names_the_signer_the_code_expects() -> None:
+    """The limit the write-up states: the five points still missed are all this one."""
+    texts = stored_texts()
+    missed = [
+        point.says
+        for expected in load_points().findings
+        for point in expected.points
+        if not point.found_in(texts[expected.finding_id])
+    ]
+    assert len(missed) == 5
+    assert all("the signer the code expects, as the one to ask" in says for says in missed)
+
+
+def test_every_text_before_was_replaced_by_the_run() -> None:
+    texts = stored_texts()
+    assert all(texts[finding_id] != text for finding_id, text in load_before().items())
+
+
+def test_the_write_up_gives_the_scores_the_spend_and_the_limit() -> None:
+    readme = " ".join((GUIDANCE_DIR / "README.md").read_text(encoding="utf-8").split())
+    assert "## Key-only checks: guidance written from what the scanner read" in readme
+    assert "| Before | 7 of 16 | 1 of 9 | 1 of 3 |" in readme
+    assert "| After | 11 of 16 | 4 of 9 | 0 of 3 |" in readme
+    assert "9 calls for 9 answers, $0.0350" in readme
+    assert "None of the five texts names it." in readme
+    assert "It was written on 26 December 2026, before any call" in readme
+    assert "Read strictly, the score is 10 of 16." in readme

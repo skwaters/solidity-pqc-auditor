@@ -281,11 +281,11 @@ def test_other_passes_over_a_stored_file_keep_its_guidance(
     samples: list[PlannedSink],
     published_samples: ClassifiedFindings,
 ) -> None:
-    assert published.guidance_written_on == "2026-12-23"
+    assert published.guidance_written_on == "2026-12-26"
     assert prune(published, index) == published
     assert settle(published, planned) == published
     merged = merge_run(published, RunOutcome(), {}, index=index, today="2027-01-01")
-    assert merged.guidance_written_on == "2026-12-23"
+    assert merged.guidance_written_on == "2026-12-26"
     assert merged.classifications == published.classifications
     assert (
         merge_run(None, RunOutcome(), {}, index=index, today="2027-01-01").guidance_written_on == ""
@@ -810,7 +810,7 @@ def test_every_published_guidance_names_who_wrote_it_and_from_what(
 ) -> None:
     known = {note.note_id for note in load_reference_notes()}
     for stored in (published, published_samples):
-        assert stored.guidance_written_on == "2026-12-23"
+        assert stored.guidance_written_on == "2026-12-26"
         for entry in stored.classifications:
             assert entry.guidance_model == "gpt-4o", entry.finding_id
             assert entry.guidance_note_ids, entry.finding_id

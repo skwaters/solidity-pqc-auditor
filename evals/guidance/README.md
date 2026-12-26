@@ -215,6 +215,64 @@ python evals/reason_quality.py
 
 The three runs cost $0.1992 in 137 calls: $0.099612, $0.049750 and $0.049822.
 
+## Key-only checks: guidance written from what the scanner read
+
+Since issue #226 the scanner says, for a key-only check, whether the code names the signer it
+expects and whether the function can carry a longer signature. Until issue #228 the guidance
+step was not told, and the stored guidance contradicted the scanner's own row on the page.
+Guidance for Chainlink `OCR2Base.sol:328` said to use ERC-1271 or SignatureChecker in the
+verification loop. Both need the signer's address before they check, and that code has none.
+Guidance for the sample `ERC20Permit.sol:15` said a new function that takes the signature as
+bytes is needed, and the function takes bytes.
+
+The prompt now holds the scanner's note for the check, and two notes are shown only where the
+scanner read their case (`note-key-check-signer-from-signature`, `note-key-check-fixed-values`).
+
+`key_check_points.json` lists the points good guidance makes for each of the 9 published
+findings that have a note from the scanner, and the statements that would contradict it: 16
+points, and a check for contradiction on 3 findings. It was written on 26 December 2026, before
+any call that was told what the scanner read. `key_check_before.json` keeps the 9 texts as they
+were. Nothing in either file was changed after the run.
+
+```bash
+python evals/key_check_guidance.py
+```
+
+| Guidance | Points made | Every point made | Contradictions |
+| --- | --- | --- | --- |
+| Before | 7 of 16 | 1 of 9 | 1 of 3 |
+| After | 11 of 16 | 4 of 9 | 0 of 3 |
+
+One run with gpt-4o on 26 December 2026: 9 calls for 9 answers, $0.0350. No answer was refused.
+
+All 9 texts were read against their source. None states something false. What the reading
+found, which the table does not show:
+
+- **Where the gain is.** The scanner read 3 checks whose signer is known only from the
+  signature. All 3 texts now say the signer has to be given. The OCR2Base text says the
+  function must take the signer's address or index and the signature as bytes, and that
+  callers and signing tools change with it. That is the text that contradicted the page.
+- **One point is counted that a reader would not give.** The Chainlink `Verifier.sol:259` text
+  says the function "should be modified to first identify the signer before checking". The
+  pattern counts it. It does not say that the call has to carry the signer, and the code
+  already identifies a signer by recovering one. Read strictly, the score is 10 of 16.
+- **The point still missed.** In 5 findings the code names the signer it expects (`owner`,
+  `_validator`, `request.attester`, `request.revoker`, `req.from`), and the prompt says so.
+  None of the five texts names it. Four of them say what they said before: use
+  SignatureChecker. That advice is right for those four, since the address to ask is there,
+  but a reader is not told which address.
+- **A sentence that is not needed.** The sample `ERC20Permit.sol:15` text no longer says a new
+  function is needed. It says to "ensure the function can handle signatures as bytes", which
+  the function does.
+- **A function the text does not place.** thirdweb `Account.sol:76` is the account's own
+  ERC-1271 answer. Its text says to use SignatureChecker or ERC-1271 and to have the signature
+  include the signer's address. The second half is the right way for a function whose
+  parameters ERC-1271 fixes. The text does not say that this function is the one other
+  contracts ask.
+
+The limits below apply here too, and one more: this is one run of 9 findings, and the scanner
+read a note for 8 of the 11 key-only findings in the tracked sources.
+
 ## What this does and does not show
 
 - It is a keyword check. It shows that a text raises a point in one of the wordings foreseen.
@@ -234,8 +292,9 @@ The three runs cost $0.1992 in 137 calls: $0.099612, $0.049750 and $0.049822.
 ## Cost
 
 The four runs cost $0.2583 in 160 calls: $0.0607, $0.0656, $0.0661 and $0.0659. Writing the
-guidance of the stored findings cost $0.2268 in 68 calls: 52 for the first pass, and 16 to
-rewrite the texts the hand read and the note changes put out of date. Together, $0.4851.
+guidance of the stored findings cost $0.2617 in 77 calls: 52 for the first pass, 16 to
+rewrite the texts the hand read and the note changes put out of date, and 9 ($0.0350) to
+rewrite the guidance of key-only checks. Together, $0.5200.
 
 ## Run it again
 

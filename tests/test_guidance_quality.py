@@ -913,8 +913,8 @@ def test_the_write_up_gives_the_cost_of_everything_the_work_spent(readme: str) -
     total = sum(STORED_COSTS.values())
     assert round(total, 4) == 0.2583
     assert "The four runs cost $0.2583 in 160 calls: " in readme
-    assert "$0.2268 in 68 calls" in readme
-    assert "$0.4851" in readme
+    assert "$0.2617 in 77 calls" in readme
+    assert "$0.5200" in readme
 
 
 # --- Added after seeded faults -------------------------------------------------------------
