@@ -1,9 +1,11 @@
 """Retrieve curated migration notes for a classified primitive.
 
 A note is keyed either by the primitive a finding depends on or by what the scanner
-found about the signer. Each note names the pages its facts were checked against and
-the day they were checked. The notes are the only source of facts the guidance step
-(``llm.guidance``) may draw on.
+found about the signer. A note about a key-only check can be narrowed to what the
+scanner read about it: whether the code names the signer it expects, and how the
+signature reaches the function (``scanner.key_check``). Each note names the pages
+its facts were checked against and the day they were checked. The notes are the only
+source of facts the guidance step (``llm.guidance``) may draw on.
 """
 
 from __future__ import annotations
@@ -15,7 +17,14 @@ from pathlib import Path
 
 from pydantic import Field, field_validator, model_validator
 
-from schemas.audit_schema import PrimitiveType, SignerSupport, StrictAuditModel, UsageCategory
+from schemas.audit_schema import (
+    ExpectedSigner,
+    PrimitiveType,
+    SignatureForm,
+    SignerSupport,
+    StrictAuditModel,
+    UsageCategory,
+)
 
 DEFAULT_NOTES_PATH = Path(__file__).resolve().parent / "notes" / "reference_notes.json"
 MAX_NOTE_CHARS = 800
@@ -30,12 +39,18 @@ class ReferenceNote(StrictAuditModel):
     A note is about a primitive, or about what follows from the scanner's signer answer.
     A note with both is about that primitive under that signer answer only: the guidance
     step shows it in place of the primitive's other notes (``notes_for_finding``).
+
+    A note about the key-only answer may also name what the scanner read about the
+    check: ``expected_signer``, ``signature_form`` or both. It is then shown only for a
+    finding the scanner read those values for.
     """
 
     note_id: str = Field(..., min_length=1)
     primitive: PrimitiveType | None = None
     usage_category: UsageCategory | None = None
     signer_support: SignerSupport | None = None
+    expected_signer: ExpectedSigner | None = None
+    signature_form: SignatureForm | None = None
     text: str = Field(..., min_length=1, max_length=MAX_NOTE_CHARS)
     sources: list[str] = Field(default_factory=list, max_length=MAX_NOTE_SOURCES)
     checked_on: str | None = None
@@ -79,7 +94,30 @@ class ReferenceNote(StrictAuditModel):
             raise ValueError("a note keyed by a signer answer has no usage category")
         if bool(self.sources) != (self.checked_on is not None):
             raise ValueError("sources and checked_on are given together")
+        if self.narrowed:
+            if self.primitive is not None or self.signer_support is not SignerSupport.KEY_ONLY:
+                raise ValueError(
+                    "a note that names an expected signer or a signature form is keyed by "
+                    "the key-only signer answer and by no primitive"
+                )
+            if (
+                self.expected_signer is ExpectedSigner.NOT_READ
+                or self.signature_form is SignatureForm.NOT_READ
+            ):
+                raise ValueError("a note cannot be keyed by a value the scanner did not read")
         return self
+
+    @property
+    def narrowed(self) -> bool:
+        """Whether the note is only for a key-only check the scanner read something about."""
+        return self.expected_signer is not None or self.signature_form is not None
+
+    def fits(self, expected_signer: ExpectedSigner, signature_form: SignatureForm) -> bool:
+        """Whether what the scanner read about a key-only check is what the note is about."""
+        return self.expected_signer in (None, expected_signer) and self.signature_form in (
+            None,
+            signature_form,
+        )
 
 
 class GuidanceContext(StrictAuditModel):
@@ -150,6 +188,8 @@ def notes_for_finding(
     usage_category: UsageCategory | None,
     signer_support: SignerSupport,
     *,
+    expected_signer: ExpectedSigner = ExpectedSigner.NOT_READ,
+    signature_form: SignatureForm = SignatureForm.NOT_READ,
     notes: list[ReferenceNote] | None = None,
 ) -> list[ReferenceNote]:
     """Return the notes the guidance step is shown for a finding, in the catalog's order.
@@ -158,7 +198,8 @@ def notes_for_finding(
     returned: the primitive's other notes describe a use the scanner found is not the one
     here. Otherwise they are the notes about the primitive (those for its usage first, as
     ``retrieve_reference_notes`` orders them) and then the notes about the scanner's
-    signer answer.
+    signer answer. Of those, a note that names an expected signer or a signature form is
+    left out unless the scanner read that value for this finding.
     """
     catalog = notes if notes is not None else load_reference_notes()
     exact = [
@@ -171,6 +212,10 @@ def notes_for_finding(
     by_id = {note.note_id: note for note in catalog}
     about_primitive = retrieve_reference_notes(primitive, usage_category, notes=catalog).note_ids
     about_signer = [
-        note for note in catalog if note.primitive is None and note.signer_support is signer_support
+        note
+        for note in catalog
+        if note.primitive is None
+        and note.signer_support is signer_support
+        and note.fits(expected_signer, signature_form)
     ]
     return [by_id[note_id] for note_id in about_primitive] + about_signer

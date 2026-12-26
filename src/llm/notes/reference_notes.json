@@ -305,5 +305,32 @@
       "https://starkware.co/blog/is-starknet-post-quantum-secure/"
     ],
     "checked_on": "2026-12-23"
+  },
+  {
+    "note_id": "note-key-check-signer-from-signature",
+    "primitive": null,
+    "usage_category": null,
+    "signer_support": "KEY_ONLY",
+    "expected_signer": "FROM_SIGNATURE",
+    "text": "This check learns who signed only by recovering an address from the signature, and then looks that address up. ERC-1271 and OpenZeppelin SignatureChecker cannot be put in its place as the code stands. ERC-1271 is a call to the signer's own contract, and SignatureChecker takes the signer's address as an argument, so both have to be told who the signer is before they check. A contract signer has no key to recover an address from. So each signature first has to come with the signer it is said to be from, as an address or as an index into the registered signers, and the code has to check that signer against its list where it checked the recovered address. Only then can it ask that signer through ERC-1271.",
+    "sources": [
+      "https://eips.ethereum.org/EIPS/eip-1271",
+      "https://docs.openzeppelin.com/contracts/5.x/api/utils/cryptography"
+    ],
+    "checked_on": "2026-12-26"
+  },
+  {
+    "note_id": "note-key-check-fixed-values",
+    "primitive": null,
+    "usage_category": null,
+    "signer_support": "KEY_ONLY",
+    "signature_form": "FIXED_VALUES",
+    "text": "This function takes the signature as r and s, two 32-byte values, with v beside them. That is the form of a secp256k1 ECDSA signature, and a call to the function cannot carry a signature of another length. ERC-1271 takes the signature as bytes of any length, and an ML-DSA-44 signature is 2,420 bytes (FIPS 204). So before a contract signer can be asked, the function needs a parameter that takes the signature as bytes, or a second function beside it that does. That changes how the function is called, so the callers and the tools that sign for it change with it.",
+    "sources": [
+      "https://eips.ethereum.org/EIPS/eip-1271",
+      "https://csrc.nist.gov/pubs/fips/204/final",
+      "https://www.rfc-editor.org/rfc/rfc9881.html"
+    ],
+    "checked_on": "2026-12-26"
   }
 ]

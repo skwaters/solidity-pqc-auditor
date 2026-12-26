@@ -95,6 +95,7 @@ from llm.guidance import (  # noqa: E402
     MAX_GUIDANCE_CHARS,
     GuidanceError,
     guidance_prompt_digest,
+    notes_shown,
     write_guidance,
 )
 from llm.metered import (  # noqa: E402
@@ -105,7 +106,6 @@ from llm.metered import (  # noqa: E402
     UnpricedModelError,
     validate_budget,
 )
-from llm.reference_notes import notes_for_finding  # noqa: E402
 from schemas.audit_schema import CryptographicFinding, StrictAuditModel  # noqa: E402
 
 GUIDANCE_DIR = ROOT / "evals" / "guidance"
@@ -621,10 +621,7 @@ def out_of_date(run: GuidanceRun, usage_run: AccuracyRun) -> list[FindingKey]:
     current: dict[FindingKey, str] = {}
     for sink, finding in golden_findings(usage_run):
         if finding is not None:
-            notes = notes_for_finding(
-                finding.primitive_type, finding.usage_category, finding.signer_support
-            )
-            current[sink_key(sink)] = guidance_prompt_digest(finding, notes)
+            current[sink_key(sink)] = guidance_prompt_digest(finding, notes_shown(finding))
     return sorted(
         {
             answer.key
