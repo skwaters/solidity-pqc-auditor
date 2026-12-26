@@ -20,7 +20,8 @@
         "signer_order": "NOT_READ",
         "expected_signer": "NOT_READ",
         "signature_form": "NOT_READ",
-        "key_check_note": ""
+        "key_check_note": "",
+        "key_check_call": ""
       },
       {
         "file_path": "website/samples/BLS12Verifier.sol",
@@ -41,7 +42,8 @@
         "signer_order": "NOT_READ",
         "expected_signer": "NOT_READ",
         "signature_form": "NOT_READ",
-        "key_check_note": ""
+        "key_check_note": "",
+        "key_check_call": ""
       }
     ],
     "summary": "scan-only: 2 cryptographic sink(s); semantic fields unset (OTHER / UNKNOWN)"
@@ -67,7 +69,8 @@
         "signer_order": "NOT_READ",
         "expected_signer": "NOT_READ",
         "signature_form": "NOT_READ",
-        "key_check_note": ""
+        "key_check_note": "",
+        "key_check_call": ""
       }
     ],
     "summary": "scan-only: 1 cryptographic sink(s); semantic fields unset (OTHER / UNKNOWN)"
@@ -93,7 +96,8 @@
         "signer_order": "NOT_READ",
         "expected_signer": "NOT_READ",
         "signature_form": "NOT_READ",
-        "key_check_note": ""
+        "key_check_note": "",
+        "key_check_call": ""
       }
     ],
     "summary": "scan-only: 1 cryptographic sink(s); semantic fields unset (OTHER / UNKNOWN)"
@@ -123,7 +127,8 @@
         "signer_order": "NOT_READ",
         "expected_signer": "NOT_READ",
         "signature_form": "BYTES",
-        "key_check_note": "Function permit takes the signature as bytes (signature), which can be of any length. Whether the code names the signer it expects was not read."
+        "key_check_note": "Function permit takes the signature as bytes (signature), which can be of any length. Whether the code names the signer it expects was not read.",
+        "key_check_call": ""
       }
     ],
     "summary": "scan-only: 1 cryptographic sink(s); semantic fields unset (OTHER / UNKNOWN)"
@@ -149,7 +154,8 @@
         "signer_order": "NOT_READ",
         "expected_signer": "NOT_READ",
         "signature_form": "NOT_READ",
-        "key_check_note": ""
+        "key_check_note": "",
+        "key_check_call": ""
       },
       {
         "file_path": "website/samples/Groth16Verifier.sol",
@@ -170,7 +176,8 @@
         "signer_order": "NOT_READ",
         "expected_signer": "NOT_READ",
         "signature_form": "NOT_READ",
-        "key_check_note": ""
+        "key_check_note": "",
+        "key_check_call": ""
       },
       {
         "file_path": "website/samples/Groth16Verifier.sol",
@@ -191,7 +198,8 @@
         "signer_order": "NOT_READ",
         "expected_signer": "NOT_READ",
         "signature_form": "NOT_READ",
-        "key_check_note": ""
+        "key_check_note": "",
+        "key_check_call": ""
       }
     ],
     "summary": "scan-only: 3 cryptographic sink(s); semantic fields unset (OTHER / UNKNOWN)"
@@ -217,7 +225,8 @@
         "signer_order": "NOT_READ",
         "expected_signer": "NOT_READ",
         "signature_form": "NOT_READ",
-        "key_check_note": ""
+        "key_check_note": "",
+        "key_check_call": ""
       }
     ],
     "summary": "scan-only: 1 cryptographic sink(s); semantic fields unset (OTHER / UNKNOWN)"
@@ -243,7 +252,8 @@
         "signer_order": "NOT_READ",
         "expected_signer": "NOT_READ",
         "signature_form": "NOT_READ",
-        "key_check_note": ""
+        "key_check_note": "",
+        "key_check_call": ""
       },
       {
         "file_path": "website/samples/P256.sol",
@@ -264,7 +274,8 @@
         "signer_order": "NOT_READ",
         "expected_signer": "NOT_READ",
         "signature_form": "NOT_READ",
-        "key_check_note": ""
+        "key_check_note": "",
+        "key_check_call": ""
       },
       {
         "file_path": "website/samples/P256.sol",
@@ -285,7 +296,8 @@
         "signer_order": "NOT_READ",
         "expected_signer": "NOT_READ",
         "signature_form": "NOT_READ",
-        "key_check_note": ""
+        "key_check_note": "",
+        "key_check_call": ""
       },
       {
         "file_path": "website/samples/P256.sol",
@@ -306,7 +318,8 @@
         "signer_order": "NOT_READ",
         "expected_signer": "NOT_READ",
         "signature_form": "NOT_READ",
-        "key_check_note": ""
+        "key_check_note": "",
+        "key_check_call": ""
       },
       {
         "file_path": "website/samples/P256.sol",
@@ -327,7 +340,8 @@
         "signer_order": "NOT_READ",
         "expected_signer": "NOT_READ",
         "signature_form": "NOT_READ",
-        "key_check_note": ""
+        "key_check_note": "",
+        "key_check_call": ""
       },
       {
         "file_path": "website/samples/P256.sol",
@@ -348,7 +362,8 @@
         "signer_order": "NOT_READ",
         "expected_signer": "NOT_READ",
         "signature_form": "NOT_READ",
-        "key_check_note": ""
+        "key_check_note": "",
+        "key_check_call": ""
       }
     ],
     "summary": "scan-only: 6 cryptographic sink(s); semantic fields unset (OTHER / UNKNOWN)"
@@ -374,7 +389,8 @@
         "signer_order": "NOT_READ",
         "expected_signer": "NOT_READ",
         "signature_form": "NOT_READ",
-        "key_check_note": ""
+        "key_check_note": "",
+        "key_check_call": ""
       }
     ],
     "summary": "scan-only: 1 cryptographic sink(s); semantic fields unset (OTHER / UNKNOWN)"
@@ -400,7 +416,8 @@
         "signer_order": "NOT_READ",
         "expected_signer": "NOT_READ",
         "signature_form": "NOT_READ",
-        "key_check_note": ""
+        "key_check_note": "",
+        "key_check_call": ""
       },
       {
         "file_path": "website/samples/Safe.sol",
@@ -421,7 +438,8 @@
         "signer_order": "NOT_READ",
         "expected_signer": "NOT_READ",
         "signature_form": "NOT_READ",
-        "key_check_note": ""
+        "key_check_note": "",
+        "key_check_call": ""
       },
       {
         "file_path": "website/samples/Safe.sol",
@@ -442,7 +460,8 @@
         "signer_order": "NOT_READ",
         "expected_signer": "NOT_READ",
         "signature_form": "NOT_READ",
-        "key_check_note": ""
+        "key_check_note": "",
+        "key_check_call": ""
       }
     ],
     "summary": "scan-only: 3 cryptographic sink(s); semantic fields unset (OTHER / UNKNOWN)"
@@ -468,7 +487,8 @@
         "signer_order": "NOT_READ",
         "expected_signer": "NOT_READ",
         "signature_form": "NOT_READ",
-        "key_check_note": ""
+        "key_check_note": "",
+        "key_check_call": ""
       }
     ],
     "summary": "scan-only: 1 cryptographic sink(s); semantic fields unset (OTHER / UNKNOWN)"

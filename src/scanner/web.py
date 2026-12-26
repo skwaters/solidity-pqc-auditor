@@ -41,6 +41,7 @@ _FINDING_KEYS = (
     "expected_signer",
     "signature_form",
     "key_check_note",
+    "key_check_call",
 )
 
 
@@ -50,9 +51,9 @@ def scan_to_json(source: object, file_name: object = DEFAULT_FILE_NAME) -> str:
     The result is ``{"ok": true, "findings": [...]}``, where each finding has
     ``file_path``, ``line_number``, ``matched_pattern``, ``sink_line``,
     ``context_window``, ``signer_support``, ``signer_note``, ``signer_order``,
-    ``expected_signer``, ``signature_form`` and ``key_check_note``, or
-    ``{"ok": false, "error": "..."}`` with a message that can be shown to the
-    visitor.
+    ``expected_signer``, ``signature_form``, ``key_check_note`` and
+    ``key_check_call``, or ``{"ok": false, "error": "..."}`` with a message that
+    can be shown to the visitor.
 
     Args:
         source: The Solidity text. Anything but a string is refused.

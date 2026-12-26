@@ -154,6 +154,7 @@ def test_scan_to_json_reports_findings() -> None:
         "expected_signer": "NOT_READ",
         "signature_form": "NOT_READ",
         "key_check_note": "",
+        "key_check_call": "",
     }
 
 

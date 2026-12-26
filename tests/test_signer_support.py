@@ -1035,6 +1035,7 @@ def test_scan_keeps_its_five_keys_and_adds_the_signer_and_key_check_keys() -> No
         "expected_signer",
         "signature_form",
         "key_check_note",
+        "key_check_call",
     ]
 
 
@@ -1254,6 +1255,7 @@ def test_signer_fields_reads_the_keys_of_a_scanner_finding() -> None:
         "expected_signer": ExpectedSigner.NOT_READ,
         "signature_form": SignatureForm.NOT_READ,
         "key_check_note": "",
+        "key_check_call": "",
     }
 
 
@@ -1265,6 +1267,7 @@ def test_signer_fields_of_a_finding_without_an_order_has_none_read() -> None:
         "expected_signer": ExpectedSigner.NOT_READ,
         "signature_form": SignatureForm.NOT_READ,
         "key_check_note": "",
+        "key_check_call": "",
     }
 
 
@@ -1276,6 +1279,7 @@ def test_signer_fields_of_a_finding_without_them_is_not_assessed() -> None:
         "expected_signer": ExpectedSigner.NOT_READ,
         "signature_form": SignatureForm.NOT_READ,
         "key_check_note": "",
+        "key_check_call": "",
     }
 
 

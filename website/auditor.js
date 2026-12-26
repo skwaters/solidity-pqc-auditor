@@ -27,6 +27,7 @@ const PASTED_NAME = "pasted.sol";
 const MAX_SIGNER_NOTE_CHARS = 600;
 // The longest key check note the report schema allows.
 const MAX_KEY_CHECK_NOTE_CHARS = 600;
+const MAX_KEY_CHECK_CALL_CHARS = 500;
 
 // Which signers a check accepts, in the words the page shows. The keys are the
 // scanner's answers, in the order the summary lists them.
@@ -255,6 +256,7 @@ function readOutcome(payload, kinds) {
       context_window: String(item.context_window),
       ...signerOf(item),
       key_check_note: keyCheckNote(item),
+      key_check_call: keyCheckCall(item),
     };
   });
 }
@@ -393,6 +395,22 @@ function showKeyCheck(finding) {
   });
 }
 
+// The call that would ask the signer a key-only check names, written by the scanner
+// in the code's own names. Shown as text. Empty for every finding without one.
+function keyCheckCall(finding) {
+  const call = finding && typeof finding === "object" ? finding.key_check_call : "";
+  return typeof call === "string" ? call.slice(0, MAX_KEY_CHECK_CALL_CHARS) : "";
+}
+
+// The row is hidden where there is no call, so no finding shows an empty one.
+function showKeyCall(finding) {
+  const call = keyCheckCall(finding);
+  document.querySelector("#d-key-call").textContent = call;
+  document.querySelectorAll("#detail .key-call").forEach((element) => {
+    element.hidden = !call;
+  });
+}
+
 function showAnswer(finding, answer) {
   const shown = describeFinding(finding, answer);
   document.querySelector("#d-usage").textContent = shown.usage;
@@ -468,6 +486,7 @@ function renderFindings(fileName, findings, how, stored) {
       document.querySelector("#d-signer").textContent = SIGNER_LABELS[signer.signer_support];
       document.querySelector("#d-signer-note").textContent = signer.signer_note;
       showKeyCheck(finding);
+      showKeyCall(finding);
       showAnswer(finding, answer);
       showContext(
         document.querySelector("#d-context"),

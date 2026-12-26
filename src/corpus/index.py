@@ -19,6 +19,7 @@ from llm.classifier import map_matched_pattern_to_primitive
 from pipeline.discovery import discover_solidity_files
 from scanner.sink_scanner import scan_solidity_file
 from schemas.audit_schema import (
+    MAX_KEY_CHECK_CALL_CHARS,
     MAX_KEY_CHECK_NOTE_CHARS,
     ExpectedSigner,
     MigrationDifficulty,
@@ -51,6 +52,7 @@ class IndexedFinding(StrictAuditModel):
     expected_signer: ExpectedSigner = ExpectedSigner.NOT_READ
     signature_form: SignatureForm = SignatureForm.NOT_READ
     key_check_note: str = Field(default="", max_length=MAX_KEY_CHECK_NOTE_CHARS)
+    key_check_call: str = Field(default="", max_length=MAX_KEY_CHECK_CALL_CHARS)
 
     @field_validator("upstream_url")
     @classmethod
@@ -179,6 +181,7 @@ def _scan_entry(entry: CorpusEntry, *, manifest_dir: Path, window_size: int) -> 
                     expected_signer=key_check["expected_signer"],
                     signature_form=key_check["signature_form"],
                     key_check_note=key_check["key_check_note"],
+                    key_check_call=key_check["key_check_call"],
                 )
             )
     return CorpusEntryResult(

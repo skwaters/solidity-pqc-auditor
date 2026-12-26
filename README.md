@@ -123,6 +123,16 @@ The four cases call for different work. OpenZeppelin's `ERC20Permit.permit` name
 
 Of the 11 `KEY_ONLY` findings in the tracked sources, 8 have a note: both fields were read on 5, and one field on 3. Each of the 11 was checked against its source by hand.
 
+**The check, rewritten.** Where the signer is `NAMED` and the signature arrives as `BYTES`, the check can ask the signer with what the function already has, and the scanner writes that call in the code's own names (`key_check_call`). For Hyperlane's `ValidatorAnnounce.announce` it is `SignatureChecker.isValidSignatureNow(_validator, _announcementDigest, _signature)`, in place of the recovery on line 74 and the `require` that compares its result with `_validator`. The call is OpenZeppelin's, which takes the signer's address, the hash and the signature as bytes, in that order. The website shows the sentence under "The check, rewritten" and shows no row where there is none. It is written for 2 of the 45 findings in the tracked sources, and both were read against their source. It is not given to the guidance step.
+
+The scanner writes the call only where nothing has to be guessed:
+
+- **The hash is quoted only when it is one plain name**, such as `digest` or `req.hash`. thirdweb's `Forwarder.verify` builds its hash inside the call, so its sentence uses the stand-in `digest` and says that it stands for the hash the recovery is given now.
+- **No call where the recovered address is used for anything else**: passed on, stored, returned, logged, compared with a second name, or declared in a tuple beside an error. Replacing the recovery would leave that use without a value.
+- **No call where a name is longer than 64 characters**, since a cut name is not the code's own.
+- **A function declared `pure` is told it has to become `view`**, because the call can call the signer.
+- **What the call does not settle.** The scanner matches `recover` by name and does not check that it is an ECDSA library's, or that the hash is a `bytes32`. It does not compile the result. `ECDSA.recover` reverts on a malformed signature and `isValidSignatureNow` returns `false`, so a function that returns the comparison answers `false` where it reverted before. And it rewrites one check: whether the rest of the system can work with a signer that is a contract is not read.
+
 A wrong answer is worse here than none, so the reader gives up early. What it does not read:
 
 - **A comparison with anything but a plain name or `address(0)`**, such as an element of a list (`signer != validators[i]`).
