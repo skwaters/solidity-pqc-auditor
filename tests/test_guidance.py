@@ -37,6 +37,7 @@ from llm.guidance import (
     parse_guidance_answer,
     scanner_call,
     schemes_named,
+    stand_in_clause,
     standards_named,
     with_guidance,
     write_guidance,
@@ -963,3 +964,76 @@ def test_a_name_from_the_source_that_reads_as_a_web_address_is_still_refused() -
         context_window=KEY_SOURCE.replace("== owner", "== ADMIN_SIGNER"),
     )
     assert check_guidance(said, in_source, notes_shown(in_source)) == []
+
+
+STAND_IN_CALL = "SignatureChecker.isValidSignatureNow(req.from, digest, signature)"
+STAND_IN_CLAUSE = ", where digest stands for the hash the recovery is given now"
+STAND_IN_SENTENCE = (
+    "With OpenZeppelin SignatureChecker, the recovery and its comparison with req.from "
+    f"become one call: {STAND_IN_CALL}{STAND_IN_CLAUSE}."
+)
+
+
+def _stand_in_finding() -> CryptographicFinding:
+    return _key_finding(
+        key_check_call=STAND_IN_SENTENCE,
+        context_window=KEY_SOURCE.replace("owner", "req.from"),
+    )
+
+
+def test_the_clause_after_the_scanner_s_call_is_what_its_stand_in_name_stands_for() -> None:
+    finding = _stand_in_finding()
+    assert scanner_call(finding) == STAND_IN_CALL
+    assert stand_in_clause(finding) == STAND_IN_CLAUSE
+    assert stand_in_clause(_key_finding()) == ""
+    assert stand_in_clause(_key_finding(key_check_call="")) == ""
+    pure = _key_finding(
+        key_check_call=CALL_SENTENCE + " The function is declared pure and has to become view."
+    )
+    assert stand_in_clause(pure) == ""
+    both = _key_finding(key_check_call=STAND_IN_SENTENCE + " The function is declared pure.")
+    assert stand_in_clause(both) == STAND_IN_CLAUSE
+
+
+def test_the_clause_is_the_one_the_scanner_writes() -> None:
+    """Fails when the scanner words its stand-in sentence another way."""
+    from scanner import signer_support
+
+    written = (
+        signer_support._KEY_CALL_TEXT.format(name="req.from", hash="digest", signature="signature")
+        + signer_support._KEY_CALL_STAND_IN.format(hash="digest")
+        + "."
+    )
+    assert written == STAND_IN_SENTENCE
+
+
+@pytest.mark.parametrize(
+    ("text", "problem"),
+    [
+        (f"Yes, this code has to change. Use {STAND_IN_CALL}{STAND_IN_CLAUSE}.", ""),
+        ("Yes, this code has to change. Use OpenZeppelin SignatureChecker on req.from.", ""),
+        (
+            f"Yes, this code has to change. Use {STAND_IN_CALL} in verify.",
+            "it writes the call without saying what a name in it stands for. Written in full "
+            f"it is: {STAND_IN_CALL}{STAND_IN_CLAUSE}",
+        ),
+        (
+            f"Yes, this code has to change. Use {STAND_IN_CALL}, where digest is the hash.",
+            "it writes the call without saying what a name in it stands for. Written in full "
+            f"it is: {STAND_IN_CALL}{STAND_IN_CLAUSE}",
+        ),
+        (
+            "Yes, this code has to change. Use SignatureChecker.isValidSignatureNow(req.from, "
+            f"hash, signature){STAND_IN_CLAUSE}.",
+            "it writes an isValidSignatureNow call that is not the one stated, which is: "
+            f"{STAND_IN_CALL}{STAND_IN_CLAUSE}",
+        ),
+    ],
+)
+def test_a_call_with_a_stand_in_name_has_to_say_what_the_name_stands_for(
+    text: str, problem: str
+) -> None:
+    """Regression: the first run of issue #236 gave the Forwarder call with a bare ``digest``."""
+    finding = _stand_in_finding()
+    assert garbled_call(text, finding) == problem
+    assert check_guidance(text, finding, notes_shown(finding)) == ([problem] if problem else [])
