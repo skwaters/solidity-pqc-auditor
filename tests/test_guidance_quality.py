@@ -17,6 +17,7 @@ from evals.guidance_quality import (
     POINTS_PATH,
     SAME_CALL_RUN_PATH,
     SECOND_RUN_PATH,
+    SIXTH_RUN_PATH,
     STORED_RUNS,
     THIRD_RUN_PATH_GUIDANCE,
     ExpectedPoints,
@@ -37,6 +38,8 @@ from evals.guidance_quality import (
     load_points,
     main,
     out_of_date,
+    point_changes,
+    points_by_finding,
     points_digest,
     render_run,
     run_guidance,
@@ -400,6 +403,48 @@ def test_scoring_as_first_written_leaves_out_the_later_checks() -> None:
 def test_scoring_refuses_a_text_for_a_finding_with_no_points() -> None:
     with pytest.raises(GuidanceQualityError, match="has no points"):
         score_texts({("Nowhere.sol", 1, "ecrecover"): "text"}, _two_findings())
+
+
+def test_points_by_finding_counts_each_text_and_agrees_with_the_score() -> None:
+    points = _two_findings()
+    first, second = ("Demo.sol", 5, "ecrecover"), ("Other.sol", 5, "ecrecover")
+    texts = {first: "Ask a contract through ERC-1271.", second: "Nothing."}
+    counts = points_by_finding(texts, points)
+    assert counts == {first: 2, second: 0}
+    assert list(counts) == [first, second]
+    assert sum(counts.values()) == score_texts(texts, points).points_made
+    # A finding with no text, or an empty one, makes none and is still listed.
+    assert points_by_finding({}, points) == {first: 0, second: 0}
+    assert points_by_finding({first: ""}, points) == {first: 0, second: 0}
+
+
+def test_points_by_finding_refuses_a_text_for_a_finding_with_no_points() -> None:
+    with pytest.raises(GuidanceQualityError, match="has no points"):
+        points_by_finding({("Nowhere.sol", 1, "ecrecover"): "text"}, _two_findings())
+    with pytest.raises(GuidanceQualityError, match="has no points"):
+        point_changes({}, {("Nowhere.sol", 1, "ecrecover"): "text"}, _two_findings())
+    with pytest.raises(GuidanceQualityError, match="has no points"):
+        point_changes({("Nowhere.sol", 1, "ecrecover"): "text"}, {}, _two_findings())
+
+
+def test_point_changes_lists_only_the_findings_that_differ_old_count_first() -> None:
+    points = _two_findings()
+    first, second = ("Demo.sol", 5, "ecrecover"), ("Other.sol", 5, "ecrecover")
+    old = {first: "Ask a contract through ERC-1271.", second: "ERC-1271"}
+    assert point_changes(old, old, points) == {}
+    new = {first: "Use ERC-1271.", second: "ERC-1271"}
+    assert point_changes(new, old, points) == {first: (2, 1)}
+    assert point_changes(old, new, points) == {first: (1, 2)}
+    # A text that is gone loses every point it made.
+    assert point_changes({first: "Ask a contract through ERC-1271."}, old, points) == {
+        second: (1, 0)
+    }
+
+
+def test_the_sixth_run_has_a_name_of_its_own_beside_the_same_call_run() -> None:
+    assert SIXTH_RUN_PATH.name == "sixth_run.json"
+    assert SIXTH_RUN_PATH.parent == FOURTH_RUN_PATH.parent == SAME_CALL_RUN_PATH.parent
+    assert SIXTH_RUN_PATH not in (FOURTH_RUN_PATH, SAME_CALL_RUN_PATH)
 
 
 def _score(**overrides: int) -> GuidanceScore:

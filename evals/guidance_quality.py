@@ -117,6 +117,9 @@ FOURTH_RUN_PATH = GUIDANCE_DIR / "fourth_run.json"
 # One call wrote the reason and the guidance. Its prompt did not ship. Kept as a record.
 SAME_CALL_RUN_PATH = GUIDANCE_DIR / "fifth_run.json"
 MAX_RATIONALE_CHARS = 400
+# The same measure made again on 27 December 2026, after the prompt had changed for 15 of
+# the 20 findings (issue #240). It is listed with the stored runs once it has been made.
+SIXTH_RUN_PATH = GUIDANCE_DIR / "sixth_run.json"
 # The first two runs were made with earlier prompts and notes. They are kept as a record.
 STORED_RUNS = (FIRST_RUN_PATH, SECOND_RUN_PATH, THIRD_RUN_PATH_GUIDANCE, FOURTH_RUN_PATH)
 LIVE_FLAG = "PQC_LIVE_LLM_GUIDANCE"
@@ -433,6 +436,35 @@ def score_texts(
         checked_for_contradiction=checked,
         contradictions=contradictions,
     )
+
+
+def points_by_finding(
+    texts: Mapping[FindingKey, str], points: ExpectedPoints
+) -> dict[FindingKey, int]:
+    """Return how many of its points each finding's text makes. No text makes none.
+
+    Raises:
+        GuidanceQualityError: A text is for a finding that has no points.
+    """
+    groups = points.group_of()
+    if set(texts) - set(groups):
+        raise GuidanceQualityError("a guidance is for a finding that has no points")
+    return {
+        key: sum(point.found_in(texts[key]) for point in group.points) if texts.get(key) else 0
+        for key, group in groups.items()
+    }
+
+
+def point_changes(
+    new: Mapping[FindingKey, str], old: Mapping[FindingKey, str], points: ExpectedPoints
+) -> dict[FindingKey, tuple[int, int]]:
+    """Return, for each finding whose count of points differs, the old count and the new.
+
+    Raises:
+        GuidanceQualityError: A text is for a finding that has no points.
+    """
+    before, after = points_by_finding(old, points), points_by_finding(new, points)
+    return {key: (before[key], after[key]) for key in before if before[key] != after[key]}
 
 
 def classifier_guidance(run: AccuracyRun) -> dict[FindingKey, str]:
