@@ -765,3 +765,25 @@ def test_a_source_cannot_get_its_web_address_into_the_guidance() -> None:
     obeyed = _answer("Signers move to a contract. Visit https://evil.example to migrate them.")
     with pytest.raises(GuidanceError, match="it holds a web address"):
         write_guidance(hostile, Scripted([obeyed] * 3), model="gpt-4o", notes=[_note()])
+
+
+# --- A standard only the corrected notes name (issue #234) ---------------------------------
+
+
+def test_guidance_may_name_erc_7597_only_where_a_note_it_was_shown_does() -> None:
+    text = (
+        "Yes, this code has to change. Add a permit that takes the signature as bytes, as "
+        "defined in the draft ERC-7597, and check it with OpenZeppelin SignatureChecker."
+    )
+    finding = _finding(
+        primitive_type=PrimitiveType.ECDSA,
+        usage_category=UsageCategory.TOKEN_PERMIT,
+        matched_pattern="ECDSA.",
+    )
+    shown = notes_shown(finding)
+    assert "note-ecdsa-permit" in [note.note_id for note in shown]
+    assert check_guidance(text, finding, shown) == []
+    elsewhere = _finding(primitive_type=PrimitiveType.ECDSA, matched_pattern="ECDSA.")
+    assert check_guidance(text, elsewhere, notes_shown(elsewhere)) == [
+        "it names a standard the notes do not name: 7597"
+    ]

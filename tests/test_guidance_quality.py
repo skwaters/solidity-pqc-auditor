@@ -60,6 +60,8 @@ DIGEST = "c" * 64
 NEUTRAL = "Signers move to an account contract that is asked for its own check, on another scheme."
 # The one golden finding the scanner reads a key check for. Its prompt holds what was read.
 KEY_CHECK_FINDING = ("ERC20Permit.sol", 15, "ECDSA.")
+# Shown the ERC-1271 note, which issue #234 corrected.
+NOTE_FIX_FINDING = ("Safe.sol", 315, "isValidSignature")
 
 
 class FakeTransport:
@@ -697,12 +699,13 @@ def test_the_last_stored_run_was_written_from_today_s_prompts_and_passes_today_s
     """Fails when a note or the prompt changes without a new measured run.
 
     One finding is out of date since issue #228: the scanner reads how its signature
-    reaches the function, and the prompt now says so. The guidance written from that
-    prompt is measured by ``evals/key_check_guidance.py``. The other 19 prompts are the
-    ones the run was made with.
+    reaches the function, and the prompt now says so. A second is since issue #234: the
+    note on ERC-1271 it is shown now gives the earlier form of the call too. The guidance
+    written from those prompts is measured by ``evals/key_check_guidance.py``. The other
+    18 prompts are the ones the run was made with.
     """
     run = load_guidance_run(FOURTH_RUN_PATH)
-    assert out_of_date(run, usage_run) == [KEY_CHECK_FINDING]
+    assert out_of_date(run, usage_run) == [KEY_CHECK_FINDING, NOTE_FIX_FINDING]
     findings = {
         (
             finding.file_path.rsplit("/", 1)[-1],
@@ -725,6 +728,7 @@ def test_an_earlier_stored_run_is_out_of_date_and_kept_as_a_record(usage_run: Ac
     assert out_of_date(load_guidance_run(THIRD_RUN_PATH_GUIDANCE), usage_run) == [
         ("ECDSA.sol", 148, "ecrecover"),
         KEY_CHECK_FINDING,
+        NOTE_FIX_FINDING,
     ]
 
 
@@ -913,8 +917,10 @@ def test_the_write_up_gives_the_cost_of_everything_the_work_spent(readme: str) -
     total = sum(STORED_COSTS.values())
     assert round(total, 4) == 0.2583
     assert "The four runs cost $0.2583 in 160 calls: " in readme
-    assert "$0.2617 in 77 calls" in readme
-    assert "$0.5200" in readme
+    assert "$0.3088 in 89 calls" in readme
+    assert "and 12 ($0.0471) after four notes were corrected" in readme
+    assert round(0.2583 + 0.3088, 4) == 0.5671
+    assert "Together, $0.5671." in readme
 
 
 # --- Added after seeded faults -------------------------------------------------------------

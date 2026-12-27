@@ -195,12 +195,25 @@ def test_a_note_refuses_bad_values(overrides: dict[str, object]) -> None:
 # --- The published notes -----------------------------------------------------------------
 
 
+# The notes issue #234 corrected, and the day their pages were read again.
+NOTES_CORRECTED = dict.fromkeys(
+    (
+        "note-erc1271-general",
+        "note-erc2612-permit-general",
+        "note-ecrecover-permit",
+        "note-ecdsa-permit",
+    ),
+    "2026-12-27",
+)
+
+
 def test_every_published_note_is_sourced_and_dated() -> None:
     notes = load_reference_notes()
     assert len(notes) == 27
     for note in notes:
         assert note.sources, note.note_id
-        assert note.checked_on == ("2026-12-26" if note.narrowed else "2026-12-23"), note.note_id
+        checked = "2026-12-26" if note.narrowed else "2026-12-23"
+        assert note.checked_on == NOTES_CORRECTED.get(note.note_id, checked), note.note_id
         assert len(note.text) >= 100, note.note_id
 
 
@@ -238,7 +251,8 @@ def test_the_standards_and_schemes_the_published_notes_name_are_the_ones_checked
     notes = load_reference_notes()
     standards = set().union(*(standards_named(note.text) for note in notes))
     assert sorted(standards, key=int) == [
-        "204", "205", "721", "1271", "2612", "4337", "7766", "7913", "8051", "8052", "8141",
+        "204", "205", "721", "1271", "2612", "4337", "7597", "7766", "7913", "8051", "8052",
+        "8141",
     ]  # fmt: skip
     schemes = set().union(*(schemes_named(note.text) for note in notes))
     assert sorted(schemes) == ["Falcon", "ML-DSA", "SLH-DSA", "STARK"]
@@ -540,3 +554,97 @@ def test_the_two_published_notes_on_a_key_check_say_what_a_fix_needs_first() -> 
     assert standards_named(from_signature.text) == {"1271"}
     assert standards_named(fixed.text) == {"1271", "204"}
     assert schemes_named(fixed.text) == {"ML-DSA"}
+
+
+# --- The notes issue #234 corrected ------------------------------------------------------
+
+ERC7597_PAGE = "https://eips.ethereum.org/EIPS/eip-7597"
+SAFE_VALIDATOR = (
+    "https://raw.githubusercontent.com/safe-global/safe-smart-account/{}/contracts/"
+    "interfaces/ISignatureValidator.sol"
+)
+
+
+def _published(note_id: str) -> ReferenceNote:
+    (note,) = [note for note in load_reference_notes() if note.note_id == note_id]
+    return note
+
+
+def test_the_erc1271_note_gives_both_forms_of_the_call_and_who_calls_the_earlier_one() -> None:
+    note = _published("note-erc1271-general")
+    assert "isValidSignature(hash, signature), with a 32-byte hash" in note.text
+    assert "accepts the magic value 0x1626ba7e" in note.text
+    assert (
+        "passes the signed data as bytes where the hash is now and accepts 0x20c13b0b" in note.text
+    )
+    assert "Safe 1.4.1 does, and Safe 1.5.0 calls the form the standard defines" in note.text
+    assert "A signer contract has to answer the form its caller makes." in note.text
+    # What the note said before is still there: the caller does not choose the scheme.
+    assert "The call site needs no change to accept a post-quantum scheme" in note.text
+    assert note.sources == [
+        "https://eips.ethereum.org/EIPS/eip-1271",
+        SAFE_VALIDATOR.format("v1.4.1"),
+        SAFE_VALIDATOR.format("v1.5.0"),
+    ]
+    assert standards_named(note.text) == {"1271"}
+
+
+@pytest.mark.parametrize(
+    "note_id", ["note-erc2612-permit-general", "note-ecrecover-permit", "note-ecdsa-permit"]
+)
+def test_each_permit_note_names_the_draft_that_defines_a_permit_taking_bytes(note_id: str) -> None:
+    note = _published(note_id)
+    assert "The draft ERC-7597 defines" in note.text
+    assert "permit(owner, spender, value, deadline, signature)" in note.text
+    assert "which asks an owner that is a contract through ERC-1271" in note.text
+    assert ERC7597_PAGE in note.sources
+    assert "https://eips.ethereum.org/EIPS/eip-1271" in note.sources
+    assert "7597" in standards_named(note.text)
+    assert len(note.text) <= MAX_NOTE_CHARS
+
+
+def test_the_note_on_a_call_to_a_permit_says_the_token_has_to_have_the_function() -> None:
+    note = _published("note-erc2612-permit-general")
+    assert note.text.endswith("This code can call it only on a token that has it.")
+    assert "DAI-style" in note.text
+
+
+def test_the_two_notes_on_a_token_s_own_permit_say_the_same() -> None:
+    assert _published("note-ecrecover-permit").text == _published("note-ecdsa-permit").text
+
+
+@pytest.mark.parametrize("note_id", ["note-ecrecover-permit", "note-ecdsa-permit"])
+def test_a_note_on_a_token_s_own_permit_does_not_say_every_permit_takes_v_r_s(
+    note_id: str,
+) -> None:
+    """Regression: the note said "The function takes the signature as v, r and s".
+
+    It is shown for every token permit that recovers a key, and a permit can take the
+    signature as bytes. Guidance written from it told such a permit to add a function
+    that takes bytes (the first run of issue #234).
+    """
+    text = _published(note_id).text
+    assert "The function takes the signature as v, r and s" not in text
+    assert text.startswith(
+        "In a token's own ERC-2612 permit function that takes the signature as v, r and s, "
+    )
+    assert "so such a token also needs a new permit function that does" in text
+    assert (
+        "A permit that already takes the signature as bytes needs only its check changed." in text
+    )
+    assert "approves on-chain with approve, which needs no signature" in text
+
+
+def test_only_the_findings_shown_a_permit_note_may_name_erc_7597() -> None:
+    permit = notes_for_finding(
+        PrimitiveType.ECDSA, UsageCategory.TOKEN_PERMIT, SignerSupport.KEY_ONLY
+    )
+    other = notes_for_finding(
+        PrimitiveType.ECDSA, UsageCategory.AUTH_SIGNER_CHECK, SignerSupport.KEY_ONLY
+    )
+    called = notes_for_finding(
+        PrimitiveType.ERC2612_PERMIT, UsageCategory.TOKEN_PERMIT, SignerSupport.CALLEE_DECIDES
+    )
+    assert "7597" in standards_named(" ".join(note.text for note in permit))
+    assert "7597" in standards_named(" ".join(note.text for note in called))
+    assert "7597" not in standards_named(" ".join(note.text for note in other))

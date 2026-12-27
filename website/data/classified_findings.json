@@ -4,10 +4,10 @@
   "usage": [
     {
       "model": "gpt-4o",
-      "calls": 120,
-      "prompt_tokens": 114419,
-      "completion_tokens": 9619,
-      "cost_usd": 0.382238
+      "calls": 124,
+      "prompt_tokens": 119428,
+      "completion_tokens": 9991,
+      "cost_usd": 0.398481
     },
     {
       "model": "gpt-4o-mini",
@@ -17,7 +17,7 @@
       "cost_usd": 0.004847
     }
   ],
-  "cost_usd": 0.387085,
+  "cost_usd": 0.403328,
   "classifications": [
     {
       "finding_id": "openzeppelin-ecdsa:69c8def5f222ff96f2b5beff05dfba996368aa79:ECDSA.sol:148:ecrecover",
@@ -305,10 +305,10 @@
       "difficulty_by": "SCANNER",
       "difficulty_reason": "Only a key holder can be the signer here. This code has to change, and the signers have to move to accounts it can then accept.",
       "rationale": "This code uses ECDSA for signature verification in the permit function, allowing token approvals based on signed messages.",
-      "migration_guidance": "Yes, this code has to change. The permit function currently only accepts secp256k1 key holders as signers. To accept contract signers, the function needs to validate through ERC-1271 or use OpenZeppelin SignatureChecker. Additionally, the function must be updated to accept signatures as bytes to accommodate different signature lengths, or a new permit function should be added that does so, such as the one defined in ERC-7597.",
+      "migration_guidance": "Yes, this code has to change. The permit function currently only accepts secp256k1 key holders, which is vulnerable to quantum attacks. To accept contract signers, the function needs to be updated to validate signatures through ERC-1271 or use OpenZeppelin SignatureChecker. Additionally, the function must be modified to accept signatures as bytes to accommodate different signature lengths, or a new function should be added for this purpose.",
       "model": "gpt-4o-mini",
       "guidance_model": "gpt-4o",
-      "guidance_prompt_sha256": "a341f2e5c5278d68df49af82f639a50ac9ae323982fc15db78be502b4719a1a8",
+      "guidance_prompt_sha256": "6c10921905879c8a0072fae4e65840c28d0c03e7d7dcbb5806a60b39e371bcc9",
       "guidance_note_ids": [
         "note-ecdsa-permit",
         "note-ecdsa-general",
@@ -435,10 +435,10 @@
       "difficulty_by": "SCANNER",
       "difficulty_reason": "Only a key holder can be the signer here. This code has to change, and the signers have to move to accounts it can then accept.",
       "rationale": "This code uses ecrecover in the permit function to verify signatures for token allowances.",
-      "migration_guidance": "Yes, this code has to change. The permit function currently relies on ecrecover, which only accepts secp256k1 key holders. To support contract accounts, implement a new permit function that accepts signatures as bytes, following ERC-7597, and validate through ERC-1271 or a library like OpenZeppelin SignatureChecker. Until then, contract accounts must use on-chain approval with approve.",
+      "migration_guidance": "Yes, this code has to change. The current implementation uses ecrecover, which only accepts secp256k1 key holders. To support contract accounts, modify the permit function to validate signatures through ERC-1271 or OpenZeppelin SignatureChecker. Additionally, implement a new permit function that accepts signatures as bytes, as defined in draft ERC-7597, to accommodate different signature lengths. Until these changes are made, contract account owners should use on-chain approval methods.",
       "model": "gpt-4o",
       "guidance_model": "gpt-4o",
-      "guidance_prompt_sha256": "3fc68f80fbac226ebec9ed5e7233b1042998a1f3621903aaf61acad652f34fc4",
+      "guidance_prompt_sha256": "e509bbaefa6faa881d3cd35af72192367508a22ef9a92891ff2b05a6c62c4340",
       "guidance_note_ids": [
         "note-ecrecover-permit",
         "note-ecrecover-general",
@@ -456,10 +456,10 @@
       "difficulty_by": "SCANNER",
       "difficulty_reason": "The signature is passed to another contract as v, r, s. This code and the interface the two contracts share both have to change.",
       "rationale": "This code uses the permit function to allow token transfers on behalf of the owner, found in the enclosing function.",
-      "migration_guidance": "Yes, this code has to change. The current implementation relies on passing v, r, s for ECDSA verification, which is vulnerable to quantum attacks. Both this code and the called contract need to support a signature as bytes and accept a contract signer through ERC-1271, as defined in ERC-7597. Until the called contract supports this, use an on-chain approval method like approve.",
+      "migration_guidance": "Yes, this code has to change. The current implementation relies on passing v, r, s for ECDSA verification, which is vulnerable to quantum attacks. Update the code to use a permit function that accepts the signature as bytes and supports contract signers through ERC-1271, as defined in the draft ERC-7597. Ensure the called contract also supports this new interface.",
       "model": "gpt-4o",
       "guidance_model": "gpt-4o",
-      "guidance_prompt_sha256": "2499363cf3905bd70df6f5cd700a728195060e86e103870b3c10cf68519b062b",
+      "guidance_prompt_sha256": "1fb7ff2c3a0da70692318bf4915a0b14da843bff787cac75547bcc68dccde22a",
       "guidance_note_ids": [
         "note-erc2612-permit-general",
         "note-signer-callee-decides"
@@ -475,10 +475,10 @@
       "difficulty_by": "SCANNER",
       "difficulty_reason": "The signature is passed to another contract as v, r, s. This code and the interface the two contracts share both have to change.",
       "rationale": "This code uses the permit function to allow token transfers without requiring a direct transaction from the owner. It is found in the simplePermit2 function.",
-      "migration_guidance": "Yes, this code has to change. The current implementation relies on passing v, r, s for ECDSA verification, which is vulnerable to quantum attacks. You need to update both this code and the interface it shares with the other contract to use a signature scheme that does not depend on ECDSA. Consider using a token that supports ERC-7597, which allows for a signature as bytes and accepts a contract signer through ERC-1271. Until then, use an on-chain approval method like approve.",
+      "migration_guidance": "Yes, this code has to change. The current implementation relies on passing v, r, s for ECDSA verification, which is vulnerable to quantum attacks. Update the code to use a permit function that accepts the signature as bytes and supports contract signers through ERC-1271, as defined in the draft ERC-7597. Ensure the token contract also supports this new permit function.",
       "model": "gpt-4o-mini",
       "guidance_model": "gpt-4o",
-      "guidance_prompt_sha256": "35a6567d5dcceea98f23753f2a78737e4ffcc842e854299db280292e5432765d",
+      "guidance_prompt_sha256": "1e0f7c2262631facaea2e789980dd26e49cff42096e0384616fde0465c105b16",
       "guidance_note_ids": [
         "note-erc2612-permit-general",
         "note-signer-callee-decides"
