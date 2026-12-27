@@ -11,11 +11,15 @@ This step runs after classification. The model is given:
 * the source the finding quotes,
 * what the scanner found about the signer, and the migration difficulty where the
   scanner settles one, both stated as fact,
+* for a key-only check the scanner could rewrite to ask the signer the code names, that
+  call in the code's own names (``scanner.signer_support``), also stated as fact,
 * the curated notes for the finding (``llm.reference_notes``).
 
 The notes are its only source of facts. An answer that names a standard (an EIP, ERC,
 RIP or FIPS number) or a signature or proof scheme that the notes it was shown do not
 name is refused and asked for again: a model left to its own knowledge invents them.
+So is an answer that writes the scanner's call with other arguments, or without saying
+what a stand-in name in it stands for (``garbled_call``).
 
 The quoted source comes from whoever wrote the contract. The prompt marks it as data,
 and nothing in the answer is trusted beyond the checks here.
@@ -112,6 +116,16 @@ MUST_CHANGE: dict[MigrationDifficulty, str] = {
 KEY_CHECK_LINE = (
     "What the scanner read about this check, and what accepting a contract signer needs"
 )
+# The line of the prompt that holds the check the scanner rewrote for a key-only check.
+KEY_CALL_LINE = (
+    "The check rewritten to ask that signer, in this code's own names. Give this call in "
+    "your answer, written exactly as it is here"
+)
+# The call in the scanner's sentence, and any call of that function in an answer.
+_SCANNER_CALL = re.compile(
+    r"(?P<call>SignatureChecker\.isValidSignatureNow\([^()]*\))(?P<clause>(?:, where [^.]*)?)"
+)
+_ANY_SUCH_CALL = re.compile(r"isValidSignatureNow\s*\(")
 NOT_SETTLED = (
     "The scanner does not say. Take it from the notes: it has to change where a note says the "
     "check cannot be kept or turned into another, and it depends on the use only where a note "
@@ -191,8 +205,10 @@ def describe_scanner_answer(finding: CryptographicFinding) -> list[str]:
 
     A key-only check the scanner read something about (``scanner.key_check``) has a line
     more: whether the code names the signer it expects, how the signature reaches the
-    function, and what accepting a contract signer would need. A finding without that
-    note gets the lines it had before the note existed.
+    function, and what accepting a contract signer would need. Where the scanner also
+    wrote the check that would ask the named signer (``key_check_call``), a line holds
+    that. A finding without the note or without the call gets the lines it had before
+    they existed.
     """
     lines = [
         f"- The line: `{finding.matched_pattern}` on line {finding.line_number}.",
@@ -202,6 +218,8 @@ def describe_scanner_answer(finding: CryptographicFinding) -> list[str]:
         lines.append(f"- Why: {finding.signer_note}")
     if finding.key_check_note:
         lines.append(f"- {KEY_CHECK_LINE}: {finding.key_check_note}")
+    if finding.key_check_call:
+        lines.append(f"- {KEY_CALL_LINE}: {finding.key_check_call}")
     settled = settled_difficulty(finding.signer_support)
     if settled is None:
         lines.append(f"- Does this code have to change: {NOT_SETTLED}")
@@ -290,9 +308,63 @@ def check_guidance(
     (a name in capitals that the quoted source itself uses is allowed). It holds no web
     address: the quoted source is a stranger's text, and an address it talks the model
     into repeating would be shown beside the project's own findings. And it does not
-    say the opposite of a difficulty the scanner settled (``against_the_scanner``).
+    say the opposite of a difficulty the scanner settled (``against_the_scanner``), or
+    write the scanner's call with other arguments (``garbled_call``).
     """
-    return check_text(text, finding, " ".join(note.text for note in notes))
+    problems = check_text(text, finding, " ".join(note.text for note in notes))
+    garbled = garbled_call(text, finding)
+    if garbled:
+        problems.append(garbled)
+    return problems
+
+
+def scanner_call(finding: CryptographicFinding) -> str:
+    """Return the call in the check the scanner rewrote for a finding, or "" for none."""
+    match = _SCANNER_CALL.search(finding.key_check_call)
+    return match.group("call") if match else ""
+
+
+def stand_in_clause(finding: CryptographicFinding) -> str:
+    """Return what the scanner says right after its call, to the end of that sentence.
+
+    Where the code builds the hash inside the recovery, the scanner's call holds a name
+    of its own for it and the sentence goes on to say so (``scanner.signer_support``):
+    ", where digest stands for the hash the recovery is given now". The name is not in
+    the code, so the call without the clause would send a reader looking for it. A call
+    written wholly in the code's names has no clause, and this returns "".
+    """
+    match = _SCANNER_CALL.search(finding.key_check_call)
+    return match.group("clause") if match else ""
+
+
+def garbled_call(text: str, finding: CryptographicFinding) -> str:
+    """Return how a text miswrites the scanner's call, or "" when it does not.
+
+    The scanner wrote the call from the code's own names. A text for such a finding may
+    leave the call out, or name the library without a call. Every ``isValidSignatureNow(``
+    it does write has to be the scanner's call, character for character: an argument
+    changed, dropped or moved is a call the scanner did not write, and it would be shown
+    beside the scanner's own. Where the scanner's call holds a stand-in name, a text
+    that writes the call also has to say what the name stands for, in the scanner's
+    words. A finding the scanner wrote no call for is not held to this.
+    """
+    call = scanner_call(finding)
+    written = len(_ANY_SUCH_CALL.findall(text))
+    if not call or not written:
+        return ""
+    clause = stand_in_clause(finding)
+    if written != text.count(call):
+        return (
+            "it writes an isValidSignatureNow call that is not the one stated, which is: "
+            + call
+            + clause
+        )
+    if clause and call + clause not in text:
+        return (
+            "it writes the call without saying what a name in it stands for. Written in "
+            "full it is: " + call + clause
+        )
+    return ""
 
 
 def check_text(text: str, finding: CryptographicFinding, given: str) -> list[str]:

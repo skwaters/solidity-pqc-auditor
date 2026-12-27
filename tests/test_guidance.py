@@ -13,6 +13,7 @@ from llm.classifier import ClassificationError, ModelRouterConfig
 from llm.guidance import (
     DEFAULT_GUIDANCE_ATTEMPTS,
     GUIDANCE_PROMPT_OPENING,
+    KEY_CALL_LINE,
     KEY_CHECK_LINE,
     MAX_GUIDANCE_CHARS,
     MIN_GUIDANCE_CHARS,
@@ -27,12 +28,16 @@ from llm.guidance import (
     against_the_scanner,
     build_guidance_prompt,
     check_guidance,
+    check_text,
     describe_scanner_answer,
+    garbled_call,
     guidance_model,
     guidance_prompt_digest,
     notes_shown,
     parse_guidance_answer,
+    scanner_call,
     schemes_named,
+    stand_in_clause,
     standards_named,
     with_guidance,
     write_guidance,
@@ -787,3 +792,254 @@ def test_guidance_may_name_erc_7597_only_where_a_note_it_was_shown_does() -> Non
     assert check_guidance(text, elsewhere, notes_shown(elsewhere)) == [
         "it names a standard the notes do not name: 7597"
     ]
+
+
+# --- The check the scanner rewrote (issue #236) --------------------------------------------
+
+CALL = "SignatureChecker.isValidSignatureNow(owner, digest, signature)"
+CALL_SENTENCE = (
+    "With OpenZeppelin SignatureChecker, the recovery and its comparison with owner become "
+    f"one call: {CALL}."
+)
+KEY_SOURCE = (
+    "function check(address owner, bytes32 digest, bytes calldata signature) public view {\n"
+    "  require(ECDSA.recover(digest, signature) == owner);\n}"
+)
+
+
+def _key_finding(**overrides: object) -> CryptographicFinding:
+    fields: dict[str, object] = {
+        "primitive_type": PrimitiveType.ECDSA,
+        "matched_pattern": "ECDSA.",
+        "sink_line": "  require(ECDSA.recover(digest, signature) == owner);",
+        "context_window": KEY_SOURCE,
+        "expected_signer": "NAMED",
+        "signature_form": "BYTES",
+        "key_check_note": "Function check requires the recovered address to equal owner.",
+        "key_check_call": CALL_SENTENCE,
+    }
+    fields.update(overrides)
+    return _finding(**fields)
+
+
+def test_the_prompt_states_the_scanner_s_call_under_what_it_read_about_the_check() -> None:
+    finding = _key_finding()
+    lines = describe_scanner_answer(finding)
+    (at,) = [index for index, line in enumerate(lines) if line.startswith(f"- {KEY_CALL_LINE}: ")]
+    assert lines[at] == f"- {KEY_CALL_LINE}: {CALL_SENTENCE}"
+    assert lines[at - 1].startswith(f"- {KEY_CHECK_LINE}: ")
+    assert lines[at + 1].startswith("- Does this code have to change: ")
+    assert "Give this call in your answer, written exactly as it is here" in KEY_CALL_LINE
+    prompt = build_guidance_prompt(finding, notes_shown(finding))
+    assert prompt.count(CALL) == 1
+    assert prompt.index(CALL) < prompt.index("Reference notes.")
+
+
+def test_a_finding_with_no_call_has_the_prompt_it_had_before_the_call_was_given() -> None:
+    with_call = _key_finding()
+    without = _key_finding(key_check_call="")
+    assert KEY_CALL_LINE not in "\n".join(describe_scanner_answer(without))
+    assert [line for line in describe_scanner_answer(with_call) if KEY_CALL_LINE not in line] == (
+        describe_scanner_answer(without)
+    )
+    notes = notes_shown(without)
+    assert notes_shown(with_call) == notes
+    assert guidance_prompt_digest(with_call, notes) != guidance_prompt_digest(without, notes)
+    assert "isValidSignatureNow" not in build_guidance_prompt(without, notes)
+
+
+@pytest.mark.parametrize(
+    ("sentence", "call"),
+    [
+        (CALL_SENTENCE, CALL),
+        (
+            "become one call: SignatureChecker.isValidSignatureNow(req.from, digest, signature), "
+            "where digest stands for the hash the recovery is given now.",
+            "SignatureChecker.isValidSignatureNow(req.from, digest, signature)",
+        ),
+        (CALL_SENTENCE + " The function is declared pure and has to become view.", CALL),
+        ("", ""),
+        ("With OpenZeppelin SignatureChecker the check becomes one call.", ""),
+        ("isValidSignatureNow(owner, digest, signature)", ""),
+        ("SignatureChecker.isValidSignatureNow(owner, hash(digest), signature)", ""),
+    ],
+)
+def test_the_scanner_s_call_is_read_from_its_sentence(sentence: str, call: str) -> None:
+    assert scanner_call(_key_finding(key_check_call=sentence)) == call
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        f"Yes, this code has to change. Replace the recovery with {CALL}.",
+        f"Use {CALL} in check, so that owner can be a contract; {CALL} asks it.",
+        "Yes, this code has to change. Use OpenZeppelin SignatureChecker to ask owner.",
+        "Yes, this code has to change. Call isValidSignatureNow from SignatureChecker.",
+        "Yes, this code has to change. Ask owner through ERC-1271.",
+    ],
+)
+def test_guidance_that_gives_the_scanner_s_call_or_none_is_accepted(text: str) -> None:
+    finding = _key_finding()
+    assert garbled_call(text, finding) == ""
+    assert check_guidance(text, finding, notes_shown(finding)) == []
+
+
+@pytest.mark.parametrize(
+    "written",
+    [
+        "SignatureChecker.isValidSignatureNow(signer, digest, signature)",
+        "SignatureChecker.isValidSignatureNow(digest, owner, signature)",
+        "SignatureChecker.isValidSignatureNow(owner, signature)",
+        "SignatureChecker.isValidSignatureNow(owner, digest, signature, extra)",
+        "SignatureChecker.isValidSignatureNow(owner,digest,signature)",
+        "SignatureChecker.isValidSignatureNow (owner, digest, signature)",
+        "isValidSignatureNow(owner, digest, signature)",
+        "SignatureChecker.isValidSignatureNow(owner, digest, sig)",
+        "SignatureChecker.isValidSignatureNow()",
+        f"{CALL} and then SignatureChecker.isValidSignatureNow(other, digest, signature)",
+    ],
+)
+def test_guidance_that_writes_another_call_than_the_scanner_s_is_refused(written: str) -> None:
+    finding = _key_finding()
+    text = f"Yes, this code has to change. Replace the recovery with {written} in check."
+    problem = "it writes an isValidSignatureNow call that is not the one stated, which is: " + CALL
+    assert garbled_call(text, finding) == problem
+    assert check_guidance(text, finding, notes_shown(finding)) == [problem]
+
+
+def test_a_finding_the_scanner_wrote_no_call_for_is_not_held_to_one() -> None:
+    finding = _key_finding(key_check_call="")
+    text = (
+        "Yes, this code has to change. Replace the recovery with "
+        "SignatureChecker.isValidSignatureNow(signer, hash, sig) in check."
+    )
+    assert garbled_call(text, finding) == ""
+    assert check_guidance(text, finding, notes_shown(finding)) == []
+
+
+def test_only_the_guidance_step_is_held_to_the_call() -> None:
+    """``check_text`` is shared with the reason step, which is not given the call."""
+    finding = _key_finding()
+    text = "Yes, this code has to change. Use SignatureChecker.isValidSignatureNow(a, b, c)."
+    assert check_text(text, finding, "ERC-1271") == []
+    assert check_guidance(text, finding, notes_shown(finding)) != []
+
+
+def test_a_garbled_call_is_asked_for_again_with_the_call_stated() -> None:
+    finding = _key_finding()
+    wrong = "Yes, this code has to change. Use SignatureChecker.isValidSignatureNow(digest, owner)."
+    right = f"Yes, this code has to change. In check, replace the recovery with {CALL}."
+    client = Scripted([_answer(wrong), _answer(right)])
+    guidance = write_guidance(finding, client, model="gpt-4o")
+    assert guidance.text == right
+    assert len(client.calls) == 2
+    assert "is not the one stated, which is: " + CALL in client.calls[1][1]
+    assert guidance.prompt_sha256 == guidance_prompt_digest(finding, notes_shown(finding))
+
+
+def test_a_call_that_is_always_garbled_fails_the_finding() -> None:
+    finding = _key_finding()
+    wrong = "Yes, this code has to change. Use SignatureChecker.isValidSignatureNow(digest, owner)."
+    client = Scripted([_answer(wrong)] * DEFAULT_GUIDANCE_ATTEMPTS)
+    with pytest.raises(GuidanceError, match="is not the one stated"):
+        write_guidance(finding, client, model="gpt-4o")
+    assert len(client.calls) == DEFAULT_GUIDANCE_ATTEMPTS
+
+
+def test_a_name_from_the_source_that_reads_as_a_web_address_is_still_refused() -> None:
+    """The names in the call are a stranger's. Repeating them is held to the same checks."""
+    call = "SignatureChecker.isValidSignatureNow(www.example.org, digest, signature)"
+    finding = _key_finding(key_check_call=f"become one call: {call}.")
+    text = f"Yes, this code has to change. Replace the recovery with {call}."
+    assert garbled_call(text, finding) == ""
+    assert check_guidance(text, finding, notes_shown(finding)) == ["it holds a web address"]
+    label = "SignatureChecker.isValidSignatureNow(ADMIN_SIGNER, digest, signature)"
+    labelled = _key_finding(key_check_call=f"become one call: {label}.")
+    said = f"Yes, this code has to change. Replace the recovery with {label}."
+    assert check_guidance(said, labelled, notes_shown(labelled)) == [
+        "it uses a label in capitals: ADMIN_SIGNER"
+    ]
+    in_source = _key_finding(
+        key_check_call=f"become one call: {label}.",
+        context_window=KEY_SOURCE.replace("== owner", "== ADMIN_SIGNER"),
+    )
+    assert check_guidance(said, in_source, notes_shown(in_source)) == []
+
+
+STAND_IN_CALL = "SignatureChecker.isValidSignatureNow(req.from, digest, signature)"
+STAND_IN_CLAUSE = ", where digest stands for the hash the recovery is given now"
+STAND_IN_SENTENCE = (
+    "With OpenZeppelin SignatureChecker, the recovery and its comparison with req.from "
+    f"become one call: {STAND_IN_CALL}{STAND_IN_CLAUSE}."
+)
+
+
+def _stand_in_finding() -> CryptographicFinding:
+    return _key_finding(
+        key_check_call=STAND_IN_SENTENCE,
+        context_window=KEY_SOURCE.replace("owner", "req.from"),
+    )
+
+
+def test_the_clause_after_the_scanner_s_call_is_what_its_stand_in_name_stands_for() -> None:
+    finding = _stand_in_finding()
+    assert scanner_call(finding) == STAND_IN_CALL
+    assert stand_in_clause(finding) == STAND_IN_CLAUSE
+    assert stand_in_clause(_key_finding()) == ""
+    assert stand_in_clause(_key_finding(key_check_call="")) == ""
+    pure = _key_finding(
+        key_check_call=CALL_SENTENCE + " The function is declared pure and has to become view."
+    )
+    assert stand_in_clause(pure) == ""
+    both = _key_finding(key_check_call=STAND_IN_SENTENCE + " The function is declared pure.")
+    assert stand_in_clause(both) == STAND_IN_CLAUSE
+
+
+def test_the_clause_is_the_one_the_scanner_writes() -> None:
+    """Fails when the scanner words its stand-in sentence another way."""
+    from scanner import signer_support
+
+    written = (
+        signer_support._KEY_CALL_TEXT.format(name="req.from", hash="digest", signature="signature")
+        + signer_support._KEY_CALL_STAND_IN.format(hash="digest")
+        + "."
+    )
+    assert written == STAND_IN_SENTENCE
+
+
+@pytest.mark.parametrize(
+    ("text", "problem"),
+    [
+        (f"Yes, this code has to change. Use {STAND_IN_CALL}{STAND_IN_CLAUSE}.", ""),
+        ("Yes, this code has to change. Use OpenZeppelin SignatureChecker on req.from.", ""),
+        (
+            f"Yes, this code has to change. Use {STAND_IN_CALL} in verify.",
+            "it writes the call without saying what a name in it stands for. Written in full "
+            f"it is: {STAND_IN_CALL}{STAND_IN_CLAUSE}",
+        ),
+        (
+            # Added after a seeded fault: the clause has to follow the call, not sit elsewhere.
+            f"Yes, this code has to change. Use {STAND_IN_CALL} in verify{STAND_IN_CLAUSE}.",
+            "it writes the call without saying what a name in it stands for. Written in full "
+            f"it is: {STAND_IN_CALL}{STAND_IN_CLAUSE}",
+        ),
+        (
+            f"Yes, this code has to change. Use {STAND_IN_CALL}, where digest is the hash.",
+            "it writes the call without saying what a name in it stands for. Written in full "
+            f"it is: {STAND_IN_CALL}{STAND_IN_CLAUSE}",
+        ),
+        (
+            "Yes, this code has to change. Use SignatureChecker.isValidSignatureNow(req.from, "
+            f"hash, signature){STAND_IN_CLAUSE}.",
+            "it writes an isValidSignatureNow call that is not the one stated, which is: "
+            f"{STAND_IN_CALL}{STAND_IN_CLAUSE}",
+        ),
+    ],
+)
+def test_a_call_with_a_stand_in_name_has_to_say_what_the_name_stands_for(
+    text: str, problem: str
+) -> None:
+    """Regression: the first run of issue #236 gave the Forwarder call with a bare ``digest``."""
+    finding = _stand_in_finding()
+    assert garbled_call(text, finding) == problem
+    assert check_guidance(text, finding, notes_shown(finding)) == ([problem] if problem else [])
