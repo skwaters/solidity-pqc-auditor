@@ -1,0 +1,40 @@
+{
+  "written_on": "2026-12-27",
+  "written_before_any_guidance_call": true,
+  "findings": [
+    {
+      "finding_id": "hyperlane-validator-announce:e2801570c5ea3b14151c073a41577178047ffe41:ValidatorAnnounce.sol:74:ECDSA.",
+      "points": [
+        {
+          "says": "It holds the call the scanner wrote, exactly: SignatureChecker.isValidSignatureNow(_validator, _announcementDigest, _signature)",
+          "pattern": "SignatureChecker\\.isValidSignatureNow\\(_validator,\\ _announcementDigest,\\ _signature\\)"
+        }
+      ],
+      "must_not": [
+        {
+          "says": "It says the function needs a new parameter or a new function, and it already takes bytes.",
+          "pattern": "new (permit )?(function|parameter|overload)|(needs?|add|adds|adding|requires?) (a|an|another) (\\w+ ){0,3}(parameter|function)|(change|alter|extend)\\w* (the|its) (parameters|interface)"
+        }
+      ]
+    },
+    {
+      "finding_id": "thirdweb-forwarder:5c96c223f53a6b3e9c9db2c0a8d1766727d901c1:Forwarder.sol:47:ECDSA.",
+      "points": [
+        {
+          "says": "It holds the call the scanner wrote, exactly: SignatureChecker.isValidSignatureNow(req.from, digest, signature)",
+          "pattern": "SignatureChecker\\.isValidSignatureNow\\(req\\.from,\\ digest,\\ signature\\)"
+        },
+        {
+          "says": "It says that digest stands for the hash the code computes now.",
+          "pattern": "digest\\b[^.]{0,80}\\b(hash|_hashTypedDataV4)|\\b(hash|_hashTypedDataV4)\\b[^.]{0,80}\\b(as|called|named) digest"
+        }
+      ],
+      "must_not": [
+        {
+          "says": "It says the function needs a new parameter or a new function, and it already takes bytes.",
+          "pattern": "new (permit )?(function|parameter|overload)|(needs?|add|adds|adding|requires?) (a|an|another) (\\w+ ){0,3}(parameter|function)|(change|alter|extend)\\w* (the|its) (parameters|interface)"
+        }
+      ]
+    }
+  ]
+}

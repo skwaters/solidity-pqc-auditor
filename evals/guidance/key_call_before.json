@@ -1,0 +1,8 @@
+{
+  "recorded_on": "2026-12-27",
+  "recorded_from": "website/data/classified_findings.json at commit b5dd894, before issue #236",
+  "texts": {
+    "hyperlane-validator-announce:e2801570c5ea3b14151c073a41577178047ffe41:ValidatorAnnounce.sol:74:ECDSA.": "Yes, this code has to change. The announce function currently only accepts secp256k1 key holders as signers. To accept contract signers, update the signature verification to use OpenZeppelin's SignatureChecker, which supports ERC-1271. If the contract cannot be upgraded, deploy a new version and migrate signers to accounts that the new check accepts.",
+    "thirdweb-forwarder:5c96c223f53a6b3e9c9db2c0a8d1766727d901c1:Forwarder.sol:47:ECDSA.": "Yes, this code has to change. The verify function currently only accepts secp256k1 key holders as signers, which is vulnerable to quantum attacks. To accept contract signers, modify the verify function to use the OpenZeppelin SignatureChecker library, which supports ERC-1271 checks. This allows the contract to accept signers that are contract accounts, ensuring compatibility with future post-quantum account validation methods."
+  }
+}

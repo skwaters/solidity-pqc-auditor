@@ -23,6 +23,11 @@ call that was shown the changed notes:
 
     python evals/key_check_guidance.py --measure notes
 
+Issue #236 put the check the scanner rewrote (``key_check_call``) into the prompt of the
+findings that have one. ``key_call_points.json`` and ``key_call_before.json`` are for those:
+
+    python evals/key_check_guidance.py --measure key-call
+
 What the measure is: a keyword check, as ``evals/guidance_quality.py`` is. It shows
 whether a text states a point in a wording that was foreseen. It cannot tell a true
 sentence from a false one that uses the same words, so the texts were also read.
@@ -55,9 +60,12 @@ POINTS_PATH = GUIDANCE_DIR / "key_check_points.json"
 BEFORE_PATH = GUIDANCE_DIR / "key_check_before.json"
 NOTE_POINTS_PATH = GUIDANCE_DIR / "note_fix_points.json"
 NOTE_BEFORE_PATH = GUIDANCE_DIR / "note_fix_before.json"
+CALL_POINTS_PATH = GUIDANCE_DIR / "key_call_points.json"
+CALL_BEFORE_PATH = GUIDANCE_DIR / "key_call_before.json"
 MEASURES: dict[str, tuple[Path, Path]] = {
     "key-check": (POINTS_PATH, BEFORE_PATH),
     "notes": (NOTE_POINTS_PATH, NOTE_BEFORE_PATH),
+    "key-call": (CALL_POINTS_PATH, CALL_BEFORE_PATH),
 }
 """Each measure: the points written before a run, and the texts as they were before it."""
 DEFAULT_MEASURE = "key-check"
