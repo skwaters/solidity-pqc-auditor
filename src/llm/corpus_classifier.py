@@ -57,6 +57,7 @@ from llm.classifier import (
     SinkMatch,
     describe_classification_task,
     load_router_config_from_env,
+    map_matched_pattern_to_primitive,
     select_model,
 )
 from llm.context_tools import ALLOWED_TOOLS, ContextToolError, execute_context_tool
@@ -79,14 +80,15 @@ from scanner.citation_guardrails import CitationGuardrailError, load_source_text
 from scanner.sink_scanner import scan_solidity_file
 from schemas.audit_schema import (
     MAX_SIGNER_NOTE_CHARS,
-    SETTLED_DIFFICULTY,
-    SETTLED_DIFFICULTY_REASONS,
     CryptographicFinding,
     MigrationDifficulty,
+    PrimitiveType,
     SignerSupport,
     StrictAuditModel,
     UsageCategory,
     settled_difficulty,
+    settled_reason,
+    settled_reasons,
     signer_fields,
 )
 
@@ -168,8 +170,9 @@ def clean_model_text(text: str) -> str:
 class DifficultySource(StrEnum):
     """Who decided a stored finding's migration difficulty.
 
-    * ``SCANNER``: the scanner's signer answer settles it (``SETTLED_DIFFICULTY`` in
-      ``schemas.audit_schema``). No model's answer takes part.
+    * ``SCANNER``: the scanner settles it, by its signer answer or, where no signer is
+      checked, by the kind of line (``settled_difficulty`` in ``schemas.audit_schema``).
+      No model's answer takes part.
     * ``MODEL``: the scanner settles nothing for this finding, and the model named in
       ``model`` gave the difficulty.
     """
@@ -275,24 +278,33 @@ class StoredClassification(StrictAuditModel):
             if self.difficulty_reason:
                 raise ValueError("a model's difficulty carries no scanner reason")
             return self
-        settled = {
-            SETTLED_DIFFICULTY[support]
-            for support, reason in SETTLED_DIFFICULTY_REASONS.items()
-            if reason == self.difficulty_reason
-        }
-        if self.migration_difficulty not in settled:
+        if settled_reasons().get(self.difficulty_reason) is not self.migration_difficulty:
             raise ValueError(
                 "a difficulty settled by the scanner carries the scanner's reason for that value"
             )
         return self
 
 
-def scanner_difficulty(support: SignerSupport) -> tuple[MigrationDifficulty, str] | None:
-    """Return the difficulty the scanner settles for a signer answer, with its reason."""
-    settled = settled_difficulty(support)
+def scanner_difficulty(
+    support: SignerSupport, primitive: PrimitiveType | None = None
+) -> tuple[MigrationDifficulty, str] | None:
+    """Return the difficulty the scanner settles for a line, with its reason.
+
+    The signer answer settles it where it can. Where it is ``NOT_APPLICABLE`` and
+    ``primitive`` is given, the kind of line does (``schemas.audit_schema``).
+    """
+    settled = settled_difficulty(support, primitive)
     if settled is None:
         return None
-    return settled, SETTLED_DIFFICULTY_REASONS[support]
+    return settled, settled_reason(support, primitive)
+
+
+def sink_difficulty(sink: SinkMatch) -> tuple[MigrationDifficulty, str] | None:
+    """Return the difficulty the scanner settles for a scanner finding, with its reason."""
+    return scanner_difficulty(
+        signer_fields(sink)["signer_support"],
+        map_matched_pattern_to_primitive(str(sink["matched_pattern"])),
+    )
 
 
 class StoredModelUsage(StrictAuditModel):
@@ -573,7 +585,7 @@ def to_stored(item: PlannedSink, finding: CryptographicFinding) -> StoredClassif
     Raises:
         ValidationError: The model's text is too long to store.
     """
-    settled = scanner_difficulty(finding.signer_support)
+    settled = scanner_difficulty(finding.signer_support, finding.primitive_type)
     return StoredClassification(
         finding_id=item.finding_id,
         context_sha256=context_digest(str(item.sink["context_window"])),
@@ -680,12 +692,12 @@ def settle(stored: ClassifiedFindings, planned: Sequence[PlannedSink]) -> Classi
     value, so it is dropped, and the next run classifies it again. Everything else is
     kept as it is. No call is made.
     """
-    supports = {item.finding_id: signer_fields(item.sink)["signer_support"] for item in planned}
+    sinks = {item.finding_id: item.sink for item in planned}
     kept: list[StoredClassification] = []
     for entry in stored.classifications:
-        support = supports.get(entry.finding_id)
-        settled = None if support is None else scanner_difficulty(support)
-        if support is None:
+        sink = sinks.get(entry.finding_id)
+        settled = None if sink is None else sink_difficulty(sink)
+        if sink is None:
             kept.append(entry)
         elif settled is not None:
             kept.append(
