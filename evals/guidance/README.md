@@ -418,8 +418,74 @@ makes certain is narrower: where a text writes the call, it is the scanner's.
 Two runs with gpt-4o on 27 December 2026: 4 calls for 3 answers, $0.0157 ($0.0077 for 2
 texts, then $0.0081 for 1 text in 2 calls).
 
-None of the 20 golden findings has a call, so run 4 above is from today's prompt for the same
-18 findings as before.
+None of the 20 golden findings has a call, so this change put none of them out of date.
+
+## A line that checks no signer: the difficulty settled by a rule
+
+Until issue #238 the scanner settled a migration difficulty only from its answer about the
+signer. A line that checks no account's signature has no such answer: P-256 or RSA
+verification on values passed to it, a pairing precompile, modular exponentiation, `ecrecover`
+used to multiply a point. For those the published difficulty was a model's estimate, marked as
+one, and two models gave the same estimate for 4 of 13 such golden findings
+([the measurement](../classification/README.md)). The scanner now settles these by the kind of
+line, and that rule and its limits are written up there.
+
+The guidance step is told what the scanner settles, so the prompt of each such finding
+changed: where it said the scanner does not say whether the code has to change, it now gives
+the rule's answer and its reason. 21 stored texts went out of date, 17 on the Findings page
+and 4 for samples of the Auditor page. This change is to the label and not to the guidance, so
+no gain was looked for. The rule, set in the issue and committed with the points before any
+call: the rewritten texts ship only if they make no fewer points than before, contradict
+nothing, and a reading of each against its source finds no false statement. One run was to be
+made. Had it failed, the prompt of these lines would have gone back to what it was and the
+label rule would have shipped alone.
+
+`difficulty_rule_points.json` holds 42 points for the 21 findings. For the 13 that are golden
+findings they are the points of the measure above, copied. `difficulty_rule_before.json` keeps
+the 21 texts.
+
+```bash
+python evals/key_check_guidance.py --measure difficulty-rule
+```
+
+| Guidance | Points made | Every point made | Contradictions |
+| --- | --- | --- | --- |
+| Before | 39 of 42 | 19 of 21 | 0 of 21 |
+| After | 40 of 42 | 19 of 21 | 0 of 21 |
+
+The rule is met. The one point gained is on `BLS12Verifier.sol:6`, whose text now says that
+the replacement depends on what the call is for. The scores of the three measures above are
+as they were.
+
+All 21 texts were read against their sources. Every function and line they name is in the
+source, and none says something the source contradicts.
+
+- **The texts are about as good as before, and no better.** 17 open "Yes, this code has to
+  change" and the 4 on modular exponentiation say it does not if the result is plain
+  arithmetic and does if it is an RSA check. The texts before said the same in other words,
+  from the notes alone.
+- **More of them end by handing the question back.** 13 of the 21 close with a sentence such
+  as "Determine a suitable quantum-resistant scheme to replace P-256", against 8 before. That
+  is true and tells a reader nothing. The notes name no scheme for a P-256 check, so the step
+  may not name one.
+- **Three texts lost a true sentence.** 5 of the texts before said that the contracts calling
+  the account do not need to change, and 2 do now. No point is written for it.
+- **The two `BLS12Verifier.sol` texts still assume a proof.** They say to move to another
+  proof system. The sample shows two bare precompile calls, and the curve is used for BLS
+  signatures as much as for proofs. The point for naming both cases is missed in both texts,
+  as it was before, where one text said outright that the line verifies a proof.
+- **`VRF.sol:160` is left open where the source answers it.** The line is the square root of
+  Chainlink's VRF, which is plain arithmetic. The text says to find out what the result is
+  used for. The rule knows the kind of line and not its use, and the step followed the rule.
+
+One run with gpt-4o on 27 December 2026: 22 calls for 21 answers, $0.0669. One answer was
+refused and asked for again.
+
+The 13 golden findings of this kind are now written from another prompt than run 4 was, as
+two more have been since issues #228 and #234. Run 4 is from today's prompt for 5 of the 20
+findings. Its 41 of 46 is a score
+of the step as it was on 23 December. On the 13, with the same points, the stored texts made
+23 of 26 before this change and make 24 of 26 now.
 
 ## What this does and does not show
 
@@ -440,10 +506,11 @@ None of the 20 golden findings has a call, so run 4 above is from today's prompt
 ## Cost
 
 The four runs cost $0.2583 in 160 calls: $0.0607, $0.0656, $0.0661 and $0.0659. Writing the
-guidance of the stored findings cost $0.3246 in 93 calls: 52 for the first pass, 16 to
+guidance of the stored findings cost $0.3915 in 115 calls: 52 for the first pass, 16 to
 rewrite the texts the hand read and the note changes put out of date, 9 ($0.0350) to
-rewrite the guidance of key-only checks, 12 ($0.0471) after four notes were corrected, and
-4 ($0.0157) to give two texts the check the scanner rewrote. Together, $0.5829.
+rewrite the guidance of key-only checks, 12 ($0.0471) after four notes were corrected, 4
+($0.0157) to give two texts the check the scanner rewrote, and 22 ($0.0669) after the scanner
+began to settle the difficulty of a line that checks no signer. Together, $0.6498.
 
 ## Run it again
 

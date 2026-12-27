@@ -15,17 +15,23 @@ const DIFFICULTY_LABELS = {
   HIGH: "High",
   UNKNOWN: "Unknown",
 };
-// The scanner settles a migration difficulty where its answer about the signer decides it.
-// Anywhere else the stored value is a model's estimate, and the page says so.
+// The scanner settles a migration difficulty where its answer about the signer decides it,
+// and by the kind of line where no signer is checked. Anywhere else the stored value is a
+// model's estimate, and the page says so.
 const SETTLED_UNKNOWN_LABEL = "Depends on callers";
+// A line of this kind checks no signer, and its difficulty depends on what the result is
+// used for. A test holds this to SETTLED_WITHOUT_SIGNER in schemas/audit_schema.py.
+const DEPENDS_ON_USE_KIND = "MODEXP_PRECOMPILE";
+const DEPENDS_ON_USE_LABEL = "Depends on the use";
 const MODEL_ESTIMATE_SUFFIX = " (model's estimate)";
 // The figure is the third run of evals/classification, full mode: a test holds it to that run.
+// That run was made when the scanner settled a difficulty from the signer answer alone.
 const ESTIMATES_SHARED = "4 of the 13";
 const MODEL_ESTIMATE_NOTE =
   "The scanner settles no difficulty for this line. This is the model's estimate, made with no" +
   " definition to work from. In a test on 20 findings, two models gave the same estimate for " +
   ESTIMATES_SHARED +
-  " that the scanner does not settle.";
+  " that the scanner did not settle at the time.";
 
 // Stored text is cut to the longest the stored file may hold.
 const MAX_STORED_TEXT_CHARS = 1500;
@@ -39,11 +45,13 @@ function settledByScanner(answer) {
   return Boolean(answer) && answer.difficulty_by === "SCANNER";
 }
 
-function difficultyText(answer) {
+function difficultyText(answer, finding) {
   if (!answer) return "";
   const label = labelFor(DIFFICULTY_LABELS, answer.migration_difficulty);
   if (!settledByScanner(answer)) return label ? label + MODEL_ESTIMATE_SUFFIX : "";
-  return answer.migration_difficulty === "UNKNOWN" ? SETTLED_UNKNOWN_LABEL : label;
+  if (answer.migration_difficulty !== "UNKNOWN") return label;
+  const onTheUse = Boolean(finding) && finding.primitive_type === DEPENDS_ON_USE_KIND;
+  return onTheUse ? DEPENDS_ON_USE_LABEL : SETTLED_UNKNOWN_LABEL;
 }
 
 function difficultyReason(answer) {
@@ -283,9 +291,9 @@ function describeRefused(answers) {
   );
 }
 
-function showClassification(answer) {
+function showClassification(answer, finding) {
   setText("#i-usage", answer ? labelFor(USAGE_LABELS, answer.usage_category) : "Unclassified");
-  setText("#i-difficulty", difficultyText(answer));
+  setText("#i-difficulty", difficultyText(answer, finding));
   setText("#i-difficulty-reason", difficultyReason(answer));
   setText("#i-rationale", reasonText(answer));
   setText("#i-guidance", answer ? String(answer.migration_guidance || "") : "");
@@ -316,6 +324,16 @@ function describeGuidance(classified, answers) {
   );
 }
 
+// What the note says about the difficulties the scanner does not settle, or "" for none.
+function describeEstimates(count) {
+  if (count <= 0) return "";
+  return (
+    " For the other " +
+    String(count) +
+    " it is a model's estimate, which a second model often does not share."
+  );
+}
+
 function describeClassified(classified, shown, total, settled) {
   const models = (Array.isArray(classified.usage) ? classified.usage : [])
     .map((record) => String(record.model))
@@ -333,9 +351,9 @@ function describeClassified(classified, shown, total, settled) {
     String(settled) +
     " of the " +
     String(shown) +
-    " is settled by the scanner, from who can sign at the line. For the other " +
-    String(shown - settled) +
-    " it is a model's estimate, which a second model often does not share."
+    " is settled by the scanner: from who can sign at the line, or from the kind of line" +
+    " where no signer is checked." +
+    describeEstimates(shown - settled)
   );
 }
 
@@ -407,7 +425,7 @@ function showFinding(tr, entry, finding, answer) {
     return;
   }
   if (openRow) openRow.setAttribute("aria-expanded", "false");
-  showClassification(answer);
+  showClassification(answer, finding);
   showKeyCheck(finding);
   showKeyCall(finding);
   setText("#i-corpus", finding.corpus_id);
@@ -445,7 +463,7 @@ function findingRow(entry, finding, answer) {
     tableCell("td", lineLink(entry, finding, line) || line, "num"),
     tableCell("td", finding.primitive_type),
     tableCell("td", answer ? labelFor(USAGE_LABELS, answer.usage_category) : "Unclassified"),
-    tableCell("td", difficultyText(answer))
+    tableCell("td", difficultyText(answer, finding))
   );
   tr.setAttribute("aria-expanded", "false");
   tr.addEventListener("click", (event) => {

@@ -71,7 +71,10 @@ def test_auditor_page_scans_in_the_browser() -> None:
     assert '<script src="auditor.js"></script>' in html
     # The page runs the project's scanner, not a second one written in JavaScript.
     assert "const PATTERNS" not in script
-    assert "ecrecover" not in script
+    # The one place the script names a primitive is a sentence it shows, not a pattern.
+    assert script.count("ecrecover") == 1
+    assert '"This line uses ecrecover to multiply a secp256k1 point' in script
+    assert "RegExp" not in script and ".match(" not in script
     assert "127.0.0.1" not in script
     assert "The scan runs in your browser" in html
     assert "samples/${" in script

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from collections import Counter
 from pathlib import Path
 from typing import Any
 
@@ -26,6 +27,7 @@ from llm.corpus_classifier import (
     load_classified,
     plan_sinks,
     render_classified,
+    sink_difficulty,
     write_classified,
 )
 from llm.corpus_classifier import DEFAULT_OUTPUT as CORPUS_ANSWERS
@@ -46,7 +48,10 @@ from scanner.web import WEB_WINDOW_SIZE
 from schemas.audit_schema import (
     SETTLED_DIFFICULTY,
     SETTLED_DIFFICULTY_REASONS,
+    SETTLED_WITHOUT_SIGNER,
+    SETTLED_WITHOUT_SIGNER_REASONS,
     MigrationDifficulty,
+    PrimitiveType,
     SignerSupport,
     UsageCategory,
     signer_fields,
@@ -70,6 +75,9 @@ contract Vault {
     }
 }
 """
+# A sample with one finding, which checks no signer. The scanner settles it by its kind,
+# as it settles every finding of a file scanned alone. A test about a finding left to the
+# model makes one of it with ``_unread``.
 UNSETTLED = (SAMPLES_DIR / "Modexp.sol").read_text(encoding="utf-8")
 CORPUS_FOLDER = "tracked"
 
@@ -159,13 +167,25 @@ def _tree(root: Path, sample: str = KEY_ONLY, tracked: str | None = None) -> Non
     )
 
 
-def _planned(root: Path) -> tuple[list[PlannedSink], list[PlannedSink]]:
-    """The sample findings and the tracked findings of a tree written by ``_tree``."""
+def _unread(item: PlannedSink) -> PlannedSink:
+    """Return the finding as a scan that read no route to it answers: nothing is settled."""
+    sink: Any = {**item.sink, "signer_support": SignerSupport.NOT_REACHED.value}
+    assert sink_difficulty(sink) is None
+    return PlannedSink(finding_id=item.finding_id, sink=sink, model=item.model)
+
+
+def _planned(root: Path, *, unread: bool = False) -> tuple[list[PlannedSink], list[PlannedSink]]:
+    """The sample findings and the tracked findings of a tree written by ``_tree``.
+
+    With ``unread`` every finding is one the scanner leaves to the model.
+    """
     samples = plan_sample_sinks(root / SHOWN_UNDER)
     tracked = [
         PlannedSink(finding_id=f"corpus:{item.finding_id}", sink=item.sink, model=item.model)
         for item in plan_sample_sinks(root / CORPUS_FOLDER, shown_under=CORPUS_FOLDER)
     ]
+    if unread:
+        return [_unread(item) for item in samples], [_unread(item) for item in tracked]
     return samples, tracked
 
 
@@ -259,7 +279,7 @@ def test_plan_refuses_two_findings_with_one_name(
 
 def test_a_sample_finding_takes_the_answer_of_the_same_tracked_finding(tmp_path: Path) -> None:
     _tree(tmp_path, UNSETTLED)
-    samples, tracked = _planned(tmp_path)
+    samples, tracked = _planned(tmp_path, unread=True)
     (sample,), (same,) = samples, tracked
     answer = _answer(same, model="gpt-4o", migration_difficulty="HIGH")
     taken = corpus_answers(samples, tracked, _file(answer), root=tmp_path)
@@ -289,7 +309,7 @@ def test_an_answer_that_lost_the_model_s_difficulty_is_not_taken_where_none_is_s
     tmp_path: Path,
 ) -> None:
     _tree(tmp_path, UNSETTLED)
-    samples, tracked = _planned(tmp_path)
+    samples, tracked = _planned(tmp_path, unread=True)
     settled_elsewhere = _answer(
         tracked[0],
         migration_difficulty="HIGH",
@@ -304,7 +324,7 @@ def test_an_answer_about_other_quoted_source_is_not_taken_even_when_it_is_curren
 ) -> None:
     # The tracked finding quotes other text and its answer is up to date for that text.
     _tree(tmp_path, UNSETTLED)
-    samples, tracked = _planned(tmp_path)
+    samples, tracked = _planned(tmp_path, unread=True)
     moved = _other_text(tracked[0])
     current = _answer(moved)
     assert current.context_sha256 == context_digest("other")
@@ -313,11 +333,35 @@ def test_an_answer_about_other_quoted_source_is_not_taken_even_when_it_is_curren
 
 def test_a_fitted_answer_is_named_and_digested_as_the_sample_finding(tmp_path: Path) -> None:
     (tmp_path / "A.sol").write_text(UNSETTLED, encoding="utf-8")
-    (item,) = plan_sample_sinks(tmp_path)
+    (scanned,) = plan_sample_sinks(tmp_path)
+    item = _unread(scanned)
     elsewhere = _answer(item, finding_id="corpus:x", context_sha256="d" * 64)
     fitted = sample_classifier._with_scanner_difficulty(item, elsewhere)
     assert fitted == _answer(item)
     assert fitted is not None and fitted.context_sha256 != "d" * 64
+
+
+def test_a_fitted_answer_takes_the_difficulty_of_the_kind_of_line(tmp_path: Path) -> None:
+    """The sample as it is scanned checks no signer, so its kind settles it."""
+    (tmp_path / "A.sol").write_text(UNSETTLED, encoding="utf-8")
+    (item,) = plan_sample_sinks(tmp_path)
+    assert _support(item) is SignerSupport.NOT_APPLICABLE
+    kind = PrimitiveType.MODEXP_PRECOMPILE
+    for answer in (
+        _answer(item, migration_difficulty="LOW"),
+        _answer(
+            item,
+            migration_difficulty="HIGH",
+            difficulty_by="SCANNER",
+            difficulty_reason=SETTLED_DIFFICULTY_REASONS[SignerSupport.KEY_ONLY],
+        ),
+    ):
+        fitted = sample_classifier._with_scanner_difficulty(item, answer)
+        assert fitted is not None
+        assert fitted.difficulty_by is DifficultySource.SCANNER
+        assert fitted.migration_difficulty is SETTLED_WITHOUT_SIGNER[kind]
+        assert fitted.difficulty_reason == SETTLED_WITHOUT_SIGNER_REASONS[kind]
+        assert (fitted.rationale, fitted.model) == (answer.rationale, answer.model)
 
 
 def _other_line(item: PlannedSink) -> PlannedSink:
@@ -339,7 +383,7 @@ def _missing_file(item: PlannedSink) -> PlannedSink:
 @pytest.mark.parametrize("change", [_other_line, _other_pattern, _other_text, _missing_file])
 def test_an_answer_about_another_finding_is_not_taken(tmp_path: Path, change: Any) -> None:
     _tree(tmp_path, UNSETTLED)
-    samples, tracked = _planned(tmp_path)
+    samples, tracked = _planned(tmp_path, unread=True)
     answer = _answer(tracked[0])
     assert corpus_answers(samples, tracked, _file(answer), root=tmp_path) != {}
     moved = [change(tracked[0])]
@@ -358,7 +402,7 @@ def test_an_answer_from_a_file_with_other_text_is_not_taken(tmp_path: Path) -> N
 
 def test_an_out_of_date_or_missing_corpus_answer_is_not_taken(tmp_path: Path) -> None:
     _tree(tmp_path, UNSETTLED)
-    samples, tracked = _planned(tmp_path)
+    samples, tracked = _planned(tmp_path, unread=True)
     stale = _answer(tracked[0], context_sha256="b" * 64)
     assert corpus_answers(samples, tracked, _file(stale), root=tmp_path) == {}
     assert corpus_answers(samples, tracked, _file(), root=tmp_path) == {}
@@ -387,7 +431,7 @@ def test_the_published_samples_take_sixteen_answers_from_the_corpus(
 
 def test_refresh_prefers_the_corpus_answer_to_the_file_s_own(tmp_path: Path) -> None:
     _tree(tmp_path, UNSETTLED)
-    samples, _tracked = _planned(tmp_path)
+    samples, _tracked = _planned(tmp_path, unread=True)
     own = _answer(samples[0], rationale="Old.")
     new = _answer(samples[0], rationale="From the corpus.")
     result = refresh(_file(own), samples, {samples[0].finding_id: new}, today="2026-12-23")
@@ -397,7 +441,7 @@ def test_refresh_prefers_the_corpus_answer_to_the_file_s_own(tmp_path: Path) -> 
 
 def test_refresh_keeps_an_own_answer_whose_source_is_unchanged(tmp_path: Path) -> None:
     _tree(tmp_path, UNSETTLED)
-    samples, _tracked = _planned(tmp_path)
+    samples, _tracked = _planned(tmp_path, unread=True)
     usage = [StoredModelUsage(model="gpt-4o", calls=2, prompt_tokens=9, completion_tokens=3,
                               cost_usd=0.01)]  # fmt: skip
     previous = _file(_answer(samples[0]), usage=usage, cost_usd=0.01)
@@ -411,7 +455,7 @@ def test_refresh_drops_an_answer_whose_source_changed_or_whose_finding_is_gone(
     tmp_path: Path,
 ) -> None:
     _tree(tmp_path, UNSETTLED)
-    samples, _tracked = _planned(tmp_path)
+    samples, _tracked = _planned(tmp_path, unread=True)
     changed = _answer(samples[0], context_sha256="c" * 64)
     gone = _answer(samples[0], finding_id="Gone.sol:1:ecrecover")
     result = refresh(_file(changed, gone, cost_usd=0.0), samples, {}, today="2026-12-23")
@@ -430,7 +474,7 @@ def test_refresh_drops_an_answer_the_scanner_settled_once_and_no_longer_does(
     tmp_path: Path,
 ) -> None:
     _tree(tmp_path, UNSETTLED)
-    samples, _tracked = _planned(tmp_path)
+    samples, _tracked = _planned(tmp_path, unread=True)
     once = _answer(
         samples[0],
         migration_difficulty="HIGH",
@@ -468,8 +512,9 @@ def test_pending_samples_are_the_ones_with_no_answer(
 def test_a_run_s_answers_and_spend_are_added_to_the_file(tmp_path: Path) -> None:
     (tmp_path / "A.sol").write_text(UNSETTLED, encoding="utf-8")
     (tmp_path / "B.sol").write_text(KEY_ONLY, encoding="utf-8")
-    samples = plan_sample_sinks(tmp_path)
-    first, second = samples
+    scanned, second = plan_sample_sinks(tmp_path)
+    first = _unread(scanned)
+    samples = [first, second]
     usage = [
         StoredModelUsage(model="gpt-4o", calls=2, prompt_tokens=9, completion_tokens=3, cost_usd=1)
     ]
@@ -499,7 +544,7 @@ def test_a_run_that_classified_nothing_keeps_the_date_and_still_counts_its_calls
     tmp_path: Path,
 ) -> None:
     (tmp_path / "A.sol").write_text(UNSETTLED, encoding="utf-8")
-    samples = plan_sample_sinks(tmp_path)
+    samples = [_unread(item) for item in plan_sample_sinks(tmp_path)]
     before = _file(_answer(samples[0]))
     spent = {"gpt-4o": ModelUsage(calls=3, prompt_tokens=5, completion_tokens=1, cost_usd=0.5)}
     after = add_run(before, RunOutcome(), spent, samples, today="2026-12-23")
@@ -510,7 +555,7 @@ def test_a_run_that_classified_nothing_keeps_the_date_and_still_counts_its_calls
 
 def test_a_new_answer_replaces_the_stored_one(tmp_path: Path) -> None:
     (tmp_path / "A.sol").write_text(UNSETTLED, encoding="utf-8")
-    samples = plan_sample_sinks(tmp_path)
+    samples = [_unread(item) for item in plan_sample_sinks(tmp_path)]
     newer = _answer(samples[0], rationale="Newer.")
     after = add_run(
         _file(_answer(samples[0])), RunOutcome(classified=[newer]), {}, samples, today="2026-12-23"
@@ -546,7 +591,8 @@ def test_command_prints_the_state_and_writes_nothing(
     assert "Sample findings: 23" in printed
     assert "with a stored answer: 16" in printed
     assert "answer taken from the tracked corpus: 16" in printed
-    assert "difficulty settled by the scanner: 7" in printed
+    # Every answer taken from the corpus is of a finding the scanner settles.
+    assert "difficulty settled by the scanner: 16" in printed
     assert "with no answer yet: 7" in printed
     assert "one call per finding: 7 calls" in printed
     assert f"enforced budget: ${DEFAULT_SAMPLE_BUDGET_USD:.2f}" in printed
@@ -627,9 +673,15 @@ def test_live_command_classifies_only_the_findings_the_corpus_does_not_answer(
     permit = by_id["ERC20Permit.sol:15:ECDSA."]
     assert permit.migration_difficulty is MigrationDifficulty.HIGH
     assert permit.difficulty_by is DifficultySource.SCANNER
+    # It replaces it on a line that checks no signer as well, by the kind of line.
     modexp = by_id["Modexp.sol:6:0x05"]
-    assert modexp.migration_difficulty is MigrationDifficulty.MEDIUM
-    assert modexp.difficulty_by is DifficultySource.MODEL
+    assert modexp.migration_difficulty is MigrationDifficulty.UNKNOWN
+    assert modexp.difficulty_by is DifficultySource.SCANNER
+    assert (
+        modexp.difficulty_reason
+        == (SETTLED_WITHOUT_SIGNER_REASONS[PrimitiveType.MODEXP_PRECOMPILE])
+    )
+    assert all(entry.difficulty_by is DifficultySource.SCANNER for entry in written.classifications)
 
     # A second run has nothing left to do and makes no call.
     again = FakeTransport()
@@ -782,18 +834,27 @@ def test_every_sample_finding_has_a_published_answer_for_the_source_it_quotes(
 def test_published_difficulties_are_the_scanner_s_wherever_it_settles_one(
     samples: list[PlannedSink], stored: ClassifiedFindings
 ) -> None:
-    by_scanner = 0
+    by_signer = 0
     for item, entry in zip(samples, stored.classifications, strict=True):
+        # No published difficulty of a sample is a model's estimate.
+        assert entry.difficulty_by is DifficultySource.SCANNER
+        assert (entry.migration_difficulty, entry.difficulty_reason) == sink_difficulty(item.sink)
         settled = SETTLED_DIFFICULTY.get(_support(item))
         if settled is None:
-            assert entry.difficulty_by is DifficultySource.MODEL
-            assert entry.difficulty_reason == ""
+            assert _support(item) is SignerSupport.NOT_APPLICABLE
+            assert entry.difficulty_reason in SETTLED_WITHOUT_SIGNER_REASONS.values()
         else:
-            by_scanner += 1
-            assert entry.difficulty_by is DifficultySource.SCANNER
+            by_signer += 1
             assert entry.migration_difficulty is settled
             assert entry.difficulty_reason == SETTLED_DIFFICULTY_REASONS[_support(item)]
-    assert by_scanner == 10
+    assert by_signer == 10
+    assert len(stored.classifications) == 23
+    assert Counter(entry.migration_difficulty.value for entry in stored.classifications) == {
+        "HIGH": 10,
+        "MEDIUM": 7,
+        "LOW": 4,
+        "UNKNOWN": 2,
+    }
 
 
 def test_published_answers_agree_with_the_findings_page_on_the_same_line(
@@ -834,19 +895,23 @@ def test_published_file_records_what_its_run_cost(stored: ClassifiedFindings) ->
     # 10 calls classified the 7 findings ($0.0098). 9 more wrote their guidance, 1 rewrote
     # the guidance of the key-only check the scanner read (issue #228), and 2 rewrote it
     # again after the note on a token's own permit changed, once in each run (issue #234).
+    # 4 rewrote the guidance of the lines that check no signer, once the scanner settled
+    # their difficulty (issue #238).
     assert {record.model: record.calls for record in stored.usage} == {
-        "gpt-4o": 6 + 9 + 1 + 2,
+        "gpt-4o": 6 + 9 + 1 + 2 + 4,
         "gpt-4o-mini": 4,
     }
-    assert stored.cost_usd == 0.047402
+    assert stored.cost_usd == 0.057352
     assert round(0.036472 - 0.0098, 4) == 0.0267
     assert round(0.040052 - 0.036472, 4) == 0.0036
-    assert round(stored.cost_usd - 0.040052, 6) == round(0.003728 + 0.003622, 6)
+    assert round(0.047402 - 0.040052, 6) == round(0.003728 + 0.003622, 6)
+    assert round(stored.cost_usd - 0.047402, 4) == 0.01
     readme = (REPO_ROOT / "README.md").read_text(encoding="utf-8")
     assert "The other 7 were classified on 23 December 2026 in 10 calls for $0.0098." in readme
     assert "Their guidance was written the same day in 9 more calls for $0.0267." in readme
     assert "One of those texts was rewritten on 26 December in 1 call for $0.0036" in readme
     assert "again on 27 December in 2 calls, for $0.0037 and $0.0036, after the note" in readme
+    assert "Four were rewritten the same day in 4 calls for $0.0100, after the scanner" in readme
     assert "16 of the 23 sample findings are also findings of the tracked corpus" in readme
 
 

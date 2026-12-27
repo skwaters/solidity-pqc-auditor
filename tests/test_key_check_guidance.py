@@ -14,9 +14,12 @@ from evals.key_check_guidance import (
     DEFAULT_MEASURE,
     GUIDANCE_DIR,
     MEASURES,
+    NO_GAIN_LOOKED_FOR,
     NOTE_BEFORE_PATH,
     NOTE_POINTS_PATH,
     POINTS_PATH,
+    RULE_BEFORE_PATH,
+    RULE_POINTS_PATH,
     ExpectedOfFinding,
     KeyCheckGuidanceError,
     KeyCheckPoints,
@@ -24,6 +27,7 @@ from evals.key_check_guidance import (
     TextsBefore,
     format_score,
     is_better,
+    is_no_worse,
     load_before,
     load_points,
     main,
@@ -33,6 +37,7 @@ from evals.key_check_guidance import (
 from pydantic import ValidationError
 
 from llm.guidance import MAX_GUIDANCE_CHARS
+from schemas.audit_schema import SETTLED_WITHOUT_SIGNER_REASONS
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 DATA = REPO_ROOT / "website" / "data"
@@ -188,6 +193,38 @@ def test_new_guidance_is_better_only_with_more_points_all_written_and_nothing_co
     assert not is_better(_score(points_made=3, contradictions=1), old)
     # A contradiction in the old guidance does not excuse one in the new.
     assert not is_better(_score(points_made=3, contradictions=1), _score(contradictions=1))
+
+
+def test_new_guidance_is_no_worse_with_as_many_points_all_written_and_nothing_contradicted() -> (
+    None
+):
+    old = _score()
+    # The same score is no worse, and it is not better.
+    assert is_no_worse(_score(), old) and not is_better(_score(), old)
+    assert is_no_worse(_score(points_made=3, every_point_made=2), old)
+    assert is_no_worse(_score(points_made=3), old)
+
+
+@pytest.mark.parametrize(
+    "worse",
+    [
+        {"points_made": 1},
+        {"points_made": 0, "every_point_made": 0},
+        {"every_point_made": 0},
+        {"points_made": 3, "every_point_made": 0},
+        {"written": 1},
+        {"written": 0},
+        {"contradictions": 1},
+        {"points_made": 3, "every_point_made": 2, "contradictions": 1},
+    ],
+)
+def test_new_guidance_is_worse_with_fewer_points_a_text_missing_or_a_contradiction(
+    worse: dict[str, int],
+) -> None:
+    assert not is_no_worse(_score(**worse), _score())
+    # A contradiction in the old guidance does not excuse one in the new.
+    if worse.get("contradictions"):
+        assert not is_no_worse(_score(**worse), _score(contradictions=1))
 
 
 def test_a_score_is_written_on_one_line() -> None:
@@ -413,8 +450,13 @@ def test_the_measures_are_the_key_check_and_the_note_fixes() -> None:
         "key-check": (POINTS_PATH, BEFORE_PATH),
         "notes": (NOTE_POINTS_PATH, NOTE_BEFORE_PATH),
         "key-call": (CALL_POINTS_PATH, CALL_BEFORE_PATH),
+        "difficulty-rule": (RULE_POINTS_PATH, RULE_BEFORE_PATH),
     }
     assert DEFAULT_MEASURE == "key-check"
+    assert RULE_POINTS_PATH.name == "difficulty_rule_points.json"
+    assert RULE_BEFORE_PATH.name == "difficulty_rule_before.json"
+    # One measure looks for no gain: its change was to the label, not to the guidance.
+    assert NO_GAIN_LOOKED_FOR == {"difficulty-rule"}
     assert CALL_POINTS_PATH.name == "key_call_points.json"
     assert CALL_BEFORE_PATH.name == "key_call_before.json"
     assert NOTE_POINTS_PATH.name == "note_fix_points.json"
@@ -747,3 +789,188 @@ def test_the_write_up_of_the_call_gives_both_runs_and_what_one_text_still_lacks(
     assert "4 calls for 3 answers, $0.0157" in readme
     assert "Two findings is too few" in readme
     assert "and no third" in readme
+
+
+# --- The measure of the difficulty settled by the kind of line (issue #238) ------------------
+
+BLS12_LINE_6 = "BLS12Verifier.sol:6:0x0b"
+BLS12_LINE_7 = "BLS12Verifier.sol:7:0x10"
+
+
+def _settled_by_kind() -> dict[str, tuple[str, str]]:
+    """Each published finding the kind of line settles: the file it is in and its guidance."""
+    reasons = set(SETTLED_WITHOUT_SIGNER_REASONS.values())
+    found: dict[str, tuple[str, str]] = {}
+    for name in ("classified_findings.json", "sample_classifications.json"):
+        stored = json.loads((DATA / name).read_text(encoding="utf-8"))
+        for entry in stored["classifications"]:
+            if entry["difficulty_reason"] in reasons:
+                found[entry["finding_id"]] = (name, entry["migration_guidance"])
+    return found
+
+
+def test_the_rule_points_cover_every_published_text_of_a_line_that_checks_no_signer() -> None:
+    by_kind = _settled_by_kind()
+    points = load_points(RULE_POINTS_PATH)
+    assert points.written_on == "2026-12-27"
+    assert points.written_before_any_guidance_call is True
+    scored = {expected.finding_id for expected in points.findings}
+    assert scored <= set(by_kind)
+    assert set(load_before(RULE_BEFORE_PATH)) == scored
+    in_corpus = {name for name, (file, _text) in by_kind.items() if file.startswith("classified")}
+    assert in_corpus <= scored
+    assert (len(scored), len(in_corpus), len(scored - in_corpus)) == (21, 17, 4)
+    # A sample finding that is not scored shows the text of a corpus finding that is.
+    corpus_texts = {by_kind[name][1] for name in in_corpus}
+    left_out = set(by_kind) - scored
+    assert len(left_out) == 9
+    assert all(by_kind[name][1] in corpus_texts for name in left_out)
+    assert sum(len(expected.points) for expected in points.findings) == 42
+    assert all(len(expected.points) == 2 for expected in points.findings)
+    assert all(expected.must_not for expected in points.findings)
+
+
+def test_the_rule_points_of_a_golden_finding_are_the_points_of_the_golden_measure() -> None:
+    """Thirteen of the findings are golden ones, scored there by the points of their group."""
+    expected_points = json.loads(
+        (GUIDANCE_DIR / "expected_points.json").read_text(encoding="utf-8")
+    )
+    golden = {
+        json.dumps([point["pattern"] for point in group["points"]], sort_keys=True)
+        for group in expected_points["groups"]
+    }
+    copied = [
+        expected
+        for expected in load_points(RULE_POINTS_PATH).findings
+        if json.dumps([point.pattern for point in expected.points], sort_keys=True) in golden
+    ]
+    assert len(copied) >= 13
+
+
+def test_the_guidance_written_from_the_settled_difficulty_is_no_worse() -> None:
+    points = load_points(RULE_POINTS_PATH)
+    before = score_texts(load_before(RULE_BEFORE_PATH), points)
+    assert before == KeyCheckScore(
+        findings=21,
+        written=21,
+        points=42,
+        points_made=39,
+        every_point_made=19,
+        checked_for_contradiction=21,
+        contradictions=0,
+    )
+    now = score_texts(stored_texts(), points)
+    assert now == KeyCheckScore(
+        findings=21,
+        written=21,
+        points=42,
+        points_made=40,
+        every_point_made=19,
+        checked_for_contradiction=21,
+        contradictions=0,
+    )
+    assert is_no_worse(now, before)
+    # One point more, on one finding. No gain was looked for, and this is not much of one.
+    assert now.points_made - before.points_made == 1
+    texts = stored_texts()
+    assert all(texts[found] != text for found, text in load_before(RULE_BEFORE_PATH).items())
+
+
+def test_the_two_bls12_texts_still_do_not_name_both_uses() -> None:
+    """A limit the write-up states: the texts assume a proof where the use is not shown."""
+    points = {expected.finding_id: expected for expected in load_points(RULE_POINTS_PATH).findings}
+    texts = stored_texts()
+    for line in (BLS12_LINE_6, BLS12_LINE_7):
+        both = next(point for point in points[line].points if "two cases" in point.says)
+        assert not both.found_in(texts[line])
+        assert "proof system" in texts[line] and "signature" not in texts[line].lower()
+    depends = next(point for point in points[BLS12_LINE_6].points if "depends" in point.says)
+    assert depends.found_in(texts[BLS12_LINE_6])
+    assert not depends.found_in(load_before(RULE_BEFORE_PATH)[BLS12_LINE_6])
+
+
+def test_main_prints_the_scores_of_the_difficulty_rule(capsys: pytest.CaptureFixture[str]) -> None:
+    assert main(["--measure", "difficulty-rule"]) == 0
+    assert capsys.readouterr().out.splitlines() == [
+        "before: 39 of 42 points, every point for 19 of 21 findings, 0 of 21 contradicted",
+        "now: 40 of 42 points, every point for 19 of 21 findings, 0 of 21 contradicted",
+        "now is no worse than before",
+    ]
+
+
+@pytest.mark.parametrize(
+    ("measure", "said", "verdict"),
+    [
+        # The text before made the point and the published text does not.
+        ("difficulty-rule", "It is a proof or a signature, so it depends.", "now is worse"),
+        ("notes", "It is a proof or a signature, so it depends.", "now is not better"),
+        # Neither makes it: no worse where no gain is looked for, and not better elsewhere.
+        ("difficulty-rule", "Nothing of use.", "now is no worse than before"),
+        ("notes", "Nothing of use.", "now is not better"),
+    ],
+)
+def test_main_judges_a_measure_by_its_own_rule(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    measure: str,
+    said: str,
+    verdict: str,
+) -> None:
+    assert not Point.model_validate(_point("signature")).found_in(stored_texts()[BLS12_LINE_6])
+    points = tmp_path / "points.json"
+    points.write_text(
+        json.dumps(
+            _points(
+                findings=[
+                    {"finding_id": BLS12_LINE_6, "points": [_point("signature")], "must_not": []}
+                ]
+            )
+        ),
+        encoding="utf-8",
+    )
+    before = tmp_path / "before.json"
+    before.write_text(
+        json.dumps(
+            {"recorded_on": "2026-12-27", "recorded_from": "a test", "texts": {BLS12_LINE_6: said}}
+        ),
+        encoding="utf-8",
+    )
+    monkeypatch.setitem(MEASURES, measure, (points, before))
+    assert main(["--measure", measure]) == 0
+    assert capsys.readouterr().out.splitlines()[-1] == verdict
+
+
+def test_the_write_up_of_the_difficulty_rule_gives_the_run_and_what_the_texts_did_not_gain() -> (
+    None
+):
+    readme = " ".join((GUIDANCE_DIR / "README.md").read_text(encoding="utf-8").split())
+    assert "## A line that checks no signer: the difficulty settled by a rule" in readme
+    assert "| Before | 39 of 42 | 19 of 21 | 0 of 21 |" in readme
+    assert "| After | 40 of 42 | 19 of 21 | 0 of 21 |" in readme
+    assert "so no gain was looked for" in readme
+    assert "One run was to be made." in readme
+    assert "**The texts are about as good as before, and no better.**" in readme
+    assert "**More of them end by handing the question back.**" in readme
+    assert "**Three texts lost a true sentence.**" in readme
+    assert "**The two `BLS12Verifier.sol` texts still assume a proof.**" in readme
+    assert "**`VRF.sol:160` is left open where the source answers it.**" in readme
+    assert "22 calls for 21 answers, $0.0669" in readme
+    assert "Run 4 is from today's prompt for 5 of the 20 findings." in readme
+    texts = stored_texts()
+    scored = load_before(RULE_BEFORE_PATH)
+    opens = sum(texts[name].startswith("Yes, this code has to change") for name in scored)
+    assert opens == 17 and '17 open "Yes, this code has to change"' in readme
+
+    def hands_back(text: str) -> bool:
+        return "etermine" in text or "find out" in text.lower()
+
+    def spares_callers(text: str) -> bool:
+        return "do not need to change" in text or "do not require changes" in text
+
+    assert sum(hands_back(texts[name]) for name in scored) == 13
+    assert sum(hands_back(text) for text in scored.values()) == 8
+    assert "13 of the 21 close with a sentence such as" in readme and "against 8 before" in readme
+    assert sum(spares_callers(text) for text in scored.values()) == 5
+    assert sum(spares_callers(texts[name]) for name in scored) == 2
+    assert "5 of the texts before said" in readme and "and 2 do now" in readme

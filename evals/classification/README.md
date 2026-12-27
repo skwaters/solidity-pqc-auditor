@@ -41,9 +41,9 @@ For each line that checks a signer, the scanner works out who can be the signer 
 
 Where one of these holds, the finding carries the settled value and the model's own is dropped. The same line then has the same difficulty whichever model was asked. The table is `SETTLED_DIFFICULTY` in `src/schemas/audit_schema.py`.
 
-The scanner's other answers settle nothing. `NOT_APPLICABLE` is a line that is not a check of an account's signature: a proof check, a P-256 or RSA check on a key handed to it, a bare precompile call. `NOT_REACHED` is a line a deployed contract never reaches, and `NOT_ASSESSED` is a line the scanner gave no answer for. For those the difficulty is the model's estimate. The model is given no definition of LOW, MEDIUM and HIGH, and the runs below show that two models often give different values.
+The scanner's other answers settle nothing by themselves. `NOT_APPLICABLE` is a line that is not a check of an account's signature: a proof check, a P-256 or RSA check on a key handed to it, a bare precompile call. `NOT_REACHED` is a line a deployed contract never reaches, and `NOT_ASSESSED` is a line the scanner gave no answer for. For those the difficulty was the model's estimate in every run below. The model is given no definition of LOW, MEDIUM and HIGH, and the runs show that two models often give different values.
 
-Of the 20 golden findings the scanner settles 7: the three in `Safe.sol` and the one in `SignatureChecker.sol` as LOW, `CompatibilityFallbackHandler.sol` line 9 and `ERC20Permit.sol` line 15 as HIGH, and `ECDSA.sol` line 148 as UNKNOWN. The model decides the other 13.
+Of the 20 golden findings the signer answer settles 7: the three in `Safe.sol` and the one in `SignatureChecker.sol` as LOW, `CompatibilityFallbackHandler.sol` line 9 and `ERC20Permit.sol` line 15 as HIGH, and `ECDSA.sol` line 148 as UNKNOWN. In the three runs the model decided the other 13. Since 27 December 2026 a second rule settles those too, by the kind of line. It was added after the runs and is described [below](#a-second-rule-the-kind-of-line-where-no-signer-is-checked).
 
 The settled value is only as good as the scanner's answer. That answer is worked out from one file, so a route in another file is not seen. The scale measures how far a change reaches. It does not say whether a contract can be upgraded, how many signers there are, or what a post-quantum check costs in gas.
 
@@ -158,20 +158,53 @@ Usage is back where the first run had it. Full mode as routed misses the same fo
 What changed and what did not:
 
 - The 7 findings the scanner settles have one difficulty in every arm. That is by construction, since no model takes part. The four findings where the code accepts a contract signer are LOW, which no arm of the first run said.
-- For the other 13 the difficulty still depends on the model. In full mode the two models gave the same value for 4 of the 13. `gpt-4o` said HIGH for 12 of them and `gpt-4o-mini` said MEDIUM for 9. This is not fixed. The site shows these values as a model's estimate and says how often a second model shares it.
+- For the other 13 the difficulty still depends on the model. In full mode the two models gave the same value for 4 of the 13. `gpt-4o` said HIGH for 12 of them and `gpt-4o-mini` said MEDIUM for 9. This is not fixed by this run. The site then showed these values as a model's estimate and said how often a second model shares it. A second rule, added later and described below, settles them.
 
 ## The stored classifications
 
 The site publishes classifications of 45 findings in `website/data/classified_findings.json`. They were made on 12 December 2026, before this measurement: `gpt-4o-mini` answered 26 of the 45 and `gpt-4o` answered 19. As first published, every difficulty from `gpt-4o-mini` was MEDIUM and 13 of the 19 from `gpt-4o` were HIGH. The file no longer holds the model's difficulty for the findings the scanner settles.
 
-The settling rule was applied to the stored file with `python -m llm.corpus_classifier --settle`, which makes no model call. The scanner settles 28 of the 45: 13 as HIGH, 8 as UNKNOWN and 7 as LOW. Each of those carries `difficulty_by: SCANNER` and the sentence from the table above. The other 17 keep the model's value with `difficulty_by: MODEL`: 10 HIGH and 7 MEDIUM. The split by model is still there: `gpt-4o` answered 12 of the 17 and gave HIGH for 10, and `gpt-4o-mini` answered 5 and gave MEDIUM for all 5. The usage category, the rationale and the guidance of all 45 are as the model wrote them.
+The settling rule was applied to the stored file with `python -m llm.corpus_classifier --settle`, which makes no model call. By the signer answer alone the scanner settled 28 of the 45: 13 as HIGH, 8 as UNKNOWN and 7 as LOW. The other 17 kept the model's value: 10 HIGH and 7 MEDIUM. The split by model was still there: `gpt-4o` had answered 12 of the 17 and given HIGH for 10, and `gpt-4o-mini` had answered 5 and given MEDIUM for all 5.
+
+With the second rule the scanner settles 45 of the 45: 17 as HIGH, 11 as UNKNOWN, 10 as MEDIUM and 7 as LOW. Each carries `difficulty_by: SCANNER` and the sentence of its row in one of the two tables. No published difficulty is a model's estimate. The usage category and the rationale of all 45 are as the model wrote them.
+
+## A second rule: the kind of line where no signer is checked
+
+After the third run the difficulty of 13 of the 20 golden findings, and of 17 of the 45 stored ones, was still whatever the routed model said, and two models agreed on 4 of the 13. All of them are lines the scanner answers `NOT_APPLICABLE` for. Since 27 December 2026 (issue #238) the kind of line settles those:
+
+| Kind of line | Difficulty | Why |
+| :--- | :--- | :--- |
+| `P256` | MEDIUM | This line is P-256 signature verification or key recovery on values passed to it. P-256 is an elliptic curve, so a check built on it cannot be kept: the contract that relies on it has to check another scheme, and its key holders need new keys. No account's signature is traced to this line, so no account has to move. |
+| `RSA` | MEDIUM | This line is RSA signature verification on values passed to it. The check cannot be kept: it has to be replaced by a check of another scheme, and the signers need new keys. No account's signature is traced to this line, so no account has to move. |
+| `BN254_PRECOMPILE` | HIGH | This line is an operation on the BN254 curve, which pairing-based proof verifiers are built on. Such a verifier cannot be kept: it has to be replaced by a verifier for another proof system, and the prover outside this code changes with it. |
+| `BLS12_PRECOMPILE` | HIGH | This line is an operation on the BLS12-381 curve, which BLS signatures and pairing-based proofs are built on. Code built on it cannot be kept as it is, and something outside it changes too: a proof system and its prover, or the signers' keys. |
+| `ECRECOVER` | HIGH | This line uses ecrecover to multiply a secp256k1 point, as one step of a larger check. That check has to be replaced as a whole, together with the code off-chain that produces what it checks. |
+| `MODEXP_PRECOMPILE` | UNKNOWN | This line is modular exponentiation, which a quantum computer does not break. Plain arithmetic needs no change, and an RSA check built on it has to be replaced. |
+
+The table is `SETTLED_WITHOUT_SIGNER` in `src/schemas/audit_schema.py`. It is used only where the signer answer is `NOT_APPLICABLE`. A line of another kind with that answer, and a line answered `NOT_REACHED` or `NOT_ASSESSED`, is still left to the model. A scan of one file gives neither of those two answers and gives `NOT_APPLICABLE` only for the kinds in the table, so in practice the scanner now settles every finding of such a scan.
+
+MEDIUM gets a meaning here that the scanner can stand behind: the check on this line has to be replaced and its key holders need new keys, and no account's signature is traced to the line, so no account has to move. HIGH is for a line where something outside the code changes with it: a prover, or the code off-chain that produces what is checked. `ECRECOVER` is in the table for one use only, the call with a zero hash that multiplies a point.
+
+**Against the labels.** The labels of 22 December give each of the 13 a first value, and the rule gives that value for all 13: 7 MEDIUM, 5 HIGH and 1 UNKNOWN. This shows less than it seems to. The rule was written by the author of the labels, with the labels at hand, and its first draft had P-256 and RSA as HIGH and was changed to follow them. So 13 of 13 says the rule and the labels are one reading, and not that the reading is right. The labels of 9 of the 13 also accept a second value. They are left as they were written, since the stored runs are scored against them.
+
+**Against what the models said.** Of the 17 stored difficulties that were a model's, the rule changed 10: 6 from HIGH to MEDIUM, 3 to UNKNOWN (2 from MEDIUM and 1 from HIGH) and 1 from MEDIUM to HIGH.
+
+**The stored runs are scored as they were made.** `settled_by_scanner` splits a run by the rule the scanner had on the day of the run, so the three runs keep their 7 and 13. A run made from 27 December on is split by both rules. On the golden findings it would leave no difficulty for a model to decide, and its scores would say so.
+
+**What the rule does not know.** It reads the kind of line and not the use.
+
+- A BN254 precompile is HIGH whether the contract is a proof verifier or uses the curve for something else.
+- A BLS12-381 precompile is HIGH whether it checks a proof or a BLS signature. The reason names both.
+- Modular exponentiation is UNKNOWN even where the file shows the use. The square root in Chainlink's `VRF.sol` is plain arithmetic, and the rule still says it depends on the use.
+- A P-256 line is MEDIUM for the contract that relies on it. Whether that contract is an account other contracts ask through ERC-1271, so that they need no change, is in other files.
+- Full mode asked a second question when the model said UNKNOWN for one of these lines. It no longer does, since the value is not the model's.
 
 ## Limits
 
 - 20 findings in 10 files is a small set, and 6 of the 20 are in one library. One answer is 5 points of any figure here.
 - Several fixtures are stubs written to test the scanner. A stub gives a model little to read, which makes it a weak test of a classifier. The stored classifications are of real code and are not scored here.
 - The labels are one model's reading, not blind, and unchecked. See above.
-- The settling rule is a rule the project chose. It is not measured against anything: the labels of the 7 settled findings are the rule's own answers. Whether KEY_ONLY should read HIGH, or CALLEE_DECIDES should, is a judgement a reader may not share.
+- The settling rules are rules the project chose. They are not measured against anything independent: the labels of the 7 findings the signer answer settles are the rule's own answers, and the rule by kind of line was written to agree with the labels of the other 13. Whether KEY_ONLY should read HIGH, or a P-256 check MEDIUM, is a judgement a reader may not share.
 - Where the scanner settles the difficulty, the rationale and the guidance beside it are still the model's, written with the model's own difficulty in mind. The guidance can read as if the code has to change where the settled value is LOW.
 - Each arm was run once per run. The endpoint is asked for temperature 0, which does not make its answers the same from one run to the next. The first and third runs use the same prompts. They differ by 1 usage answer, and by 3 of the difficulty answers a model decides.
 - The rationale and the guidance a model writes are stored and were not marked.
