@@ -7,17 +7,24 @@ that keep a stored model answer away from source it was not made for.
 
 from __future__ import annotations
 
+import json
 import re
 from pathlib import Path
 
+from llm.classifier import map_matched_pattern_to_primitive
 from llm.corpus_classifier import MAX_TEXT_CHARS, StoredClassification
 from llm.sample_classifier import DEFAULT_OUTPUT
 from pipeline.sample_scans import sample_names
+from scanner.signer_support import LABEL_KINDS, NO_ACCOUNT
 from scanner.web import DEFAULT_FILE_NAME
 from schemas.audit_schema import (
     SETTLED_DIFFICULTY,
     SETTLED_DIFFICULTY_REASONS,
+    SETTLED_WITHOUT_SIGNER,
+    SETTLED_WITHOUT_SIGNER_REASONS,
     MigrationDifficulty,
+    PrimitiveType,
+    SignerSupport,
     UsageCategory,
 )
 
@@ -76,15 +83,61 @@ def test_page_s_settling_rule_is_the_python_rule() -> None:
     assert block.count("difficulty:") == len(SETTLED_DIFFICULTY) == 6
 
 
-def test_page_settles_from_this_scan_s_signer_answer_by_own_key_only() -> None:
-    body = _function(_script(), "settledFor")
-    assert "const support = signerOf(finding).signer_support;" in body
-    assert (
-        "return Object.hasOwn(SETTLED_DIFFICULTY, support) ? SETTLED_DIFFICULTY[support] : null;"
-        in body
+def test_page_s_rule_by_kind_of_line_is_the_python_rule() -> None:
+    block = _object(_script(), "SETTLED_WITHOUT_SIGNER")
+    rows = re.findall(
+        r'^  (\w+): \{\n    difficulty: "(\w+)",\n    reason:\n      "([^"]+)",\n  \},$',
+        block,
+        flags=re.MULTILINE,
     )
-    # The table is indexed nowhere else, so a key every object has is never looked up.
+    assert [(kind, difficulty) for kind, difficulty, _reason in rows] == [
+        (kind.value, difficulty.value) for kind, difficulty in SETTLED_WITHOUT_SIGNER.items()
+    ]
+    assert {kind: reason for kind, _difficulty, reason in rows} == {
+        kind.value: reason for kind, reason in SETTLED_WITHOUT_SIGNER_REASONS.items()
+    }
+    assert block.count("difficulty:") == len(SETTLED_WITHOUT_SIGNER) == 6
+    # The one signer answer the table is used for is the scanner's "no signer checked".
+    assert _constant(_script(), "NO_SIGNER_CHECKED") == SignerSupport.NOT_APPLICABLE.value
+
+
+def test_page_settles_from_this_scan_s_signer_answer_by_own_key_only() -> None:
+    lines = [line.strip() for line in _function(_script(), "settledFor").splitlines()]
+    assert lines == [
+        "function settledFor(finding) {",
+        "const support = signerOf(finding).signer_support;",
+        "if (Object.hasOwn(SETTLED_DIFFICULTY, support)) return SETTLED_DIFFICULTY[support];",
+        "const kind = String(finding.primitive_type);",
+        "if (support !== NO_SIGNER_CHECKED || !Object.hasOwn(SETTLED_WITHOUT_SIGNER, kind)) "
+        "return null;",
+        "return SETTLED_WITHOUT_SIGNER[kind];",
+    ]
+    # Each table is indexed nowhere else, so a key every object has is never looked up,
+    # and the kind of line is read only after the signer answer settled nothing.
     assert _script().count("SETTLED_DIFFICULTY[") == 1
+    assert _script().count("SETTLED_WITHOUT_SIGNER[") == 1
+
+
+def test_a_settled_difficulty_that_is_not_known_says_what_it_depends_on() -> None:
+    lines = [line.strip() for line in _function(_script(), "settledLabel").splitlines()]
+    assert lines == [
+        "function settledLabel(finding, settled) {",
+        'if (settled.difficulty !== "UNKNOWN") return labelFor(DIFFICULTY_LABELS, '
+        "settled.difficulty);",
+        "return signerOf(finding).signer_support === NO_SIGNER_CHECKED",
+        "? DEPENDS_ON_USE_LABEL",
+        ": SETTLED_UNKNOWN_LABEL;",
+    ]
+    assert _constant(_script(), "DEPENDS_ON_USE_LABEL") == "Depends on the use"
+    assert _constant(_script(), "SETTLED_UNKNOWN_LABEL") == "Depends on callers"
+    # The rule by kind gives "not known" for one kind, and the signer rule for one answer.
+    unknown = MigrationDifficulty.UNKNOWN
+    assert [kind for kind, value in SETTLED_WITHOUT_SIGNER.items() if value is unknown] == [
+        PrimitiveType.MODEXP_PRECOMPILE
+    ]
+    assert [answer for answer, value in SETTLED_DIFFICULTY.items() if value is unknown] == [
+        SignerSupport.CALLERS_UNKNOWN
+    ]
 
 
 def test_page_words_are_the_findings_page_s_words() -> None:
@@ -95,7 +148,7 @@ def test_page_words_are_the_findings_page_s_words() -> None:
     assert list(_labels(script, "DIFFICULTY_LABELS")) == [
         member.value for member in MigrationDifficulty
     ]
-    for name in ("SETTLED_UNKNOWN_LABEL", "MODEL_ESTIMATE_SUFFIX"):
+    for name in ("SETTLED_UNKNOWN_LABEL", "DEPENDS_ON_USE_LABEL", "MODEL_ESTIMATE_SUFFIX"):
         assert _constant(script, name) == _constant(findings, name)
     assert _constant(script, "SETTLED_BY_SCANNER") == "Settled by the scanner, with no model. "
     assert '"Settled by the scanner, with no model. " + reason' in findings
@@ -120,8 +173,7 @@ def test_scanner_s_difficulty_is_used_before_any_stored_one() -> None:
     settled = body.index("if (settled) {")
     model = body.index('} else if (answer && answer.difficulty_by === "MODEL") {')
     assert body.index("const settled = settledFor(finding);") < settled < model
-    assert 'settled.difficulty === "UNKNOWN"' in body
-    assert "? SETTLED_UNKNOWN_LABEL" in body
+    assert "shown.migration = settledLabel(finding, settled);" in body
     assert "shown.setBy = SETTLED_BY_SCANNER + settled.reason;" in body
     # A stored reason is never shown: the scanner's sentence is the page's own copy.
     assert "difficulty_reason" not in _script()
@@ -319,9 +371,9 @@ def test_page_says_where_each_answer_comes_from() -> None:
     page = _page()
     caption = (
         "<caption>What the scanner finds. It sets migration difficulty itself where its "
-        "signer answer decides it. Usage and guidance need a model, which this page never "
-        "calls: an unedited sample shows a stored model answer, and pasted code shows none."
-        "</caption>"
+        "signer answer decides it, and by the kind of line where no signer is checked. Usage "
+        "and guidance need a model, which this page never calls: an unedited sample shows a "
+        "stored model answer, and pasted code shows none.</caption>"
     )
     assert caption in page
     assert "Nothing you paste is uploaded" in page
@@ -344,3 +396,18 @@ def test_method_page_and_readme_say_what_the_auditor_page_shows() -> None:
 def test_stored_answers_file_is_one_the_site_serves() -> None:
     assert DEFAULT_OUTPUT.parent == WEBSITE / "data"
     assert f'const SAMPLE_ANSWERS_URL = "data/{DEFAULT_OUTPUT.name}";' in _script()
+
+
+def test_the_page_names_a_kind_of_line_as_the_rule_does() -> None:
+    """The page takes a finding's kind from the scanner bundle and looks it up in its table."""
+    bundle = json.loads((WEBSITE / "data" / "scanner_bundle.json").read_text(encoding="utf-8"))
+    kinds = bundle["kinds"]
+    no_account = [label for label, kind in LABEL_KINDS.items() if kind == NO_ACCOUNT]
+    for label in [*no_account, "ecrecover"]:
+        assert kinds[label] == map_matched_pattern_to_primitive(label).value, label
+        assert PrimitiveType(kinds[label]) in SETTLED_WITHOUT_SIGNER, label
+    body = _function(_script(), "readOutcome")
+    assert "primitive_type: kindOf(kinds, pattern)," in body
+    # A label the bundle does not know gets a kind that is in neither table.
+    assert '"UNKNOWN"' in _function(_script(), "kindOf")
+    assert "UNKNOWN" not in {kind.value for kind in SETTLED_WITHOUT_SIGNER}

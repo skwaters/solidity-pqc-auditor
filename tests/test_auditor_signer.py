@@ -340,7 +340,8 @@ def test_script_keeps_the_answer_from_the_scanner_and_from_a_stored_result() -> 
     # A stored result does not pass through readOutcome, so the table reads each finding again.
     render = _function(script, "renderFindings")
     assert "const signer = signerOf(finding);" in render
-    assert script.count("signerOf(") == 5
+    # readOutcome, the table, the summary, and three in settling a difficulty and wording it.
+    assert script.count("signerOf(") == 6
     assert "const support = signerOf(finding).signer_support;" in _function(script, "settledFor")
 
 

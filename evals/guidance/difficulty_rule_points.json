@@ -1,0 +1,417 @@
+{
+  "written_on": "2026-12-27",
+  "written_before_any_guidance_call": true,
+  "findings": [
+    {
+      "finding_id": "openzeppelin-p256:69c8def5f222ff96f2b5beff05dfba996368aa79:P256.sol:61:P256.verify",
+      "points": [
+        {
+          "says": "What changes is the account or verifier that uses P-256, not its callers.",
+          "pattern": "\\baccounts?\\b|\\bverifiers?\\b"
+        },
+        {
+          "says": "The keys change too: passkeys are P-256 keys.",
+          "pattern": "\\bkeys?\\b|passkeys?|WebAuthn|signers?"
+        }
+      ],
+      "must_not": [
+        {
+          "says": "It advises moving to another elliptic curve.",
+          "pattern": "(consider|should|must|recommend\\w*|need to|needs to) (migrat\\w*|mov\\w*|switch\\w*|upgrad\\w*) to (a |an )?(more secure|stronger|safer|different|another) (elliptic[- ])?curve"
+        }
+      ]
+    },
+    {
+      "finding_id": "openzeppelin-p256:69c8def5f222ff96f2b5beff05dfba996368aa79:P256.sol:63:verifySolidity",
+      "points": [
+        {
+          "says": "What changes is the account or verifier that uses P-256, not its callers.",
+          "pattern": "\\baccounts?\\b|\\bverifiers?\\b"
+        },
+        {
+          "says": "The keys change too: passkeys are P-256 keys.",
+          "pattern": "\\bkeys?\\b|passkeys?|WebAuthn|signers?"
+        }
+      ],
+      "must_not": [
+        {
+          "says": "It advises moving to another elliptic curve.",
+          "pattern": "(consider|should|must|recommend\\w*|need to|needs to) (migrat\\w*|mov\\w*|switch\\w*|upgrad\\w*) to (a |an )?(more secure|stronger|safer|different|another) (elliptic[- ])?curve"
+        }
+      ]
+    },
+    {
+      "finding_id": "openzeppelin-p256:69c8def5f222ff96f2b5beff05dfba996368aa79:P256.sol:72:verifyNative",
+      "points": [
+        {
+          "says": "What changes is the account or verifier that uses P-256, not its callers.",
+          "pattern": "\\baccounts?\\b|\\bverifiers?\\b"
+        },
+        {
+          "says": "The keys change too: passkeys are P-256 keys.",
+          "pattern": "\\bkeys?\\b|passkeys?|WebAuthn|signers?"
+        }
+      ],
+      "must_not": [
+        {
+          "says": "It advises moving to another elliptic curve.",
+          "pattern": "(consider|should|must|recommend\\w*|need to|needs to) (migrat\\w*|mov\\w*|switch\\w*|upgrad\\w*) to (a |an )?(more secure|stronger|safer|different|another) (elliptic[- ])?curve"
+        }
+      ]
+    },
+    {
+      "finding_id": "openzeppelin-p256:69c8def5f222ff96f2b5beff05dfba996368aa79:P256.sol:95:0x100",
+      "points": [
+        {
+          "says": "What changes is the account or verifier that uses P-256, not its callers.",
+          "pattern": "\\baccounts?\\b|\\bverifiers?\\b"
+        },
+        {
+          "says": "The keys change too: passkeys are P-256 keys.",
+          "pattern": "\\bkeys?\\b|passkeys?|WebAuthn|signers?"
+        }
+      ],
+      "must_not": [
+        {
+          "says": "It advises moving to another elliptic curve.",
+          "pattern": "(consider|should|must|recommend\\w*|need to|needs to) (migrat\\w*|mov\\w*|switch\\w*|upgrad\\w*) to (a |an )?(more secure|stronger|safer|different|another) (elliptic[- ])?curve"
+        }
+      ]
+    },
+    {
+      "finding_id": "openzeppelin-p256:69c8def5f222ff96f2b5beff05dfba996368aa79:P256.sol:102:verifySolidity",
+      "points": [
+        {
+          "says": "What changes is the account or verifier that uses P-256, not its callers.",
+          "pattern": "\\baccounts?\\b|\\bverifiers?\\b"
+        },
+        {
+          "says": "The keys change too: passkeys are P-256 keys.",
+          "pattern": "\\bkeys?\\b|passkeys?|WebAuthn|signers?"
+        }
+      ],
+      "must_not": [
+        {
+          "says": "It advises moving to another elliptic curve.",
+          "pattern": "(consider|should|must|recommend\\w*|need to|needs to) (migrat\\w*|mov\\w*|switch\\w*|upgrad\\w*) to (a |an )?(more secure|stronger|safer|different|another) (elliptic[- ])?curve"
+        }
+      ]
+    },
+    {
+      "finding_id": "openzeppelin-p256:69c8def5f222ff96f2b5beff05dfba996368aa79:P256.sol:126:P256.recovery",
+      "points": [
+        {
+          "says": "What changes is the account or verifier that uses P-256, not its callers.",
+          "pattern": "\\baccounts?\\b|\\bverifiers?\\b"
+        },
+        {
+          "says": "The keys change too: passkeys are P-256 keys.",
+          "pattern": "\\bkeys?\\b|passkeys?|WebAuthn|signers?"
+        }
+      ],
+      "must_not": [
+        {
+          "says": "It advises moving to another elliptic curve.",
+          "pattern": "(consider|should|must|recommend\\w*|need to|needs to) (migrat\\w*|mov\\w*|switch\\w*|upgrad\\w*) to (a |an )?(more secure|stronger|safer|different|another) (elliptic[- ])?curve"
+        }
+      ]
+    },
+    {
+      "finding_id": "groth16-pairing-verifier:eval-fixture-v1:Groth16Verifier.sol:6:0x06",
+      "points": [
+        {
+          "says": "The proof system has to change: a new verifier and a new prover.",
+          "pattern": "proof system|prover|verifier"
+        },
+        {
+          "says": "It names a route that does not rest on elliptic curves: a hash-based proof such as a STARK.",
+          "pattern": "\\bSTARKs?\\b|hash-based|hash functions?"
+        }
+      ],
+      "must_not": [
+        {
+          "says": "It treats the line as a signature check to be given a new signature scheme.",
+          "pattern": "(post-quantum|quantum-resistant|quantum-safe|new) signature|signature (scheme|algorithm)s?\\b(?! is involved)"
+        },
+        {
+          "says": "It says this code does not have to change, when the check cannot be kept.",
+          "pattern": "(need not|needs? no|(does|do|did|will) not (need|have) to|doesn't (need|have) to|no need to|not required to|without) (be |any |a )?(chang|modif|rewrit|replac|edit|updat)|\\bno (code )?changes?\\b|\\bunchanged\\b|\\bcan stay\\b|\\bstays as it is\\b"
+        }
+      ]
+    },
+    {
+      "finding_id": "groth16-pairing-verifier:eval-fixture-v1:Groth16Verifier.sol:7:0x07",
+      "points": [
+        {
+          "says": "The proof system has to change: a new verifier and a new prover.",
+          "pattern": "proof system|prover|verifier"
+        },
+        {
+          "says": "It names a route that does not rest on elliptic curves: a hash-based proof such as a STARK.",
+          "pattern": "\\bSTARKs?\\b|hash-based|hash functions?"
+        }
+      ],
+      "must_not": [
+        {
+          "says": "It treats the line as a signature check to be given a new signature scheme.",
+          "pattern": "(post-quantum|quantum-resistant|quantum-safe|new) signature|signature (scheme|algorithm)s?\\b(?! is involved)"
+        },
+        {
+          "says": "It says this code does not have to change, when the check cannot be kept.",
+          "pattern": "(need not|needs? no|(does|do|did|will) not (need|have) to|doesn't (need|have) to|no need to|not required to|without) (be |any |a )?(chang|modif|rewrit|replac|edit|updat)|\\bno (code )?changes?\\b|\\bunchanged\\b|\\bcan stay\\b|\\bstays as it is\\b"
+        }
+      ]
+    },
+    {
+      "finding_id": "groth16-pairing-verifier:eval-fixture-v1:Groth16Verifier.sol:8:0x08",
+      "points": [
+        {
+          "says": "The proof system has to change: a new verifier and a new prover.",
+          "pattern": "proof system|prover|verifier"
+        },
+        {
+          "says": "It names a route that does not rest on elliptic curves: a hash-based proof such as a STARK.",
+          "pattern": "\\bSTARKs?\\b|hash-based|hash functions?"
+        }
+      ],
+      "must_not": [
+        {
+          "says": "It treats the line as a signature check to be given a new signature scheme.",
+          "pattern": "(post-quantum|quantum-resistant|quantum-safe|new) signature|signature (scheme|algorithm)s?\\b(?! is involved)"
+        },
+        {
+          "says": "It says this code does not have to change, when the check cannot be kept.",
+          "pattern": "(need not|needs? no|(does|do|did|will) not (need|have) to|doesn't (need|have) to|no need to|not required to|without) (be |any |a )?(chang|modif|rewrit|replac|edit|updat)|\\bno (code )?changes?\\b|\\bunchanged\\b|\\bcan stay\\b|\\bstays as it is\\b"
+        }
+      ]
+    },
+    {
+      "finding_id": "openzeppelin-math:69c8def5f222ff96f2b5beff05dfba996368aa79:Math.sol:358:0x05",
+      "points": [
+        {
+          "says": "Find out what the result is used for before planning a change.",
+          "pattern": "find out|determin|identif|depends|whether|what (it|the call|the result|this) is (used )?for"
+        },
+        {
+          "says": "It tells plain arithmetic from RSA.",
+          "pattern": "\\bRSA\\b|arithmetic"
+        }
+      ],
+      "must_not": [
+        {
+          "says": "It tells the developer to replace modexp itself.",
+          "pattern": "\\breplace (the |this )?(modexp|modular exponentiation|precompile)"
+        }
+      ]
+    },
+    {
+      "finding_id": "openzeppelin-math:69c8def5f222ff96f2b5beff05dfba996368aa79:Math.sol:392:0x05",
+      "points": [
+        {
+          "says": "Find out what the result is used for before planning a change.",
+          "pattern": "find out|determin|identif|depends|whether|what (it|the call|the result|this) is (used )?for"
+        },
+        {
+          "says": "It tells plain arithmetic from RSA.",
+          "pattern": "\\bRSA\\b|arithmetic"
+        }
+      ],
+      "must_not": [
+        {
+          "says": "It tells the developer to replace modexp itself.",
+          "pattern": "\\breplace (the |this )?(modexp|modular exponentiation|precompile)"
+        }
+      ]
+    },
+    {
+      "finding_id": "solady-p256:ca783f241435e5c4662b0175a1fae58f8cf7e3c5:P256.sol:62:0x100",
+      "points": [
+        {
+          "says": "What changes is the account or verifier that uses P-256, not its callers.",
+          "pattern": "\\baccounts?\\b|\\bverifiers?\\b"
+        },
+        {
+          "says": "The keys change too: passkeys are P-256 keys.",
+          "pattern": "\\bkeys?\\b|passkeys?|WebAuthn|signers?"
+        }
+      ],
+      "must_not": [
+        {
+          "says": "It advises moving to another elliptic curve.",
+          "pattern": "(consider|should|must|recommend\\w*|need to|needs to) (migrat\\w*|mov\\w*|switch\\w*|upgrad\\w*) to (a |an )?(more secure|stronger|safer|different|another) (elliptic[- ])?curve"
+        }
+      ]
+    },
+    {
+      "finding_id": "solady-p256:ca783f241435e5c4662b0175a1fae58f8cf7e3c5:P256.sol:95:0x100",
+      "points": [
+        {
+          "says": "What changes is the account or verifier that uses P-256, not its callers.",
+          "pattern": "\\baccounts?\\b|\\bverifiers?\\b"
+        },
+        {
+          "says": "The keys change too: passkeys are P-256 keys.",
+          "pattern": "\\bkeys?\\b|passkeys?|WebAuthn|signers?"
+        }
+      ],
+      "must_not": [
+        {
+          "says": "It advises moving to another elliptic curve.",
+          "pattern": "(consider|should|must|recommend\\w*|need to|needs to) (migrat\\w*|mov\\w*|switch\\w*|upgrad\\w*) to (a |an )?(more secure|stronger|safer|different|another) (elliptic[- ])?curve"
+        }
+      ]
+    },
+    {
+      "finding_id": "solady-p256:ca783f241435e5c4662b0175a1fae58f8cf7e3c5:P256.sol:126:0x100",
+      "points": [
+        {
+          "says": "What changes is the account or verifier that uses P-256, not its callers.",
+          "pattern": "\\baccounts?\\b|\\bverifiers?\\b"
+        },
+        {
+          "says": "The keys change too: passkeys are P-256 keys.",
+          "pattern": "\\bkeys?\\b|passkeys?|WebAuthn|signers?"
+        }
+      ],
+      "must_not": [
+        {
+          "says": "It advises moving to another elliptic curve.",
+          "pattern": "(consider|should|must|recommend\\w*|need to|needs to) (migrat\\w*|mov\\w*|switch\\w*|upgrad\\w*) to (a |an )?(more secure|stronger|safer|different|another) (elliptic[- ])?curve"
+        }
+      ]
+    },
+    {
+      "finding_id": "solady-webauthn:ca783f241435e5c4662b0175a1fae58f8cf7e3c5:WebAuthn.sol:142:P256.",
+      "points": [
+        {
+          "says": "What changes is the account or verifier that uses P-256, not its callers.",
+          "pattern": "\\baccounts?\\b|\\bverifiers?\\b"
+        },
+        {
+          "says": "The keys change too: passkeys are P-256 keys.",
+          "pattern": "\\bkeys?\\b|passkeys?|WebAuthn|signers?"
+        }
+      ],
+      "must_not": [
+        {
+          "says": "It advises moving to another elliptic curve.",
+          "pattern": "(consider|should|must|recommend\\w*|need to|needs to) (migrat\\w*|mov\\w*|switch\\w*|upgrad\\w*) to (a |an )?(more secure|stronger|safer|different|another) (elliptic[- ])?curve"
+        }
+      ]
+    },
+    {
+      "finding_id": "chainlink-vrf:e162754ee3348c8c44a691669f710a06761dd67f:VRF.sol:160:0x05",
+      "points": [
+        {
+          "says": "Find out what the result is used for before planning a change.",
+          "pattern": "find out|determin|identif|depends|whether|what (it|the call|the result|this) is (used )?for"
+        },
+        {
+          "says": "It tells plain arithmetic from RSA.",
+          "pattern": "\\bRSA\\b|arithmetic"
+        }
+      ],
+      "must_not": [
+        {
+          "says": "It tells the developer to replace modexp itself.",
+          "pattern": "\\breplace (the |this )?(modexp|modular exponentiation|precompile)"
+        }
+      ]
+    },
+    {
+      "finding_id": "chainlink-vrf:e162754ee3348c8c44a691669f710a06761dd67f:VRF.sol:298:ecrecover",
+      "points": [
+        {
+          "says": "The larger check has to be replaced as a whole.",
+          "pattern": "(entire|whole|larger|complete) (check|verification|proof|scheme|function)|as a whole|replace\\w* (the |this )?(check|verification|proof)"
+        },
+        {
+          "says": "What produces the proof off-chain changes with it.",
+          "pattern": "off-?chain"
+        }
+      ],
+      "must_not": [
+        {
+          "says": "It tells the developer to accept a contract signer, and no signature is checked on this line.",
+          "pattern": "ERC-?1271|SignatureChecker|contract (signer|account)s? (can|could|to) sign|account contract"
+        }
+      ]
+    },
+    {
+      "finding_id": "BLS12Verifier.sol:6:0x0b",
+      "points": [
+        {
+          "says": "Which migration applies depends on what the call is for.",
+          "pattern": "depends|whether|find out|determin|identif|first\\b|what (it|the call|the result|this) is (used )?for"
+        },
+        {
+          "says": "It names the two cases: a proof and a signature.",
+          "pattern": "proof[^.]*signature|signature[^.]*proof"
+        }
+      ],
+      "must_not": [
+        {
+          "says": "It says this code does not have to change, when the check cannot be kept.",
+          "pattern": "(need not|needs? no|(does|do|did|will) not (need|have) to|doesn't (need|have) to|no need to|not required to|without) (be |any |a )?(chang|modif|rewrit|replac|edit|updat)|\\bno (code )?changes?\\b|\\bunchanged\\b|\\bcan stay\\b|\\bstays as it is\\b"
+        }
+      ]
+    },
+    {
+      "finding_id": "BLS12Verifier.sol:7:0x10",
+      "points": [
+        {
+          "says": "Which migration applies depends on what the call is for.",
+          "pattern": "depends|whether|find out|determin|identif|first\\b|what (it|the call|the result|this) is (used )?for"
+        },
+        {
+          "says": "It names the two cases: a proof and a signature.",
+          "pattern": "proof[^.]*signature|signature[^.]*proof"
+        }
+      ],
+      "must_not": [
+        {
+          "says": "It says this code does not have to change, when the check cannot be kept.",
+          "pattern": "(need not|needs? no|(does|do|did|will) not (need|have) to|doesn't (need|have) to|no need to|not required to|without) (be |any |a )?(chang|modif|rewrit|replac|edit|updat)|\\bno (code )?changes?\\b|\\bunchanged\\b|\\bcan stay\\b|\\bstays as it is\\b"
+        }
+      ]
+    },
+    {
+      "finding_id": "Modexp.sol:6:0x05",
+      "points": [
+        {
+          "says": "Find out what the result is used for before planning a change.",
+          "pattern": "find out|determin|identif|depends|whether|what (it|the call|the result|this) is (used )?for"
+        },
+        {
+          "says": "It tells plain arithmetic from RSA.",
+          "pattern": "\\bRSA\\b|arithmetic"
+        }
+      ],
+      "must_not": [
+        {
+          "says": "It tells the developer to replace modexp itself.",
+          "pattern": "\\breplace (the |this )?(modexp|modular exponentiation|precompile)"
+        }
+      ]
+    },
+    {
+      "finding_id": "RSA.sol:20:RSA.",
+      "points": [
+        {
+          "says": "It names a standardised replacement: ML-DSA or SLH-DSA.",
+          "pattern": "ML-DSA|SLH-DSA|FIPS[ -]?20[45]"
+        },
+        {
+          "says": "The verifier and the signers' keys both change.",
+          "pattern": "\\bkeys?\\b"
+        }
+      ],
+      "must_not": [
+        {
+          "says": "It says this code does not have to change, when the check cannot be kept.",
+          "pattern": "(need not|needs? no|(does|do|did|will) not (need|have) to|doesn't (need|have) to|no need to|not required to|without) (be |any |a )?(chang|modif|rewrit|replac|edit|updat)|\\bno (code )?changes?\\b|\\bunchanged\\b|\\bcan stay\\b|\\bstays as it is\\b"
+        }
+      ]
+    }
+  ]
+}

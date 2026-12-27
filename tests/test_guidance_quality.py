@@ -53,6 +53,7 @@ from llm.guidance import (
     notes_shown,
 )
 from llm.metered import BudgetExceededError
+from schemas.audit_schema import SignerSupport
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 README = REPO_ROOT / "evals" / "guidance" / "README.md"
@@ -62,6 +63,23 @@ NEUTRAL = "Signers move to an account contract that is asked for its own check, 
 KEY_CHECK_FINDING = ("ERC20Permit.sol", 15, "ECDSA.")
 # Shown the ERC-1271 note, which issue #234 corrected.
 NOTE_FIX_FINDING = ("Safe.sol", 315, "isValidSignature")
+# The golden findings that check no signer. Since issue #238 the scanner settles their
+# difficulty by the kind of line and the guidance prompt states it.
+NO_SIGNER_FINDINGS = [
+    ("BLS12Verifier.sol", 6, "0x0b"),
+    ("BLS12Verifier.sol", 7, "0x10"),
+    ("Groth16Verifier.sol", 6, "0x06"),
+    ("Groth16Verifier.sol", 7, "0x07"),
+    ("Groth16Verifier.sol", 8, "0x08"),
+    ("Modexp.sol", 6, "0x05"),
+    ("P256.sol", 61, "P256.verify"),
+    ("P256.sol", 63, "verifySolidity"),
+    ("P256.sol", 72, "verifyNative"),
+    ("P256.sol", 95, "0x100"),
+    ("P256.sol", 102, "verifySolidity"),
+    ("P256.sol", 126, "P256.recovery"),
+    ("RSA.sol", 20, "RSA."),
+]
 
 
 class FakeTransport:
@@ -700,12 +718,22 @@ def test_the_last_stored_run_was_written_from_today_s_prompts_and_passes_today_s
 
     One finding is out of date since issue #228: the scanner reads how its signature
     reaches the function, and the prompt now says so. A second is since issue #234: the
-    note on ERC-1271 it is shown now gives the earlier form of the call too. The guidance
-    written from those prompts is measured by ``evals/key_check_guidance.py``. The other
-    18 prompts are the ones the run was made with.
+    note on ERC-1271 it is shown now gives the earlier form of the call too. Thirteen more
+    are since issue #238: they check no signer, and the prompt now states the difficulty
+    the scanner settles by the kind of line. The guidance written from those prompts is
+    measured by ``evals/key_check_guidance.py``. The other 5 prompts are the ones the run
+    was made with.
     """
     run = load_guidance_run(FOURTH_RUN_PATH)
-    assert out_of_date(run, usage_run) == [KEY_CHECK_FINDING, NOTE_FIX_FINDING]
+    stale = out_of_date(run, usage_run)
+    assert sorted(stale) == sorted([*NO_SIGNER_FINDINGS, KEY_CHECK_FINDING, NOTE_FIX_FINDING])
+    assert len(NO_SIGNER_FINDINGS) == 13 and len(stale) == 15
+    no_signer = {
+        (finding.file_path.rsplit("/", 1)[-1], finding.line_number, finding.matched_pattern)
+        for _, finding in golden_findings(usage_run)
+        if finding is not None and finding.signer_support is SignerSupport.NOT_APPLICABLE
+    }
+    assert no_signer == set(NO_SIGNER_FINDINGS)
     findings = {
         (
             finding.file_path.rsplit("/", 1)[-1],
@@ -725,11 +753,10 @@ def test_the_last_stored_run_was_written_from_today_s_prompts_and_passes_today_s
 
 def test_an_earlier_stored_run_is_out_of_date_and_kept_as_a_record(usage_run: AccuracyRun) -> None:
     assert len(out_of_date(load_guidance_run(FIRST_RUN_PATH), usage_run)) == 20
-    assert out_of_date(load_guidance_run(THIRD_RUN_PATH_GUIDANCE), usage_run) == [
-        ("ECDSA.sol", 148, "ecrecover"),
-        KEY_CHECK_FINDING,
-        NOTE_FIX_FINDING,
-    ]
+    third = out_of_date(load_guidance_run(THIRD_RUN_PATH_GUIDANCE), usage_run)
+    assert sorted(third) == sorted(
+        [("ECDSA.sol", 148, "ecrecover"), *NO_SIGNER_FINDINGS, KEY_CHECK_FINDING, NOTE_FIX_FINDING]
+    )
 
 
 def test_format_scores_names_every_arm_and_the_verdict(
@@ -917,11 +944,13 @@ def test_the_write_up_gives_the_cost_of_everything_the_work_spent(readme: str) -
     total = sum(STORED_COSTS.values())
     assert round(total, 4) == 0.2583
     assert "The four runs cost $0.2583 in 160 calls: " in readme
-    assert "$0.3246 in 93 calls" in readme
+    assert "$0.3915 in 115 calls" in readme
     assert "12 ($0.0471) after four notes were corrected" in readme
-    assert "4 ($0.0157) to give two texts the check the scanner rewrote" in readme
-    assert round(0.2583 + 0.3246, 4) == 0.5829
-    assert "Together, $0.5829." in readme
+    assert "4 ($0.0157) to give two texts the check the scanner rewrote" in " ".join(readme.split())
+    assert "and 22 ($0.0669) after the scanner" in " ".join(readme.split())
+    assert round(0.3246 + 0.0669, 4) == 0.3915 and 93 + 22 == 115
+    assert round(0.2583 + 0.3915, 4) == 0.6498
+    assert "Together, $0.6498." in readme
 
 
 # --- Added after seeded faults -------------------------------------------------------------

@@ -6,6 +6,7 @@ import html as html_text
 import inspect
 import json
 import re
+from collections import Counter
 from html.parser import HTMLParser
 from pathlib import Path
 
@@ -14,7 +15,13 @@ import pytest
 from pipeline.sink_catalog import build_sink_catalog
 from scanner.sink_scanner import scan_solidity_source
 from scanner.web import WEB_WINDOW_SIZE
-from schemas.audit_schema import SETTLED_DIFFICULTY
+from schemas.audit_schema import (
+    SETTLED_DIFFICULTY,
+    SETTLED_DIFFICULTY_REASONS,
+    SETTLED_WITHOUT_SIGNER,
+    MigrationDifficulty,
+    SignerSupport,
+)
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 WEBSITE = REPO_ROOT / "website"
@@ -486,7 +493,8 @@ def test_homepage_sample_shows_the_stored_kind_and_classification() -> None:
         item for item in stored["classifications"] if item["finding_id"] == finding["finding_id"]
     ]
     assert _card_field("card-usage") == _script_labels("USAGE_LABELS")[answer["usage_category"]]
-    assert _card_field("card-difficulty") == _difficulty_text(answer)
+    shown = _difficulty_text(answer, str(finding["primitive_type"]))
+    assert _card_field("card-difficulty") == shown
     # The sample is a library line with no caller in its file, which the scanner settles.
     assert answer["difficulty_by"] == "SCANNER"
     assert _card_field("card-difficulty") == "Depends on callers"
@@ -499,41 +507,69 @@ def _script_constant(name: str) -> str:
     return match.group(1)
 
 
-def _difficulty_text(answer: dict[str, object]) -> str:
+def _difficulty_text(answer: dict[str, object], primitive_type: str) -> str:
     """What the script's ``difficultyText`` shows for a stored classification."""
     label = _script_labels("DIFFICULTY_LABELS")[str(answer["migration_difficulty"])]
     if answer["difficulty_by"] != "SCANNER":
         return label + _script_constant("MODEL_ESTIMATE_SUFFIX")
-    if answer["migration_difficulty"] == "UNKNOWN":
-        return _script_constant("SETTLED_UNKNOWN_LABEL")
-    return label
+    if answer["migration_difficulty"] != "UNKNOWN":
+        return label
+    if primitive_type == _script_constant("DEPENDS_ON_USE_KIND"):
+        return _script_constant("DEPENDS_ON_USE_LABEL")
+    return _script_constant("SETTLED_UNKNOWN_LABEL")
 
 
 def test_script_shows_a_difficulty_by_who_decided_it() -> None:
     """The Python reading above is the script's own rule, line for line."""
     script = (WEBSITE / "index.js").read_text(encoding="utf-8")
-    body = _between(script, "function difficultyText(answer) {", "\n}\n")
+    body = _between(script, "function difficultyText(answer, finding) {", "\n}\n")
     assert [line.strip() for line in body.strip().splitlines()] == [
-        "function difficultyText(answer) {",
+        "function difficultyText(answer, finding) {",
         'if (!answer) return "";',
         "const label = labelFor(DIFFICULTY_LABELS, answer.migration_difficulty);",
         'if (!settledByScanner(answer)) return label ? label + MODEL_ESTIMATE_SUFFIX : "";',
-        'return answer.migration_difficulty === "UNKNOWN" ? SETTLED_UNKNOWN_LABEL : label;',
+        'if (answer.migration_difficulty !== "UNKNOWN") return label;',
+        "const onTheUse = Boolean(finding) && finding.primitive_type === DEPENDS_ON_USE_KIND;",
+        "return onTheUse ? DEPENDS_ON_USE_LABEL : SETTLED_UNKNOWN_LABEL;",
         "}",
     ]
     settled = _between(script, "function settledByScanner(answer) {", "\n}\n")
     assert 'return Boolean(answer) && answer.difficulty_by === "SCANNER";' in settled
     assert _script_constant("MODEL_ESTIMATE_SUFFIX") == " (model's estimate)"
     assert _script_constant("SETTLED_UNKNOWN_LABEL") == "Depends on callers"
+    assert _script_constant("DEPENDS_ON_USE_LABEL") == "Depends on the use"
+    # The one kind whose settled difficulty is not known is the one the script names, and
+    # a line of that kind is never a library line whose callers are elsewhere.
+    unknown_kinds = [
+        kind.value
+        for kind, difficulty in SETTLED_WITHOUT_SIGNER.items()
+        if difficulty is MigrationDifficulty.UNKNOWN
+    ]
+    assert unknown_kinds == [_script_constant("DEPENDS_ON_USE_KIND")] == ["MODEXP_PRECOMPILE"]
     stored = json.loads((WEBSITE / "data" / "classified_findings.json").read_text(encoding="utf-8"))
-    shown = {_difficulty_text(item) for item in stored["classifications"]}
-    assert shown == {
-        "Low",
-        "High",
-        "Depends on callers",
-        "High (model's estimate)",
-        "Medium (model's estimate)",
+    kinds = {
+        finding["finding_id"]: finding["primitive_type"]
+        for entry in _index()["entries"]  # type: ignore[union-attr]
+        for finding in entry["findings"]
     }
+    shown = Counter(
+        _difficulty_text(item, kinds[item["finding_id"]]) for item in stored["classifications"]
+    )
+    # No published difficulty is a model's estimate now, so none is marked as one.
+    assert shown == {
+        "High": 17,
+        "Medium": 10,
+        "Depends on callers": 8,
+        "Low": 7,
+        "Depends on the use": 3,
+    }
+    callers = SETTLED_DIFFICULTY_REASONS[SignerSupport.CALLERS_UNKNOWN]
+    for item in stored["classifications"]:
+        on_the_use = kinds[item["finding_id"]] == "MODEXP_PRECOMPILE"
+        if item["migration_difficulty"] == "UNKNOWN":
+            assert (item["difficulty_reason"] == callers) is not on_the_use
+        if on_the_use:
+            assert item["migration_difficulty"] == "UNKNOWN"
 
 
 def test_pages_describe_the_rule_the_code_applies() -> None:
@@ -549,6 +585,21 @@ def test_pages_describe_the_rule_the_code_applies() -> None:
         "length, and dependent on the callers where no function in the file reaches the line"
         in method
     )
+    assert (
+        "Where a line checks no account's signature, the kind of line decides it: medium for "
+        "P-256 or RSA verification, where the check has to be replaced and no account has to "
+        "move, high for a pairing precompile and for ecrecover used to multiply a point, where "
+        "something outside the code changes too, and dependent on the use for modular "
+        "exponentiation." in method
+    )
+    by_kind: dict[str, set[str]] = {}
+    for kind, difficulty in SETTLED_WITHOUT_SIGNER.items():
+        by_kind.setdefault(difficulty.value, set()).add(kind.value)
+    assert by_kind == {
+        "MEDIUM": {"P256", "RSA"},
+        "HIGH": {"BN254_PRECOMPILE", "BLS12_PRECOMPILE", "ECRECOVER"},
+        "UNKNOWN": {"MODEXP_PRECOMPILE"},
+    }
     assert "Anywhere else the difficulty is the model's estimate." in method
     assert "labels its usage and its migration difficulty" not in method
     by_value: dict[str, set[str]] = {}

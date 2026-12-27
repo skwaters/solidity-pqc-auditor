@@ -82,18 +82,23 @@ class UsageCategory(StrEnum):
 class MigrationDifficulty(StrEnum):
     """How far a change reaches before the line can accept a post-quantum signer or proof.
 
-    The value has a fixed meaning only where the scanner's signer answer settles it
-    (``SETTLED_DIFFICULTY``):
+    The value has a fixed meaning only where the scanner settles it: by its signer
+    answer (``SETTLED_DIFFICULTY``), or, for a line that checks no account's signature,
+    by the kind of line (``SETTLED_WITHOUT_SIGNER``):
 
     * ``LOW``: no change to this code. It already accepts a contract signer through
       ERC-1271, so a signer can move to an account contract that verifies another scheme.
+    * ``MEDIUM``: the check on this line cannot be kept and its key holders need new
+      keys, but the scanner traces no account's signature to it, so no account has to
+      move. A P-256 or RSA check against a key passed to it.
     * ``HIGH``: this code has to change, and so does something outside it: the signers'
-      accounts, or the interface two contracts share.
-    * ``UNKNOWN``: what the callers accept is in other files.
+      accounts, the interface two contracts share, or a proof system and its prover.
+    * ``UNKNOWN``: what the callers accept is in other files, or, for modular
+      exponentiation, it depends on what the result is used for.
 
-    Anywhere else the value is a model's estimate of the effort, ``MEDIUM`` included.
-    The model is given no definition, and two models asked about the same line often
-    give different values (``evals/classification/README.md``).
+    Anywhere else the value is a model's estimate of the effort. The model is given no
+    definition, and two models asked about the same line often give different values
+    (``evals/classification/README.md``).
 
     The scale measures reach, not cost. It does not say whether a contract can be
     upgraded, how many signers there are, or what a post-quantum check costs in gas.
@@ -240,15 +245,105 @@ SETTLED_DIFFICULTY_REASONS: dict[SignerSupport, str] = {
 }
 """Why each settled difficulty follows, in a sentence a reader can be shown."""
 
+SETTLED_WITHOUT_SIGNER: dict[PrimitiveType, MigrationDifficulty] = {
+    PrimitiveType.P256: MigrationDifficulty.MEDIUM,
+    PrimitiveType.RSA: MigrationDifficulty.MEDIUM,
+    PrimitiveType.BN254_PRECOMPILE: MigrationDifficulty.HIGH,
+    PrimitiveType.BLS12_PRECOMPILE: MigrationDifficulty.HIGH,
+    PrimitiveType.ECRECOVER: MigrationDifficulty.HIGH,
+    PrimitiveType.MODEXP_PRECOMPILE: MigrationDifficulty.UNKNOWN,
+}
+"""The migration difficulty that follows from the kind of line, where no signer is checked.
 
-def settled_difficulty(signer_support: SignerSupport) -> MigrationDifficulty | None:
-    """Return the difficulty the scanner's signer answer settles, or ``None`` for none.
+It is used only for a line the scanner answers ``NOT_APPLICABLE`` for: one that works on
+a key, a proof or a number passed to it and recovers or asks no account. ``ECRECOVER``
+is here for the one such use the scanner knows, a call with a zero hash that multiplies
+a point. A kind that is not listed settles nothing.
+"""
+
+SETTLED_WITHOUT_SIGNER_REASONS: dict[PrimitiveType, str] = {
+    PrimitiveType.P256: (
+        "This line is P-256 signature verification or key recovery on values passed to it. "
+        "P-256 is an elliptic curve, so a check built on it cannot be kept: the contract that "
+        "relies on it has to check another scheme, and its key holders need new keys. No "
+        "account's signature is traced to this line, so no account has to move."
+    ),
+    PrimitiveType.RSA: (
+        "This line is RSA signature verification on values passed to it. The check cannot be "
+        "kept: it has to be replaced by a check of another scheme, and the signers need new "
+        "keys. No account's signature is traced to this line, so no account has to move."
+    ),
+    PrimitiveType.BN254_PRECOMPILE: (
+        "This line is an operation on the BN254 curve, which pairing-based proof verifiers "
+        "are built on. Such a verifier cannot be kept: it has to be replaced by a verifier "
+        "for another proof system, and the prover outside this code changes with it."
+    ),
+    PrimitiveType.BLS12_PRECOMPILE: (
+        "This line is an operation on the BLS12-381 curve, which BLS signatures and "
+        "pairing-based proofs are built on. Code built on it cannot be kept as it is, and "
+        "something outside it changes too: a proof system and its prover, or the signers' "
+        "keys."
+    ),
+    PrimitiveType.ECRECOVER: (
+        "This line uses ecrecover to multiply a secp256k1 point, as one step of a larger "
+        "check. That check has to be replaced as a whole, together with the code off-chain "
+        "that produces what it checks."
+    ),
+    PrimitiveType.MODEXP_PRECOMPILE: (
+        "This line is modular exponentiation, which a quantum computer does not break. Plain "
+        "arithmetic needs no change, and an RSA check built on it has to be replaced."
+    ),
+}
+"""Why each difficulty settled by the kind of line follows, in sentences a reader can be shown."""
+
+
+def settles_without_signer(signer_support: SignerSupport, primitive: PrimitiveType | None) -> bool:
+    """Whether the kind of line settles a difficulty the signer answer does not."""
+    return (
+        signer_support is SignerSupport.NOT_APPLICABLE
+        and primitive is not None
+        and primitive in SETTLED_WITHOUT_SIGNER
+    )
+
+
+def settled_difficulty(
+    signer_support: SignerSupport, primitive: PrimitiveType | None = None
+) -> MigrationDifficulty | None:
+    """Return the difficulty the scanner settles for a line, or ``None`` for none.
+
+    The signer answer settles it where it can (``SETTLED_DIFFICULTY``). Where that answer
+    is ``NOT_APPLICABLE`` and ``primitive`` is given, the kind of line does
+    (``SETTLED_WITHOUT_SIGNER``). With no ``primitive`` only the signer answer is used,
+    which is how the difficulty was settled before the second rule existed.
 
     The settled value is only as good as ``signer_support``. That answer is worked out
     from one file, so a route in another file is not seen, and it does not say that a
-    contract account can use the deployed system. No model call takes part.
+    contract account can use the deployed system. The rule by kind says what the kind of
+    line allows and not what this contract does with it. No model call takes part.
     """
+    if primitive is not None and settles_without_signer(signer_support, primitive):
+        return SETTLED_WITHOUT_SIGNER[primitive]
     return SETTLED_DIFFICULTY.get(signer_support)
+
+
+def settled_reason(signer_support: SignerSupport, primitive: PrimitiveType | None = None) -> str:
+    """Return why the settled difficulty follows, or "" where the scanner settles none."""
+    if primitive is not None and settles_without_signer(signer_support, primitive):
+        return SETTLED_WITHOUT_SIGNER_REASONS[primitive]
+    return SETTLED_DIFFICULTY_REASONS.get(signer_support, "")
+
+
+def settled_reasons() -> dict[str, MigrationDifficulty]:
+    """Return every reason the scanner gives for a settled difficulty, with its value."""
+    by_signer = {
+        reason: SETTLED_DIFFICULTY[support]
+        for support, reason in SETTLED_DIFFICULTY_REASONS.items()
+    }
+    by_kind = {
+        reason: SETTLED_WITHOUT_SIGNER[primitive]
+        for primitive, reason in SETTLED_WITHOUT_SIGNER_REASONS.items()
+    }
+    return {**by_signer, **by_kind}
 
 
 class SignerFields(TypedDict):

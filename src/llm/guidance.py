@@ -10,7 +10,8 @@ This step runs after classification. The model is given:
 
 * the source the finding quotes,
 * what the scanner found about the signer, and the migration difficulty where the
-  scanner settles one, both stated as fact,
+  scanner settles one (by the signer answer, or by the kind of line where no signer is
+  checked), both stated as fact,
 * for a key-only check the scanner could rewrite to ask the signer the code names, that
   call in the code's own names (``scanner.signer_support``), also stated as fact,
 * the curated notes for the finding (``llm.reference_notes``).
@@ -43,13 +44,14 @@ from llm.classifier import (
 )
 from llm.reference_notes import ReferenceNote, notes_for_finding
 from schemas.audit_schema import (
-    SETTLED_DIFFICULTY_REASONS,
     CryptographicFinding,
     MigrationDifficulty,
     SignerSupport,
     StrictAuditModel,
     UsageCategory,
     settled_difficulty,
+    settled_reason,
+    settles_without_signer,
 )
 
 MIN_GUIDANCE_CHARS = 40
@@ -105,12 +107,19 @@ USAGE_PHRASES: dict[UsageCategory, str] = {
 
 MUST_CHANGE: dict[MigrationDifficulty, str] = {
     MigrationDifficulty.LOW: "No. This code does not have to change.",
+    MigrationDifficulty.MEDIUM: "Yes. This code has to change.",
     MigrationDifficulty.HIGH: "Yes. This code has to change.",
     MigrationDifficulty.UNKNOWN: (
         "Not known from this file. It depends on the code that calls this, which is elsewhere."
     ),
 }
 """What a difficulty the scanner settled says about this code, as the prompt states it."""
+
+# The same for a line that checks no signer, where what is not known is the use.
+DEPENDS_ON_USE = "Not known from this line. It depends on what the result is used for."
+# What a settled "not known" depends on, as a refused answer is told.
+_DEPENDS_ON_CALLERS = "which is not known from this file: it depends on the callers"
+_DEPENDS_ON_THE_USE = "which is not known from this line: it depends on what the result is used for"
 
 # The line of the prompt that holds what the scanner read about a key-only check.
 KEY_CHECK_LINE = (
@@ -220,15 +229,31 @@ def describe_scanner_answer(finding: CryptographicFinding) -> list[str]:
         lines.append(f"- {KEY_CHECK_LINE}: {finding.key_check_note}")
     if finding.key_check_call:
         lines.append(f"- {KEY_CALL_LINE}: {finding.key_check_call}")
-    settled = settled_difficulty(finding.signer_support)
+    settled = settled_difficulty(finding.signer_support, finding.primitive_type)
     if settled is None:
         lines.append(f"- Does this code have to change: {NOT_SETTLED}")
     else:
         lines.append(
-            f"- Does this code have to change: {MUST_CHANGE[settled]} "
-            f"{SETTLED_DIFFICULTY_REASONS[finding.signer_support]}"
+            f"- Does this code have to change: {must_change(finding, settled)} "
+            f"{settled_reason(finding.signer_support, finding.primitive_type)}"
         )
     return lines
+
+
+def depends_on_use(finding: CryptographicFinding) -> bool:
+    """Whether a settled "not known" is about what the line's result is used for.
+
+    That is a line with no signer whose kind settles it, as modular exponentiation is.
+    Every other settled "not known" is about callers that are in other files.
+    """
+    return settles_without_signer(finding.signer_support, finding.primitive_type)
+
+
+def must_change(finding: CryptographicFinding, settled: MigrationDifficulty) -> str:
+    """Return what a settled difficulty says about this code, as the prompt states it."""
+    if settled is MigrationDifficulty.UNKNOWN and depends_on_use(finding):
+        return DEPENDS_ON_USE
+    return MUST_CHANGE[settled]
 
 
 def notes_shown(finding: CryptographicFinding) -> list[ReferenceNote]:
@@ -392,21 +417,29 @@ def check_text(text: str, finding: CryptographicFinding, given: str) -> list[str
         problems.append("it mentions the scanner, the classifier or the notes")
     if _WEB_ADDRESS.search(text):
         problems.append("it holds a web address")
-    against = against_the_scanner(text, settled_difficulty(finding.signer_support))
+    against = against_the_scanner(
+        text,
+        settled_difficulty(finding.signer_support, finding.primitive_type),
+        on_the_use=depends_on_use(finding),
+    )
     if against:
         problems.append(against)
     return problems
 
 
-def against_the_scanner(text: str, settled: MigrationDifficulty | None) -> str:
+def against_the_scanner(
+    text: str, settled: MigrationDifficulty | None, *, on_the_use: bool = False
+) -> str:
     """Return how a text contradicts a difficulty the scanner settled, or "" when it does not.
 
     Only a plain statement about "this code" is caught, sentence by sentence:
 
-    * settled ``HIGH`` (this code has to change): a sentence says it does not.
+    * settled ``HIGH`` or ``MEDIUM`` (this code has to change): a sentence says it does
+      not.
     * settled ``LOW`` (this code does not have to change): a sentence says it does.
-    * settled ``UNKNOWN`` (it depends on callers that are elsewhere): a sentence says
-      either outright, with no condition in it.
+    * settled ``UNKNOWN`` (it depends on callers that are elsewhere, or with
+      ``on_the_use`` on what the result is used for): a sentence says either outright,
+      with no condition in it.
 
     Nothing is checked where the scanner settles nothing. A text can still disagree with
     the scanner in other words, which only a reader finds.
@@ -416,7 +449,8 @@ def against_the_scanner(text: str, settled: MigrationDifficulty | None) -> str:
     for sentence in _SENTENCE_END.split(text):
         stays = _THIS_CODE_STAYS.search(sentence) or _NO_CHANGE_NEEDED.search(sentence)
         changes = _THIS_CODE_CHANGES.search(sentence)
-        if settled is MigrationDifficulty.HIGH and _THIS_CODE_STAYS.search(sentence):
+        has_to_change = settled in (MigrationDifficulty.HIGH, MigrationDifficulty.MEDIUM)
+        if has_to_change and _THIS_CODE_STAYS.search(sentence):
             return "it says this code does not have to change, and it does"
         if settled is MigrationDifficulty.LOW and changes:
             return "it says this code has to change, and it does not"
@@ -425,9 +459,8 @@ def against_the_scanner(text: str, settled: MigrationDifficulty | None) -> str:
             and (stays or changes)
             and not _CONDITION.search(sentence)
         ):
-            return (
-                "it says outright whether this code has to change, which is not known from "
-                "this file: it depends on the callers"
+            return "it says outright whether this code has to change, " + (
+                _DEPENDS_ON_THE_USE if on_the_use else _DEPENDS_ON_CALLERS
             )
     return ""
 

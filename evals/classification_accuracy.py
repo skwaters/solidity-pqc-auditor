@@ -11,7 +11,9 @@ every answer of every arm, and the scores are worked out from it:
 
 * usage category against ``evals/golden_dataset/expected_usage.json``;
 * migration difficulty against the same file, where the model decides it and where the
-  scanner's signer answer settles it;
+  scanner settles it. A run is split by the rule the scanner had when it was made: the
+  stored runs by the signer answer alone, a run from ``SETTLED_BY_KIND_FROM`` on also by
+  the kind of line where no signer is checked;
 * the same for the answers of the model the router would have chosen;
 * on how many findings the two models of a mode give the same answer.
 
@@ -64,6 +66,7 @@ from llm.classifier import (  # noqa: E402
     SinkMatch,
     build_classification_prompt,
     describe_classification_task,
+    map_matched_pattern_to_primitive,
     select_model,
 )
 from llm.context_tools import ContextToolError  # noqa: E402
@@ -110,6 +113,10 @@ STORED_RUNS: tuple[tuple[str, Path], ...] = (
 )
 
 DEFAULT_ACCURACY_BUDGET_USD = 0.50
+# From this day the scanner also settles the difficulty of a line where no signer is
+# checked, by the kind of line. A run made before it is scored by the signer answer alone,
+# which is the rule its answers were made under.
+SETTLED_BY_KIND_FROM = "2026-12-27"
 MAX_FINDINGS = 500
 MAX_ARMS = 8
 MAX_CALLS = 100_000
@@ -300,15 +307,36 @@ def check_labels_cover(labels: UsageLabels, keys: Sequence[FindingKey]) -> None:
         )
 
 
-def settled_by_scanner(files: Sequence[GoldenFile]) -> dict[FindingKey, MigrationDifficulty]:
-    """Return the difficulty the scanner's signer answer settles, for each finding it settles."""
+def settled_by_scanner(
+    files: Sequence[GoldenFile], *, by_kind: bool = False
+) -> dict[FindingKey, MigrationDifficulty]:
+    """Return the difficulty the scanner settles, for each finding it settles.
+
+    The signer answer alone is used unless ``by_kind`` is set. With it, a line where no
+    signer is checked is settled by the kind of line as well, as the classifiers do now.
+    """
     settled: dict[FindingKey, MigrationDifficulty] = {}
     for file in files:
         for sink in file.sinks:
-            difficulty = settled_difficulty(signer_fields(sink)["signer_support"])
+            primitive = (
+                map_matched_pattern_to_primitive(str(sink["matched_pattern"])) if by_kind else None
+            )
+            difficulty = settled_difficulty(signer_fields(sink)["signer_support"], primitive)
             if difficulty is not None:
                 settled[sink_key(sink)] = difficulty
     return settled
+
+
+def made_by_kind(run_on: str) -> bool:
+    """Return whether a run of this day was made with the kind of line settling a difficulty."""
+    return _iso_date(run_on) >= SETTLED_BY_KIND_FROM
+
+
+def settled_for_run(
+    run_on: str, files: Sequence[GoldenFile]
+) -> dict[FindingKey, MigrationDifficulty]:
+    """Return what the scanner settled when a run of this day was made."""
+    return settled_by_scanner(files, by_kind=made_by_kind(run_on))
 
 
 def check_labels_fit_scanner(
@@ -913,11 +941,11 @@ def one_call_each_usd(
 # --- Command -----------------------------------------------------------------------------
 
 
-def _print_stored(labels: UsageLabels, settled: Mapping[FindingKey, MigrationDifficulty]) -> int:
+def _print_stored(labels: UsageLabels, files: Sequence[GoldenFile]) -> int:
     for name, path in STORED_RUNS:
         run = load_run(path)
         print(f"{name} ({path.relative_to(ROOT).as_posix()})")
-        print(format_scores(run, labels, settled))
+        print(format_scores(run, labels, settled_for_run(run.run_on, files)))
     return 0
 
 
@@ -954,7 +982,7 @@ def main(
             if args.output is not None:
                 print("--output is for a new run; pass --live as well.", file=sys.stderr)
                 return 2
-            return _print_stored(labels, settled)
+            return _print_stored(labels, files)
         if args.output is None:
             print("A live run needs --output, the file to write it to.", file=sys.stderr)
             return 2
@@ -972,7 +1000,7 @@ def main(
         run = run_accuracy(sender, budget_usd=budget, today=today)
         output.parent.mkdir(parents=True, exist_ok=True)
         output.write_text(render_run(run), encoding="utf-8")
-        print(format_scores(run, labels, settled))
+        print(format_scores(run, labels, settled_for_run(run.run_on, files)))
         print(f"Wrote {output.name}")
         return 0
     except BudgetExceededError as exc:

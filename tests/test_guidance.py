@@ -12,6 +12,7 @@ from pydantic import ValidationError
 from llm.classifier import ClassificationError, ModelRouterConfig
 from llm.guidance import (
     DEFAULT_GUIDANCE_ATTEMPTS,
+    DEPENDS_ON_USE,
     GUIDANCE_PROMPT_OPENING,
     KEY_CALL_LINE,
     KEY_CHECK_LINE,
@@ -29,10 +30,12 @@ from llm.guidance import (
     build_guidance_prompt,
     check_guidance,
     check_text,
+    depends_on_use,
     describe_scanner_answer,
     garbled_call,
     guidance_model,
     guidance_prompt_digest,
+    must_change,
     notes_shown,
     parse_guidance_answer,
     scanner_call,
@@ -46,6 +49,8 @@ from llm.reference_notes import ReferenceNote, notes_for_finding
 from schemas.audit_schema import (
     SETTLED_DIFFICULTY,
     SETTLED_DIFFICULTY_REASONS,
+    SETTLED_WITHOUT_SIGNER,
+    SETTLED_WITHOUT_SIGNER_REASONS,
     CryptographicFinding,
     MigrationDifficulty,
     PrimitiveType,
@@ -60,6 +65,12 @@ SOURCE = (
     "function check(bytes32 h, uint8 v, bytes32 r, bytes32 s) public {\n  ecrecover(h, v, r, s);\n}"
 )
 GOOD = "Signers move to an account contract that is asked through ERC-1271, on another scheme."
+# A kind of line the rule for a line that checks no signer leaves out.
+UNLISTED_KIND: dict[str, object] = {
+    "primitive_type": PrimitiveType.ECDSA,
+    "matched_pattern": "ECDSA.",
+    "sink_line": "  ECDSA.recover(h, v, r, s);",
+}
 
 
 def _finding(**overrides: object) -> CryptographicFinding:
@@ -198,16 +209,80 @@ def test_prompt_states_what_a_settled_difficulty_means_for_the_code(
 def test_prompt_says_the_scanner_settles_nothing_where_it_settles_nothing(
     support: SignerSupport,
 ) -> None:
-    lines = describe_scanner_answer(_finding(signer_support=support))
+    """The kind of this line is one the rule by kind leaves out, whatever the signer answer."""
+    finding = _finding(signer_support=support, **UNLISTED_KIND)
+    assert finding.primitive_type not in SETTLED_WITHOUT_SIGNER
+    lines = describe_scanner_answer(finding)
     assert lines[-1] == f"- Does this code have to change: {NOT_SETTLED}"
     assert "Do not say this code need not change unless a note says so." in NOT_SETTLED
 
 
+@pytest.mark.parametrize("kind", sorted(SETTLED_WITHOUT_SIGNER, key=lambda item: item.value))
+def test_prompt_states_what_the_kind_of_line_settles_where_no_signer_is_checked(
+    kind: PrimitiveType,
+) -> None:
+    finding = _finding(signer_support=SignerSupport.NOT_APPLICABLE, primitive_type=kind)
+    settled = SETTLED_WITHOUT_SIGNER[kind]
+    says = {
+        MigrationDifficulty.MEDIUM: "Yes. This code has to change.",
+        MigrationDifficulty.HIGH: "Yes. This code has to change.",
+        MigrationDifficulty.UNKNOWN: (
+            "Not known from this line. It depends on what the result is used for."
+        ),
+    }[settled]
+    assert must_change(finding, settled) == says
+    lines = describe_scanner_answer(finding)
+    assert lines[-1] == (
+        f"- Does this code have to change: {says} {SETTLED_WITHOUT_SIGNER_REASONS[kind]}"
+    )
+    assert NOT_SETTLED not in build_guidance_prompt(finding, [_note()])
+    # The value's name is not stated, only what it means for the code.
+    assert settled.value not in lines[-1]
+
+
+@pytest.mark.parametrize("kind", sorted(SETTLED_WITHOUT_SIGNER, key=lambda item: item.value))
+@pytest.mark.parametrize(
+    "support", [each for each in SignerSupport if each is not SignerSupport.NOT_APPLICABLE]
+)
+def test_the_kind_of_line_changes_no_prompt_where_a_signer_is_checked(
+    support: SignerSupport, kind: PrimitiveType
+) -> None:
+    finding = _finding(signer_support=support, primitive_type=kind)
+    assert depends_on_use(finding) is False
+    last = describe_scanner_answer(finding)[-1]
+    assert SETTLED_WITHOUT_SIGNER_REASONS[kind] not in last
+    settled = SETTLED_DIFFICULTY.get(support)
+    if settled is None:
+        assert last == f"- Does this code have to change: {NOT_SETTLED}"
+    else:
+        assert must_change(finding, settled) == MUST_CHANGE[settled]
+        assert last.endswith(SETTLED_DIFFICULTY_REASONS[support])
+
+
+def test_a_settled_unknown_says_what_it_depends_on() -> None:
+    """Callers for a library line, the use for a line that checks no signer."""
+    library = _finding(signer_support=SignerSupport.CALLERS_UNKNOWN)
+    modexp = _finding(
+        signer_support=SignerSupport.NOT_APPLICABLE,
+        primitive_type=PrimitiveType.MODEXP_PRECOMPILE,
+    )
+    assert depends_on_use(library) is False and depends_on_use(modexp) is True
+    unknown = MigrationDifficulty.UNKNOWN
+    assert must_change(library, unknown) == MUST_CHANGE[unknown]
+    assert must_change(modexp, unknown) == DEPENDS_ON_USE
+    assert "callers" not in DEPENDS_ON_USE and "calls this" not in DEPENDS_ON_USE
+    assert "used for" not in MUST_CHANGE[unknown]
+
+
 def test_must_change_has_a_sentence_for_each_settled_value_and_no_other() -> None:
-    assert set(MUST_CHANGE) == set(SETTLED_DIFFICULTY.values())
+    settled = set(SETTLED_DIFFICULTY.values()) | set(SETTLED_WITHOUT_SIGNER.values())
+    assert set(MUST_CHANGE) == settled == set(MigrationDifficulty)
     assert MUST_CHANGE[MigrationDifficulty.LOW].startswith("No.")
     assert MUST_CHANGE[MigrationDifficulty.HIGH].startswith("Yes.")
+    # MEDIUM and HIGH differ in who else has to move, which the reason says.
+    assert MUST_CHANGE[MigrationDifficulty.MEDIUM] == MUST_CHANGE[MigrationDifficulty.HIGH]
     assert MUST_CHANGE[MigrationDifficulty.UNKNOWN].startswith("Not known from this file.")
+    assert DEPENDS_ON_USE.startswith("Not known from this line.")
 
 
 def test_every_signer_answer_and_usage_has_a_phrase() -> None:
@@ -560,12 +635,103 @@ def test_a_conditional_statement_is_allowed_where_the_callers_decide(text: str) 
 def test_nothing_is_checked_where_the_scanner_settles_nothing() -> None:
     for text in ("This code has to change.", "This code does not have to change."):
         assert against_the_scanner(text, None) == ""
-        assert against_the_scanner(text, MigrationDifficulty.MEDIUM) == ""
+        assert against_the_scanner(text, None, on_the_use=True) == ""
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "This code does not have to change. Key holders get new keys.",
+        "Key holders move first. This code doesn't need to change.",
+        "this code need not change at all.",
+    ],
+)
+def test_a_text_that_says_settled_medium_code_can_stay_is_refused(text: str) -> None:
+    """MEDIUM is settled for a line whose check cannot be kept, as HIGH is."""
+    assert against_the_scanner(text, MigrationDifficulty.MEDIUM) == (
+        "it says this code does not have to change, and it does"
+    )
+    assert against_the_scanner("This code has to change.", MigrationDifficulty.MEDIUM) == ""
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "This code does not have to change. It is arithmetic.",
+        "This code has to change. Replace the RSA check.",
+        "No code changes are required.",
+    ],
+)
+def test_a_flat_statement_is_refused_where_the_use_decides(text: str) -> None:
+    unknown = MigrationDifficulty.UNKNOWN
+    assert against_the_scanner(text, unknown, on_the_use=True) == (
+        "it says outright whether this code has to change, which is not known from this "
+        "line: it depends on what the result is used for"
+    )
+    # The same text about a library line is told what that one depends on.
+    assert against_the_scanner(text, unknown) == (
+        "it says outright whether this code has to change, which is not known from this "
+        "file: it depends on the callers"
+    )
+    # The use is what a settled "not known" depends on, and no other value.
+    for other in (MigrationDifficulty.LOW, MigrationDifficulty.MEDIUM, MigrationDifficulty.HIGH):
+        assert "used for" not in against_the_scanner(text, other, on_the_use=True)
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "This code does not have to change if it is used for plain arithmetic.",
+        "This code does not have to change unless the result is used for an RSA check.",
+        "Whether this code has to change depends on what the result is used for.",
+        "Find out what the result is used for first.",
+    ],
+)
+def test_a_conditional_statement_is_allowed_where_the_use_decides(text: str) -> None:
+    assert against_the_scanner(text, MigrationDifficulty.UNKNOWN, on_the_use=True) == ""
+
+
+@pytest.mark.parametrize(
+    ("kind", "text", "problem"),
+    [
+        (
+            PrimitiveType.P256,
+            "This code does not have to change. Key holders move on.",
+            "it says this code does not have to change, and it does",
+        ),
+        (
+            PrimitiveType.BN254_PRECOMPILE,
+            "This code does not have to change. The prover moves on.",
+            "it says this code does not have to change, and it does",
+        ),
+        (
+            PrimitiveType.MODEXP_PRECOMPILE,
+            "This code does not have to change. It is arithmetic.",
+            "it says outright whether this code has to change, which is not known from this "
+            "line: it depends on what the result is used for",
+        ),
+    ],
+)
+def test_check_guidance_applies_the_difficulty_of_the_kind_of_line(
+    kind: PrimitiveType, text: str, problem: str
+) -> None:
+    finding = _finding(signer_support=SignerSupport.NOT_APPLICABLE, primitive_type=kind)
+    assert check_guidance(text, finding, [_note()]) == [problem]
+    # The same line with a signer answer that is not read is left to the model.
+    unread = _finding(signer_support=SignerSupport.NOT_REACHED, primitive_type=kind)
+    assert check_guidance(text, unread, [_note()]) == []
 
 
 def test_the_scanner_s_own_sentences_pass_for_their_own_value() -> None:
     for difficulty, sentence in MUST_CHANGE.items():
         assert against_the_scanner(sentence, difficulty) == ""
+    unknown = MigrationDifficulty.UNKNOWN
+    assert against_the_scanner(DEPENDS_ON_USE, unknown, on_the_use=True) == ""
+    for kind, reason in SETTLED_WITHOUT_SIGNER_REASONS.items():
+        on_the_use = SETTLED_WITHOUT_SIGNER[kind] is unknown
+        assert (
+            against_the_scanner(reason, SETTLED_WITHOUT_SIGNER[kind], on_the_use=on_the_use) == ""
+        )
 
 
 @pytest.mark.parametrize(
@@ -584,7 +750,7 @@ def test_check_guidance_applies_the_settled_difficulty_of_the_finding(
     assert settled_difficulty(support) is not None
     problems = check_guidance(text, _finding(signer_support=support), [_note()])
     assert len(problems) == 1 and problems[0].startswith("it says")
-    unsettled = _finding(signer_support=SignerSupport.NOT_APPLICABLE)
+    unsettled = _finding(signer_support=SignerSupport.NOT_APPLICABLE, **UNLISTED_KIND)
     assert check_guidance(text, unsettled, [_note()]) == []
 
 

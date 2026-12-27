@@ -15,6 +15,7 @@ from evals.classification_accuracy import (
     FIRST_RUN_PATH,
     LABELS_PATH,
     SECOND_RUN_PATH,
+    SETTLED_BY_KIND_FROM,
     STORED_RUNS,
     THIRD_RUN_PATH,
     AccuracyError,
@@ -37,6 +38,7 @@ from evals.classification_accuracy import (
     golden_keys,
     load_labels,
     load_run,
+    made_by_kind,
     main,
     mode_agreement,
     one_call_each_usd,
@@ -48,6 +50,7 @@ from evals.classification_accuracy import (
     score_difficulty,
     score_usage,
     settled_by_scanner,
+    settled_for_run,
     sink_key,
 )
 from evals.live_eval import golden_files
@@ -64,6 +67,8 @@ from llm.metered import MAX_BUDGET_USD, PRICES, BudgetExceededError, UnpricedMod
 from schemas.audit_schema import (
     SETTLED_DIFFICULTY,
     SETTLED_DIFFICULTY_REASONS,
+    SETTLED_WITHOUT_SIGNER,
+    SETTLED_WITHOUT_SIGNER_REASONS,
     MigrationDifficulty,
     SignerSupport,
     UsageCategory,
@@ -1138,6 +1143,61 @@ def test_the_scanner_settles_seven_of_the_golden_findings(labels: UsageLabels) -
 
 def test_settled_by_scanner_is_empty_for_no_files() -> None:
     assert settled_by_scanner([]) == {}
+    assert settled_by_scanner([], by_kind=True) == {}
+
+
+def test_the_kind_of_line_settles_the_other_thirteen_as_their_labels_say(
+    labels: UsageLabels,
+) -> None:
+    """The rule was written after the labels. It gives the first value of every one."""
+    files = golden_files()
+    by_signer = settled_by_scanner(files)
+    settled = settled_by_scanner(files, by_kind=True)
+    assert set(settled) == set(golden_keys(files))
+    assert {key: settled[key] for key in by_signer} == by_signer
+    by_kind = {key: value for key, value in settled.items() if key not in by_signer}
+    assert Counter(by_kind.values()) == {
+        MigrationDifficulty.MEDIUM: 7,
+        MigrationDifficulty.HIGH: 5,
+        MigrationDifficulty.UNKNOWN: 1,
+    }
+    by_key = labels.by_key()
+    for key, difficulty in by_kind.items():
+        assert by_key[key].migration_difficulty is difficulty
+    # The labels of these thirteen are left as they were written, with the other values
+    # they accept: the stored runs are scored against them.
+    assert sum(bool(by_key[key].difficulty_also_accepted) for key in by_kind) == 9
+
+
+@pytest.mark.parametrize(
+    ("run_on", "by_kind"),
+    [
+        ("2026-12-22", False),
+        ("2026-12-26", False),
+        ("2026-12-27", True),
+        ("2026-12-28", True),
+        ("2027-01-01", True),
+    ],
+)
+def test_a_run_is_split_by_the_rule_of_the_day_it_was_made(run_on: str, by_kind: bool) -> None:
+    assert SETTLED_BY_KIND_FROM == "2026-12-27"
+    assert made_by_kind(run_on) is by_kind
+    files = golden_files()
+    assert settled_for_run(run_on, files) == settled_by_scanner(files, by_kind=by_kind)
+    assert len(settled_for_run(run_on, files)) == (20 if by_kind else 7)
+
+
+@pytest.mark.parametrize("run_on", ["", "27 December 2026", "2026-13-01", "2026-12-27 ", "9999"])
+def test_a_day_that_is_no_date_is_refused(run_on: str) -> None:
+    with pytest.raises(ValueError):
+        made_by_kind(run_on)
+    with pytest.raises(ValueError):
+        settled_for_run(run_on, [])
+
+
+def test_every_stored_run_is_split_by_the_signer_answer_alone(runs: dict[str, AccuracyRun]) -> None:
+    for run in runs.values():
+        assert not made_by_kind(run.run_on)
 
 
 def test_scores_say_nothing_of_the_prompts_when_they_have_not_changed() -> None:
@@ -1254,20 +1314,22 @@ def test_a_mocked_run_scores_as_its_fixed_answer(
     mocked: tuple[AccuracyRun, MockTransport], labels: UsageLabels
 ) -> None:
     run, _ = mocked
-    settled = settled_by_scanner(golden_files())
+    settled = settled_by_scanner(golden_files(), by_kind=True)
+    assert len(settled) == 20
     for arm in run.arms:
         assert score_usage(arm.answers, labels) == UsageScore(20, 20, exact=10, accepted=12)
-        # The mock says HIGH for everything. The scanner's value stands where it settles.
+        # The mock says HIGH for everything. The scanner's value stands where it settles,
+        # which is now every golden finding: the seven MEDIUM are none of the mock's.
         assert difficulty_counts(arm.answers) == {
             MigrationDifficulty.LOW: 4,
-            MigrationDifficulty.MEDIUM: 0,
-            MigrationDifficulty.HIGH: 15,
-            MigrationDifficulty.UNKNOWN: 1,
+            MigrationDifficulty.MEDIUM: 7,
+            MigrationDifficulty.HIGH: 7,
+            MigrationDifficulty.UNKNOWN: 2,
         }
         for answer in arm.answers:
-            assert answer.migration_difficulty is settled.get(answer.key, MigrationDifficulty.HIGH)
+            assert answer.migration_difficulty is settled[answer.key]
         assert score_difficulty(arm.answers, labels, only=set(settled)) == DifficultyScore(
-            7, 7, 7, 7
+            20, 20, 20, 20
         )
     for mode in Mode:
         assert mode_agreement(run, mode) == Agreement(20, 20, 20, 20)
@@ -1441,7 +1503,9 @@ def test_a_failure_does_not_stop_the_arm() -> None:
     assert [answer.classified for answer in answers] == [False] + [True] * 19
     assert answers[0].failure
     assert answers[1].usage_category is UsageCategory.TOKEN_PERMIT
-    assert answers[1].migration_difficulty is MigrationDifficulty.LOW
+    # The answer says LOW. The line is a pairing precompile, which the scanner settles.
+    assert '"migration_difficulty": "LOW"' in VALID
+    assert answers[1].migration_difficulty is MigrationDifficulty.HIGH
 
 
 def test_full_mode_reads_the_file_when_the_model_asks_for_more(
@@ -1620,6 +1684,26 @@ def test_command_writes_a_run(
     assert str(tmp_path) not in output.read_text(encoding="utf-8")
 
 
+def test_a_run_made_now_is_scored_with_every_difficulty_settled(
+    no_network: None, tmp_path: Path, capsys: pytest.CaptureFixture[str], labels: UsageLabels
+) -> None:
+    """A model decides no golden difficulty now, and the scores of a new run say so."""
+    output = tmp_path / "run.json"
+    code = main(
+        ["--live", "--output", str(output), "--budget-usd", "1"],
+        env=LIVE_ENV,
+        transport=MockTransport(),
+        today=SETTLED_BY_KIND_FROM,
+    )
+    assert code == 0
+    run = load_run(output)
+    printed = capsys.readouterr().out
+    assert format_scores(run, labels, settled_by_scanner(golden_files(), by_kind=True)) in printed
+    assert format_scores(run, labels, settled_by_scanner(golden_files())) not in printed
+    assert printed.count("on 0 of 0 where the model decides (0 counting accepted)") == 6
+    assert printed.count("and on 20 of 20 where the scanner settles it") == 6
+
+
 @pytest.mark.parametrize("budget", ["0", "-1", "5.01", "nan"])
 def test_command_refuses_a_bad_budget(
     no_network: None, budget: str, tmp_path: Path, capsys: pytest.CaptureFixture[str]
@@ -1767,6 +1851,7 @@ RUN_HEADINGS = {
     "third run": "## The third run: what the code does now",
 }
 RUN_NAMES = list(RUN_SHA256)
+RULE_BY_KIND_HEADING = "## A second rule: the kind of line where no signer is checked"
 P256_AND_RSA = {"P256.sol", "RSA.sol"}
 
 
@@ -2189,7 +2274,8 @@ def test_notes_on_what_the_third_run_shows(
         f"`gpt-4o` said HIGH for {high} of them and `gpt-4o-mini` said MEDIUM for {medium}." in text
     )
     assert (high, medium) == (12, 9)
-    assert "This is not fixed." in text
+    assert "This is not fixed by this run." in text
+    assert "A second rule, added later and described below, settles them." in text
 
 
 def test_notes_on_how_far_two_runs_of_the_same_prompts_differ(
@@ -2235,6 +2321,46 @@ def test_notes_table_of_the_rule_is_the_rule(notes: str) -> None:
         if support not in SETTLED_DIFFICULTY:
             assert f"`{support.value}` is a line" in text
     assert "`SETTLED_DIFFICULTY` in `src/schemas/audit_schema.py`" in text
+    assert "The scanner's other answers settle nothing by themselves." in text
+    assert "In the three runs the model decided the other 13." in text
+
+
+def test_notes_table_of_the_rule_by_kind_is_the_rule(notes: str, labels: UsageLabels) -> None:
+    text = section(notes, RULE_BY_KIND_HEADING)
+    for kind, difficulty in SETTLED_WITHOUT_SIGNER.items():
+        row = f"| `{kind.value}` | {difficulty.value} | {SETTLED_WITHOUT_SIGNER_REASONS[kind]} |"
+        assert row in text
+    assert text.count("\n| `") == len(SETTLED_WITHOUT_SIGNER) == 6
+    assert "`SETTLED_WITHOUT_SIGNER` in `src/schemas/audit_schema.py`" in text
+    files = golden_files()
+    by_signer = settled_by_scanner(files)
+    by_kind = {
+        key: value
+        for key, value in settled_by_scanner(files, by_kind=True).items()
+        if key not in by_signer
+    }
+    spread = Counter(by_kind.values())
+    assert (
+        f"the rule gives that value for all {len(by_kind)}: {spread[MigrationDifficulty.MEDIUM]} "
+        f"MEDIUM, {spread[MigrationDifficulty.HIGH]} HIGH and "
+        f"{spread[MigrationDifficulty.UNKNOWN]} UNKNOWN." in text
+    )
+    by_key = labels.by_key()
+    assert all(by_key[key].migration_difficulty is value for key, value in by_kind.items())
+    second = sum(bool(by_key[key].difficulty_also_accepted) for key in by_kind)
+    assert f"The labels of {second} of the {len(by_kind)} also accept a second value." in text
+    # The limits of the agreement and of the rule are said beside it.
+    assert "its first draft had P-256 and RSA as HIGH and was changed to follow them" in text
+    assert "It reads the kind of line and not the use." in text
+    assert "so the three runs keep their 7 and 13" in text
+    assert (
+        f"A run made from {SETTLED_BY_KIND_FROM[-2:]} December on is split by both rules." in text
+    )
+    # What the rule changed among the difficulties a model had given, as stored before it.
+    assert (
+        "the rule changed 10: 6 from HIGH to MEDIUM, 3 to UNKNOWN (2 from MEDIUM and 1 from "
+        "HIGH) and 1 from MEDIUM to HIGH." in text
+    )
 
 
 def test_notes_name_the_golden_findings_the_scanner_settles(
@@ -2258,10 +2384,11 @@ def test_notes_name_the_golden_findings_the_scanner_settles(
         MigrationDifficulty.UNKNOWN: [("ECDSA.sol", 148)],
     }
     assert (
-        f"Of the 20 golden findings the scanner settles {len(settled)}: the three in `Safe.sol` "
-        "and the one in `SignatureChecker.sol` as LOW, `CompatibilityFallbackHandler.sol` line 9 "
-        "and `ERC20Permit.sol` line 15 as HIGH, and `ECDSA.sol` line 148 as UNKNOWN. The model "
-        f"decides the other {len(by_model)}." in text
+        f"Of the 20 golden findings the signer answer settles {len(settled)}: the three in "
+        "`Safe.sol` and the one in `SignatureChecker.sol` as LOW, "
+        "`CompatibilityFallbackHandler.sol` line 9 and `ERC20Permit.sol` line 15 as HIGH, and "
+        "`ECDSA.sol` line 148 as UNKNOWN. In the three runs the model decided the other "
+        f"{len(by_model)}." in text
     )
 
 
@@ -2273,8 +2400,12 @@ def test_notes_say_what_the_difficulty_labels_are_worth(labels: UsageLabels, not
     assert "It does not show that the rule is right." in text
     assert "the label follows a definition that the prompts no longer hold" in text
     limits = section(notes, "## Limits")
-    assert "the labels of the 7 settled findings are the rule's own answers" in limits
-    assert "The settling rule is a rule the project chose." in limits
+    assert (
+        "the labels of the 7 findings the signer answer settles are the rule's own answers"
+        in limits
+    )
+    assert "The settling rules are rules the project chose." in limits
+    assert "written to agree with the labels of the other 13" in limits
 
 
 def test_committed_difficulty_labels(labels: UsageLabels) -> None:
@@ -2310,38 +2441,41 @@ def test_notes_figures_of_the_stored_classifications(notes: str, readme: str) ->
         f"{by_model[BIG]}." in text
     )
     who = Counter(entry["difficulty_by"] for entry in stored)
-    spread = Counter((entry["difficulty_by"], entry["migration_difficulty"]) for entry in stored)
+    spread = Counter(entry["migration_difficulty"] for entry in stored)
+    assert set(who) == {"SCANNER"}
     assert (
-        f"The scanner settles {who['SCANNER']} of the {len(stored)}: "
-        f"{spread[('SCANNER', 'HIGH')]} as HIGH, {spread[('SCANNER', 'UNKNOWN')]} as UNKNOWN and "
-        f"{spread[('SCANNER', 'LOW')]} as LOW." in text
+        f"With the second rule the scanner settles {who['SCANNER']} of the {len(stored)}: "
+        f"{spread['HIGH']} as HIGH, {spread['UNKNOWN']} as UNKNOWN, {spread['MEDIUM']} as MEDIUM "
+        f"and {spread['LOW']} as LOW." in text
     )
-    assert (
-        f"The other {who['MODEL']} keep the model's value with `difficulty_by: MODEL`: "
-        f"{spread[('MODEL', 'HIGH')]} HIGH and {spread[('MODEL', 'MEDIUM')]} MEDIUM." in text
-    )
-    assert set(spread) == {
-        ("SCANNER", "HIGH"),
-        ("SCANNER", "UNKNOWN"),
-        ("SCANNER", "LOW"),
-        ("MODEL", "HIGH"),
-        ("MODEL", "MEDIUM"),
-    }
-    left = Counter(
-        (entry["model"], entry["migration_difficulty"])
+    assert "No published difficulty is a model's estimate." in text
+    # What the signer answer alone settles is the stored reasons of the first table.
+    by_signer = Counter(
+        entry["migration_difficulty"]
         for entry in stored
-        if entry["difficulty_by"] == "MODEL"
+        if entry["difficulty_reason"] in SETTLED_DIFFICULTY_REASONS.values()
     )
-    big = left[(BIG, "HIGH")] + left[(BIG, "MEDIUM")]
+    signer_settled = sum(by_signer.values())
     assert (
-        f"`gpt-4o` answered {big} of the {who['MODEL']} and gave HIGH for {left[(BIG, 'HIGH')]}, "
-        f"and `gpt-4o-mini` answered {left[(MINI, 'MEDIUM')]} and gave MEDIUM for all "
-        f"{left[(MINI, 'MEDIUM')]}." in text
+        f"By the signer answer alone the scanner settled {signer_settled} of the {len(stored)}: "
+        f"{by_signer['HIGH']} as HIGH, {by_signer['UNKNOWN']} as UNKNOWN and {by_signer['LOW']} "
+        "as LOW." in text
     )
-    assert sum(left.values()) == big + left[(MINI, "MEDIUM")] == who["MODEL"]
+    assert (signer_settled, len(stored) - signer_settled) == (28, 17)
+    # The model's values for the other 17 are no longer in the file. The notes keep them
+    # as they were stored before issue #238.
+    assert "The other 17 kept the model's value: 10 HIGH and 7 MEDIUM." in text
     assert (
-        f"The scanner settles 7 of the 20 golden findings and {who['SCANNER']} of the "
+        "`gpt-4o` had answered 12 of the 17 and given HIGH for 10, and `gpt-4o-mini` had "
+        "answered 5 and given MEDIUM for all 5." in text
+    )
+    assert (
+        f"The signer answer settles 7 of the 20 golden findings and {signer_settled} of the "
         f"{len(stored)} stored classifications." in readme
+    )
+    assert (
+        f"so the scanner now settles 20 of the 20 and {who['SCANNER']} of the {len(stored)}, and "
+        "no published difficulty is a model's estimate." in readme
     )
 
 
@@ -2388,6 +2522,19 @@ def test_readme_gives_the_rule_as_it_is(readme: str) -> None:
         "signature of fixed length is HIGH, and a library line with no caller in its file is "
         "UNKNOWN." in readme
     )
+    assert (
+        "P-256 or RSA verification on values passed to it is MEDIUM: the check has to be "
+        "replaced and its key holders need new keys, and no account has to move. A pairing "
+        "precompile, and `ecrecover` used to multiply a point, is HIGH: something outside the "
+        'code changes with it. Modular exponentiation is UNKNOWN, shown as "Depends on the use".'
+        in readme
+    )
+    assert (
+        "the rule was written after the labels by their author, and was changed once to follow "
+        "them" in readme
+    )
+    assert "It reads the kind of line and not the use" in readme
+    assert "The settling rules are rules the project chose" in readme
     by_value: dict[MigrationDifficulty, set[SignerSupport]] = {}
     for support, difficulty in SETTLED_DIFFICULTY.items():
         by_value.setdefault(difficulty, set()).add(support)

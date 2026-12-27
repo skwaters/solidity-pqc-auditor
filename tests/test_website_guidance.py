@@ -191,7 +191,11 @@ def test_readme_gives_the_same_scores_and_the_arithmetic_of_the_added_call() -> 
     assert {note.checked_on for note in notes} == {"2026-12-23", "2026-12-26", "2026-12-27"}
     assert "it was checked against on 23, 26 or 27 December 2026." in readme
     assert "Writing it for the 52 stored findings cost $0.2617 in 77 calls" in readme
-    assert "In the 253 calls made for this work, two answers were refused" in readme
+    assert "In the 275 calls made for this work, three answers were refused" in readme
+    assert (
+        "Rewriting 21 texts after the scanner began to settle the difficulty of a line that "
+        "checks no signer cost $0.0669 in 22" in readme
+    )
     assert "giving two texts the check the scanner rewrote cost $0.0157 in 4." in readme
     assert (
         "Rewriting 7 of those texts after four notes changed cost $0.0471 in 12 more calls"
@@ -201,12 +205,16 @@ def test_readme_gives_the_same_scores_and_the_arithmetic_of_the_added_call() -> 
     samples = _stored("sample_classifications.json")
     before = 80 + 10  # calls the two classification runs recorded
     after = sum(r["calls"] for r in corpus["usage"]) + sum(r["calls"] for r in samples["usage"])
-    assert after - before == 77 + 12 + 4
-    assert 160 + (after - before) == 253  # the four measured runs and the stored guidance
+    assert after - before == 77 + 12 + 4 + 22
+    assert 160 + (after - before) == 275  # the four measured runs and the stored guidance
     spent = float(corpus["cost_usd"]) + float(samples["cost_usd"]) - 0.132083 - 0.0098
-    assert round(spent, 4) == 0.3246
-    # The corpus file cost $0.403328 before the four calls of issue #236.
-    assert round(float(corpus["cost_usd"]) - 0.403328, 4) == 0.0157
+    assert round(spent, 4) == 0.3915
+    # The corpus file cost $0.403328 before the four calls of issue #236, and $0.419075 and
+    # the samples file $0.047402 before the 22 calls of issue #238.
+    assert round(0.419075 - 0.403328, 4) == 0.0157
+    by_kind = float(corpus["cost_usd"]) - 0.419075 + float(samples["cost_usd"]) - 0.047402
+    assert round(by_kind, 4) == 0.0669
+    assert round(float(samples["cost_usd"]) - 0.047402, 4) == 0.01
 
 
 def test_a_row_s_second_paragraph_sits_under_its_first() -> None:

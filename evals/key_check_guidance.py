@@ -28,6 +28,15 @@ findings that have one. ``key_call_points.json`` and ``key_call_before.json`` ar
 
     python evals/key_check_guidance.py --measure key-call
 
+Issue #238 settled the difficulty of a line that checks no signer by the kind of line, and
+the prompt of such a finding now states it. ``difficulty_rule_points.json`` holds the
+points for those findings. For the kinds the golden set covers they are the points of
+``expected_points.json``, copied without change:
+
+    python evals/key_check_guidance.py --measure difficulty-rule
+
+That change was to the label, so its rule is ``is_no_worse`` and not ``is_better``.
+
 What the measure is: a keyword check, as ``evals/guidance_quality.py`` is. It shows
 whether a text states a point in a wording that was foreseen. It cannot tell a true
 sentence from a false one that uses the same words, so the texts were also read.
@@ -62,13 +71,18 @@ NOTE_POINTS_PATH = GUIDANCE_DIR / "note_fix_points.json"
 NOTE_BEFORE_PATH = GUIDANCE_DIR / "note_fix_before.json"
 CALL_POINTS_PATH = GUIDANCE_DIR / "key_call_points.json"
 CALL_BEFORE_PATH = GUIDANCE_DIR / "key_call_before.json"
+RULE_POINTS_PATH = GUIDANCE_DIR / "difficulty_rule_points.json"
+RULE_BEFORE_PATH = GUIDANCE_DIR / "difficulty_rule_before.json"
 MEASURES: dict[str, tuple[Path, Path]] = {
     "key-check": (POINTS_PATH, BEFORE_PATH),
     "notes": (NOTE_POINTS_PATH, NOTE_BEFORE_PATH),
     "key-call": (CALL_POINTS_PATH, CALL_BEFORE_PATH),
+    "difficulty-rule": (RULE_POINTS_PATH, RULE_BEFORE_PATH),
 }
 """Each measure: the points written before a run, and the texts as they were before it."""
 DEFAULT_MEASURE = "key-check"
+# The measures of a change that was not made to improve the guidance.
+NO_GAIN_LOOKED_FOR = frozenset({"difficulty-rule"})
 STORED_PATHS = (
     ROOT / "website" / "data" / "classified_findings.json",
     ROOT / "website" / "data" / "sample_classifications.json",
@@ -216,6 +230,20 @@ def is_better(new: KeyCheckScore, old: KeyCheckScore) -> bool:
     )
 
 
+def is_no_worse(new: KeyCheckScore, old: KeyCheckScore) -> bool:
+    """Whether new guidance may replace old where no gain is looked for.
+
+    Every finding is written for, no fewer points are made, every point is made for no
+    fewer findings, and nothing is contradicted.
+    """
+    return (
+        new.written == new.findings
+        and new.points_made >= old.points_made
+        and new.every_point_made >= old.every_point_made
+        and new.contradictions == 0
+    )
+
+
 def format_score(name: str, score: KeyCheckScore) -> str:
     """Return one line for a score."""
     return (
@@ -243,7 +271,10 @@ def main(argv: list[str] | None = None) -> int:
     now = score_texts(stored_texts(), points)
     print(format_score("before", before))
     print(format_score("now", now))
-    print("now is better than before" if is_better(now, before) else "now is not better")
+    if args.measure in NO_GAIN_LOOKED_FOR:
+        print("now is no worse than before" if is_no_worse(now, before) else "now is worse")
+    else:
+        print("now is better than before" if is_better(now, before) else "now is not better")
     return 0
 
 

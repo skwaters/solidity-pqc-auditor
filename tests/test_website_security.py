@@ -509,9 +509,17 @@ def test_findings_script_says_the_classification_is_a_model_judgement() -> None:
     # The difficulty is no longer called a model's judgement as a whole: the note counts
     # the findings the scanner settles and says the rest are a model's estimate.
     assert "The usage, the difficulty" not in note
-    assert "is settled by the scanner, from who can sign at the line" in note
-    assert "String(shown - settled)" in note
-    assert "it is a model's estimate, which a second model often does not share." in note
+    assert (
+        '" is settled by the scanner: from who can sign at the line, or from the kind of line" +\n'
+        '    " where no signer is checked." +\n'
+        "    describeEstimates(shown - settled)\n" in note
+    )
+    # The sentence about a model's estimate is written only when some difficulty is one.
+    estimates = _named_function(text, "describeEstimates")
+    assert 'if (count <= 0) return "";' in estimates
+    assert "String(count)" in estimates
+    assert "it is a model's estimate, which a second model often does not share." in estimates
+    assert "model's estimate" not in note
 
 
 def test_findings_page_says_who_set_each_difficulty() -> None:
@@ -522,10 +530,12 @@ def test_findings_page_says_who_set_each_difficulty() -> None:
     )
     text = (WEBSITE / "index.js").read_text(encoding="utf-8")
     show = _named_function(text, "showClassification")
-    assert 'setText("#i-difficulty", difficultyText(answer));' in show
+    assert show.startswith("function showClassification(answer, finding) {")
+    assert 'setText("#i-difficulty", difficultyText(answer, finding));' in show
     assert 'setText("#i-difficulty-reason", difficultyReason(answer));' in show
+    assert "  showClassification(answer, finding);" in _named_function(text, "showFinding")
     row = _named_function(text, "findingRow")
-    assert 'tableCell("td", difficultyText(answer))' in row
+    assert 'tableCell("td", difficultyText(answer, finding))' in row
 
 
 def test_findings_note_counts_the_findings_the_scanner_settles() -> None:

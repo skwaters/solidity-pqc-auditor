@@ -73,8 +73,8 @@ from llm.corpus_classifier import (
     live_run_allowed,
     load_classified,
     plan_sinks,
-    scanner_difficulty,
     short_reason,
+    sink_difficulty,
     write_classified,
 )
 from llm.corpus_classifier import DEFAULT_OUTPUT as CORPUS_ANSWERS
@@ -86,7 +86,6 @@ from pipeline.sample_scans import (
     sample_names,
     scan_sample_sinks,
 )
-from schemas.audit_schema import signer_fields
 
 ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_OUTPUT = ROOT / "website" / "data" / "sample_classifications.json"
@@ -146,11 +145,11 @@ def _with_scanner_difficulty(
 ) -> StoredClassification | None:
     """Return a model's answer as the stored answer of a sample finding.
 
-    The difficulty is the scanner's where the sample's own signer answer settles it.
+    The difficulty is the scanner's where the sample's own scan settles it.
     Where it settles none, the answer must hold a model's own difficulty: one that only
     holds a settled value has lost the model's, and ``None`` is returned.
     """
-    settled = scanner_difficulty(signer_fields(item.sink)["signer_support"])
+    settled = sink_difficulty(item.sink)
     if settled is None and answer.difficulty_by is not DifficultySource.MODEL:
         return None
     return StoredClassification.model_validate(

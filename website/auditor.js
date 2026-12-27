@@ -78,6 +78,42 @@ const SETTLED_DIFFICULTY = {
   },
 };
 
+// Where a line checks no account's signature, the kind of line settles the difficulty.
+// A test holds this to SETTLED_WITHOUT_SIGNER in schemas/audit_schema.py.
+const NO_SIGNER_CHECKED = "NOT_APPLICABLE";
+const SETTLED_WITHOUT_SIGNER = {
+  P256: {
+    difficulty: "MEDIUM",
+    reason:
+      "This line is P-256 signature verification or key recovery on values passed to it. P-256 is an elliptic curve, so a check built on it cannot be kept: the contract that relies on it has to check another scheme, and its key holders need new keys. No account's signature is traced to this line, so no account has to move.",
+  },
+  RSA: {
+    difficulty: "MEDIUM",
+    reason:
+      "This line is RSA signature verification on values passed to it. The check cannot be kept: it has to be replaced by a check of another scheme, and the signers need new keys. No account's signature is traced to this line, so no account has to move.",
+  },
+  BN254_PRECOMPILE: {
+    difficulty: "HIGH",
+    reason:
+      "This line is an operation on the BN254 curve, which pairing-based proof verifiers are built on. Such a verifier cannot be kept: it has to be replaced by a verifier for another proof system, and the prover outside this code changes with it.",
+  },
+  BLS12_PRECOMPILE: {
+    difficulty: "HIGH",
+    reason:
+      "This line is an operation on the BLS12-381 curve, which BLS signatures and pairing-based proofs are built on. Code built on it cannot be kept as it is, and something outside it changes too: a proof system and its prover, or the signers' keys.",
+  },
+  ECRECOVER: {
+    difficulty: "HIGH",
+    reason:
+      "This line uses ecrecover to multiply a secp256k1 point, as one step of a larger check. That check has to be replaced as a whole, together with the code off-chain that produces what it checks.",
+  },
+  MODEXP_PRECOMPILE: {
+    difficulty: "UNKNOWN",
+    reason:
+      "This line is modular exponentiation, which a quantum computer does not break. Plain arithmetic needs no change, and an RSA check built on it has to be replaced.",
+  },
+};
+
 // What a stored model answer says, in the words the page shows.
 const USAGE_LABELS = {
   AUTH_SIGNER_CHECK: "Signer check",
@@ -93,6 +129,7 @@ const DIFFICULTY_LABELS = {
   UNKNOWN: "Unknown",
 };
 const SETTLED_UNKNOWN_LABEL = "Depends on callers";
+const DEPENDS_ON_USE_LABEL = "Depends on the use";
 const SETTLED_BY_SCANNER = "Settled by the scanner, with no model. ";
 const MODEL_ESTIMATE_SUFFIX = " (model's estimate)";
 const MODEL_ESTIMATE_NOTE =
@@ -102,7 +139,7 @@ const STORED_ANSWER_SUFFIX = " (stored answer)";
 const GUIDANCE_BY = "; guidance by ";
 const NEEDS_FULL_MODE = "Needs full mode";
 const NOT_SETTLED_NOTE =
-  "The scanner's signer answer settles no difficulty for this line, and this page calls no" +
+  "The scanner settles no difficulty for this line, and this page calls no" +
   " model. Full mode, run from the command line, asks one.";
 // The longest text a stored answer may hold, and the shapes of its other values.
 const MAX_ANSWER_TEXT_CHARS = 1500;
@@ -261,10 +298,22 @@ function readOutcome(payload, kinds) {
   });
 }
 
-// The difficulty the scanner's signer answer settles for a finding, or null for none.
+// The difficulty the scanner settles for a finding, or null for none: from its signer
+// answer, or from the kind of line where that answer is that no signer is checked.
 function settledFor(finding) {
   const support = signerOf(finding).signer_support;
-  return Object.hasOwn(SETTLED_DIFFICULTY, support) ? SETTLED_DIFFICULTY[support] : null;
+  if (Object.hasOwn(SETTLED_DIFFICULTY, support)) return SETTLED_DIFFICULTY[support];
+  const kind = String(finding.primitive_type);
+  if (support !== NO_SIGNER_CHECKED || !Object.hasOwn(SETTLED_WITHOUT_SIGNER, kind)) return null;
+  return SETTLED_WITHOUT_SIGNER[kind];
+}
+
+// The words for a settled difficulty. One that is not known says what it depends on.
+function settledLabel(finding, settled) {
+  if (settled.difficulty !== "UNKNOWN") return labelFor(DIFFICULTY_LABELS, settled.difficulty);
+  return signerOf(finding).signer_support === NO_SIGNER_CHECKED
+    ? DEPENDS_ON_USE_LABEL
+    : SETTLED_UNKNOWN_LABEL;
 }
 
 function labelFor(labels, value) {
@@ -283,10 +332,7 @@ function describeFinding(finding, answer) {
   const usage = answer ? labelFor(USAGE_LABELS, answer.usage_category) : "";
   const shown = { usage: usage || NEEDS_FULL_MODE, migration: NEEDS_FULL_MODE, setBy: NOT_SETTLED_NOTE };
   if (settled) {
-    shown.migration =
-      settled.difficulty === "UNKNOWN"
-        ? SETTLED_UNKNOWN_LABEL
-        : labelFor(DIFFICULTY_LABELS, settled.difficulty);
+    shown.migration = settledLabel(finding, settled);
     shown.setBy = SETTLED_BY_SCANNER + settled.reason;
   } else if (answer && answer.difficulty_by === "MODEL") {
     const estimate = labelFor(DIFFICULTY_LABELS, answer.migration_difficulty);

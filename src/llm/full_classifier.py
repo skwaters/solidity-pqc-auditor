@@ -44,7 +44,7 @@ def is_ambiguous_finding(finding: CryptographicFinding) -> bool:
     """
     return finding.usage_category is UsageCategory.OTHER or (
         finding.migration_difficulty is MigrationDifficulty.UNKNOWN
-        and settled_difficulty(finding.signer_support) is None
+        and settled_difficulty(finding.signer_support, finding.primitive_type) is None
     )
 
 

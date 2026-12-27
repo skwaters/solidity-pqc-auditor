@@ -62,8 +62,10 @@ from llm.stored_guidance import (
     write_stored_guidance,
 )
 from schemas.audit_schema import (
+    SETTLED_WITHOUT_SIGNER_REASONS,
     CryptographicFinding,
     MigrationDifficulty,
+    PrimitiveType,
     SignerSupport,
     settled_difficulty,
 )
@@ -848,13 +850,32 @@ def test_published_guidance_opens_with_the_scanner_s_answer_where_it_settles_one
         if entry.difficulty_by.value == "SCANNER"
         and entry.migration_difficulty is MigrationDifficulty.HIGH
     ]
-    assert len(low) == 7 and len(high) == 13
+    medium = [
+        entry
+        for entry in published.classifications
+        if entry.migration_difficulty is MigrationDifficulty.MEDIUM
+    ]
+    on_the_use = [
+        entry
+        for entry in published.classifications
+        if entry.difficulty_reason
+        == SETTLED_WITHOUT_SIGNER_REASONS[PrimitiveType.MODEXP_PRECOMPILE]
+    ]
+    assert all(entry.difficulty_by.value == "SCANNER" for entry in published.classifications)
+    assert (len(low), len(high), len(medium), len(on_the_use)) == (7, 17, 10, 3)
     for entry in low:
         assert entry.migration_guidance.startswith("This code does not have to change."), (
             entry.finding_id
         )
-    for entry in high:
+    # MEDIUM is settled only for a line whose check cannot be kept, so it reads as HIGH does.
+    for entry in [*high, *medium]:
         assert "this code has to change" in entry.migration_guidance.lower(), entry.finding_id
+    # Where the use decides, the text says on what condition and gives no flat answer.
+    for entry in on_the_use:
+        assert entry.migration_difficulty is MigrationDifficulty.UNKNOWN
+        first = entry.migration_guidance.split(". ")[0]
+        assert " if it is " in first and "plain arithmetic" in first, entry.finding_id
+        assert "RSA" in entry.migration_guidance
 
 
 def test_the_zero_hash_ecrecover_line_is_not_given_signer_advice(

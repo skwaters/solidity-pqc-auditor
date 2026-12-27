@@ -286,17 +286,19 @@ def merge_sink_with_classification(
 ) -> CryptographicFinding:
     """Combine deterministic scanner fields with LLM semantic fields.
 
-    Where the scanner's signer answer settles the migration difficulty, the finding
-    carries the settled value and the model's own is dropped. The same line then has the
-    same difficulty whichever model was asked.
+    Where the scanner settles the migration difficulty, by its signer answer or by the
+    kind of line where no signer is checked, the finding carries the settled value and
+    the model's own is dropped. The same line then has the same difficulty whichever
+    model was asked.
     """
     matched_pattern = str(sink["matched_pattern"])
     signer = signer_fields(sink)
-    settled = settled_difficulty(signer["signer_support"])
+    primitive = map_matched_pattern_to_primitive(matched_pattern)
+    settled = settled_difficulty(signer["signer_support"], primitive)
     return CryptographicFinding(
         file_path=str(sink["file_path"]),
         line_number=int(sink["line_number"]),
-        primitive_type=map_matched_pattern_to_primitive(matched_pattern),
+        primitive_type=primitive,
         usage_category=classification.usage_category,
         migration_difficulty=(classification.migration_difficulty if settled is None else settled),
         matched_pattern=matched_pattern,
