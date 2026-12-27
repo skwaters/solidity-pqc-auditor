@@ -59,6 +59,11 @@ from llm.classifier import (
     error_feedback,
 )
 from llm.guidance import SIGNER_PHRASES, USAGE_PHRASES, check_text
+from llm.line_functions import (
+    BELOW_THE_LINE,
+    functions_below_the_line,
+    speaks_of_function,
+)
 from scanner.functions import find_functions, function_index_at_line
 from scanner.lexer import prepare_source_for_scan
 from scanner.source_lines import line_starts
@@ -82,10 +87,6 @@ NO_SIGNATURE_RULE = (
 )
 """The rule a prompt carries only where ``recovers_no_signer`` holds."""
 
-_NAME = r"[A-Za-z_$][A-Za-z0-9_$]*"
-_FUNCTION_HEADER = re.compile(rf"\bfunction\s+({_NAME})\s*\(")
-_IDENTIFIER = re.compile(_NAME)
-_QUOTE = r"[`'\"]?"
 _SENTENCE_END = re.compile(r"(?<=[.!?])\s+")
 _NEGATION = re.compile(
     r"\b(no|not|never|without|nothing|neither|nor|cannot|instead of|rather than)\b|n't\b",
@@ -205,43 +206,6 @@ def names_the_call(text: str, matched_pattern: str) -> bool:
     )
 
 
-def speaks_of_function(text: str, name: str) -> bool:
-    """Return whether a text speaks of ``name`` as a function.
-
-    The wordings read are "in ``name``" (also "inside" and "within", with or without
-    "the" and "function"), "function ``name``", "``name`` function" and "``name``()".
-    The name may stand in quotes. A name used as a plain word, as in "to recover the
-    signer", is not one of them.
-    """
-    named = rf"{_QUOTE}{re.escape(name)}(?![\w$]){_QUOTE}"
-    forms = (
-        rf"\b(?:in|inside|within)\s+(?:the\s+)?(?:function\s+)?{named}"
-        rf"|\bfunction\s+{named}"
-        rf"|(?<![\w$.]){named}(?:\(\))?\s+function\b"
-        rf"|(?<![\w$.]){re.escape(name)}\(\)"
-    )
-    return re.search(forms, text, flags=re.IGNORECASE) is not None
-
-
-def functions_below_the_line(finding: CryptographicFinding) -> list[str]:
-    """Return the functions whose header comes after the matched line in the quoted source.
-
-    The line cannot be inside one of them. A name that the matched line itself uses is
-    left out, since the line may call that function, and so is a name with a header at
-    or above the line. Where the line's text occurs more than once in the quoted
-    source, only the functions below its last occurrence are returned, so none is
-    returned wrongly.
-    """
-    lines = finding.context_window.splitlines()
-    at = [index for index, line in enumerate(lines) if line == finding.sink_line]
-    if not at:
-        return []
-    above = set(_FUNCTION_HEADER.findall("\n".join(lines[: at[-1]])))
-    used = set(_IDENTIFIER.findall(finding.sink_line))
-    below = _FUNCTION_HEADER.findall("\n".join(lines[at[-1] + 1 :]))
-    return sorted(set(below) - above - used)
-
-
 def says_a_signature_is_checked(text: str) -> bool:
     """Return whether a sentence says a signature is verified or a signer recovered.
 
@@ -344,10 +308,7 @@ def false_statements(
         own = function_of_the_line(source, finding.line_number)
         below = [name for name in below if name != own]
     if below:
-        problems.append(
-            "it names a function that starts below the line, which the line is not in: "
-            + ", ".join(below)
-        )
+        problems.append(BELOW_THE_LINE + ", ".join(below))
     if recovers_no_signer(finding) and says_a_signature_is_checked(text):
         problems.append(
             "it says a signature is checked, and the line checks no account's signature"

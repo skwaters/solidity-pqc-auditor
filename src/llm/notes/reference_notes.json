@@ -53,13 +53,16 @@
     "primitive": "P256",
     "usage_category": null,
     "signer_support": null,
-    "text": "P-256 (secp256r1) is the curve of passkeys and WebAuthn. It is an elliptic curve, so Shor's algorithm breaks it as it breaks secp256k1, and moving to another curve does not help. Verification runs in the P256VERIFY precompile at 0x100 or in contract code. A P-256 verifier cannot be turned into a verifier for another scheme. What has to change is the account contract that calls it: it has to check another scheme, and its key holders need new keys. The contracts that call that account do not change.",
+    "text": "P-256 (secp256r1) is the curve of passkeys and WebAuthn. It is an elliptic curve, so Shor's algorithm breaks it as it breaks secp256k1, and moving to another curve does not help. Verification runs in the P256VERIFY precompile at 0x100 or in contract code. A P-256 verifier cannot be turned into a verifier for another scheme. What has to change is the account contract that calls it: it has to check another scheme, and its key holders need new keys. The standardised schemes are ML-DSA (FIPS 204) and SLH-DSA (FIPS 205). No precompile for a post-quantum signature is live on Ethereum mainnet (EIP-8051, for ML-DSA, is a draft), so the account contract verifies the new scheme in its own code. The contracts that call that account do not change.",
     "sources": [
       "https://eips.ethereum.org/EIPS/eip-7951",
       "https://github.com/ethereum/RIPs/blob/master/RIPS/rip-7212.md",
-      "https://starkware.co/blog/is-starknet-post-quantum-secure/"
+      "https://starkware.co/blog/is-starknet-post-quantum-secure/",
+      "https://csrc.nist.gov/pubs/fips/204/final",
+      "https://csrc.nist.gov/pubs/fips/205/final",
+      "https://eips.ethereum.org/EIPS/eip-8051"
     ],
-    "checked_on": "2026-12-23"
+    "checked_on": "2026-12-27"
   },
   {
     "note_id": "note-rsa-general",

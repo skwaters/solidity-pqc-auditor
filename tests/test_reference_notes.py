@@ -202,9 +202,48 @@ NOTES_CORRECTED = dict.fromkeys(
         "note-erc2612-permit-general",
         "note-ecrecover-permit",
         "note-ecdsa-permit",
+        # Issue #242 had it name the standardised schemes, and its pages were read again.
+        "note-p256-general",
     ),
     "2026-12-27",
 )
+
+
+def test_the_p256_note_names_the_schemes_to_move_to_and_where_they_are_verified() -> None:
+    notes = {note.note_id: note for note in load_reference_notes()}
+    p256, rsa = notes["note-p256-general"], notes["note-rsa-general"]
+    named = "The standardised schemes are ML-DSA (FIPS 204) and SLH-DSA (FIPS 205)."
+    assert named in p256.text and named in rsa.text
+    assert (
+        "No precompile for a post-quantum signature is live on Ethereum mainnet (EIP-8051, for "
+        "ML-DSA, is a draft), so the account contract verifies the new scheme in its own code."
+    ) in p256.text
+    # What the note said before is still there, in the same order.
+    kept = [
+        "P-256 (secp256r1) is the curve of passkeys and WebAuthn.",
+        "moving to another curve does not help.",
+        "A P-256 verifier cannot be turned into a verifier for another scheme.",
+        "What has to change is the account contract that calls it",
+        named,
+        "The contracts that call that account do not change.",
+    ]
+    places = [p256.text.index(sentence) for sentence in kept]
+    assert places == sorted(places)
+    assert p256.text.endswith(kept[-1])
+    assert p256.sources == [
+        "https://eips.ethereum.org/EIPS/eip-7951",
+        "https://github.com/ethereum/RIPs/blob/master/RIPS/rip-7212.md",
+        "https://starkware.co/blog/is-starknet-post-quantum-secure/",
+        "https://csrc.nist.gov/pubs/fips/204/final",
+        "https://csrc.nist.gov/pubs/fips/205/final",
+        "https://eips.ethereum.org/EIPS/eip-8051",
+    ]
+    assert p256.checked_on == "2026-12-27"
+    # Every page the new statements rest on is one the RSA note or the signer note cites too.
+    assert set(p256.sources[3:5]) <= set(rsa.sources)
+    assert p256.sources[5] in notes["note-signer-key-or-contract"].sources
+    # It names no scheme that is not a final standard.
+    assert not any(name in p256.text for name in ("Falcon", "FN-DSA", "FIPS 206", "EIP-8052"))
 
 
 def test_every_published_note_is_sourced_and_dated() -> None:

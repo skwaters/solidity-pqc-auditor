@@ -69,7 +69,7 @@ KEY_CHECK_FINDING = ("ERC20Permit.sol", 15, "ECDSA.")
 NOTE_FIX_FINDING = ("Safe.sol", 315, "isValidSignature")
 # The golden findings that check no signer. Since issue #238 the scanner settles their
 # difficulty by the kind of line and the guidance prompt states it.
-NO_SIGNER_FINDINGS = [
+NO_SIGNER_FINDINGS: list[tuple[str, int, str]] = [
     ("BLS12Verifier.sol", 6, "0x0b"),
     ("BLS12Verifier.sol", 7, "0x10"),
     ("Groth16Verifier.sol", 6, "0x06"),
@@ -84,6 +84,8 @@ NO_SIGNER_FINDINGS = [
     ("P256.sol", 126, "P256.recovery"),
     ("RSA.sol", 20, "RSA."),
 ]
+# Shown the P-256 note, which issue #242 had name the schemes to move to.
+P256_FINDINGS = [key for key in NO_SIGNER_FINDINGS if key[0] == "P256.sol"]
 
 
 class FakeTransport:
@@ -785,12 +787,16 @@ def test_the_last_stored_run_was_written_from_today_s_prompts_and_passes_today_s
 ) -> None:
     """Fails when a note or the prompt changes without a new measured run.
 
-    No finding is excepted. The fourth run was held to this until issues #228, #234 and
-    #238 changed the prompt for 15 of the 20 findings, each measured on the published
-    findings it touched. The sixth run was made after them (issue #240).
+    The fourth run was held to this until issues #228, #234 and #238 changed the prompt
+    for 15 of the 20 findings, each measured on the published findings it touched. The
+    sixth run was made after them (issue #240). Six findings are out of date since issue
+    #242: the P-256 note they are shown now names the schemes to move to. The guidance
+    written from that note is measured by ``evals/key_check_guidance.py --measure
+    p256-scheme``. The other 14 prompts are the ones the run was made with.
     """
     run = load_guidance_run(SIXTH_RUN_PATH)
-    assert out_of_date(run, usage_run) == []
+    assert sorted(out_of_date(run, usage_run)) == sorted(P256_FINDINGS)
+    assert len(P256_FINDINGS) == 6
     assert not any(answer.failure for arm in run.arms for answer in arm.answers)
     assert all(answer.prompt_sha256 for arm in run.arms for answer in arm.answers)
     no_signer = {
@@ -1024,13 +1030,16 @@ def test_the_write_up_gives_the_cost_of_everything_the_work_spent(readme: str) -
         "The five runs cost $0.3282 in 202 calls: $0.0607, $0.0656, $0.0661, $0.0659 and $0.0699."
         in readme
     )
-    assert "$0.3915 in 115 calls" in readme
+    assert "$0.4403 in 128 calls" in readme
     assert "12 ($0.0471) after four notes were corrected" in readme
     assert "4 ($0.0157) to give two texts the check the scanner rewrote" in " ".join(readme.split())
-    assert "and 22 ($0.0669) after the scanner" in " ".join(readme.split())
+    assert "22 ($0.0669) after the scanner" in " ".join(readme.split())
+    assert "and 13 ($0.0489) after the P-256 note was given the schemes to move to" in readme
     assert round(0.3246 + 0.0669, 4) == 0.3915 and 93 + 22 == 115
-    assert round(0.3282 + 0.3915, 4) == 0.7197
-    assert "Together, $0.7197." in readme
+    # The sum is of the unrounded amounts: $0.391482 and $0.048857.
+    assert round(0.391482 + 0.048857, 4) == 0.4403 and 115 + 13 == 128
+    assert round(0.3282 + 0.4403, 4) == 0.7685
+    assert "Together, $0.7685." in readme
 
 
 # --- Added after seeded faults -------------------------------------------------------------
@@ -1208,7 +1217,6 @@ def test_the_same_call_run_is_kept_as_a_record_and_is_not_the_run_that_ships(
 
 # --- The sixth run: the measure made again from today's prompts (issue #240) ---------------
 
-P256_FINDINGS = [key for key in NO_SIGNER_FINDINGS if key[0] == "P256.sol"]
 HANDS_BACK = "Determine a suitable quantum-resistant scheme"
 
 
@@ -1310,9 +1318,11 @@ def test_the_sixth_run_s_reading_is_held_to_the_texts(readme: str) -> None:
     assert "where 1 of the 6 did in run 4" in readme
     rsa = new[("RSA.sol", 20, "RSA.")]
     assert "ML-DSA" in rsa and "SLH-DSA" in rsa
+    # The P-256 note named no scheme when the run was made. Issue #242 added the two.
     notes = {note.note_id: note.text for note in load_reference_notes()}
-    assert not any(name in notes["note-p256-general"] for name in scheme)
+    assert "ML-DSA" in notes["note-p256-general"] and "SLH-DSA" in notes["note-p256-general"]
     assert "ML-DSA" in notes["note-rsa-general"] and "SLH-DSA" in notes["note-rsa-general"]
+    assert "The P-256 note has named the two since issue #242" in readme
     # The BLS12 texts presume a proof and then say to find out the use.
     for line, pattern in ((6, "0x0b"), (7, "0x10")):
         text = new[("BLS12Verifier.sol", line, pattern)]
@@ -1355,4 +1365,6 @@ def test_the_sixth_run_s_cost_and_refusals_are_the_ones_written_up(readme: str) 
         "$0.0037 for gpt-4o-mini). One answer of each model was refused and asked for again."
     ) in readme
     assert "Run 6 asked twice for one answer of each model: 42 calls for 40 answers." in readme
-    assert "Since run 6 it excepts none." in readme
+    assert "Run 6 was held to it with none excepted." in readme
+    assert "Since issue #242 it names the 6 P-256 findings" in readme
+    assert "Run 6 is from today's prompt for 14 of the 20 findings." in readme

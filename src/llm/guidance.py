@@ -42,6 +42,7 @@ from llm.classifier import (
     _extract_json_object,
     error_feedback,
 )
+from llm.line_functions import misplaced_function
 from llm.reference_notes import ReferenceNote, notes_for_finding
 from schemas.audit_schema import (
     CryptographicFinding,
@@ -334,12 +335,15 @@ def check_guidance(
     address: the quoted source is a stranger's text, and an address it talks the model
     into repeating would be shown beside the project's own findings. And it does not
     say the opposite of a difficulty the scanner settled (``against_the_scanner``), or
-    write the scanner's call with other arguments (``garbled_call``).
+    write the scanner's call with other arguments (``garbled_call``). It does not name a
+    function the line is not in, or call something a function that is not a name
+    (``llm.line_functions.misplaced_function``).
     """
     problems = check_text(text, finding, " ".join(note.text for note in notes))
     garbled = garbled_call(text, finding)
     if garbled:
         problems.append(garbled)
+    problems.extend(misplaced_function(text, finding))
     return problems
 
 

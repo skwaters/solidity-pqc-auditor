@@ -4,10 +4,10 @@
   "usage": [
     {
       "model": "gpt-4o",
-      "calls": 146,
-      "prompt_tokens": 141106,
-      "completion_tokens": 11840,
-      "cost_usd": 0.471166
+      "calls": 159,
+      "prompt_tokens": 155313,
+      "completion_tokens": 13174,
+      "cost_usd": 0.520023
     },
     {
       "model": "gpt-4o-mini",
@@ -17,7 +17,7 @@
       "cost_usd": 0.004847
     }
   ],
-  "cost_usd": 0.476013,
+  "cost_usd": 0.52487,
   "classifications": [
     {
       "finding_id": "openzeppelin-ecdsa:69c8def5f222ff96f2b5beff05dfba996368aa79:ECDSA.sol:148:ecrecover",
@@ -105,10 +105,10 @@
       "difficulty_by": "SCANNER",
       "difficulty_reason": "This line is P-256 signature verification or key recovery on values passed to it. P-256 is an elliptic curve, so a check built on it cannot be kept: the contract that relies on it has to check another scheme, and its key holders need new keys. No account's signature is traced to this line, so no account has to move.",
       "rationale": "This code uses the P256.verify function to verify secp256r1 signatures, which are vulnerable to quantum attacks. It ensures the validity of signatures for authentication purposes.",
-      "migration_guidance": "Yes, this code has to change. The P256.verify line relies on P-256, which is vulnerable to quantum attacks. The account contract that calls this function must be updated to check another scheme, and its key holders need new keys. The function 'verify' should be reviewed to ensure it aligns with the new cryptographic scheme chosen for verification.",
+      "migration_guidance": "Yes, this code has to change. The P256.verify function on line 61 relies on P-256 elliptic curve cryptography, which is vulnerable to quantum attacks. You need to replace this verification with a post-quantum signature scheme like ML-DSA or SLH-DSA, as specified in FIPS 204 and FIPS 205. Implement the new verification logic within the contract code, as no precompile for these schemes is available on Ethereum mainnet yet.",
       "model": "gpt-4o-mini",
       "guidance_model": "gpt-4o",
-      "guidance_prompt_sha256": "dc72be3c486fc3fad847b49ec627d14690f6f4d1f7da98bdb00b2e9b5aeb9839",
+      "guidance_prompt_sha256": "5c7d5836b1a8252c115e724fb22027a6a3200dc2171e5440f9413ae7d93ca7d7",
       "guidance_note_ids": [
         "note-p256-general"
       ],
@@ -123,10 +123,10 @@
       "difficulty_by": "SCANNER",
       "difficulty_reason": "This line is P-256 signature verification or key recovery on values passed to it. P-256 is an elliptic curve, so a check built on it cannot be kept: the contract that relies on it has to check another scheme, and its key holders need new keys. No account's signature is traced to this line, so no account has to move.",
       "rationale": "This code uses the verify function to validate secp256r1 signatures, which are vulnerable to quantum attacks. It ensures the authenticity of messages.",
-      "migration_guidance": "Yes, this code has to change. The function 'verifySolidity' on line 63 relies on P-256, which is vulnerable to quantum attacks. You need to replace this verification with a different scheme that is not based on elliptic curves. Additionally, ensure that the account contract calling this function is updated to check the new scheme, and key holders must generate new keys compatible with it.",
+      "migration_guidance": "Yes, this code has to change. The 'verifySolidity' function on line 63 relies on P-256, which is vulnerable to quantum attacks. You need to implement a new signature verification scheme, such as ML-DSA or SLH-DSA, directly in the contract code, as no precompile for these schemes is available on Ethereum mainnet. Ensure that key holders generate new keys compatible with the chosen post-quantum scheme.",
       "model": "gpt-4o-mini",
       "guidance_model": "gpt-4o",
-      "guidance_prompt_sha256": "8942dc58c9e934715de28ffddf671a6607e4cf5a34029d750905bf4226d13ea5",
+      "guidance_prompt_sha256": "0579ddb8c69b2de241a748fd57a0363700fdb5734372dfbaf88a1c8b28b7e6fc",
       "guidance_note_ids": [
         "note-p256-general"
       ],
@@ -141,10 +141,10 @@
       "difficulty_by": "SCANNER",
       "difficulty_reason": "This line is P-256 signature verification or key recovery on values passed to it. P-256 is an elliptic curve, so a check built on it cannot be kept: the contract that relies on it has to check another scheme, and its key holders need new keys. No account's signature is traced to this line, so no account has to move.",
       "rationale": "This code uses the verifyNative function to validate signatures, which relies on elliptic curve operations vulnerable to quantum attacks. It checks the validity of a signature against a public key using the native precompile.",
-      "migration_guidance": "Yes, this code has to change. The function 'verifyNative' relies on P-256, which is vulnerable to quantum attacks. The account contract that calls this function must be updated to check another cryptographic scheme, and its key holders need to generate new keys. Determine a suitable quantum-resistant scheme to replace P-256.",
+      "migration_guidance": "Yes, this code has to change. The 'verifyNative' function on line 72 relies on P-256, which is vulnerable to quantum attacks. The account contract that calls this function must be updated to verify signatures using a post-quantum scheme like ML-DSA or SLH-DSA, as no precompile for these is available on Ethereum mainnet. Key holders will need new keys compatible with the chosen scheme.",
       "model": "gpt-4o-mini",
       "guidance_model": "gpt-4o",
-      "guidance_prompt_sha256": "2c0266847e8e6fdeea96759c47983f9cee31d697bd4e7e1f590219bc386f5b04",
+      "guidance_prompt_sha256": "f1f28db50ad5dd3f29d39ff83108cf27e5fc54ce9fb5677ca992bb51d3430d92",
       "guidance_note_ids": [
         "note-p256-general"
       ],
@@ -159,10 +159,10 @@
       "difficulty_by": "SCANNER",
       "difficulty_reason": "This line is P-256 signature verification or key recovery on values passed to it. P-256 is an elliptic curve, so a check built on it cannot be kept: the contract that relies on it has to check another scheme, and its key holders need new keys. No account's signature is traced to this line, so no account has to move.",
       "rationale": "This code uses the _tryVerifyNative function to verify signatures using elliptic curve operations.",
-      "migration_guidance": "Yes, this code has to change. The function _tryVerifyNative relies on P-256 signature verification, which is vulnerable to quantum attacks. The account contract that calls this function must be updated to check another scheme, and its key holders need new keys. The contracts that call this account do not need to change. Determine a suitable quantum-resistant scheme to replace P-256 for secure verification.",
+      "migration_guidance": "Yes, this code has to change. The function _tryVerifyNative relies on P-256 signature verification, which is vulnerable to quantum attacks. You need to replace this with a post-quantum signature scheme like ML-DSA or SLH-DSA, as per FIPS 204 or FIPS 205. Implement the new verification logic within the account contract itself, as no precompile for these schemes is available on Ethereum mainnet yet. Ensure key holders generate new keys compatible with the chosen scheme.",
       "model": "gpt-4o",
       "guidance_model": "gpt-4o",
-      "guidance_prompt_sha256": "917ebf83b9c67d4d65f6ebc3b4c6df01c29bca6f04745fb9074e447abc0c0f0f",
+      "guidance_prompt_sha256": "4ace288ea1a3bfc8b906a4e687b79c38fe1d79b509a5c7128d89d6188653e4eb",
       "guidance_note_ids": [
         "note-p256-general"
       ],
@@ -177,10 +177,10 @@
       "difficulty_by": "SCANNER",
       "difficulty_reason": "This line is P-256 signature verification or key recovery on values passed to it. P-256 is an elliptic curve, so a check built on it cannot be kept: the contract that relies on it has to check another scheme, and its key holders need new keys. No account's signature is traced to this line, so no account has to move.",
       "rationale": "The function verifySolidity is used to verify digital signatures, which are vulnerable to quantum attacks.",
-      "migration_guidance": "Yes, this code has to change. The function 'verifySolidity' relies on P-256 signature verification, which is vulnerable to quantum attacks. The account contract that calls this function must be updated to check another cryptographic scheme, and its key holders need new keys. Determine a suitable quantum-resistant scheme to replace P-256.",
+      "migration_guidance": "Yes, this code has to change. The 'verifySolidity' function relies on P-256, which is vulnerable to quantum attacks. You need to update the account contract to verify signatures using a post-quantum scheme like ML-DSA or SLH-DSA, as no precompile for these is available on Ethereum mainnet. Ensure key holders obtain new keys compatible with the chosen scheme.",
       "model": "gpt-4o",
       "guidance_model": "gpt-4o",
-      "guidance_prompt_sha256": "62e86a9a10bb256035f83970b6833b0c1538a7ed19d59eafad21d3b335e30701",
+      "guidance_prompt_sha256": "cee3923db0def7bcda070dae67acdb7170f1565d28642e17f3dc66dc5b7c05cd",
       "guidance_note_ids": [
         "note-p256-general"
       ],
@@ -195,10 +195,10 @@
       "difficulty_by": "SCANNER",
       "difficulty_reason": "This line is P-256 signature verification or key recovery on values passed to it. P-256 is an elliptic curve, so a check built on it cannot be kept: the contract that relies on it has to check another scheme, and its key holders need new keys. No account's signature is traced to this line, so no account has to move.",
       "rationale": "This code uses the recovery function to verify signatures for authentication purposes. It checks the validity of a signature based on the elliptic curve parameters.",
-      "migration_guidance": "Yes, this code has to change. The 'recovery' function relies on P-256, which is vulnerable to quantum attacks. The account contract that calls this function must be updated to use a different cryptographic scheme, and key holders will need new keys. Determine a suitable quantum-resistant scheme to replace P-256.",
+      "migration_guidance": "Yes, this code has to change. The 'recovery' function relies on P-256, which is vulnerable to quantum attacks. The account contract that calls this function must switch to a post-quantum signature scheme like ML-DSA or SLH-DSA, and key holders need new keys. Implement the new scheme verification in the contract code, as no precompile for post-quantum signatures is available on Ethereum mainnet yet.",
       "model": "gpt-4o-mini",
       "guidance_model": "gpt-4o",
-      "guidance_prompt_sha256": "47487dd1f4a3b5d4610cc9212c98465eda23e7fa9e40f79bd2242255a50ea491",
+      "guidance_prompt_sha256": "c6508f856702f8a8fb837fa5308bd9c7542b834f07a614077e0c12b6778204b0",
       "guidance_note_ids": [
         "note-p256-general"
       ],
@@ -363,10 +363,10 @@
       "difficulty_by": "SCANNER",
       "difficulty_reason": "This line is P-256 signature verification or key recovery on values passed to it. P-256 is an elliptic curve, so a check built on it cannot be kept: the contract that relies on it has to check another scheme, and its key holders need new keys. No account's signature is traced to this line, so no account has to move.",
       "rationale": "This code is in the function verifySignatureAllowMalleability, which checks the validity of a signature using elliptic curve operations.",
-      "migration_guidance": "Yes, this code has to change. The function using P-256 signature verification must be updated to check another scheme, as P-256 is vulnerable to quantum attacks. The account contract that calls this function needs to be modified to support a different cryptographic scheme, and its key holders will require new keys. The function in question is the one shown in the source code.",
+      "migration_guidance": "Yes, this code has to change. The function using P-256 signature verification must be updated to verify a post-quantum signature scheme like ML-DSA or SLH-DSA, as P-256 is vulnerable to quantum attacks. Implement the new verification logic within the account contract's code, as no precompile for these schemes is available on Ethereum mainnet yet.",
       "model": "gpt-4o",
       "guidance_model": "gpt-4o",
-      "guidance_prompt_sha256": "8433d98c27cb27d8dc118a0a42f507dfb3da24389c9c4484ef3b176d305f3dc9",
+      "guidance_prompt_sha256": "c21721f35a9a5748f89b8a8260a810180b3edcd6310b3d65a79aa27a57c741c7",
       "guidance_note_ids": [
         "note-p256-general"
       ],
@@ -381,10 +381,10 @@
       "difficulty_by": "SCANNER",
       "difficulty_reason": "This line is P-256 signature verification or key recovery on values passed to it. P-256 is an elliptic curve, so a check built on it cannot be kept: the contract that relies on it has to check another scheme, and its key holders need new keys. No account's signature is traced to this line, so no account has to move.",
       "rationale": "This code is in the function verifySignature, which checks the validity of a signature using elliptic curve operations.",
-      "migration_guidance": "Yes, this code has to change. The function 'verifySignature' relies on P-256 signature verification, which is vulnerable to quantum attacks. The account contract that calls this function must be updated to check another scheme, and its key holders need new keys. Determine a suitable quantum-resistant scheme to replace P-256 for secure verification.",
+      "migration_guidance": "Yes, this code has to change. The function 'verifySignature' relies on P-256 signature verification, which is vulnerable to quantum attacks. You need to update the account contract to verify signatures using a post-quantum scheme like ML-DSA or SLH-DSA, as no precompile for these is available on Ethereum mainnet. Ensure key holders generate new keys compatible with the chosen scheme.",
       "model": "gpt-4o",
       "guidance_model": "gpt-4o",
-      "guidance_prompt_sha256": "1277028ae6559e671f0654e839f74355b55838f48e2cf29b16d6964ef23e793b",
+      "guidance_prompt_sha256": "ed15e123e22901d00b1f2df583ea43d3de752dbd52e6490aa46aac1ff2c8ad6e",
       "guidance_note_ids": [
         "note-p256-general"
       ],
@@ -399,10 +399,10 @@
       "difficulty_by": "SCANNER",
       "difficulty_reason": "This line is P-256 signature verification or key recovery on values passed to it. P-256 is an elliptic curve, so a check built on it cannot be kept: the contract that relies on it has to check another scheme, and its key holders need new keys. No account's signature is traced to this line, so no account has to move.",
       "rationale": "The function hasPrecompile() checks for the existence of a precompiled contract for secp256r1 signature verification.",
-      "migration_guidance": "Yes, this code has to change. The line at 0x100 is used for P-256 signature verification, which is vulnerable to quantum attacks. The account contract that calls this verification must be updated to use a different scheme, and its key holders need new keys. The function 'hasPrecompile' should be reviewed to ensure it aligns with the new verification method.",
+      "migration_guidance": "Yes, this code has to change. The line at 0x100 is used for P-256 signature verification, which is vulnerable to quantum attacks. The account contract that calls this line must be updated to verify signatures using a post-quantum scheme like ML-DSA or SLH-DSA, and key holders need new keys. The function 'hasPrecompile' is involved in this process, and the contract should implement the new verification scheme in its own code, as no precompile for post-quantum signatures is available on Ethereum mainnet yet.",
       "model": "gpt-4o",
       "guidance_model": "gpt-4o",
-      "guidance_prompt_sha256": "29f8c5926fccff43be647dc6b4433dff27115cca1e188dd2172e290907a66420",
+      "guidance_prompt_sha256": "c17e5e217e355ec499b545549e8f74f3bd805b9ba64d8b01840c052bbcb06e94",
       "guidance_note_ids": [
         "note-p256-general"
       ],
@@ -417,10 +417,10 @@
       "difficulty_by": "SCANNER",
       "difficulty_reason": "This line is P-256 signature verification or key recovery on values passed to it. P-256 is an elliptic curve, so a check built on it cannot be kept: the contract that relies on it has to check another scheme, and its key holders need new keys. No account's signature is traced to this line, so no account has to move.",
       "rationale": "This code uses P256.verifySignature in the verify function to check the authenticity of a signature.",
-      "migration_guidance": "Yes, this code has to change. The P256.verifySignature function relies on P-256, which is vulnerable to quantum attacks. The account contract that calls this function must be updated to use a different cryptographic scheme, and key holders will need new keys. The contracts that interact with this account do not need to change. Determine a suitable quantum-resistant scheme to replace P-256.",
+      "migration_guidance": "Yes, this code has to change. The P256.verifySignature function must be replaced with a verification method for a post-quantum signature scheme, such as ML-DSA or SLH-DSA, as P-256 is vulnerable to quantum attacks. Implement the new verification logic within the contract code, as no precompile for these schemes is available on Ethereum mainnet yet. Ensure key holders generate new keys compatible with the chosen post-quantum scheme.",
       "model": "gpt-4o",
       "guidance_model": "gpt-4o",
-      "guidance_prompt_sha256": "d605411dd3c745e712081c60ef7b51ed7dbfc28c19c0911338e234550b3ba997",
+      "guidance_prompt_sha256": "fa09c5e10a571e64404cdff90afb986746f4bf291ed82813424307c046cae995",
       "guidance_note_ids": [
         "note-p256-general"
       ],
