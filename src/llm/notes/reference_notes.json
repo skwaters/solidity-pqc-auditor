@@ -117,22 +117,26 @@
     "primitive": "ERC1271",
     "usage_category": null,
     "signer_support": null,
-    "text": "An ERC-1271 call asks the signer's contract isValidSignature(hash, signature) and accepts the magic value 0x1626ba7e. The signer contract chooses the scheme and the caller does not. Exposure depends on what that contract verifies, which today is usually secp256k1 owner keys. The call site needs no change to accept a post-quantum scheme once the signer contract verifies one.",
+    "text": "An ERC-1271 call asks the signer's contract isValidSignature(hash, signature), with a 32-byte hash, and accepts the magic value 0x1626ba7e. Some older code calls an earlier form, which passes the signed data as bytes where the hash is now and accepts 0x20c13b0b: Safe 1.4.1 does, and Safe 1.5.0 calls the form the standard defines. A signer contract has to answer the form its caller makes. The signer contract chooses the scheme and the caller does not. Exposure depends on what that contract verifies, which today is usually secp256k1 owner keys. The call site needs no change to accept a post-quantum scheme once the signer contract verifies one.",
     "sources": [
-      "https://eips.ethereum.org/EIPS/eip-1271"
+      "https://eips.ethereum.org/EIPS/eip-1271",
+      "https://raw.githubusercontent.com/safe-global/safe-smart-account/v1.4.1/contracts/interfaces/ISignatureValidator.sol",
+      "https://raw.githubusercontent.com/safe-global/safe-smart-account/v1.5.0/contracts/interfaces/ISignatureValidator.sol"
     ],
-    "checked_on": "2026-12-23"
+    "checked_on": "2026-12-27"
   },
   {
     "note_id": "note-erc2612-permit-general",
     "primitive": "ERC2612_PERMIT",
     "usage_category": null,
     "signer_support": null,
-    "text": "An ERC-2612 permit is permit(owner, spender, value, deadline, v, r, s): the interface carries a secp256k1 ECDSA signature from the owner, and the token verifies it. The DAI-style permit that predates ERC-2612 works the same way. The caller cannot change that scheme. Migration needs an approval that does not depend on ECDSA: an on-chain approve, or a token whose permit takes the signature as bytes and accepts a contract signer.",
+    "text": "An ERC-2612 permit is permit(owner, spender, value, deadline, v, r, s): the interface carries a secp256k1 ECDSA signature from the owner, and the token verifies it. The DAI-style permit that predates ERC-2612 works the same way. The caller cannot change that scheme. Migration needs an approval that does not depend on ECDSA: an on-chain approve, or a token whose permit takes the signature as bytes and accepts a contract signer. The draft ERC-7597 defines such a permit: permit(owner, spender, value, deadline, signature), which asks an owner that is a contract through ERC-1271. This code can call it only on a token that has it.",
     "sources": [
-      "https://eips.ethereum.org/EIPS/eip-2612"
+      "https://eips.ethereum.org/EIPS/eip-2612",
+      "https://eips.ethereum.org/EIPS/eip-7597",
+      "https://eips.ethereum.org/EIPS/eip-1271"
     ],
-    "checked_on": "2026-12-23"
+    "checked_on": "2026-12-27"
   },
   {
     "note_id": "note-erc721-permit-general",
@@ -275,24 +279,26 @@
     "primitive": "ECRECOVER",
     "usage_category": "TOKEN_PERMIT",
     "signer_support": null,
-    "text": "In a token's own ERC-2612 permit function, changing the check to ERC-1271 or to OpenZeppelin SignatureChecker is not enough by itself. The function takes the signature as v, r and s: three fixed-size values, 65 bytes in all, the form of a secp256k1 ECDSA signature, which cannot carry a signature of any other length. ERC-2612 defines no permit that takes a signature as bytes, so the token also needs a new permit function that takes the signature as bytes. Until it has one, an owner that is a contract account approves on-chain with approve, which needs no signature.",
+    "text": "In a token's own ERC-2612 permit function that takes the signature as v, r and s, changing the check to ERC-1271 or to OpenZeppelin SignatureChecker is not enough by itself. Those are three fixed-size values, 65 bytes in all, the form of a secp256k1 ECDSA signature, which cannot carry a signature of any other length. ERC-2612 defines no permit that takes a signature as bytes, so such a token also needs a new permit function that does. The draft ERC-7597 defines one: permit(owner, spender, value, deadline, signature), which asks an owner that is a contract through ERC-1271. A permit that already takes the signature as bytes needs only its check changed. Until a token has such a permit, an owner that is a contract account approves on-chain with approve, which needs no signature.",
     "sources": [
       "https://eips.ethereum.org/EIPS/eip-2612",
-      "https://eips.ethereum.org/EIPS/eip-1271"
+      "https://eips.ethereum.org/EIPS/eip-1271",
+      "https://eips.ethereum.org/EIPS/eip-7597"
     ],
-    "checked_on": "2026-12-23"
+    "checked_on": "2026-12-27"
   },
   {
     "note_id": "note-ecdsa-permit",
     "primitive": "ECDSA",
     "usage_category": "TOKEN_PERMIT",
     "signer_support": null,
-    "text": "In a token's own ERC-2612 permit function, changing the check to ERC-1271 or to OpenZeppelin SignatureChecker is not enough by itself. The function takes the signature as v, r and s: three fixed-size values, 65 bytes in all, the form of a secp256k1 ECDSA signature, which cannot carry a signature of any other length. ERC-2612 defines no permit that takes a signature as bytes, so the token also needs a new permit function that takes the signature as bytes. Until it has one, an owner that is a contract account approves on-chain with approve, which needs no signature.",
+    "text": "In a token's own ERC-2612 permit function that takes the signature as v, r and s, changing the check to ERC-1271 or to OpenZeppelin SignatureChecker is not enough by itself. Those are three fixed-size values, 65 bytes in all, the form of a secp256k1 ECDSA signature, which cannot carry a signature of any other length. ERC-2612 defines no permit that takes a signature as bytes, so such a token also needs a new permit function that does. The draft ERC-7597 defines one: permit(owner, spender, value, deadline, signature), which asks an owner that is a contract through ERC-1271. A permit that already takes the signature as bytes needs only its check changed. Until a token has such a permit, an owner that is a contract account approves on-chain with approve, which needs no signature.",
     "sources": [
       "https://eips.ethereum.org/EIPS/eip-2612",
-      "https://eips.ethereum.org/EIPS/eip-1271"
+      "https://eips.ethereum.org/EIPS/eip-1271",
+      "https://eips.ethereum.org/EIPS/eip-7597"
     ],
-    "checked_on": "2026-12-23"
+    "checked_on": "2026-12-27"
   },
   {
     "note_id": "note-ecrecover-point-multiplication",

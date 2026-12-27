@@ -275,6 +275,84 @@ found, which the table does not show:
 The limits below apply here too, and one more: this is one run of 9 findings, and the scanner
 read a note for 8 of the 11 key-only findings in the tracked sources.
 
+## Four notes corrected: the earlier ERC-1271 form and ERC-7597
+
+Issue #234 corrected four of the notes the step writes from. Both faults were found by
+reading pinned sources, not by a check:
+
+- **`note-erc1271-general`** gave only the call the standard defines:
+  `isValidSignature(hash, signature)`, answered with `0x1626ba7e`. Safe 1.4.1, which the
+  tracked sources pin, calls an earlier form that passes the signed data as bytes and accepts
+  `0x20c13b0b`. Safe 1.5.0 calls the form the standard defines. A signer contract written only
+  to that form is not accepted by Safe 1.4.1. The note now gives both forms and says a signer
+  contract has to answer the form its caller makes.
+- **The three permit notes** said a token needs a permit that takes the signature as bytes
+  and that ERC-2612 defines none. They did not say that ERC-7597, a draft, defines one.
+
+`note_fix_points.json` lists the points better guidance would make for the published findings
+shown a changed note: 11 points for 6 findings, and a check for contradiction on 5. A seventh
+finding is shown the ERC-1271 note, `SignatureChecker.sol:43`. It calls the form the standard
+defines, so nothing new was expected of its text and it has no points. `note_fix_before.json`
+keeps all 7 texts as they were. Both files were committed on 27 December 2026, before the notes
+changed and before any call. The points were not changed afterwards.
+
+The rule, set in the issue before any call: the rewritten guidance ships only if it makes more
+of these points than before, contradicts nothing, does not score lower on the key-only measure
+above, and a reading of every rewritten text against its source finds no false statement.
+
+```bash
+python evals/key_check_guidance.py --measure notes
+```
+
+| Guidance | Points made | Every point made | Contradictions | Key-only measure |
+| --- | --- | --- | --- | --- |
+| Before | 0 of 11 | 0 of 6 | 0 of 5 | 11 of 16, 0 of 3 contradicted |
+| First run | 5 of 11 | 0 of 6 | 0 of 5 | 11 of 16, 1 of 3 contradicted |
+| Second run | 6 of 11 | 3 of 6 | 0 of 5 | 11 of 16, 0 of 3 contradicted |
+
+**The first run failed the rule.** All five permit texts named ERC-7597, and none said it is a
+draft. The text for the sample `ERC20Permit.sol:15` said to consider "a new permit function that
+takes the signature as bytes", and that function takes bytes: the contradiction issue #228 had
+removed. The cause was in the note, not in the model. It said of every token permit that "the
+function takes the signature as v, r and s", which is false for that sample, and the new
+sentence on ERC-7597 gave the false statement more weight.
+
+The two notes on a token's own permit were changed to say what follows for each form: a permit
+that takes `v, r, s` needs a new function, and one that already takes bytes needs only its
+check changed. "Draft" was put beside the name of the standard. That was committed with the
+statement that one more run would be made, judged by the same rule and the same points, and no
+third. The second run rewrote the five permit texts and met the rule.
+
+All 7 texts were read against their source. None states something false. What the reading
+found, which the table does not show:
+
+- **Three of the five permit texts name the draft.** `ERC20.sol:448` and the two lines of
+  `SafeTransferLib.sol` say the bytes form of permit is "defined in the draft ERC-7597".
+- **One text named it in the first run and not in the second.** `ERC20Permit.sol:61` now says
+  the function must take the signature as bytes "or a new function should be added for this
+  purpose", which is true and names no standard. The model does not answer the same way
+  twice, and the rule does not ask every point of every text.
+- **The sample that takes bytes is no longer told to add a function.** It is told to change
+  the check, which is what it needs. It does not name ERC-7597, and its permit is not of the
+  shape that standard defines.
+- **The Safe text does not say which form the call makes.** The fact is in the note and the
+  model did not use it. The one point for `Safe.sol:315` is missed in both runs. Which form a
+  call makes can be read from the type of its first argument, which the scanner does not read.
+  Until it does, the page does not tell a reader of Safe 1.4.1 that a signer contract has to
+  answer the earlier form.
+- **`SignatureChecker.sol:43` says what it said before**, in other words.
+
+So the notes are right where they were wrong or silent, and three texts are better for it. The
+gain is small. The limits below apply here too: one author, a keyword check, and a note that
+was reworded after answers to it were seen.
+
+Two runs with gpt-4o on 27 December 2026: 12 calls for 12 answers, $0.0471 ($0.0272 for 7
+texts, then $0.0199 for 5). No answer was refused.
+
+One of the 20 golden findings, `Safe.sol:315`, is shown the ERC-1271 note, so run 4 above was
+not written from the prompt that finding has today. The other findings shown a changed note
+are not among the 20.
+
 ## What this does and does not show
 
 - It is a keyword check. It shows that a text raises a point in one of the wordings foreseen.
@@ -288,15 +366,16 @@ read a note for 8 of the 11 key-only findings in the tracked sources.
   differ by two points for gpt-4o-mini with the same prompt.
 - The usage label still comes from the classification call, and guidance written from a wrong
   label can be wrong. The prompt marks the label as a model's reading that can be wrong.
-- The notes were checked against their sources on 23 December 2026. Several of those sources
-  are drafts and will change.
+- The notes were checked against their sources on 23, 26 or 27 December 2026. Several of those
+  sources are drafts and will change.
 
 ## Cost
 
 The four runs cost $0.2583 in 160 calls: $0.0607, $0.0656, $0.0661 and $0.0659. Writing the
-guidance of the stored findings cost $0.2617 in 77 calls: 52 for the first pass, 16 to
-rewrite the texts the hand read and the note changes put out of date, and 9 ($0.0350) to
-rewrite the guidance of key-only checks. Together, $0.5200.
+guidance of the stored findings cost $0.3088 in 89 calls: 52 for the first pass, 16 to
+rewrite the texts the hand read and the note changes put out of date, 9 ($0.0350) to
+rewrite the guidance of key-only checks, and 12 ($0.0471) after four notes were corrected.
+Together, $0.5671.
 
 ## Run it again
 
@@ -307,4 +386,5 @@ PQC_LIVE_LLM_GUIDANCE=1 python evals/guidance_quality.py --live --budget-usd 0.3
     --output evals/guidance/another_run.json
 ```
 
-A test fails when a note or the prompt changes and the last stored run was not made again.
+A test fails when a note or the prompt changes and the last stored run was not made again,
+until the finding is named there with the measure that covers it instead.

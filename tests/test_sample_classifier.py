@@ -829,21 +829,24 @@ def test_published_answers_agree_with_the_findings_page_on_the_same_line(
 
 
 def test_published_file_records_what_its_run_cost(stored: ClassifiedFindings) -> None:
-    # The day of the last refresh: the three samples of issue #232 took corpus answers then.
-    assert stored.generated_on == "2026-12-26"
-    # 10 calls classified the 7 findings ($0.0098). 9 more wrote their guidance, and 1
-    # rewrote the guidance of the key-only check the scanner read (issue #228).
+    # The day of the last refresh: a sample took a corpus answer rewritten then (issue #234).
+    assert stored.generated_on == "2026-12-27"
+    # 10 calls classified the 7 findings ($0.0098). 9 more wrote their guidance, 1 rewrote
+    # the guidance of the key-only check the scanner read (issue #228), and 2 rewrote it
+    # again after the note on a token's own permit changed, once in each run (issue #234).
     assert {record.model: record.calls for record in stored.usage} == {
-        "gpt-4o": 6 + 9 + 1,
+        "gpt-4o": 6 + 9 + 1 + 2,
         "gpt-4o-mini": 4,
     }
-    assert stored.cost_usd == 0.040052
+    assert stored.cost_usd == 0.047402
     assert round(0.036472 - 0.0098, 4) == 0.0267
-    assert round(stored.cost_usd - 0.036472, 4) == 0.0036
+    assert round(0.040052 - 0.036472, 4) == 0.0036
+    assert round(stored.cost_usd - 0.040052, 6) == round(0.003728 + 0.003622, 6)
     readme = (REPO_ROOT / "README.md").read_text(encoding="utf-8")
     assert "The other 7 were classified on 23 December 2026 in 10 calls for $0.0098." in readme
     assert "Their guidance was written the same day in 9 more calls for $0.0267." in readme
     assert "One of those texts was rewritten on 26 December in 1 call for $0.0036" in readme
+    assert "again on 27 December in 2 calls, for $0.0037 and $0.0036, after the note" in readme
     assert "16 of the 23 sample findings are also findings of the tracked corpus" in readme
 
 

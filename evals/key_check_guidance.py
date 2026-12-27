@@ -16,6 +16,13 @@ Print both scores. No call is made:
 
     python evals/key_check_guidance.py
 
+The same scoring serves a later change that rewrote stored guidance (``MEASURES``). Issue
+#234 changed four reference notes: ``note_fix_points.json`` and ``note_fix_before.json``
+hold the points and the texts for the findings shown those notes, written before any
+call that was shown the changed notes:
+
+    python evals/key_check_guidance.py --measure notes
+
 What the measure is: a keyword check, as ``evals/guidance_quality.py`` is. It shows
 whether a text states a point in a wording that was foreseen. It cannot tell a true
 sentence from a false one that uses the same words, so the texts were also read.
@@ -23,6 +30,7 @@ sentence from a false one that uses the same words, so the texts were also read.
 
 from __future__ import annotations
 
+import argparse
 import json
 import sys
 from collections.abc import Mapping
@@ -45,6 +53,14 @@ from schemas.audit_schema import StrictAuditModel  # noqa: E402
 GUIDANCE_DIR = ROOT / "evals" / "guidance"
 POINTS_PATH = GUIDANCE_DIR / "key_check_points.json"
 BEFORE_PATH = GUIDANCE_DIR / "key_check_before.json"
+NOTE_POINTS_PATH = GUIDANCE_DIR / "note_fix_points.json"
+NOTE_BEFORE_PATH = GUIDANCE_DIR / "note_fix_before.json"
+MEASURES: dict[str, tuple[Path, Path]] = {
+    "key-check": (POINTS_PATH, BEFORE_PATH),
+    "notes": (NOTE_POINTS_PATH, NOTE_BEFORE_PATH),
+}
+"""Each measure: the points written before a run, and the texts as they were before it."""
+DEFAULT_MEASURE = "key-check"
 STORED_PATHS = (
     ROOT / "website" / "data" / "classified_findings.json",
     ROOT / "website" / "data" / "sample_classifications.json",
@@ -201,10 +217,21 @@ def format_score(name: str, score: KeyCheckScore) -> str:
     )
 
 
-def main() -> int:
+def main(argv: list[str] | None = None) -> int:
     """Print the score of the guidance before and of the guidance published now."""
-    points = load_points()
-    before = score_texts(load_before(), points)
+    parser = argparse.ArgumentParser(
+        description="Score stored guidance against points written before it was rewritten."
+    )
+    parser.add_argument(
+        "--measure",
+        choices=sorted(MEASURES),
+        default=DEFAULT_MEASURE,
+        help="Which points and earlier texts to score by",
+    )
+    args = parser.parse_args([] if argv is None else argv)
+    points_path, before_path = MEASURES[args.measure]
+    points = load_points(points_path)
+    before = score_texts(load_before(before_path), points)
     now = score_texts(stored_texts(), points)
     print(format_score("before", before))
     print(format_score("now", now))
@@ -213,4 +240,4 @@ def main() -> int:
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    raise SystemExit(main(sys.argv[1:]))

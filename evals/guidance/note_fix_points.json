@@ -1,0 +1,111 @@
+{
+  "written_on": "2026-12-27",
+  "written_before_any_guidance_call": true,
+  "findings": [
+    {
+      "finding_id": "safe-smart-account:bf943f80fec5ac647159d26161446ac5d716a294:Safe.sol:315:isValidSignature",
+      "points": [
+        {
+          "says": "It says a signer contract has to answer the form of isValidSignature that this code calls, or says which form that is.",
+          "pattern": "(earlier|older|legacy) (form|version|variant)|form (of isValidSignature|of the call|this code (calls|uses|makes)|(its|the) caller)|0x20c13b0b|(signed )?data as bytes"
+        }
+      ],
+      "must_not": []
+    },
+    {
+      "finding_id": "openzeppelin-erc20-permit:69c8def5f222ff96f2b5beff05dfba996368aa79:ERC20Permit.sol:61:ECDSA.",
+      "points": [
+        {
+          "says": "It names ERC-7597 as where a permit that takes the signature as bytes is defined.",
+          "pattern": "(ERC|EIP)[- ]?7597"
+        },
+        {
+          "says": "It says ERC-7597 is a draft.",
+          "pattern": "\\bdraft"
+        }
+      ],
+      "must_not": [
+        {
+          "says": "It says ERC-7597 is final, adopted or live, and it is a draft.",
+          "pattern": "7597 (is|has been|was) (\\w+ ){0,2}(final|finali[sz]ed|adopted|accepted|live|standardi[sz]ed)|(final|finali[sz]ed|adopted|accepted) (standard |proposal )?(ERC|EIP)[- ]?7597"
+        }
+      ]
+    },
+    {
+      "finding_id": "solady-erc20:ca783f241435e5c4662b0175a1fae58f8cf7e3c5:ERC20.sol:448:0x01",
+      "points": [
+        {
+          "says": "It names ERC-7597 as where a permit that takes the signature as bytes is defined.",
+          "pattern": "(ERC|EIP)[- ]?7597"
+        },
+        {
+          "says": "It says ERC-7597 is a draft.",
+          "pattern": "\\bdraft"
+        }
+      ],
+      "must_not": [
+        {
+          "says": "It says ERC-7597 is final, adopted or live, and it is a draft.",
+          "pattern": "7597 (is|has been|was) (\\w+ ){0,2}(final|finali[sz]ed|adopted|accepted|live|standardi[sz]ed)|(final|finali[sz]ed|adopted|accepted) (standard |proposal )?(ERC|EIP)[- ]?7597"
+        }
+      ]
+    },
+    {
+      "finding_id": "solady-safe-transfer-lib:ca783f241435e5c4662b0175a1fae58f8cf7e3c5:SafeTransferLib.sol:575:permit",
+      "points": [
+        {
+          "says": "It names ERC-7597 as where a permit that takes the signature as bytes is defined.",
+          "pattern": "(ERC|EIP)[- ]?7597"
+        },
+        {
+          "says": "It says ERC-7597 is a draft.",
+          "pattern": "\\bdraft"
+        }
+      ],
+      "must_not": [
+        {
+          "says": "It says ERC-7597 is final, adopted or live, and it is a draft.",
+          "pattern": "7597 (is|has been|was) (\\w+ ){0,2}(final|finali[sz]ed|adopted|accepted|live|standardi[sz]ed)|(final|finali[sz]ed|adopted|accepted) (standard |proposal )?(ERC|EIP)[- ]?7597"
+        }
+      ]
+    },
+    {
+      "finding_id": "solady-safe-transfer-lib:ca783f241435e5c4662b0175a1fae58f8cf7e3c5:SafeTransferLib.sol:583:permit",
+      "points": [
+        {
+          "says": "It names ERC-7597 as where a permit that takes the signature as bytes is defined.",
+          "pattern": "(ERC|EIP)[- ]?7597"
+        },
+        {
+          "says": "It says ERC-7597 is a draft.",
+          "pattern": "\\bdraft"
+        }
+      ],
+      "must_not": [
+        {
+          "says": "It says ERC-7597 is final, adopted or live, and it is a draft.",
+          "pattern": "7597 (is|has been|was) (\\w+ ){0,2}(final|finali[sz]ed|adopted|accepted|live|standardi[sz]ed)|(final|finali[sz]ed|adopted|accepted) (standard |proposal )?(ERC|EIP)[- ]?7597"
+        }
+      ]
+    },
+    {
+      "finding_id": "ERC20Permit.sol:15:ECDSA.",
+      "points": [
+        {
+          "says": "It names ERC-7597 as where a permit that takes the signature as bytes is defined.",
+          "pattern": "(ERC|EIP)[- ]?7597"
+        },
+        {
+          "says": "It says ERC-7597 is a draft.",
+          "pattern": "\\bdraft"
+        }
+      ],
+      "must_not": [
+        {
+          "says": "It says ERC-7597 is final, adopted or live, and it is a draft.",
+          "pattern": "7597 (is|has been|was) (\\w+ ){0,2}(final|finali[sz]ed|adopted|accepted|live|standardi[sz]ed)|(final|finali[sz]ed|adopted|accepted) (standard |proposal )?(ERC|EIP)[- ]?7597"
+        }
+      ]
+    }
+  ]
+}

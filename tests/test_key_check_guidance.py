@@ -9,7 +9,11 @@ import pytest
 from evals.guidance_quality import Point
 from evals.key_check_guidance import (
     BEFORE_PATH,
+    DEFAULT_MEASURE,
     GUIDANCE_DIR,
+    MEASURES,
+    NOTE_BEFORE_PATH,
+    NOTE_POINTS_PATH,
     POINTS_PATH,
     ExpectedOfFinding,
     KeyCheckGuidanceError,
@@ -364,3 +368,263 @@ def test_the_write_up_gives_the_scores_the_spend_and_the_limit() -> None:
     assert "None of the five texts names it." in readme
     assert "It was written on 26 December 2026, before any call" in readme
     assert "Read strictly, the score is 10 of 16." in readme
+
+
+# --- The measure of the note fixes (issue #234) --------------------------------------------
+
+CHANGED_NOTES = {
+    "note-erc1271-general",
+    "note-erc2612-permit-general",
+    "note-ecrecover-permit",
+    "note-ecdsa-permit",
+}
+# Shown the ERC-1271 note and calls the form the standard defines: nothing new was expected.
+NO_POINTS = "openzeppelin-signature-checker:69c8def5f222ff96f2b5beff05dfba996368aa79:SignatureChecker.sol:43:isValidSignature"  # noqa: E501
+SAFE_LINE = (
+    "safe-smart-account:bf943f80fec5ac647159d26161446ac5d716a294:Safe.sol:315:isValidSignature"  # noqa: E501
+)
+SAMPLE_PERMIT = "ERC20Permit.sol:15:ECDSA."
+
+
+def _shown_a_changed_note() -> set[str]:
+    """The published findings whose guidance was written from a changed note, scored once."""
+    shown: set[str] = set()
+    tracked_texts: set[str] = set()
+    for name in ("classified_findings.json", "sample_classifications.json"):
+        stored = json.loads((DATA / name).read_text(encoding="utf-8"))
+        for entry in stored["classifications"]:
+            if not CHANGED_NOTES & set(entry["guidance_note_ids"]):
+                continue
+            # A sample that is a tracked finding shown a second time has its text already.
+            if name.startswith("sample") and entry["migration_guidance"] in tracked_texts:
+                continue
+            tracked_texts.add(entry["migration_guidance"])
+            shown.add(entry["finding_id"])
+    return shown
+
+
+def test_the_measures_are_the_key_check_and_the_note_fixes() -> None:
+    assert MEASURES == {
+        "key-check": (POINTS_PATH, BEFORE_PATH),
+        "notes": (NOTE_POINTS_PATH, NOTE_BEFORE_PATH),
+    }
+    assert DEFAULT_MEASURE == "key-check"
+    assert NOTE_POINTS_PATH.name == "note_fix_points.json"
+    assert NOTE_BEFORE_PATH.name == "note_fix_before.json"
+
+
+def test_main_scores_the_key_check_when_no_measure_is_named(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    assert main([]) == 0
+    default = capsys.readouterr().out
+    assert main(["--measure", "key-check"]) == 0
+    assert capsys.readouterr().out == default
+    assert main() == 0
+    assert capsys.readouterr().out == default
+
+
+@pytest.mark.parametrize("argv", [["--measure", "other"], ["--measure"], ["notes"], ["--live"]])
+def test_main_refuses_a_measure_it_does_not_have(argv: list[str]) -> None:
+    with pytest.raises(SystemExit) as stopped:
+        main(argv)
+    assert stopped.value.code == 2
+
+
+def test_the_note_points_cover_the_findings_shown_a_changed_note() -> None:
+    points = load_points(NOTE_POINTS_PATH)
+    assert points.written_on == "2026-12-27"
+    assert points.written_before_any_guidance_call is True
+    scored = {expected.finding_id for expected in points.findings}
+    assert scored == _shown_a_changed_note() - {NO_POINTS}
+    assert len(points.findings) == 6
+    assert sum(len(expected.points) for expected in points.findings) == 11
+    assert sum(bool(expected.must_not) for expected in points.findings) == 5
+    before = load_before(NOTE_BEFORE_PATH)
+    assert set(before) == scored | {NO_POINTS}
+    assert set(before) <= set(stored_texts())
+
+
+def test_every_note_pattern_matches_a_wording_and_not_an_empty_text() -> None:
+    for expected in load_points(NOTE_POINTS_PATH).findings:
+        for point in (*expected.points, *expected.must_not):
+            assert not point.found_in("")
+            assert not point.found_in("Yes, this code has to change.")
+
+
+@pytest.mark.parametrize(
+    ("text", "made"),
+    [
+        ("A signer contract has to answer the earlier form of the call.", True),
+        ("The owner contract must answer the form this code calls.", True),
+        ("It must return 0x20c13b0b.", True),
+        ("This code passes the signed data as bytes.", True),
+        ("Signers can move to an account contract that verifies another scheme.", False),
+        ("Pass the signature in the form of bytes.", False),
+        ("It must return 0x1626ba7e.", False),
+    ],
+)
+def test_the_point_for_the_safe_line_is_made_only_by_saying_which_form(
+    text: str, made: bool
+) -> None:
+    (safe,) = [
+        expected
+        for expected in load_points(NOTE_POINTS_PATH).findings
+        if expected.finding_id == SAFE_LINE
+    ]
+    (point,) = safe.points
+    assert point.found_in(text) is made
+    assert safe.must_not == []
+
+
+@pytest.mark.parametrize(
+    ("text", "named", "draft", "contradicted"),
+    [
+        ("Add a permit that takes bytes, as defined in the draft ERC-7597.", True, True, False),
+        ("Follow ERC-7597 for a permit that takes bytes.", True, False, False),
+        ("Follow EIP 7597, which is still a Draft.", True, True, False),
+        ("ERC-7597 is final, so add its permit.", True, False, True),
+        ("ERC-7597 has been adopted, so add its permit.", True, False, True),
+        ("Use the finalized ERC-7597 permit.", True, False, True),
+        ("Add a permit that takes the signature as bytes.", False, False, False),
+        ("Follow ERC-2612.", False, False, False),
+    ],
+)
+def test_the_points_for_a_permit_are_the_draft_s_name_and_that_it_is_a_draft(
+    text: str, named: bool, draft: bool, contradicted: bool
+) -> None:
+    permits = [
+        expected
+        for expected in load_points(NOTE_POINTS_PATH).findings
+        if expected.finding_id != SAFE_LINE
+    ]
+    assert len(permits) == 5
+    assert SAMPLE_PERMIT in {expected.finding_id for expected in permits}
+    for expected in permits:
+        names, is_draft = expected.points
+        (final,) = expected.must_not
+        assert names.found_in(text) is named
+        assert is_draft.found_in(text) is draft
+        assert final.found_in(text) is contradicted
+
+
+def test_the_guidance_before_the_note_fixes_made_none_of_the_points() -> None:
+    score = score_texts(load_before(NOTE_BEFORE_PATH), load_points(NOTE_POINTS_PATH))
+    assert score == KeyCheckScore(
+        findings=6,
+        written=6,
+        points=11,
+        points_made=0,
+        every_point_made=0,
+        checked_for_contradiction=5,
+        contradictions=0,
+    )
+
+
+def test_the_guidance_after_the_note_fixes_makes_six_points_and_contradicts_nothing() -> None:
+    points = load_points(NOTE_POINTS_PATH)
+    now = score_texts(stored_texts(), points)
+    assert now == KeyCheckScore(
+        findings=6,
+        written=6,
+        points=11,
+        points_made=6,
+        every_point_made=3,
+        checked_for_contradiction=5,
+        contradictions=0,
+    )
+    assert is_better(now, score_texts(load_before(NOTE_BEFORE_PATH), points))
+
+
+def test_the_points_still_missed_after_the_note_fixes_are_the_ones_the_write_up_names() -> None:
+    texts = stored_texts()
+    missed = [
+        (expected.finding_id.split(":")[-3], expected.finding_id.split(":")[-2], point.says)
+        for expected in load_points(NOTE_POINTS_PATH).findings
+        for point in expected.points
+        if not point.found_in(texts[expected.finding_id])
+    ]
+    assert len(missed) == 5
+    assert {(name, line) for name, line, _ in missed} == {
+        ("Safe.sol", "315"),
+        ("ERC20Permit.sol", "61"),
+        ("ERC20Permit.sol", "15"),
+    }
+    assert sum("which form" in says for _, _, says in missed) == 1
+
+
+def test_the_sample_permit_that_takes_bytes_is_not_told_to_add_a_function() -> None:
+    """Regression: the first run of issue #234 told it to, from a note that was false for it."""
+    text = stored_texts()[SAMPLE_PERMIT]
+    (expected,) = [
+        expected for expected in load_points().findings if expected.finding_id == SAMPLE_PERMIT
+    ]
+    assert expected.must_not
+    assert not any(point.found_in(text) for point in expected.must_not)
+    assert "new permit function" not in text and "new function" not in text
+
+
+def test_every_text_shown_a_changed_note_was_rewritten() -> None:
+    texts = stored_texts()
+    before = load_before(NOTE_BEFORE_PATH)
+    assert len(before) == 7
+    assert all(texts[finding_id] != text for finding_id, text in before.items())
+
+
+def test_main_prints_the_scores_of_the_note_fixes(capsys: pytest.CaptureFixture[str]) -> None:
+    assert main(["--measure", "notes"]) == 0
+    assert capsys.readouterr().out.splitlines() == [
+        "before: 0 of 11 points, every point for 0 of 6 findings, 0 of 5 contradicted",
+        "now: 6 of 11 points, every point for 3 of 6 findings, 0 of 5 contradicted",
+        "now is better than before",
+    ]
+
+
+def test_the_write_up_of_the_note_fixes_gives_both_runs_and_what_was_missed() -> None:
+    readme = " ".join((GUIDANCE_DIR / "README.md").read_text(encoding="utf-8").split())
+    assert "## Four notes corrected: the earlier ERC-1271 form and ERC-7597" in readme
+    assert "| Before | 0 of 11 | 0 of 6 | 0 of 5 | 11 of 16, 0 of 3 contradicted |" in readme
+    assert "| First run | 5 of 11 | 0 of 6 | 0 of 5 | 11 of 16, 1 of 3 contradicted |" in readme
+    assert "| Second run | 6 of 11 | 3 of 6 | 0 of 5 | 11 of 16, 0 of 3 contradicted |" in readme
+    assert "**The first run failed the rule.**" in readme
+    assert "The cause was in the note, not in the model." in readme
+    assert "and no third" in readme
+    assert "The Safe text does not say which form the call makes." in readme
+    assert "12 calls for 12 answers, $0.0471 ($0.0272 for 7 texts, then $0.0199 for 5)" in readme
+    assert "The points were not changed afterwards." in readme
+    assert "The gain is small." in readme
+
+
+def test_main_scores_the_texts_before_that_belong_to_the_measure_it_was_asked_for(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Added after a seeded fault: the default texts make no point of another measure."""
+    finding_id = SAFE_LINE
+    assert finding_id not in load_before()
+    points = tmp_path / "points.json"
+    points.write_text(
+        json.dumps(
+            _points(
+                findings=[
+                    {"finding_id": finding_id, "points": [_point("ERC-1271")], "must_not": []}
+                ]
+            )
+        ),
+        encoding="utf-8",
+    )
+    before = tmp_path / "before.json"
+    before.write_text(
+        json.dumps(
+            {
+                "recorded_on": "2026-12-27",
+                "recorded_from": "a test",
+                "texts": {finding_id: "Ask the signer through ERC-1271, as before."},
+            }
+        ),
+        encoding="utf-8",
+    )
+    monkeypatch.setitem(MEASURES, "notes", (points, before))
+    assert main(["--measure", "notes"]) == 0
+    lines = capsys.readouterr().out.splitlines()
+    assert lines[0] == "before: 1 of 1 points, every point for 1 of 1 findings, 0 of 0 contradicted"
+    assert lines[1].startswith("now: ")
