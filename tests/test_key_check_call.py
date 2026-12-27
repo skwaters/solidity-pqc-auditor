@@ -870,7 +870,9 @@ def test_the_readme_says_what_is_written_for_how_many_and_what_is_not_settled() 
         readme
     )
     assert f"longer than {MAX_NOTE_NAME_CHARS} characters" in readme
-    assert "It is not given to the guidance step." in readme
+    assert "It is not given to the guidance step." not in readme
+    assert "The guidance step is given the call for those findings" in readme
+    assert "or writes one with a stand-in name and does not say what the name stands for" in readme
     assert "It does not compile the result." in readme
     assert 'shows the sentence under "The check, rewritten"' in readme
 

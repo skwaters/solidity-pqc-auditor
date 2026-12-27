@@ -1018,6 +1018,12 @@ def test_the_clause_is_the_one_the_scanner_writes() -> None:
             f"it is: {STAND_IN_CALL}{STAND_IN_CLAUSE}",
         ),
         (
+            # Added after a seeded fault: the clause has to follow the call, not sit elsewhere.
+            f"Yes, this code has to change. Use {STAND_IN_CALL} in verify{STAND_IN_CLAUSE}.",
+            "it writes the call without saying what a name in it stands for. Written in full "
+            f"it is: {STAND_IN_CALL}{STAND_IN_CLAUSE}",
+        ),
+        (
             f"Yes, this code has to change. Use {STAND_IN_CALL}, where digest is the hash.",
             "it writes the call without saying what a name in it stands for. Written in full "
             f"it is: {STAND_IN_CALL}{STAND_IN_CLAUSE}",

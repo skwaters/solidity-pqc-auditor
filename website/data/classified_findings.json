@@ -4,10 +4,10 @@
   "usage": [
     {
       "model": "gpt-4o",
-      "calls": 126,
-      "prompt_tokens": 121748,
-      "completion_tokens": 10176,
-      "cost_usd": 0.406131
+      "calls": 128,
+      "prompt_tokens": 124175,
+      "completion_tokens": 10379,
+      "cost_usd": 0.414228
     },
     {
       "model": "gpt-4o-mini",
@@ -17,7 +17,7 @@
       "cost_usd": 0.004847
     }
   ],
-  "cost_usd": 0.410978,
+  "cost_usd": 0.419075,
   "classifications": [
     {
       "finding_id": "openzeppelin-ecdsa:69c8def5f222ff96f2b5beff05dfba996368aa79:ECDSA.sol:148:ecrecover",
@@ -810,7 +810,7 @@
       "difficulty_by": "SCANNER",
       "difficulty_reason": "Only a key holder can be the signer here. This code has to change, and the signers have to move to accounts it can then accept.",
       "rationale": "This code uses ECDSA signatures to verify the authenticity of a forwarded request in the verify function.",
-      "migration_guidance": "Yes, this code has to change. The verify function currently only accepts secp256k1 key holders as signers, which is vulnerable to quantum attacks. To accept contract signers, update the verify function to use OpenZeppelin SignatureChecker: SignatureChecker.isValidSignatureNow(req.from, digest, signature). This change allows the function to validate signers through ERC-1271, accommodating both key holders and contract accounts.",
+      "migration_guidance": "Yes, this code has to change. The verify function currently only accepts secp256k1 key holders as signers, which is vulnerable to quantum attacks. To accept contract signers, replace the ECDSA recovery with OpenZeppelin SignatureChecker: use SignatureChecker.isValidSignatureNow(req.from, digest, signature), where digest stands for the hash the recovery is given now. This allows the function to validate signers through ERC-1271, accommodating both key holders and contract accounts.",
       "model": "gpt-4o-mini",
       "guidance_model": "gpt-4o",
       "guidance_prompt_sha256": "78adb48ffbd55148102e9539f95840bdf5e90a7a983bab392bf7213c2628331d",

@@ -258,7 +258,8 @@ found, which the table does not show:
   says the function "should be modified to first identify the signer before checking". The
   pattern counts it. It does not say that the call has to carry the signer, and the code
   already identifies a signer by recovering one. Read strictly, the score is 10 of 16.
-- **The point still missed.** In 5 findings the code names the signer it expects (`owner`,
+- **The point still missed.** (One of the five texts has named its signer since issue #236,
+  below.) In 5 findings the code names the signer it expects (`owner`,
   `_validator`, `request.attester`, `request.revoker`, `req.from`), and the prompt says so.
   None of the five texts names it. Four of them say what they said before: use
   SignatureChecker. That advice is right for those four, since the address to ask is there,
@@ -353,6 +354,73 @@ One of the 20 golden findings, `Safe.sol:315`, is shown the ERC-1271 note, so ru
 not written from the prompt that finding has today. The other findings shown a changed note
 are not among the 20.
 
+## The check the scanner rewrote, given to the step
+
+Since issue #230 the scanner writes, for a key-only check that names its signer and takes the
+signature as bytes, the check rewritten to ask that signer, in the code's own names. The page
+shows it in a row of its own. Until issue #236 the guidance step was not told, and the text
+under the row stayed generic: "update the signature verification to use OpenZeppelin's
+SignatureChecker". Two tracked findings have such a call, `ValidatorAnnounce.sol:74` and
+`Forwarder.sol:47`.
+
+The prompt of a finding that has a call now states it, and asks for it to be given exactly. A
+finding without one has the prompt it had, byte for byte. The call is the scanner's, so the
+step may not garble it: guidance that writes an `isValidSignatureNow(...)` call other than the
+scanner's is refused and asked for again (`garbled_call` in `src/llm/guidance.py`). Guidance
+that names the library and writes no call is accepted.
+
+`key_call_points.json` holds 3 points for the two findings, written on 27 December 2026 before
+the prompt changed: each text holds the scanner's call exactly, and the `Forwarder.sol` text
+says that `digest` stands for the hash the code computes now. That name is the scanner's
+stand-in, since the code builds the hash inside the recovery. `key_call_before.json` keeps the
+two texts. The rule, set in the issue: the rewritten guidance ships only if it makes more
+points than before on these and on the key-only measure above, contradicts nothing, and a
+reading of both texts finds no false statement.
+
+```bash
+python evals/key_check_guidance.py --measure key-call
+```
+
+| Guidance | Points made | Every point made | Contradictions | Key-only measure |
+| --- | --- | --- | --- | --- |
+| Before | 0 of 3 | 0 of 2 | 0 of 2 | 11 of 16, every point for 4 of 9 |
+| First run | 1 of 3 | 0 of 2 | 0 of 2 | 12 of 16, every point for 5 of 9 |
+| Second run | 2 of 3 | 1 of 2 | 0 of 2 | 12 of 16, every point for 5 of 9 |
+
+**The first run met the scores and was not left as it was.** The `Forwarder.sol` text gave the
+call, `SignatureChecker.isValidSignatureNow(req.from, digest, signature)`, and stopped there.
+No name `digest` is in that code. The scanner's own sentence goes on to say what it stands
+for, and the text left that out. That is the point written beforehand, and a reader following
+the text would have looked for a variable that does not exist. So the check was extended:
+where the scanner's call holds a stand-in name, guidance that writes the call has to carry the
+scanner's clause with it. That was committed with the statement that one more run would
+follow under the same rule and points, and no third. The second run rewrote that one text. Its
+first answer was refused by the new check and the second was accepted.
+
+Both texts were read against their source. Neither states something false.
+
+- **`Forwarder.sol:47` now gives the call a reader can act on**: replace the recovery with
+  `SignatureChecker.isValidSignatureNow(req.from, digest, signature)`, "where digest stands for
+  the hash the recovery is given now". It names `req.from`, the signer the code expects, which
+  is the point of the key-only measure that no text made before.
+- **`ValidatorAnnounce.sol:74` does not give the call.** It says to use
+  "SignatureChecker.isValidSignatureNow with the existing parameters", which is true and is
+  less than it was given. The prompt asks for the call and no check requires it. So one of
+  the two texts is specific and the other points at the row above it. Its point here and its
+  point for naming `_validator` are both missed.
+- **Neither text says what the scanner's sentence does not settle**: that `recover` is
+  matched by name, and that a function which reverted on a malformed signature now returns
+  `false`. The README lists those beside the row.
+
+Two findings is too few to say how often the model gives the call when asked. What the change
+makes certain is narrower: where a text writes the call, it is the scanner's.
+
+Two runs with gpt-4o on 27 December 2026: 4 calls for 3 answers, $0.0157 ($0.0077 for 2
+texts, then $0.0081 for 1 text in 2 calls).
+
+None of the 20 golden findings has a call, so run 4 above is from today's prompt for the same
+18 findings as before.
+
 ## What this does and does not show
 
 - It is a keyword check. It shows that a text raises a point in one of the wordings foreseen.
@@ -372,10 +440,10 @@ are not among the 20.
 ## Cost
 
 The four runs cost $0.2583 in 160 calls: $0.0607, $0.0656, $0.0661 and $0.0659. Writing the
-guidance of the stored findings cost $0.3088 in 89 calls: 52 for the first pass, 16 to
+guidance of the stored findings cost $0.3246 in 93 calls: 52 for the first pass, 16 to
 rewrite the texts the hand read and the note changes put out of date, 9 ($0.0350) to
-rewrite the guidance of key-only checks, and 12 ($0.0471) after four notes were corrected.
-Together, $0.5671.
+rewrite the guidance of key-only checks, 12 ($0.0471) after four notes were corrected, and
+4 ($0.0157) to give two texts the check the scanner rewrote. Together, $0.5829.
 
 ## Run it again
 

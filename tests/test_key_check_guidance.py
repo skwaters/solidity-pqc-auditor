@@ -9,6 +9,8 @@ import pytest
 from evals.guidance_quality import Point
 from evals.key_check_guidance import (
     BEFORE_PATH,
+    CALL_BEFORE_PATH,
+    CALL_POINTS_PATH,
     DEFAULT_MEASURE,
     GUIDANCE_DIR,
     MEASURES,
@@ -321,28 +323,29 @@ def test_main_prints_both_scores_and_makes_no_call(capsys: pytest.CaptureFixture
     assert (
         lines[0] == "before: 7 of 16 points, every point for 1 of 9 findings, 1 of 3 contradicted"
     )
-    assert lines[1] == "now: 11 of 16 points, every point for 4 of 9 findings, 0 of 3 contradicted"
+    assert lines[1] == "now: 12 of 16 points, every point for 5 of 9 findings, 0 of 3 contradicted"
     assert lines[2] == "now is better than before"
     assert len(lines) == 3
 
 
-def test_the_guidance_now_makes_eleven_points_and_contradicts_nothing() -> None:
+def test_the_guidance_now_makes_twelve_points_and_contradicts_nothing() -> None:
+    """Eleven after the run of issue #228; the twelfth since issue #236 (``req.from``)."""
     points = load_points()
     now = score_texts(stored_texts(), points)
     assert now == KeyCheckScore(
         findings=9,
         written=9,
         points=16,
-        points_made=11,
-        every_point_made=4,
+        points_made=12,
+        every_point_made=5,
         checked_for_contradiction=3,
         contradictions=0,
     )
     assert is_better(now, score_texts(load_before(), points))
 
 
-def test_no_text_now_names_the_signer_the_code_expects() -> None:
-    """The limit the write-up states: the five points still missed are all this one."""
+def test_one_text_now_names_the_signer_the_code_expects() -> None:
+    """The points still missed are all this one: five after issue #228, four since #236."""
     texts = stored_texts()
     missed = [
         point.says
@@ -350,8 +353,10 @@ def test_no_text_now_names_the_signer_the_code_expects() -> None:
         for point in expected.points
         if not point.found_in(texts[expected.finding_id])
     ]
-    assert len(missed) == 5
+    assert len(missed) == 4
     assert all("the signer the code expects, as the one to ask" in says for says in missed)
+    assert not any("req.from" in says for says in missed)
+    assert sum("_validator" in says for says in missed) == 1
 
 
 def test_every_text_before_was_replaced_by_the_run() -> None:
@@ -407,8 +412,11 @@ def test_the_measures_are_the_key_check_and_the_note_fixes() -> None:
     assert MEASURES == {
         "key-check": (POINTS_PATH, BEFORE_PATH),
         "notes": (NOTE_POINTS_PATH, NOTE_BEFORE_PATH),
+        "key-call": (CALL_POINTS_PATH, CALL_BEFORE_PATH),
     }
     assert DEFAULT_MEASURE == "key-check"
+    assert CALL_POINTS_PATH.name == "key_call_points.json"
+    assert CALL_BEFORE_PATH.name == "key_call_before.json"
     assert NOTE_POINTS_PATH.name == "note_fix_points.json"
     assert NOTE_BEFORE_PATH.name == "note_fix_before.json"
 
@@ -628,3 +636,114 @@ def test_main_scores_the_texts_before_that_belong_to_the_measure_it_was_asked_fo
     lines = capsys.readouterr().out.splitlines()
     assert lines[0] == "before: 1 of 1 points, every point for 1 of 1 findings, 0 of 0 contradicted"
     assert lines[1].startswith("now: ")
+
+
+# --- The measure of the scanner's call in the prompt (issue #236) --------------------------
+
+VALIDATOR_ANNOUNCE = "hyperlane-validator-announce:e2801570c5ea3b14151c073a41577178047ffe41:ValidatorAnnounce.sol:74:ECDSA."  # noqa: E501
+FORWARDER = "thirdweb-forwarder:5c96c223f53a6b3e9c9db2c0a8d1766727d901c1:Forwarder.sol:47:ECDSA."
+FORWARDER_CALL = "SignatureChecker.isValidSignatureNow(req.from, digest, signature)"
+STAND_IN = ", where digest stands for the hash the recovery is given now"
+
+
+def test_the_call_points_cover_exactly_the_published_findings_that_have_a_call() -> None:
+    index = json.loads((DATA / "findings_index.json").read_text(encoding="utf-8"))
+    with_call = {
+        finding["finding_id"]: finding["key_check_call"]
+        for entry in index["entries"]
+        for finding in entry["findings"]
+        if finding["key_check_call"]
+    }
+    points = load_points(CALL_POINTS_PATH)
+    assert points.written_on == "2026-12-27"
+    assert points.written_before_any_guidance_call is True
+    assert {expected.finding_id for expected in points.findings} == set(with_call)
+    assert set(with_call) == {VALIDATOR_ANNOUNCE, FORWARDER}
+    assert set(load_before(CALL_BEFORE_PATH)) == set(with_call)
+    assert sum(len(expected.points) for expected in points.findings) == 3
+    for expected in points.findings:
+        # The first point is the scanner's own call, and only that call makes it.
+        call = expected.points[0].says.removeprefix(
+            "It holds the call the scanner wrote, exactly: "
+        )
+        assert call in with_call[expected.finding_id]
+        assert expected.points[0].found_in(f"Use {call} here.")
+        assert not expected.points[0].found_in("Use " + call.replace(", ", ",") + " here.")
+        assert not expected.points[0].found_in("Use SignatureChecker.isValidSignatureNow here.")
+        assert expected.must_not
+
+
+@pytest.mark.parametrize(
+    ("text", "made"),
+    [
+        (f"Use {FORWARDER_CALL}{STAND_IN}.", True),
+        (f"Use {FORWARDER_CALL}, with the hash the code computes passed as digest.", True),
+        (f"Use {FORWARDER_CALL} in verify.", False),
+        (f"Use {FORWARDER_CALL}. The hash is unchanged.", False),
+        ("Use OpenZeppelin SignatureChecker.", False),
+    ],
+)
+def test_the_forwarder_s_second_point_is_saying_what_digest_stands_for(
+    text: str, made: bool
+) -> None:
+    (forwarder,) = [
+        expected
+        for expected in load_points(CALL_POINTS_PATH).findings
+        if expected.finding_id == FORWARDER
+    ]
+    assert len(forwarder.points) == 2
+    assert forwarder.points[1].found_in(text) is made
+
+
+def test_the_guidance_given_the_call_makes_two_of_the_three_points() -> None:
+    points = load_points(CALL_POINTS_PATH)
+    before = score_texts(load_before(CALL_BEFORE_PATH), points)
+    assert (before.points_made, before.points, before.contradictions) == (0, 3, 0)
+    now = score_texts(stored_texts(), points)
+    assert now == KeyCheckScore(
+        findings=2,
+        written=2,
+        points=3,
+        points_made=2,
+        every_point_made=1,
+        checked_for_contradiction=2,
+        contradictions=0,
+    )
+    assert is_better(now, before)
+
+
+def test_the_forwarder_text_gives_the_call_with_what_digest_stands_for() -> None:
+    """Regression: the first run of issue #236 gave the call with a bare ``digest``."""
+    texts = stored_texts()
+    assert FORWARDER_CALL + STAND_IN in texts[FORWARDER]
+    assert texts[FORWARDER].count("isValidSignatureNow(") == 1
+    assert texts["Forwarder.sol:47:ECDSA."] == texts[FORWARDER]
+    # The other text names the function and writes no call, which the check allows.
+    assert "isValidSignatureNow(" not in texts[VALIDATOR_ANNOUNCE]
+    assert (
+        "SignatureChecker.isValidSignatureNow with the existing parameters"
+        in (texts[VALIDATOR_ANNOUNCE])
+    )
+    assert all(texts[found] != text for found, text in load_before(CALL_BEFORE_PATH).items())
+
+
+def test_main_prints_the_scores_of_the_call(capsys: pytest.CaptureFixture[str]) -> None:
+    assert main(["--measure", "key-call"]) == 0
+    assert capsys.readouterr().out.splitlines() == [
+        "before: 0 of 3 points, every point for 0 of 2 findings, 0 of 2 contradicted",
+        "now: 2 of 3 points, every point for 1 of 2 findings, 0 of 2 contradicted",
+        "now is better than before",
+    ]
+
+
+def test_the_write_up_of_the_call_gives_both_runs_and_what_one_text_still_lacks() -> None:
+    readme = " ".join((GUIDANCE_DIR / "README.md").read_text(encoding="utf-8").split())
+    assert "## The check the scanner rewrote, given to the step" in readme
+    assert "| Before | 0 of 3 | 0 of 2 | 0 of 2 | 11 of 16, every point for 4 of 9 |" in readme
+    assert "| First run | 1 of 3 | 0 of 2 | 0 of 2 | 12 of 16, every point for 5 of 9 |" in readme
+    assert "| Second run | 2 of 3 | 1 of 2 | 0 of 2 | 12 of 16, every point for 5 of 9 |" in readme
+    assert "**The first run met the scores and was not left as it was.**" in readme
+    assert "**`ValidatorAnnounce.sol:74` does not give the call.**" in readme
+    assert "4 calls for 3 answers, $0.0157" in readme
+    assert "Two findings is too few" in readme
+    assert "and no third" in readme
