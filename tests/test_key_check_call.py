@@ -625,8 +625,8 @@ def test_a_field_that_only_looks_like_the_call_is_refused(
         model.model_validate(payload(key_check_calls=CALL))
 
 
-def test_the_guidance_prompt_is_the_same_with_and_without_the_call() -> None:
-    """The call is not given to the guidance step, so stored guidance stays current."""
+def test_the_guidance_prompt_holds_the_call_only_for_a_finding_that_has_one() -> None:
+    """Since issue #236 the call is given to the guidance step. Before, it was kept out."""
     fields = {
         "signer_support": "KEY_ONLY",
         "signer_note": "Why.",
@@ -636,11 +636,11 @@ def test_the_guidance_prompt_is_the_same_with_and_without_the_call() -> None:
     }
     without = CryptographicFinding.model_validate(_payload(**fields))
     with_call = CryptographicFinding.model_validate(_payload(**fields, key_check_call=CALL))
-    assert describe_scanner_answer(with_call) == describe_scanner_answer(without)
     notes = notes_shown(without)
     assert notes_shown(with_call) == notes
-    assert build_guidance_prompt(with_call, notes) == build_guidance_prompt(without, notes)
-    assert "isValidSignatureNow(owner" not in build_guidance_prompt(with_call, notes)
+    assert describe_scanner_answer(with_call) != describe_scanner_answer(without)
+    assert CALL in build_guidance_prompt(with_call, notes)
+    assert "isValidSignatureNow" not in build_guidance_prompt(without, notes)
 
 
 # --- The published data ----------------------------------------------------------------
