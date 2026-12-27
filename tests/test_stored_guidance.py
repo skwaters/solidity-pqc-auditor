@@ -635,7 +635,7 @@ def test_command_without_live_prints_the_estimate_and_makes_no_call(
     assert "classified_findings.json: 45 findings have out-of-date guidance" in out
     assert "one call per finding to gpt-4o: 45 calls" in out
     assert "ceiling with every retry: 135 calls" in out
-    # 13 sample findings take the corpus answer, so 7 are the samples' own.
+    # 16 sample findings take the corpus answer, so 7 are the samples' own.
     assert "sample_classifications.json: 7 findings have out-of-date guidance" in out
     assert "enforced budget: $0.50" in out
     assert f"No call was made. Pass --live with {LIVE_FLAG}=1 to run it." in out
@@ -678,10 +678,10 @@ def test_command_writes_both_files_and_the_samples_take_the_corpus_guidance(
     assert corpus.guidance_written_on == sample.guidance_written_on == "2027-01-02"
     assert out_of_date(corpus, planned) == [] and out_of_date(sample, samples) == []
     assert all(entry.guidance_model == "gpt-4o" for entry in corpus.classifications)
-    assert len(sample.classifications) == 20
+    assert len(sample.classifications) == 23
     by_text = {entry.guidance_prompt_sha256 for entry in corpus.classifications}
     shared = [entry for entry in sample.classifications if entry.guidance_prompt_sha256 in by_text]
-    assert len(shared) == 13
+    assert len(shared) == 16
     # What the pass spent is recorded in the file it was spent on.
     corpus_before = sum(record.calls for record in load_classified(CORPUS_ANSWERS).usage)
     assert sum(record.calls for record in corpus.usage) > 0
@@ -723,7 +723,7 @@ def test_command_reports_a_finding_it_could_not_write_for_and_exits_one(
     assert "wrote guidance for 0 findings" in out
     assert "failed: " in out and "it mentions the scanner, the classifier or the notes" in out
     # Every finding of both files was tried the allowed number of times.
-    assert len(transport.calls) == DEFAULT_GUIDANCE_ATTEMPTS * (45 + 20)
+    assert len(transport.calls) == DEFAULT_GUIDANCE_ATTEMPTS * (45 + 23)
     assert all(not entry.guidance_model for entry in load_classified(copies[0]).classifications)
 
 
@@ -802,7 +802,7 @@ def test_every_published_guidance_is_current(
     """
     assert [item.finding_id for item in out_of_date(published, planned)] == []
     assert [item.finding_id for item in out_of_date(published_samples, samples)] == []
-    assert len(published.classifications) == 45 and len(published_samples.classifications) == 20
+    assert len(published.classifications) == 45 and len(published_samples.classifications) == 23
 
 
 def test_every_published_guidance_names_who_wrote_it_and_from_what(
@@ -878,7 +878,7 @@ def test_a_sample_finding_shared_with_the_corpus_shows_the_corpus_guidance(
     published_samples: ClassifiedFindings,
 ) -> None:
     taken = corpus_answers(samples, planned, published)
-    assert len(taken) == 13
+    assert len(taken) == 16
     by_id = {entry.finding_id: entry for entry in published_samples.classifications}
     for finding_id, answer in taken.items():
         assert by_id[finding_id].migration_guidance == answer.migration_guidance

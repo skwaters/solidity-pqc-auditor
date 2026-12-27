@@ -179,7 +179,7 @@ def test_auditor_cuts_what_the_check_found_and_writes_it_as_text() -> None:
 
 def test_the_published_sample_answers_have_one_refused_reason_the_auditor_page_leaves_out() -> None:
     answers = _stored("sample_classifications.json")
-    assert len(answers) == 20
+    assert len(answers) == 23
     refused = [answer for answer in answers if answer["rationale_refused"]]
     assert [answer["finding_id"] for answer in refused] == ["ECDSA.sol:148:ecrecover"]
     assert refused[0]["rationale_refused"] == (

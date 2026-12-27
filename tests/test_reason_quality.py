@@ -1014,7 +1014,9 @@ def test_the_checks_refuse_as_many_stored_reasons_as_the_write_up_says(readme: s
             for problem in problems:
                 kind = problem.split(",")[0].split(":")[0]
                 kinds[kind] = kinds.get(kind, 0) + 1
-    assert (total, refused, refused_before) == (65, 35, 25)
+    # Three samples added in issue #232 are tracked findings shown a second time. None of
+    # their reasons is refused, and the write-up counts the 65 there were when it was written.
+    assert (total, refused, refused_before) == (65 + 3, 35, 25)
     assert kinds == {
         "it does not name what is on the line": 17,
         "it names a function that starts below the line": 7,

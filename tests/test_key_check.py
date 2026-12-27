@@ -936,7 +936,7 @@ def test_the_published_index_holds_the_notes_a_scan_gives_now() -> None:
         assert bool(finding["key_check_note"]) != unread
 
 
-def test_the_published_samples_hold_the_one_note_a_scan_gives_now() -> None:
+def test_the_published_samples_hold_the_notes_a_scan_gives_now() -> None:
     samples = json.loads(
         (REPO_ROOT / "website" / "data" / "sample_scans.json").read_text(encoding="utf-8")
     )
@@ -946,7 +946,12 @@ def test_the_published_samples_hold_the_one_note_a_scan_gives_now() -> None:
         for finding in report["findings"]
         if finding["key_check_note"]
     ]
-    assert noted == [("ERC20Permit.sol", 15, NOT_READ, BYTES)]
+    assert noted == [
+        ("ERC20Permit.sol", 15, NOT_READ, BYTES),
+        ("Forwarder.sol", 47, NAMED, BYTES),
+        ("OCR2Base.sol", 328, FROM_SIGNATURE, FIXED_VALUES),
+        ("ValidatorAnnounce.sol", 74, NAMED, BYTES),
+    ]
 
 
 # --- The boundary ----------------------------------------------------------------------

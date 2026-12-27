@@ -270,7 +270,7 @@ def test_command_writes_the_file_and_counts_what_it_holds(
     out = capsys.readouterr().out
     assert f"Wrote {path}" in out
     assert f"  {len(scans)} samples, {findings} findings" in out
-    assert (len(scans), findings) == (11, 20)
+    assert (len(scans), findings) == (14, 23)
 
 
 def test_command_reports_a_folder_it_cannot_scan(

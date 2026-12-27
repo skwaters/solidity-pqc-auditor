@@ -249,9 +249,27 @@ def _noted() -> set[str]:
         f"{name}:{finding['line_number']}:{finding['matched_pattern']}"
         for name, report in samples.items()
         for finding in report["findings"]
-        if finding["key_check_note"]
+        if finding["key_check_note"] and name not in TRACKED_SAMPLES
     }
     return ids
+
+
+# Samples added after the points were written (issue #232). Each is a copy of a tracked
+# file, so its finding is a tracked finding shown a second time, with the same guidance,
+# and is scored once, under the tracked finding's id.
+TRACKED_SAMPLES = {"ValidatorAnnounce.sol", "Forwarder.sol", "OCR2Base.sol"}
+
+
+def test_a_sample_that_is_a_tracked_finding_has_the_guidance_scored_for_that_finding() -> None:
+    texts = stored_texts()
+    scored = {expected.finding_id for expected in load_points().findings}
+    for name, line, pattern in (
+        ("ValidatorAnnounce.sol", 74, "ECDSA."),
+        ("Forwarder.sol", 47, "ECDSA."),
+        ("OCR2Base.sol", 328, "ecrecover"),
+    ):
+        (tracked,) = [found for found in scored if found.endswith(f":{name}:{line}:{pattern}")]
+        assert texts[f"{name}:{line}:{pattern}"] == texts[tracked]
 
 
 def test_the_points_cover_exactly_the_published_findings_with_a_key_check_note() -> None:

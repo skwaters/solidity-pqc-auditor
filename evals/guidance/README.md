@@ -232,7 +232,9 @@ scanner read their case (`note-key-check-signer-from-signature`, `note-key-check
 findings that have a note from the scanner, and the statements that would contradict it: 16
 points, and a check for contradiction on 3 findings. It was written on 26 December 2026, before
 any call that was told what the scanner read. `key_check_before.json` keeps the 9 texts as they
-were. Nothing in either file was changed after the run.
+were. Nothing in either file was changed after the run. Three samples added to the Auditor page
+later (issue #232) are copies of tracked files. Their findings are three of these 9 shown a
+second time, with the same guidance, and are scored once.
 
 ```bash
 python evals/key_check_guidance.py

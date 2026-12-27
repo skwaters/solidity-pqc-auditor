@@ -674,10 +674,63 @@ def test_the_index_gives_the_call_for_two_findings_and_no_other() -> None:
     assert len(_published("findings_index.json")) == 45
 
 
-def test_no_stored_sample_has_a_call() -> None:
+def test_the_stored_samples_show_the_three_cases() -> None:
+    """A call with the code's own hash, a call with a stand-in, and a check that gets none."""
     findings = _published("sample_scans.json")
-    assert len(findings) == 20
-    assert all(finding["key_check_call"] == "" for finding in findings)
+    assert len(findings) == 23
+    shown = {
+        f"{Path(str(finding['file_path'])).name}:{finding['line_number']}": (
+            finding["expected_signer"],
+            finding["signature_form"],
+            finding["key_check_call"],
+        )
+        for finding in findings
+        if finding["key_check_note"]
+    }
+    assert shown == {
+        "ValidatorAnnounce.sol:74": (NAMED, BYTES, VALIDATOR_ANNOUNCE),
+        "Forwarder.sol:47": (NAMED, BYTES, FORWARDER),
+        "OCR2Base.sol:328": (FROM_SIGNATURE, FIXED_VALUES, ""),
+        "ERC20Permit.sol:15": (NOT_READ, BYTES, ""),
+    }
+    assert sum(bool(finding["key_check_call"]) for finding in findings) == 2
+
+
+def test_a_sample_copied_from_a_tracked_source_shows_what_the_findings_page_shows() -> None:
+    """The scanner's rows and the stored answer are those of the tracked finding."""
+    tracked = {
+        (finding["file_path"], finding["line_number"]): finding
+        for finding in _published("findings_index.json")
+    }
+    data = WEBSITE / "data"
+    corpus = {
+        entry["finding_id"]: entry
+        for entry in json.loads((data / "classified_findings.json").read_text(encoding="utf-8"))[
+            "classifications"
+        ]
+    }
+    samples = {
+        entry["finding_id"]: entry
+        for entry in json.loads((data / "sample_classifications.json").read_text(encoding="utf-8"))[
+            "classifications"
+        ]
+    }
+    seen = 0
+    for finding in _published("sample_scans.json"):
+        name = Path(str(finding["file_path"])).name
+        if name not in {"ValidatorAnnounce.sol", "Forwarder.sol", "OCR2Base.sol"}:
+            continue
+        seen += 1
+        same = tracked[(name, finding["line_number"])]
+        for field in ("expected_signer", "signature_form", "key_check_note", "key_check_call"):
+            assert finding[field] == same[field], (name, field)
+        answer = samples[f"{name}:{finding['line_number']}:{finding['matched_pattern']}"]
+        stored = corpus[str(same["finding_id"])]
+        for field in ("usage_category", "rationale", "migration_guidance", "guidance_model"):
+            assert answer[field] == stored[field], (name, field)
+        assert answer["migration_difficulty"] == "HIGH"
+        assert answer["difficulty_by"] == "SCANNER"
+    assert seen == 3
 
 
 @pytest.mark.parametrize(
@@ -820,3 +873,12 @@ def test_the_readme_says_what_is_written_for_how_many_and_what_is_not_settled() 
     assert "It is not given to the guidance step." in readme
     assert "It does not compile the result." in readme
     assert 'shows the sentence under "The check, rewritten"' in readme
+
+
+def test_the_readme_names_the_three_samples_that_show_a_key_only_check() -> None:
+    readme = " ".join((REPO_ROOT / "README.md").read_text(encoding="utf-8").split())
+    assert "Three of the samples are there to show a [key-only check]" in readme
+    for name in ("ValidatorAnnounce.sol", "Forwarder.sol", "OCR2Base.sol"):
+        assert (WEBSITE / "samples" / name).is_file()
+        assert f"`{name}`" in readme
+    assert "16 of the 23 sample findings are also findings of the tracked corpus" in readme
