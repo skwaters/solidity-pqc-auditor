@@ -1030,13 +1030,16 @@ def test_the_write_up_gives_the_cost_of_everything_the_work_spent(readme: str) -
         "The five runs cost $0.3282 in 202 calls: $0.0607, $0.0656, $0.0661, $0.0659 and $0.0699."
         in readme
     )
-    assert "$0.3915 in 115 calls" in readme
+    assert "$0.4403 in 128 calls" in readme
     assert "12 ($0.0471) after four notes were corrected" in readme
     assert "4 ($0.0157) to give two texts the check the scanner rewrote" in " ".join(readme.split())
-    assert "and 22 ($0.0669) after the scanner" in " ".join(readme.split())
+    assert "22 ($0.0669) after the scanner" in " ".join(readme.split())
+    assert "and 13 ($0.0489) after the P-256 note was given the schemes to move to" in readme
     assert round(0.3246 + 0.0669, 4) == 0.3915 and 93 + 22 == 115
-    assert round(0.3282 + 0.3915, 4) == 0.7197
-    assert "Together, $0.7197." in readme
+    # The sum is of the unrounded amounts: $0.391482 and $0.048857.
+    assert round(0.391482 + 0.048857, 4) == 0.4403 and 115 + 13 == 128
+    assert round(0.3282 + 0.4403, 4) == 0.7685
+    assert "Together, $0.7685." in readme
 
 
 # --- Added after seeded faults -------------------------------------------------------------
@@ -1362,4 +1365,6 @@ def test_the_sixth_run_s_cost_and_refusals_are_the_ones_written_up(readme: str) 
         "$0.0037 for gpt-4o-mini). One answer of each model was refused and asked for again."
     ) in readme
     assert "Run 6 asked twice for one answer of each model: 42 calls for 40 answers." in readme
-    assert "Since run 6 it excepts none." in readme
+    assert "Run 6 was held to it with none excepted." in readme
+    assert "Since issue #242 it names the 6 P-256 findings" in readme
+    assert "Run 6 is from today's prompt for 14 of the 20 findings." in readme

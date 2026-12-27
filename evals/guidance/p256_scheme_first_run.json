@@ -1,0 +1,8 @@
+{
+  "recorded_on": "2026-12-27",
+  "recorded_from": "the first run of issue #242, at commit 0b503a2: the two texts a reading found wrong, which the second run replaced",
+  "texts": {
+    "solady-p256:ca783f241435e5c4662b0175a1fae58f8cf7e3c5:P256.sol:62:0x100": "Yes, this code has to change. The function 'internal view returns (bool isValid)' relies on P-256 signature verification, which is vulnerable to quantum attacks. The account contract that calls this function must switch to a post-quantum signature scheme like ML-DSA or SLH-DSA, and key holders need new keys. Implement the new verification scheme within the account contract's code, as no precompile for post-quantum signatures is available on Ethereum mainnet yet.",
+    "solady-p256:ca783f241435e5c4662b0175a1fae58f8cf7e3c5:P256.sol:126:0x100": "Yes, this code has to change. The line at 0x100 relies on P-256 signature verification, which is vulnerable to quantum attacks. The account contract that calls this line must be updated to verify signatures using a post-quantum scheme like ML-DSA or SLH-DSA, as no precompile for these is live on Ethereum mainnet. The function 'hasPrecompileOrVerifier' should be updated to ensure compatibility with the new verification method."
+  }
+}

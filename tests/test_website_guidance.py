@@ -189,9 +189,16 @@ def test_readme_gives_the_same_scores_and_the_arithmetic_of_the_added_call() -> 
     assert load_guidance_run(FOURTH_RUN_PATH).run_on == "2026-12-23"
     assert (
         "A reading of the newest run's 20 texts found no false statement and found that no "
-        "P-256 text names a scheme to move to, because the note it is given names none."
+        "P-256 text named a scheme to move to, because the note it was given named none."
     ) in readme
-    assert "That is the run of 27 December 2026, made from the prompts of today" in readme
+    assert "which leaves that run from today's prompt for 14 of the 20 findings" in readme
+    assert (
+        "The 10 published P-256 texts now all name a scheme and say where it is verified, and "
+        "3 of them no longer say that it is the account contract that changes."
+    ) in readme
+    assert (
+        "That is the run of 27 December 2026, made after the prompts had changed for 15" in readme
+    )
     assert "not that they gained" in readme
     assert "The first of five runs passed the measure as first written" in readme
     assert "it cannot tell a true sentence from a false one that uses the same words" in readme
@@ -210,7 +217,15 @@ def test_readme_gives_the_same_scores_and_the_arithmetic_of_the_added_call() -> 
     assert {note.checked_on for note in notes} == {"2026-12-23", "2026-12-26", "2026-12-27"}
     assert "it was checked against on 23, 26 or 27 December 2026." in readme
     assert "Writing it for the 52 stored findings cost $0.2617 in 77 calls" in readme
-    assert "In the 317 calls made for this work, five answers were refused" in readme
+    assert "In the 330 calls made for this work, six answers were refused" in readme
+    assert (
+        "Rewriting the 10 P-256 texts after their note was given the schemes to move to cost "
+        "$0.0489 in 13" in readme
+    )
+    assert (
+        "Guidance that names a function the line is not in, or calls something a function "
+        "that is not a function's name." in readme
+    )
     assert (
         "Rewriting 21 texts after the scanner began to settle the difficulty of a line that "
         "checks no signer cost $0.0669 in 22" in readme
@@ -224,17 +239,19 @@ def test_readme_gives_the_same_scores_and_the_arithmetic_of_the_added_call() -> 
     samples = _stored("sample_classifications.json")
     before = 80 + 10  # calls the two classification runs recorded
     after = sum(r["calls"] for r in corpus["usage"]) + sum(r["calls"] for r in samples["usage"])
-    assert after - before == 77 + 12 + 4 + 22
+    assert after - before == 77 + 12 + 4 + 22 + 13
     measured = sum(load_guidance_run(path).calls for path in STORED_RUNS)
     assert measured == 160 + 42
-    assert measured + (after - before) == 317  # the five measured runs and the stored guidance
+    assert measured + (after - before) == 330  # the five measured runs and the stored guidance
     spent = float(corpus["cost_usd"]) + float(samples["cost_usd"]) - 0.132083 - 0.0098
-    assert round(spent, 4) == 0.3915
+    assert round(spent, 4) == 0.4403
     # The corpus file cost $0.403328 before the four calls of issue #236, and $0.419075 and
-    # the samples file $0.047402 before the 22 calls of issue #238.
+    # the samples file $0.047402 before the 22 calls of issue #238. It cost $0.476013 before
+    # the 13 calls of issue #242, which wrote no sample text of their own.
     assert round(0.419075 - 0.403328, 4) == 0.0157
-    by_kind = float(corpus["cost_usd"]) - 0.419075 + float(samples["cost_usd"]) - 0.047402
+    by_kind = 0.476013 - 0.419075 + float(samples["cost_usd"]) - 0.047402
     assert round(by_kind, 4) == 0.0669
+    assert round(float(corpus["cost_usd"]) - 0.476013, 4) == 0.0489
     assert round(float(samples["cost_usd"]) - 0.047402, 4) == 0.01
 
 

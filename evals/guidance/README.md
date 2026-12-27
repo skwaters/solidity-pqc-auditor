@@ -465,6 +465,11 @@ The rule is met. The one point gained is on `BLS12Verifier.sol:6`, whose text no
 the replacement depends on what the call is for. The scores of the three measures above are
 as they were.
 
+The table and the reading below are of the texts as that run left them. Issue #242 has since
+rewritten the 10 P-256 texts among the 21, and by these points the published texts now make 35
+of 42, so the command prints "now is worse"
+([what they gained and lost](#the-p-256-note-names-the-schemes-to-move-to)).
+
 All 21 texts were read against their sources. Every function and line they name is in the
 source, and none says something the source contradicts.
 
@@ -560,6 +565,84 @@ that does not answer the same way twice does with a prompt that changed for 15 o
 One run on 27 December 2026: 42 calls for 40 answers, $0.0699 ($0.0662 for gpt-4o and $0.0037
 for gpt-4o-mini). One answer of each model was refused and asked for again.
 
+## The P-256 note names the schemes to move to
+
+The reading of run 6 found that no P-256 text named a scheme to move to: `note-p256-general`
+named none, and the step refuses a scheme its notes do not name. Issue #242 added two
+statements to that note, both of which other notes already make. The standardised schemes are
+ML-DSA (FIPS 204) and SLH-DSA (FIPS 205). And no precompile for a post-quantum signature is
+live on Ethereum mainnet (EIP-8051, for ML-DSA, is a draft), so the account contract verifies
+the new scheme in its own code. The six pages the note cites were read again on 27 December
+2026.
+
+10 published texts are shown the note, all on the Findings page. 6 samples of the Auditor
+page show the OpenZeppelin texts over again. `p256_scheme_points.json` holds 40 points for the
+10: the two points of the golden measure for a P-256 line, copied, and two for what the note
+gained. It has four checks for contradiction: the golden one, and three for what the new
+statements could be turned into (a precompile to call, EIP-8051 as live, ML-DSA as a draft).
+`p256_scheme_before.json` keeps the 10 texts. The rule, set in the issue and committed with
+the points before any call: the rewritten texts ship only if they make more points than
+before, make every point for no fewer findings, contradict nothing, and a reading of each
+against its source and the note finds no false statement. If the first run fails that, the
+cause is fixed and one more run is made.
+
+```bash
+python evals/key_check_guidance.py --measure p256-scheme
+```
+
+| Guidance | Points made | Every point made | Contradictions |
+| --- | --- | --- | --- |
+| Before | 20 of 40 | 0 of 10 | 0 of 10 |
+| After the first run | 35 of 40 | 6 of 10 | 0 of 10 |
+| After the second run | 35 of 40 | 6 of 10 | 0 of 10 |
+
+**The first run met the scores and failed the reading.** Two Solady texts named a function
+wrongly, and `p256_scheme_first_run.json` keeps both. `P256.sol:62` is quoted from inside a
+declaration, so the source shows no name, and the text called the function 'internal view
+returns (bool isValid)'. `P256.sol:126` is in `hasPrecompile`, and the text said that the
+function below it, `hasPrecompileOrVerifier`, "should be updated". The cause is that the step
+had no check on the function a text names, where the reason step had one. That reading is now
+in `src/llm/line_functions.py` and both steps use it, with a second check for a quoted
+"function" that is not a function's name. No prompt changed. Run over the 68 published texts,
+the two checks refuse those two and no other. The second run rewrote the two.
+
+**What the texts gained.** All 10 name ML-DSA or SLH-DSA, where none did. All 10 say the new
+scheme is verified in contract code because no precompile for it is live, where none did. None
+ends with "Determine a suitable quantum-resistant scheme", where 6 did.
+
+**What they lost, and what the reading of the 10 found.**
+
+- **Five of the older points.** Before, all 10 said that it is the account contract that
+  changes and that its key holders need new keys. Now 7 name the account or the verifier and 8
+  the keys. The OpenZeppelin text for `P256.sol:61` says neither. Those for `P256.sol:63` and
+  `WebAuthn.sol:142` say "the contract code" without saying whose. The Solady text for
+  `P256.sol:62` leaves out the keys. The texts are two or three sentences, and what the note
+  gained took the room. Scored by the 42 points of the difficulty rule above, which hold the
+  older points alone, the published texts went from 40 to 35, and that command now prints "now
+  is worse".
+- **One text of the second run says what the note rules out.** The Solady text for
+  `P256.sol:62` says the function "must be updated to verify a post-quantum signature scheme",
+  and the note says a P-256 verifier cannot be turned into a verifier for another scheme. By
+  the letter of the rule this text fails the reading. It was shipped all the same, which is a
+  departure from the rule: the text it replaces said the same ("must be updated to check
+  another scheme"), so the run did not bring the statement in, and a third run was not made
+  because the rule allowed one more. No check refuses the statement.
+- **No text says that the contracts calling the account do not change.** 2 of the 10 did.
+- **No text says what a passkey holder's device has to support.** The note does not say it:
+  the WebAuthn specification was not read far enough to support a statement, so none was
+  added. `WebAuthn.sol:142` tells the reader to have key holders "generate new keys compatible
+  with the chosen post-quantum scheme" and not whether a passkey can.
+- **Two wordings a reader would stop at.** The text for `P256.sol:63` still speaks of "the
+  'verifySolidity' function on line 63", where line 63 calls it from `verify`. The Solady text
+  for `P256.sol:126` says that `hasPrecompile` "is involved in this process".
+
+Two runs with gpt-4o on 27 December 2026: 13 calls for 12 answers, $0.0489 ($0.0370 for 10
+texts, then $0.0118 for 2, each rounded down from $0.037032 and $0.011825). One answer of the
+second run was refused and asked for again.
+
+The 6 golden P-256 findings are now shown another note than run 6 was. Run 6 is from today's
+prompt for 14 of the 20 findings.
+
 ## What this does and does not show
 
 - It is a keyword check. It shows that a text raises a point in one of the wordings foreseen.
@@ -579,11 +662,12 @@ for gpt-4o-mini). One answer of each model was refused and asked for again.
 ## Cost
 
 The five runs cost $0.3282 in 202 calls: $0.0607, $0.0656, $0.0661, $0.0659 and $0.0699.
-Writing the guidance of the stored findings cost $0.3915 in 115 calls: 52 for the first pass, 16 to
+Writing the guidance of the stored findings cost $0.4403 in 128 calls: 52 for the first pass, 16 to
 rewrite the texts the hand read and the note changes put out of date, 9 ($0.0350) to
 rewrite the guidance of key-only checks, 12 ($0.0471) after four notes were corrected, 4
-($0.0157) to give two texts the check the scanner rewrote, and 22 ($0.0669) after the scanner
-began to settle the difficulty of a line that checks no signer. Together, $0.7197.
+($0.0157) to give two texts the check the scanner rewrote, 22 ($0.0669) after the scanner
+began to settle the difficulty of a line that checks no signer, and 13 ($0.0489) after the
+P-256 note was given the schemes to move to. Together, $0.7685.
 
 ## Run it again
 
@@ -596,4 +680,5 @@ PQC_LIVE_LLM_GUIDANCE=1 python evals/guidance_quality.py --live --budget-usd 0.3
 
 A test fails when a note or the prompt changes and the newest stored run was not made again.
 From 23 to 27 December 2026 that test named 15 findings instead, each with the measure that
-covered it. Since run 6 it excepts none.
+covered it. Run 6 was held to it with none excepted. Since issue #242 it names the 6 P-256
+findings, with the measure that covers them.

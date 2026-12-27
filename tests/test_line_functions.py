@@ -160,6 +160,17 @@ def test_the_problem_said_back_to_the_model_does_not_repeat_what_it_quoted() -> 
     assert "IGNORE" not in NOT_A_NAME and "(" not in NOT_A_NAME
 
 
+def test_the_model_is_told_what_was_wrong_in_these_words() -> None:
+    """The problem is sent back with the next attempt, so its wording is part of the step."""
+    assert BELOW_THE_LINE == (
+        "it names a function that starts below the line, which the line is not in: "
+    )
+    assert NOT_A_NAME == (
+        "it calls something a function that is not a function's name. Name the function only "
+        "when the source shows its name"
+    )
+
+
 # --- The guidance step refuses both --------------------------------------------------------
 
 CHANGE = "Yes, this code has to change. "

@@ -814,6 +814,17 @@ def _settled_by_kind() -> dict[str, tuple[str, str]]:
     return found
 
 
+def _texts_after_the_rule() -> dict[str, str]:
+    """The published texts as the run of issue #238 left them.
+
+    Issue #242 rewrote the ten P-256 texts and kept what they were: those are the texts
+    that run had written. No other text of the 21 has been rewritten since.
+    """
+    kept = load_before(P256_BEFORE_PATH)
+    assert set(kept) <= set(load_before(RULE_BEFORE_PATH))
+    return {**stored_texts(), **kept}
+
+
 def test_the_rule_points_cover_every_published_text_of_a_line_that_checks_no_signer() -> None:
     by_kind = _settled_by_kind()
     points = load_points(RULE_POINTS_PATH)
@@ -864,8 +875,10 @@ def test_the_guidance_written_from_the_settled_difficulty_is_no_worse() -> None:
         checked_for_contradiction=21,
         contradictions=0,
     )
-    now = score_texts(stored_texts(), points)
-    assert now == KeyCheckScore(
+    # The texts as that run left them: issue #242 has since rewritten the ten P-256 texts,
+    # and the texts it kept as "before" are the ones this run wrote.
+    then = score_texts(_texts_after_the_rule(), points)
+    assert then == KeyCheckScore(
         findings=21,
         written=21,
         points=42,
@@ -874,9 +887,13 @@ def test_the_guidance_written_from_the_settled_difficulty_is_no_worse() -> None:
         checked_for_contradiction=21,
         contradictions=0,
     )
-    assert is_no_worse(now, before)
+    assert is_no_worse(then, before)
     # One point more, on one finding. No gain was looked for, and this is not much of one.
-    assert now.points_made - before.points_made == 1
+    assert then.points_made - before.points_made == 1
+    # By these points, which are the older ones alone, the texts published now make fewer.
+    now = score_texts(stored_texts(), points)
+    assert (now.points_made, now.every_point_made, now.contradictions) == (35, 15, 0)
+    assert not is_no_worse(now, before)
     texts = stored_texts()
     assert all(texts[found] != text for found, text in load_before(RULE_BEFORE_PATH).items())
 
@@ -898,8 +915,8 @@ def test_main_prints_the_scores_of_the_difficulty_rule(capsys: pytest.CaptureFix
     assert main(["--measure", "difficulty-rule"]) == 0
     assert capsys.readouterr().out.splitlines() == [
         "before: 39 of 42 points, every point for 19 of 21 findings, 0 of 21 contradicted",
-        "now: 40 of 42 points, every point for 19 of 21 findings, 0 of 21 contradicted",
-        "now is no worse than before",
+        "now: 35 of 42 points, every point for 15 of 21 findings, 0 of 21 contradicted",
+        "now is worse",
     ]
 
 
@@ -962,7 +979,9 @@ def test_the_write_up_of_the_difficulty_rule_gives_the_run_and_what_the_texts_di
     assert "**`VRF.sol:160` is left open where the source answers it.**" in readme
     assert "22 calls for 21 answers, $0.0669" in readme
     assert "Run 4 is from today's prompt for 5 of the 20 findings." in readme
-    texts = stored_texts()
+    assert "The table and the reading below are of the texts as that run left them." in readme
+    assert "by these points the published texts now make 35 of 42" in readme
+    texts = _texts_after_the_rule()
     scored = load_before(RULE_BEFORE_PATH)
     opens = sum(texts[name].startswith("Yes, this code has to change") for name in scored)
     assert opens == 17 and '17 open "Yes, this code has to change"' in readme
@@ -1116,3 +1135,151 @@ def test_the_p256_guidance_before_made_the_two_older_points_and_neither_new_one(
         == 6
     )
     assert "The contracts that call this account do not need to change." in before[OZ_P256_NATIVE]
+
+
+P256_FIRST_RUN_PATH = GUIDANCE_DIR / "p256_scheme_first_run.json"
+SOLADY_62 = "solady-p256:ca783f241435e5c4662b0175a1fae58f8cf7e3c5:P256.sol:62:0x100"
+SOLADY_126 = "solady-p256:ca783f241435e5c4662b0175a1fae58f8cf7e3c5:P256.sol:126:0x100"
+OZ_P256_61 = "openzeppelin-p256:69c8def5f222ff96f2b5beff05dfba996368aa79:P256.sol:61:P256.verify"
+OZ_P256_63 = "openzeppelin-p256:69c8def5f222ff96f2b5beff05dfba996368aa79:P256.sol:63:verifySolidity"
+WEBAUTHN_142 = "solady-webauthn:ca783f241435e5c4662b0175a1fae58f8cf7e3c5:WebAuthn.sol:142:P256."
+HANDS_BACK = "Determine a suitable quantum-resistant scheme"
+
+
+def _p256_readme() -> str:
+    readme = " ".join((GUIDANCE_DIR / "README.md").read_text(encoding="utf-8").split())
+    start = readme.index("## The P-256 note names the schemes to move to")
+    return readme[start : readme.index("## What this does and does not show")]
+
+
+def test_the_p256_guidance_made_thirty_five_points_in_both_runs_and_contradicts_nothing() -> None:
+    points = load_points(P256_POINTS_PATH)
+    before = score_texts(load_before(P256_BEFORE_PATH), points)
+    expected = KeyCheckScore(
+        findings=10,
+        written=10,
+        points=40,
+        points_made=35,
+        every_point_made=6,
+        checked_for_contradiction=10,
+        contradictions=0,
+    )
+    now = score_texts(stored_texts(), points)
+    assert now == expected and is_better(now, before)
+    # The first run: the two texts the second run replaced, put back.
+    first_texts = load_before(P256_FIRST_RUN_PATH)
+    assert set(first_texts) == {SOLADY_62, SOLADY_126}
+    first = score_texts({**stored_texts(), **first_texts}, points)
+    assert first == expected and is_better(first, before)
+    texts = stored_texts()
+    assert all(texts[found] != text for found, text in load_before(P256_BEFORE_PATH).items())
+    assert all(texts[found] != text for found, text in first_texts.items())
+    section = _p256_readme()
+    assert "| Before | 20 of 40 | 0 of 10 | 0 of 10 |" in section
+    assert "| After the first run | 35 of 40 | 6 of 10 | 0 of 10 |" in section
+    assert "| After the second run | 35 of 40 | 6 of 10 | 0 of 10 |" in section
+
+
+def test_the_two_texts_the_first_run_got_wrong_are_kept_and_were_replaced() -> None:
+    first = load_before(P256_FIRST_RUN_PATH)
+    texts = stored_texts()
+    quoted = "'internal view returns (bool isValid)'"
+    assert quoted in first[SOLADY_62] and quoted not in texts[SOLADY_62]
+    assert "The function 'hasPrecompileOrVerifier' should be updated" in first[SOLADY_126]
+    assert "hasPrecompileOrVerifier" not in texts[SOLADY_126]
+    assert "The function 'hasPrecompile' is involved in this process" in texts[SOLADY_126]
+    section = _p256_readme()
+    assert "**The first run met the scores and failed the reading.**" in section
+    assert "the text called the function 'internal view returns (bool isValid)'" in section
+    assert 'says that `hasPrecompile` "is involved in this process"' in section
+    assert "the two checks refuse those two and no other" in section
+
+
+def test_every_p256_text_now_names_a_scheme_and_where_it_is_verified() -> None:
+    points = {expected.finding_id: expected for expected in load_points(P256_POINTS_PATH).findings}
+    texts = stored_texts()
+    before = load_before(P256_BEFORE_PATH)
+    made = {
+        name: [point.found_in(texts[name]) for point in found.points]
+        for name, found in points.items()
+    }
+    assert all(row[2] and row[3] for row in made.values())
+    assert sum(HANDS_BACK in texts[name] for name in points) == 0
+    assert sum(HANDS_BACK in before[name] for name in points) == 6
+    section = _p256_readme()
+    assert "All 10 name ML-DSA or SLH-DSA, where none did." in section
+    assert 'None ends with "Determine a suitable quantum-resistant scheme", where 6 did.' in section
+
+
+def test_the_p256_texts_lost_five_of_the_older_points_and_the_write_up_says_which() -> None:
+    points = {expected.finding_id: expected for expected in load_points(P256_POINTS_PATH).findings}
+    texts = stored_texts()
+    made = {
+        name: [point.found_in(texts[name]) for point in found.points]
+        for name, found in points.items()
+    }
+    assert sum(row[0] for row in made.values()) == 7
+    assert sum(row[1] for row in made.values()) == 8
+    assert made[OZ_P256_61][:2] == [False, False]
+    assert made[OZ_P256_63][:2] == [False, True]
+    assert made[WEBAUTHN_142][:2] == [False, True]
+    assert made[SOLADY_62][:2] == [True, False]
+    assert "the contract code" in texts[OZ_P256_63] and "the contract code" in texts[WEBAUTHN_142]
+    section = _p256_readme()
+    assert "**Five of the older points.**" in section
+    assert "Now 7 name the account or the verifier and 8 the keys." in section
+    assert "the published texts went from 40 to 35" in section
+    # The callers of the account.
+    before = load_before(P256_BEFORE_PATH)
+
+    def spares_callers(text: str) -> bool:
+        return "do not need to change" in text
+
+    assert sum(spares_callers(before[name]) for name in points) == 2
+    assert sum(spares_callers(texts[name]) for name in points) == 0
+    assert (
+        "**No text says that the contracts calling the account do not change.** 2 of the 10 did."
+        in section
+    )
+
+
+def test_the_write_up_says_which_text_fails_the_reading_and_that_it_shipped() -> None:
+    texts = stored_texts()
+    before = load_before(P256_BEFORE_PATH)
+    said = "must be updated to verify a post-quantum signature scheme"
+    assert said in texts[SOLADY_62]
+    assert "must be updated to check another scheme" in before[SOLADY_62]
+    assert sum(said in text for text in texts.values()) == 1
+    section = _p256_readme()
+    assert "**One text of the second run says what the note rules out.**" in section
+    assert said in section and '("must be updated to check another scheme")' in section
+    assert "By the letter of the rule this text fails the reading." in section
+    assert "which is a departure from the rule" in section
+    assert "a third run was not made because the rule allowed one more" in section
+    assert "**No text says what a passkey holder's device has to support.**" in section
+    assert "generate new keys compatible with the chosen post-quantum scheme" in texts[WEBAUTHN_142]
+    assert "the 'verifySolidity' function on line 63" in section
+    assert "'verifySolidity' function on line 63" in texts[OZ_P256_63]
+
+
+def test_main_prints_the_scores_of_the_p256_note(capsys: pytest.CaptureFixture[str]) -> None:
+    assert main(["--measure", "p256-scheme"]) == 0
+    assert capsys.readouterr().out.splitlines() == [
+        "before: 20 of 40 points, every point for 0 of 10 findings, 0 of 10 contradicted",
+        "now: 35 of 40 points, every point for 6 of 10 findings, 0 of 10 contradicted",
+        "now is better than before",
+    ]
+
+
+def test_the_write_up_of_the_p256_note_gives_both_runs_and_their_cost() -> None:
+    section = _p256_readme()
+    assert (
+        "Two runs with gpt-4o on 27 December 2026: 13 calls for 12 answers, $0.0489 ($0.0370 "
+        "for 10 texts, then $0.0118 for 2, each rounded down from $0.037032 and $0.011825). One "
+        "answer of the second run was refused and asked for again."
+    ) in section
+    assert round(0.037032 + 0.011825, 4) == 0.0489
+    assert "If the first run fails that, the cause is fixed and one more run is made." in section
+    assert "The six pages the note cites were read again on 27 December 2026." in section
+    assert "Run 6 is from today's prompt for 14 of the 20 findings." in section
+    assert "No prompt changed." in section
