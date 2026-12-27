@@ -101,6 +101,7 @@ from llm.corpus_classifier import (  # noqa: E402
     is_plain_text,
     short_reason,
 )
+from llm.line_functions import speaks_of_function  # noqa: E402
 from llm.metered import (  # noqa: E402
     MAX_BUDGET_USD,
     BudgetExceededError,
@@ -114,7 +115,6 @@ from llm.reason import (  # noqa: E402
     ReasonError,
     reason_model,
     reason_prompt_digest,
-    speaks_of_function,
     write_reason,
 )
 from schemas.audit_schema import CryptographicFinding, StrictAuditModel  # noqa: E402
