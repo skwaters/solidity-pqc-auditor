@@ -12,7 +12,7 @@ Two kinds of guidance are scored against the same points:
 * the guidance step's: written by ``llm.guidance`` for the same findings, with the usage
   label of that same stored run, by each of the router's two models.
 
-Print the scores of the four stored runs (no call is made):
+Print the scores of the five stored runs (no call is made):
 
     python evals/guidance_quality.py
 
@@ -25,7 +25,10 @@ Run it for real. It is metered, so it needs both switches and stops at a budget:
 was asked for the reason and the guidance together. Its guidance scored below the runs
 before it, so that prompt did not ship, and the reason is written in a call of its own
 (``llm.reason``, measured by ``evals/reason_quality.py``). The command prints its scores
-after the four.
+after the five.
+
+``evals/guidance/sixth_run.json`` is the measure made again on 27 December 2026, after the
+prompt had changed for 15 of the 20 findings. It is the run loaded by default.
 
 What the measure is: a keyword check. It shows whether a text states a point in one of
 the wordings foreseen, and it cannot tell a true sentence from a false one that uses
@@ -118,10 +121,16 @@ FOURTH_RUN_PATH = GUIDANCE_DIR / "fourth_run.json"
 SAME_CALL_RUN_PATH = GUIDANCE_DIR / "fifth_run.json"
 MAX_RATIONALE_CHARS = 400
 # The same measure made again on 27 December 2026, after the prompt had changed for 15 of
-# the 20 findings (issue #240). It is listed with the stored runs once it has been made.
+# the 20 findings (issue #240). It is the run made from the prompts of today.
 SIXTH_RUN_PATH = GUIDANCE_DIR / "sixth_run.json"
-# The first two runs were made with earlier prompts and notes. They are kept as a record.
-STORED_RUNS = (FIRST_RUN_PATH, SECOND_RUN_PATH, THIRD_RUN_PATH_GUIDANCE, FOURTH_RUN_PATH)
+# The first four runs were made with earlier prompts and notes. They are kept as a record.
+STORED_RUNS = (
+    FIRST_RUN_PATH,
+    SECOND_RUN_PATH,
+    THIRD_RUN_PATH_GUIDANCE,
+    FOURTH_RUN_PATH,
+    SIXTH_RUN_PATH,
+)
 LIVE_FLAG = "PQC_LIVE_LLM_GUIDANCE"
 DEFAULT_GUIDANCE_BUDGET_USD = 0.30
 MAX_GROUPS = 40
@@ -375,8 +384,8 @@ def render_run(run: GuidanceRun) -> str:
     return run.model_dump_json(indent=2) + "\n"
 
 
-def load_guidance_run(path: Path = FOURTH_RUN_PATH) -> GuidanceRun:
-    """Load a stored run.
+def load_guidance_run(path: Path = SIXTH_RUN_PATH) -> GuidanceRun:
+    """Load a stored run: by default the newest, made from the prompts of today.
 
     Raises:
         GuidanceQualityError: The file is missing or not valid.

@@ -41,13 +41,21 @@ python evals/guidance_quality.py
 | Run 3, gpt-4o | 41 of 46 | 16 of 20 | 0 of 19 |
 | Run 4, gpt-4o-mini | 38 of 46 | 13 of 20 | 0 of 19 |
 | Run 4, gpt-4o | 41 of 46 | 16 of 20 | 0 of 19 |
+| Run 6, gpt-4o-mini | 32 of 46 | 9 of 20 | 0 of 19 |
+| Run 6, gpt-4o | 42 of 46 | 16 of 20 | 0 of 19 |
 
 "Contradictions" counts findings, out of the 19 that have a check. Every run wrote guidance for
-all 20 findings and needed no retry: 40 calls for 40 answers.
+all 20 findings. Runs 1 to 4 needed no retry: 40 calls for 40 answers. Run 6 asked twice for
+one answer of each model: 42 calls for 40 answers.
 
-Run 4 is what ships. Guidance is written by the router's reasoning model (gpt-4o by default)
-for every finding, whichever model classified the line, because the smaller model contradicted
-itself in run 2 and scored lower in runs 3 and 4.
+Runs 1 to 4 were made on 23 December 2026. Run 6 is the same measure made again on 27 December
+2026, from the prompts of today ([below](#run-6-the-measure-made-again-from-todays-prompts)).
+There is no run 5 in the table: `fifth_run.json` is the run that asked one call for the reason
+and the guidance together, and its prompt did not ship.
+
+Run 4 decided what ships. Guidance is written by the router's reasoning model (gpt-4o by
+default) for every finding, whichever model classified the line, because the smaller model
+contradicted itself in run 2 and scored lower in runs 3 and 4. It scored lower again in run 6.
 
 ## What changed between runs, and why
 
@@ -351,8 +359,8 @@ Two runs with gpt-4o on 27 December 2026: 12 calls for 12 answers, $0.0471 ($0.0
 texts, then $0.0199 for 5). No answer was refused.
 
 One of the 20 golden findings, `Safe.sol:315`, is shown the ERC-1271 note, so run 4 above was
-not written from the prompt that finding has today. The other findings shown a changed note
-are not among the 20.
+not written from the prompt that finding has today. Run 6 was. The other findings shown a
+changed note are not among the 20.
 
 ## The check the scanner rewrote, given to the step
 
@@ -487,6 +495,70 @@ findings. Its 41 of 46 is a score
 of the step as it was on 23 December. On the 13, with the same points, the stored texts made
 23 of 26 before this change and make 24 of 26 now.
 
+## Run 6: the measure made again from today's prompts
+
+Issues #228, #234 and #238 changed the prompt for 15 of the 20 golden findings. Each change was
+measured on the published findings it touched, and none on the golden set as a whole, so the
+score shown for the step was of the step as it was four days before. Run 6 (issue #240) is the
+measure of the first section made again: the same 20 findings, the same usage labels, the same
+46 points and checks, both models. No prompt, note or check was changed for it. It was fixed
+beforehand that the run is made once and reported whatever it scores.
+
+| Guidance | Points made | Every point made | Contradictions |
+| --- | --- | --- | --- |
+| Run 4, gpt-4o, 23 December | 41 of 46 | 16 of 20 | 0 of 19 |
+| Run 6, gpt-4o, 27 December | 42 of 46 | 16 of 20 | 0 of 19 |
+| Run 4, gpt-4o-mini, 23 December | 38 of 46 | 13 of 20 | 0 of 19 |
+| Run 6, gpt-4o-mini, 27 December | 32 of 46 | 9 of 20 | 0 of 19 |
+
+**The model that ships, gpt-4o.** One point more than run 4, which is less than two runs of
+one prompt differ by. What the run shows is that the three changes did not lower the score on
+the golden set and that no check for contradiction fired. It does not show that the guidance
+got better. Three findings changed their count: `BLS12Verifier.sol:6` went from 0 of 2 to 1
+and `SignatureChecker.sol:20` from 2 of 3 to 3, and `Safe.sol:329` went from 3 of 3 to 2. The
+four points missed are two points twice: neither `BLS12Verifier.sol` text names both uses of
+the curve, a proof and a signature, and neither `ecrecover` text of `Safe.sol` names ERC-1271.
+
+**The smaller model, gpt-4o-mini.** Six points fewer than run 4, on six findings: both
+`BLS12Verifier.sol` texts and four of the six `P256.sol` texts. It does not write the guidance
+that ships. Those four P-256 texts now speak of "the contract that calls" the function, or
+"the calling contract", where they said "the account contract", and the point looks for the
+word. Its P-256 texts are also worse in substance, in ways no check caught. Two
+(`P256.sol:72` and `P256.sol:95`) say the library function "must be updated to use a different
+signature verification scheme", which the note they were shown says cannot be done. Two others
+(`P256.sol:102` and `P256.sol:126`) say the contract that calls the function "does not need to
+change", where the note says that contract is what has to change. No check for contradiction
+fired on any of the four. Only the texts of the model that ships were read in full.
+
+**The 20 texts of gpt-4o, read against their sources.** Every function named is the one the
+line is in or calls, and each precompile is given its right operation. No statement is
+contradicted by a source or by a note the text was shown. What the reading found short of
+that:
+
+- **No P-256 text names a scheme to move to, and 4 of the 6 end by handing the question back**
+  ("Determine a suitable quantum-resistant scheme"), where 1 of the 6 did in run 4. The cause
+  is a note and not the model: the step refuses a scheme its notes do not name, the P-256 note
+  names none, and the RSA note names two, which the RSA text repeats.
+- **Both `BLS12Verifier.sol` texts still say to move to another proof system** and then say to
+  find out the use. The source shows two bare precompile calls, and the note they were shown
+  gives both uses.
+- **`Safe.sol:325` says to "implement signature verification within the contract code"**
+  without saying whose. It follows "This code does not have to change", and it means the
+  account contract a signer moves to. Neither `ecrecover` text of `Safe.sol` says how the
+  Safe asks such a contract, which the text for line 315 does.
+- **`CompatibilityFallbackHandler.sol:9` is word for word the text of run 4.** It says to
+  validate through ERC-1271 and does not notice that the function is itself the ERC-1271
+  check of an account, so it does not say whom the function would ask.
+- **`P256.sol:61` opens with "Yes, this code has to change"** and ends by saying the function
+  "should be reviewed and potentially replaced". Run 4's text did the same.
+- **Three texts speak of a precompile's address as the line's** ("The line at 0x0b").
+
+Of the 20 texts, 1 is the same as in run 4 and 19 are worded anew, which is what a model
+that does not answer the same way twice does with a prompt that changed for 15 of them.
+
+One run on 27 December 2026: 42 calls for 40 answers, $0.0699 ($0.0662 for gpt-4o and $0.0037
+for gpt-4o-mini). One answer of each model was refused and asked for again.
+
 ## What this does and does not show
 
 - It is a keyword check. It shows that a text raises a point in one of the wordings foreseen.
@@ -505,12 +577,12 @@ of the step as it was on 23 December. On the 13, with the same points, the store
 
 ## Cost
 
-The four runs cost $0.2583 in 160 calls: $0.0607, $0.0656, $0.0661 and $0.0659. Writing the
-guidance of the stored findings cost $0.3915 in 115 calls: 52 for the first pass, 16 to
+The five runs cost $0.3282 in 202 calls: $0.0607, $0.0656, $0.0661, $0.0659 and $0.0699.
+Writing the guidance of the stored findings cost $0.3915 in 115 calls: 52 for the first pass, 16 to
 rewrite the texts the hand read and the note changes put out of date, 9 ($0.0350) to
 rewrite the guidance of key-only checks, 12 ($0.0471) after four notes were corrected, 4
 ($0.0157) to give two texts the check the scanner rewrote, and 22 ($0.0669) after the scanner
-began to settle the difficulty of a line that checks no signer. Together, $0.6498.
+began to settle the difficulty of a line that checks no signer. Together, $0.7197.
 
 ## Run it again
 
@@ -521,5 +593,6 @@ PQC_LIVE_LLM_GUIDANCE=1 python evals/guidance_quality.py --live --budget-usd 0.3
     --output evals/guidance/another_run.json
 ```
 
-A test fails when a note or the prompt changes and the last stored run was not made again,
-until the finding is named there with the measure that covers it instead.
+A test fails when a note or the prompt changes and the newest stored run was not made again.
+From 23 to 27 December 2026 that test named 15 findings instead, each with the measure that
+covered it. Since run 6 it excepts none.

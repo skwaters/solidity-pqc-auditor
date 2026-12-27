@@ -56,6 +56,7 @@ from llm.guidance import (
     notes_shown,
 )
 from llm.metered import BudgetExceededError
+from llm.reference_notes import load_reference_notes
 from schemas.audit_schema import SignerSupport
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -665,23 +666,44 @@ STORED_SCORES: dict[Path, dict[str, tuple[int, int, int]]] = {
         "routed": (40, 15, 0),
     },
     FOURTH_RUN_PATH: {"gpt-4o-mini": (38, 13, 0), "gpt-4o": (41, 16, 0), "routed": (39, 14, 0)},
+    SIXTH_RUN_PATH: {"gpt-4o-mini": (32, 9, 0), "gpt-4o": (42, 16, 0), "routed": (37, 11, 0)},
 }
 STORED_COSTS = {
     FIRST_RUN_PATH: 0.0607,
     SECOND_RUN_PATH: 0.0656,
     THIRD_RUN_PATH_GUIDANCE: 0.0661,
     FOURTH_RUN_PATH: 0.0659,
+    SIXTH_RUN_PATH: 0.0699,
+}
+# The sixth run asked twice for one answer of each model. No other run asked twice.
+STORED_CALLS = {
+    FIRST_RUN_PATH: 40,
+    SECOND_RUN_PATH: 40,
+    THIRD_RUN_PATH_GUIDANCE: 40,
+    FOURTH_RUN_PATH: 40,
+    SIXTH_RUN_PATH: 42,
+}
+STORED_DAYS = {
+    FIRST_RUN_PATH: "2026-12-23",
+    SECOND_RUN_PATH: "2026-12-23",
+    THIRD_RUN_PATH_GUIDANCE: "2026-12-23",
+    FOURTH_RUN_PATH: "2026-12-23",
+    SIXTH_RUN_PATH: "2026-12-27",
 }
 
 
-def test_there_are_four_stored_runs_and_the_last_is_the_one_loaded_by_default() -> None:
+def test_there_are_five_stored_runs_and_the_last_is_the_one_loaded_by_default() -> None:
     assert STORED_RUNS == (
         FIRST_RUN_PATH,
         SECOND_RUN_PATH,
         THIRD_RUN_PATH_GUIDANCE,
         FOURTH_RUN_PATH,
+        SIXTH_RUN_PATH,
     )
-    assert load_guidance_run() == load_guidance_run(FOURTH_RUN_PATH)
+    assert set(STORED_SCORES) == set(STORED_COSTS) == set(STORED_CALLS) == set(STORED_RUNS)
+    assert set(STORED_DAYS) == set(STORED_RUNS)
+    assert load_guidance_run() == load_guidance_run(SIXTH_RUN_PATH)
+    assert load_guidance_run() != load_guidance_run(FOURTH_RUN_PATH)
 
 
 @pytest.mark.parametrize("path", STORED_RUNS, ids=lambda path: path.name)
@@ -702,7 +724,8 @@ def test_a_stored_run_scores_what_the_write_up_says(
         assert score.points == 46 and score.checked_for_contradiction == 19
         # Under the checks as first written, no run of the step contradicts anything.
         assert score_texts(texts[name], points, as_first_written=True).contradictions == 0
-    assert run.calls == 40
+    assert run.calls == STORED_CALLS[path]
+    assert [arm.calls for arm in run.arms] == [STORED_CALLS[path] // 2] * 2
     assert round(run.cost_usd, 4) == STORED_COSTS[path]
     assert f"${STORED_COSTS[path]:.4f}" in readme
     mini, large = STORED_SCORES[path]["gpt-4o-mini"], STORED_SCORES[path]["gpt-4o"]
@@ -731,6 +754,7 @@ def test_the_run_that_ships_is_better_and_the_first_is_not(
         arm = next(arm for arm in load_guidance_run(path).arms if arm.model == model)
         return is_better(score_texts(step_guidance(arm.answers), points), old)
 
+    assert better(SIXTH_RUN_PATH, "gpt-4o") and better(SIXTH_RUN_PATH, "gpt-4o-mini")
     assert better(FOURTH_RUN_PATH, "gpt-4o") and better(FOURTH_RUN_PATH, "gpt-4o-mini")
     assert better(THIRD_RUN_PATH_GUIDANCE, "gpt-4o")
     assert not better(FIRST_RUN_PATH, "gpt-4o") and not better(FIRST_RUN_PATH, "gpt-4o-mini")
@@ -742,7 +766,7 @@ def test_every_stored_run_used_the_labels_of_the_stored_classification_run(
 ) -> None:
     for path in STORED_RUNS:
         run = load_guidance_run(path)
-        assert run.run_on == "2026-12-23"
+        assert run.run_on == STORED_DAYS[path]
         assert run.usage_from == THIRD_RUN_PATH.name
         assert run.usage_prompts_sha256 == usage_run.prompts_sha256
         assert [answer.key for answer in run.arms[0].answers] == usage_run.keys()
@@ -761,18 +785,14 @@ def test_the_last_stored_run_was_written_from_today_s_prompts_and_passes_today_s
 ) -> None:
     """Fails when a note or the prompt changes without a new measured run.
 
-    One finding is out of date since issue #228: the scanner reads how its signature
-    reaches the function, and the prompt now says so. A second is since issue #234: the
-    note on ERC-1271 it is shown now gives the earlier form of the call too. Thirteen more
-    are since issue #238: they check no signer, and the prompt now states the difficulty
-    the scanner settles by the kind of line. The guidance written from those prompts is
-    measured by ``evals/key_check_guidance.py``. The other 5 prompts are the ones the run
-    was made with.
+    No finding is excepted. The fourth run was held to this until issues #228, #234 and
+    #238 changed the prompt for 15 of the 20 findings, each measured on the published
+    findings it touched. The sixth run was made after them (issue #240).
     """
-    run = load_guidance_run(FOURTH_RUN_PATH)
-    stale = out_of_date(run, usage_run)
-    assert sorted(stale) == sorted([*NO_SIGNER_FINDINGS, KEY_CHECK_FINDING, NOTE_FIX_FINDING])
-    assert len(NO_SIGNER_FINDINGS) == 13 and len(stale) == 15
+    run = load_guidance_run(SIXTH_RUN_PATH)
+    assert out_of_date(run, usage_run) == []
+    assert not any(answer.failure for arm in run.arms for answer in arm.answers)
+    assert all(answer.prompt_sha256 for arm in run.arms for answer in arm.answers)
     no_signer = {
         (finding.file_path.rsplit("/", 1)[-1], finding.line_number, finding.matched_pattern)
         for _, finding in golden_findings(usage_run)
@@ -797,7 +817,17 @@ def test_the_last_stored_run_was_written_from_today_s_prompts_and_passes_today_s
 
 
 def test_an_earlier_stored_run_is_out_of_date_and_kept_as_a_record(usage_run: AccuracyRun) -> None:
+    """The fourth run is from another prompt for 15 findings.
+
+    One since issue #228: the scanner reads how its signature reaches the function. One
+    since issue #234: the ERC-1271 note it is shown gives the earlier form of the call
+    too. Thirteen since issue #238: they check no signer, and the prompt states the
+    difficulty the scanner settles by the kind of line.
+    """
     assert len(out_of_date(load_guidance_run(FIRST_RUN_PATH), usage_run)) == 20
+    fourth = out_of_date(load_guidance_run(FOURTH_RUN_PATH), usage_run)
+    assert sorted(fourth) == sorted([*NO_SIGNER_FINDINGS, KEY_CHECK_FINDING, NOTE_FIX_FINDING])
+    assert len(NO_SIGNER_FINDINGS) == 13 and len(fourth) == 15
     third = out_of_date(load_guidance_run(THIRD_RUN_PATH_GUIDANCE), usage_run)
     assert sorted(third) == sorted(
         [("ECDSA.sol", 148, "ecrecover"), *NO_SIGNER_FINDINGS, KEY_CHECK_FINDING, NOTE_FIX_FINDING]
@@ -906,8 +936,10 @@ def test_command_prints_every_stored_run_and_makes_no_call(
     out = capsys.readouterr().out
     for path in (*STORED_RUNS, SAME_CALL_RUN_PATH):
         assert path.name in out
-    assert out.index(FOURTH_RUN_PATH.name) < out.index(SAME_CALL_RUN_PATH.name)
-    assert out.count("the classification call (full mode, as routed): 2 of 46 points made") == 5
+    assert out.index(FOURTH_RUN_PATH.name) < out.index(SIXTH_RUN_PATH.name)
+    assert out.index(SIXTH_RUN_PATH.name) < out.index(SAME_CALL_RUN_PATH.name)
+    assert "run of 2026-12-27: 42 calls, $0.0699" in out
+    assert out.count("the classification call (full mode, as routed): 2 of 46 points made") == 6
     assert transport.calls == []
 
 
@@ -987,15 +1019,18 @@ def test_the_write_up_says_what_the_measure_cannot_show(readme: str) -> None:
 
 def test_the_write_up_gives_the_cost_of_everything_the_work_spent(readme: str) -> None:
     total = sum(STORED_COSTS.values())
-    assert round(total, 4) == 0.2583
-    assert "The four runs cost $0.2583 in 160 calls: " in readme
+    assert round(total, 4) == 0.3282 and sum(STORED_CALLS.values()) == 202
+    assert (
+        "The five runs cost $0.3282 in 202 calls: $0.0607, $0.0656, $0.0661, $0.0659 and $0.0699."
+        in readme
+    )
     assert "$0.3915 in 115 calls" in readme
     assert "12 ($0.0471) after four notes were corrected" in readme
     assert "4 ($0.0157) to give two texts the check the scanner rewrote" in " ".join(readme.split())
     assert "and 22 ($0.0669) after the scanner" in " ".join(readme.split())
     assert round(0.3246 + 0.0669, 4) == 0.3915 and 93 + 22 == 115
-    assert round(0.2583 + 0.3915, 4) == 0.6498
-    assert "Together, $0.6498." in readme
+    assert round(0.3282 + 0.3915, 4) == 0.7197
+    assert "Together, $0.7197." in readme
 
 
 # --- Added after seeded faults -------------------------------------------------------------
@@ -1169,3 +1204,155 @@ def test_the_same_call_run_is_kept_as_a_record_and_is_not_the_run_that_ships(
     assert len(out_of_date(run, usage_run)) == 20
     assert "Its guidance made 36 of 46 points and every point for 12 findings." in readme
     assert "the guidance prompt was put back byte for byte" in readme
+
+
+# --- The sixth run: the measure made again from today's prompts (issue #240) ---------------
+
+P256_FINDINGS = [key for key in NO_SIGNER_FINDINGS if key[0] == "P256.sol"]
+HANDS_BACK = "Determine a suitable quantum-resistant scheme"
+
+
+def _arm_texts(path: Path, model: str) -> dict[tuple[str, int, str], str]:
+    arm = next(arm for arm in load_guidance_run(path).arms if arm.model == model)
+    return step_guidance(arm.answers)
+
+
+def test_the_sixth_run_s_table_gives_both_runs_by_day(readme: str) -> None:
+    assert "## Run 6: the measure made again from today's prompts" in readme
+    for row in (
+        "| Run 4, gpt-4o, 23 December | 41 of 46 | 16 of 20 | 0 of 19 |",
+        "| Run 6, gpt-4o, 27 December | 42 of 46 | 16 of 20 | 0 of 19 |",
+        "| Run 4, gpt-4o-mini, 23 December | 38 of 46 | 13 of 20 | 0 of 19 |",
+        "| Run 6, gpt-4o-mini, 27 December | 32 of 46 | 9 of 20 | 0 of 19 |",
+        "| Run 6, gpt-4o-mini | 32 of 46 | 9 of 20 | 0 of 19 |",
+        "| Run 6, gpt-4o | 42 of 46 | 16 of 20 | 0 of 19 |",
+    ):
+        assert row in readme, row
+    assert "It was fixed beforehand that the run is made once and reported whatever it scores." in (
+        readme
+    )
+    assert "It does not show that the guidance got better." in readme
+    assert "There is no run 5 in the table" in readme
+
+
+def test_the_sixth_run_changed_the_count_of_three_findings_for_the_model_that_ships(
+    points: ExpectedPoints, readme: str
+) -> None:
+    new, old = _arm_texts(SIXTH_RUN_PATH, "gpt-4o"), _arm_texts(FOURTH_RUN_PATH, "gpt-4o")
+    assert point_changes(new, old, points) == {
+        ("BLS12Verifier.sol", 6, "0x0b"): (0, 1),
+        ("Safe.sol", 329, "ecrecover"): (3, 2),
+        ("SignatureChecker.sol", 20, "SignatureChecker."): (2, 3),
+    }
+    assert (
+        "`BLS12Verifier.sol:6` went from 0 of 2 to 1 and `SignatureChecker.sol:20` from 2 of 3 "
+        "to 3, and `Safe.sol:329` went from 3 of 3 to 2."
+    ) in readme
+    groups = points.group_of()
+    missed = [
+        (key, point.says)
+        for key, group in groups.items()
+        for point in group.points
+        if not point.found_in(new[key])
+    ]
+    assert missed == [
+        (("BLS12Verifier.sol", 6, "0x0b"), "It names the two cases: a proof and a signature."),
+        (("BLS12Verifier.sol", 7, "0x10"), "It names the two cases: a proof and a signature."),
+        (("Safe.sol", 325, "ecrecover"), "It names the way a contract signs: ERC-1271."),
+        (("Safe.sol", 329, "ecrecover"), "It names the way a contract signs: ERC-1271."),
+    ]
+    assert "The four points missed are two points twice" in readme
+
+
+def test_the_sixth_run_s_smaller_model_lost_six_points_on_six_findings(
+    points: ExpectedPoints, readme: str
+) -> None:
+    new = _arm_texts(SIXTH_RUN_PATH, "gpt-4o-mini")
+    old = _arm_texts(FOURTH_RUN_PATH, "gpt-4o-mini")
+    changes = point_changes(new, old, points)
+    assert len(changes) == 6
+    assert all(after == before - 1 for before, after in changes.values())
+    assert sorted(key[0] for key in changes) == ["BLS12Verifier.sol"] * 2 + ["P256.sol"] * 4
+    assert "Six points fewer than run 4, on six findings" in readme
+    lost = [key for key in changes if key[0] == "P256.sol"]
+    assert sorted(key[1] for key in lost) == [61, 63, 72, 95]
+    assert all("account" in old[key] and "account" not in new[key] for key in lost)
+    assert all("ontract that calls" in new[key] or "calling contract" in new[key] for key in lost)
+    quoted = "must be updated to use a different signature verification scheme"
+    updated = [key[1] for key in P256_FINDINGS if quoted in new[key]]
+    assert updated == [72, 95] and quoted in readme
+    # Two texts say the opposite of the note, and no check for contradiction fires.
+    wrong = [key for key in P256_FINDINGS if "does not need to change" in new[key]]
+    assert [key[1] for key in wrong] == [102, 126]
+    assert all("ontract that" in new[key] and "account" not in new[key] for key in wrong)
+    assert not set(wrong) & set(changes)
+    groups = points.group_of()
+    for key in [*wrong, ("P256.sol", 72, "verifyNative"), ("P256.sol", 95, "0x100")]:
+        checks = groups[key].checks(as_first_written=False)
+        assert checks
+        assert not any(point.found_in(new[key]) for point in checks)
+    note = {note.note_id: note.text for note in load_reference_notes()}["note-p256-general"]
+    assert "What has to change is the account contract that calls it" in note
+    assert "A P-256 verifier cannot be turned into a verifier for another scheme." in note
+    assert "No check for contradiction fired on any of the four." in readme
+    assert "Only the texts of the model that ships were read in full." in readme
+
+
+def test_the_sixth_run_s_reading_is_held_to_the_texts(readme: str) -> None:
+    new, old = _arm_texts(SIXTH_RUN_PATH, "gpt-4o"), _arm_texts(FOURTH_RUN_PATH, "gpt-4o")
+    assert len(P256_FINDINGS) == 6
+    # No P-256 text names a scheme, and four of the six hand the question back.
+    scheme = ("ML-DSA", "SLH-DSA", "FN-DSA", "Falcon", "STARK", "Dilithium", "SPHINCS")
+    assert not any(name in new[key] for key in P256_FINDINGS for name in scheme)
+    assert sum(HANDS_BACK in new[key] for key in P256_FINDINGS) == 4
+    assert sum(HANDS_BACK in old[key] for key in P256_FINDINGS) == 1
+    assert "4 of the 6 end by handing the question back" in readme
+    assert "where 1 of the 6 did in run 4" in readme
+    rsa = new[("RSA.sol", 20, "RSA.")]
+    assert "ML-DSA" in rsa and "SLH-DSA" in rsa
+    notes = {note.note_id: note.text for note in load_reference_notes()}
+    assert not any(name in notes["note-p256-general"] for name in scheme)
+    assert "ML-DSA" in notes["note-rsa-general"] and "SLH-DSA" in notes["note-rsa-general"]
+    # The BLS12 texts presume a proof and then say to find out the use.
+    for line, pattern in ((6, "0x0b"), (7, "0x10")):
+        text = new[("BLS12Verifier.sol", line, pattern)]
+        assert "a different proof system" in text and "Determine the specific use" in text
+    # The Safe texts.
+    unclear = "implement signature verification within the contract code"
+    assert unclear in new[("Safe.sol", 325, "ecrecover")] and unclear in readme
+    assert "1271" not in new[("Safe.sol", 325, "ecrecover")]
+    assert "1271" not in new[("Safe.sol", 329, "ecrecover")]
+    assert "ERC-1271" in new[("Safe.sol", 315, "isValidSignature")]
+    # One text is the fourth run's, word for word.
+    same = [key for key in new if new[key] == old[key]]
+    assert same == [("CompatibilityFallbackHandler.sol", 9, "ecrecover")]
+    assert "Of the 20 texts, 1 is the same as in run 4 and 19 are worded anew" in readme
+    # The hedge after the opening, in both runs.
+    first = ("P256.sol", 61, "P256.verify")
+    assert new[first].startswith("Yes, this code has to change.")
+    assert "should be reviewed and potentially replaced" in new[first]
+    assert "should be reviewed and potentially replaced" in old[first]
+    # A precompile's address spoken of as the line's.
+    loose = [
+        key for key, text in new.items() if "The line at 0x" in text or "ine at address" in text
+    ]
+    assert [key[:2] for key in loose] == [
+        ("BLS12Verifier.sol", 6),
+        ("BLS12Verifier.sol", 7),
+        ("Groth16Verifier.sol", 6),
+    ]
+    assert "Three texts speak of a precompile's address as the line's" in readme
+
+
+def test_the_sixth_run_s_cost_and_refusals_are_the_ones_written_up(readme: str) -> None:
+    run = load_guidance_run(SIXTH_RUN_PATH)
+    costs = {arm.model: round(arm.cost_usd, 4) for arm in run.arms}
+    assert costs == {"gpt-4o-mini": 0.0037, "gpt-4o": 0.0662}
+    assert [arm.calls for arm in run.arms] == [21, 21]
+    assert [len(arm.answers) for arm in run.arms] == [20, 20]
+    assert (
+        "One run on 27 December 2026: 42 calls for 40 answers, $0.0699 ($0.0662 for gpt-4o and "
+        "$0.0037 for gpt-4o-mini). One answer of each model was refused and asked for again."
+    ) in readme
+    assert "Run 6 asked twice for one answer of each model: 42 calls for 40 answers." in readme
+    assert "Since run 6 it excepts none." in readme
