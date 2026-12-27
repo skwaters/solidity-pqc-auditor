@@ -12,7 +12,7 @@ Two kinds of guidance are scored against the same points:
 * the guidance step's: written by ``llm.guidance`` for the same findings, with the usage
   label of that same stored run, by each of the router's two models.
 
-Print the scores of the four stored runs (no call is made):
+Print the scores of the five stored runs (no call is made):
 
     python evals/guidance_quality.py
 
@@ -25,7 +25,10 @@ Run it for real. It is metered, so it needs both switches and stops at a budget:
 was asked for the reason and the guidance together. Its guidance scored below the runs
 before it, so that prompt did not ship, and the reason is written in a call of its own
 (``llm.reason``, measured by ``evals/reason_quality.py``). The command prints its scores
-after the four.
+after the five.
+
+``evals/guidance/sixth_run.json`` is the measure made again on 27 December 2026, after the
+prompt had changed for 15 of the 20 findings. It is the run loaded by default.
 
 What the measure is: a keyword check. It shows whether a text states a point in one of
 the wordings foreseen, and it cannot tell a true sentence from a false one that uses
@@ -117,8 +120,17 @@ FOURTH_RUN_PATH = GUIDANCE_DIR / "fourth_run.json"
 # One call wrote the reason and the guidance. Its prompt did not ship. Kept as a record.
 SAME_CALL_RUN_PATH = GUIDANCE_DIR / "fifth_run.json"
 MAX_RATIONALE_CHARS = 400
-# The first two runs were made with earlier prompts and notes. They are kept as a record.
-STORED_RUNS = (FIRST_RUN_PATH, SECOND_RUN_PATH, THIRD_RUN_PATH_GUIDANCE, FOURTH_RUN_PATH)
+# The same measure made again on 27 December 2026, after the prompt had changed for 15 of
+# the 20 findings (issue #240). It is the run made from the prompts of today.
+SIXTH_RUN_PATH = GUIDANCE_DIR / "sixth_run.json"
+# The first four runs were made with earlier prompts and notes. They are kept as a record.
+STORED_RUNS = (
+    FIRST_RUN_PATH,
+    SECOND_RUN_PATH,
+    THIRD_RUN_PATH_GUIDANCE,
+    FOURTH_RUN_PATH,
+    SIXTH_RUN_PATH,
+)
 LIVE_FLAG = "PQC_LIVE_LLM_GUIDANCE"
 DEFAULT_GUIDANCE_BUDGET_USD = 0.30
 MAX_GROUPS = 40
@@ -372,8 +384,8 @@ def render_run(run: GuidanceRun) -> str:
     return run.model_dump_json(indent=2) + "\n"
 
 
-def load_guidance_run(path: Path = FOURTH_RUN_PATH) -> GuidanceRun:
-    """Load a stored run.
+def load_guidance_run(path: Path = SIXTH_RUN_PATH) -> GuidanceRun:
+    """Load a stored run: by default the newest, made from the prompts of today.
 
     Raises:
         GuidanceQualityError: The file is missing or not valid.
@@ -433,6 +445,35 @@ def score_texts(
         checked_for_contradiction=checked,
         contradictions=contradictions,
     )
+
+
+def points_by_finding(
+    texts: Mapping[FindingKey, str], points: ExpectedPoints
+) -> dict[FindingKey, int]:
+    """Return how many of its points each finding's text makes. No text makes none.
+
+    Raises:
+        GuidanceQualityError: A text is for a finding that has no points.
+    """
+    groups = points.group_of()
+    if set(texts) - set(groups):
+        raise GuidanceQualityError("a guidance is for a finding that has no points")
+    return {
+        key: sum(point.found_in(texts[key]) for point in group.points) if texts.get(key) else 0
+        for key, group in groups.items()
+    }
+
+
+def point_changes(
+    new: Mapping[FindingKey, str], old: Mapping[FindingKey, str], points: ExpectedPoints
+) -> dict[FindingKey, tuple[int, int]]:
+    """Return, for each finding whose count of points differs, the old count and the new.
+
+    Raises:
+        GuidanceQualityError: A text is for a finding that has no points.
+    """
+    before, after = points_by_finding(old, points), points_by_finding(new, points)
+    return {key: (before[key], after[key]) for key in before if before[key] != after[key]}
 
 
 def classifier_guidance(run: AccuracyRun) -> dict[FindingKey, str]:

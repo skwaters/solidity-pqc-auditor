@@ -8,6 +8,8 @@ from pathlib import Path
 
 from evals.classification_accuracy import THIRD_RUN_PATH, load_run
 from evals.guidance_quality import (
+    FOURTH_RUN_PATH,
+    STORED_RUNS,
     classifier_guidance,
     load_guidance_run,
     load_points,
@@ -160,14 +162,17 @@ def test_method_page_describes_the_guidance_step_with_the_measured_scores() -> N
     assert (old.points_made, old.contradictions, new.points_made, new.contradictions) == (
         2,
         4,
-        41,
+        42,
         0,
     )
+    assert load_guidance_run().run_on == "2026-12-27"
     assert (
         f"guidance from the classification call made {old.points_made} of {old.points} expected "
         f"points and contradicted the scanner or itself on {old.contradictions} findings. "
-        f"Guidance from this step made {new.points_made} and contradicted neither on any."
+        f"Guidance from this step made {new.points_made} and contradicted neither on any, when "
+        "measured again on 27 December 2026."
     ) in page
+    assert len(re.findall(r"Guidance from this step made \d+", page)) == 1
     assert "The points are matched by keyword" in page
     assert "The guidance is still a model's writing and can be wrong." in page
     assert "A second call writes the guidance." in page
@@ -177,12 +182,26 @@ def test_readme_gives_the_same_scores_and_the_arithmetic_of_the_added_call() -> 
     readme = " ".join((REPO_ROOT / "README.md").read_text(encoding="utf-8").split())
     assert "### Migration guidance" in readme
     assert "made 2 of the 46 and contradicted the scanner or itself on 4 findings" in readme
-    assert "written by `gpt-4o`, made 41 and contradicted neither on any" in readme
+    assert "written by `gpt-4o`, made 42 and contradicted neither on any" in readme
+    assert "the run of 23 December made 41" in readme
+    earlier = next(arm for arm in load_guidance_run(FOURTH_RUN_PATH).arms if arm.model == "gpt-4o")
+    assert score_texts(step_guidance(earlier.answers), load_points()).points_made == 41
+    assert load_guidance_run(FOURTH_RUN_PATH).run_on == "2026-12-23"
+    assert (
+        "A reading of the newest run's 20 texts found no false statement and found that no "
+        "P-256 text names a scheme to move to, because the note it is given names none."
+    ) in readme
+    assert "That is the run of 27 December 2026, made from the prompts of today" in readme
+    assert "not that they gained" in readme
+    assert "The first of five runs passed the measure as first written" in readme
     assert "it cannot tell a true sentence from a false one that uses the same words" in readme
     large = next(arm for arm in load_guidance_run().arms if arm.model == "gpt-4o")
-    assert (large.calls, round(large.cost_usd, 4)) == (20, 0.0624)
-    assert round(large.cost_usd / large.calls, 4) == 0.0031
-    assert "it cost $0.0031 a call" in readme and "(20 calls for $0.0624)" in readme
+    assert (large.calls, round(large.cost_usd, 4)) == (21, 0.0662)
+    assert round(large.cost_usd / large.calls, 4) == 0.0032
+    assert "it cost $0.0032 a call" in readme
+    assert "(21 calls for $0.0662, one answer being asked for twice)" in readme
+    assert round(20 * large.cost_usd / large.calls, 2) == 0.06
+    assert "so about $0.06 for 20 findings" in readme
     # Counted from the notes file: the README once said 24 after a 25th note was added.
     notes = load_reference_notes()
     assert len(notes) == 27
@@ -191,7 +210,7 @@ def test_readme_gives_the_same_scores_and_the_arithmetic_of_the_added_call() -> 
     assert {note.checked_on for note in notes} == {"2026-12-23", "2026-12-26", "2026-12-27"}
     assert "it was checked against on 23, 26 or 27 December 2026." in readme
     assert "Writing it for the 52 stored findings cost $0.2617 in 77 calls" in readme
-    assert "In the 275 calls made for this work, three answers were refused" in readme
+    assert "In the 317 calls made for this work, five answers were refused" in readme
     assert (
         "Rewriting 21 texts after the scanner began to settle the difficulty of a line that "
         "checks no signer cost $0.0669 in 22" in readme
@@ -206,7 +225,9 @@ def test_readme_gives_the_same_scores_and_the_arithmetic_of_the_added_call() -> 
     before = 80 + 10  # calls the two classification runs recorded
     after = sum(r["calls"] for r in corpus["usage"]) + sum(r["calls"] for r in samples["usage"])
     assert after - before == 77 + 12 + 4 + 22
-    assert 160 + (after - before) == 275  # the four measured runs and the stored guidance
+    measured = sum(load_guidance_run(path).calls for path in STORED_RUNS)
+    assert measured == 160 + 42
+    assert measured + (after - before) == 317  # the five measured runs and the stored guidance
     spent = float(corpus["cost_usd"]) + float(samples["cost_usd"]) - 0.132083 - 0.0098
     assert round(spent, 4) == 0.3915
     # The corpus file cost $0.403328 before the four calls of issue #236, and $0.419075 and
