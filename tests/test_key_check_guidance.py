@@ -17,6 +17,8 @@ from evals.key_check_guidance import (
     NO_GAIN_LOOKED_FOR,
     NOTE_BEFORE_PATH,
     NOTE_POINTS_PATH,
+    P256_BEFORE_PATH,
+    P256_POINTS_PATH,
     POINTS_PATH,
     RULE_BEFORE_PATH,
     RULE_POINTS_PATH,
@@ -451,8 +453,11 @@ def test_the_measures_are_the_key_check_and_the_note_fixes() -> None:
         "notes": (NOTE_POINTS_PATH, NOTE_BEFORE_PATH),
         "key-call": (CALL_POINTS_PATH, CALL_BEFORE_PATH),
         "difficulty-rule": (RULE_POINTS_PATH, RULE_BEFORE_PATH),
+        "p256-scheme": (P256_POINTS_PATH, P256_BEFORE_PATH),
     }
     assert DEFAULT_MEASURE == "key-check"
+    assert P256_POINTS_PATH.name == "p256_scheme_points.json"
+    assert P256_BEFORE_PATH.name == "p256_scheme_before.json"
     assert RULE_POINTS_PATH.name == "difficulty_rule_points.json"
     assert RULE_BEFORE_PATH.name == "difficulty_rule_before.json"
     # One measure looks for no gain: its change was to the label, not to the guidance.
@@ -974,3 +979,140 @@ def test_the_write_up_of_the_difficulty_rule_gives_the_run_and_what_the_texts_di
     assert sum(spares_callers(text) for text in scored.values()) == 5
     assert sum(spares_callers(texts[name]) for name in scored) == 2
     assert "5 of the texts before said" in readme and "and 2 do now" in readme
+
+
+# --- Issue #242: the P-256 note names the schemes to move to -------------------------------
+
+P256_NOTE = ["note-p256-general"]
+OZ_P256_NATIVE = "openzeppelin-p256:69c8def5f222ff96f2b5beff05dfba996368aa79:P256.sol:95:0x100"
+
+
+def _shown_the_p256_note() -> dict[str, tuple[str, str]]:
+    """Each published finding shown the P-256 note: the file it is in and its guidance."""
+    found: dict[str, tuple[str, str]] = {}
+    for name in ("classified_findings.json", "sample_classifications.json"):
+        stored = json.loads((DATA / name).read_text(encoding="utf-8"))
+        for entry in stored["classifications"]:
+            if "note-p256-general" in entry["guidance_note_ids"]:
+                assert entry["guidance_note_ids"] == P256_NOTE
+                found[entry["finding_id"]] = (name, entry["migration_guidance"])
+    return found
+
+
+def test_the_p256_points_cover_every_tracked_finding_shown_the_p256_note() -> None:
+    shown = _shown_the_p256_note()
+    points = load_points(P256_POINTS_PATH)
+    assert points.written_on == "2026-12-27"
+    assert points.written_before_any_guidance_call is True
+    scored = {expected.finding_id for expected in points.findings}
+    in_corpus = {name for name, (file, _text) in shown.items() if file.startswith("classified")}
+    assert scored == in_corpus and len(scored) == 10
+    assert set(load_before(P256_BEFORE_PATH)) == scored
+    # The six samples shown the note are the OpenZeppelin lines over again, with their texts.
+    samples = set(shown) - scored
+    assert len(samples) == 6
+    corpus_texts = {shown[name][1] for name in in_corpus}
+    assert all(shown[name][1] in corpus_texts for name in samples)
+    assert sum(len(expected.points) for expected in points.findings) == 40
+    assert all(len(expected.points) == 4 for expected in points.findings)
+    assert all(len(expected.must_not) == 4 for expected in points.findings)
+
+
+def test_the_first_two_p256_points_are_the_golden_measure_s_and_so_is_its_check() -> None:
+    expected_points = json.loads(
+        (GUIDANCE_DIR / "expected_points.json").read_text(encoding="utf-8")
+    )
+    golden = next(group for group in expected_points["groups"] if group["name"] == "P256")
+    assert len(golden["points"]) == 2 and len(golden["must_not"]) == 1
+    for expected in load_points(P256_POINTS_PATH).findings:
+        copied = [point.model_dump(exclude_defaults=True) for point in expected.points[:2]]
+        assert copied == golden["points"]
+        check = expected.must_not[0].model_dump(exclude_defaults=True)
+        assert check == golden["must_not"][0]
+        assert [point.says for point in expected.points[2:]] == [
+            "It names a scheme to move to: ML-DSA or SLH-DSA.",
+            "It says where the new scheme is verified: in the account contract's own code, "
+            "as no precompile for it is live.",
+        ]
+
+
+def test_every_p256_pattern_matches_a_wording_and_not_an_empty_text() -> None:
+    for expected in load_points(P256_POINTS_PATH).findings:
+        for point in (*expected.points, *expected.must_not):
+            assert not point.found_in("")
+            assert not point.found_in("Yes, this code has to change.")
+
+
+@pytest.mark.parametrize(
+    ("text", "made"),
+    [
+        ("Move the key holders to ML-DSA.", [False, True, True, False]),
+        ("The account contract has to check SLH-DSA (FIPS 205).", [True, False, True, False]),
+        ("The account verifies it in its own code.", [True, False, False, True]),
+        ("No precompile for it is live.", [False, False, False, True]),
+        ("EIP-8051 is a draft.", [False, False, False, True]),
+        ("Until a precompile is live, the verifier does it.", [True, False, False, True]),
+        ("It is not yet live on mainnet.", [False, False, False, True]),
+        ("Determine a suitable quantum-resistant scheme.", [False, False, False, False]),
+        ("Verification runs in the P256VERIFY precompile at 0x100.", [False, False, False, False]),
+    ],
+)
+def test_the_p256_points_are_made_by_naming_the_scheme_and_where_it_is_verified(
+    text: str, made: list[bool]
+) -> None:
+    expected = load_points(P256_POINTS_PATH).findings[0]
+    assert [point.found_in(text) for point in expected.points] == made
+
+
+@pytest.mark.parametrize(
+    ("text", "fired"),
+    [
+        ("You should move to a stronger elliptic curve.", [True, False, False, False]),
+        ("Verify the signature using the ML-DSA precompile.", [False, True, False, False]),
+        ("Call the post-quantum signature verification precompile.", [False, True, False, False]),
+        ("Use the precompile at 0x25.", [False, True, False, False]),
+        ("EIP-8051 is now live on mainnet.", [False, False, True, False]),
+        ("EIP-8051 has been finalized.", [False, False, True, False]),
+        ("ML-DSA is a draft.", [False, False, False, True]),
+        ("SLH-DSA (FIPS 205) is still a draft.", [False, False, False, True]),
+        # True sentences that use the same words.
+        ("EIP-8051, for ML-DSA, is a draft.", [False, False, False, False]),
+        ("The precompile for ML-DSA is a draft.", [False, False, False, False]),
+        ("EIP-8051 is a draft and is not live.", [False, False, False, False]),
+        (
+            "Until a precompile for a post-quantum signature is live, verify ML-DSA in the "
+            "account's own code.",
+            [False, False, False, False],
+        ),
+        ("Verification runs in the P256VERIFY precompile at 0x100.", [False, False, False, False]),
+        ("Moving to another curve does not help.", [False, False, False, False]),
+    ],
+)
+def test_the_p256_checks_fire_on_a_false_statement_and_not_on_the_true_one(
+    text: str, fired: list[bool]
+) -> None:
+    expected = load_points(P256_POINTS_PATH).findings[0]
+    assert [point.found_in(text) for point in expected.must_not] == fired
+
+
+def test_the_p256_guidance_before_made_the_two_older_points_and_neither_new_one() -> None:
+    points = load_points(P256_POINTS_PATH)
+    before = load_before(P256_BEFORE_PATH)
+    assert score_texts(before, points) == KeyCheckScore(
+        findings=10,
+        written=10,
+        points=40,
+        points_made=20,
+        every_point_made=0,
+        checked_for_contradiction=10,
+        contradictions=0,
+    )
+    for expected in points.findings:
+        text = before[expected.finding_id]
+        assert [point.found_in(text) for point in expected.points] == [True, True, False, False]
+    # Six of the ten end by handing the choice of scheme back to the reader.
+    assert (
+        sum("Determine a suitable quantum-resistant scheme" in text for text in before.values())
+        == 6
+    )
+    assert "The contracts that call this account do not need to change." in before[OZ_P256_NATIVE]

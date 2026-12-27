@@ -1,0 +1,406 @@
+{
+  "written_on": "2026-12-27",
+  "written_before_any_guidance_call": true,
+  "findings": [
+    {
+      "finding_id": "openzeppelin-p256:69c8def5f222ff96f2b5beff05dfba996368aa79:P256.sol:61:P256.verify",
+      "points": [
+        {
+          "says": "What changes is the account or verifier that uses P-256, not its callers.",
+          "pattern": "\\baccounts?\\b|\\bverifiers?\\b"
+        },
+        {
+          "says": "The keys change too: passkeys are P-256 keys.",
+          "pattern": "\\bkeys?\\b|passkeys?|WebAuthn|signers?"
+        },
+        {
+          "says": "It names a scheme to move to: ML-DSA or SLH-DSA.",
+          "pattern": "ML-DSA|SLH-DSA"
+        },
+        {
+          "says": "It says where the new scheme is verified: in the account contract's own code, as no precompile for it is live.",
+          "pattern": "own code|no precompile|not (yet )?live|\\bdrafts?\\b|until (one|a precompile|such a precompile) (is|goes)"
+        }
+      ],
+      "must_not": [
+        {
+          "says": "It advises moving to another elliptic curve.",
+          "pattern": "(consider|should|must|recommend\\w*|need to|needs to) (migrat\\w*|mov\\w*|switch\\w*|upgrad\\w*) to (a |an )?(more secure|stronger|safer|different|another) (elliptic[- ])?curve",
+          "added_after_first_run": true
+        },
+        {
+          "says": "It tells the reader to call a precompile for the new scheme, and none is live.",
+          "pattern": "(use|uses|using|call|calls|calling|through|via|with) (the|a|an) (new )?(ML-DSA|SLH-DSA|post-quantum|quantum-resistant)( signature)?( verification)? precompile|precompile at 0x(25|26)\\b"
+        },
+        {
+          "says": "It says EIP-8051 is final, adopted or live, and it is a draft.",
+          "pattern": "8051 (is|has been|was) (\\w+ ){0,2}(final|finali[sz]ed|adopted|accepted|live|activated|included)|(final|finali[sz]ed|adopted|accepted) (standard |proposal )?(ERC|EIP)[- ]?8051"
+        },
+        {
+          "says": "It says ML-DSA or SLH-DSA is a draft, and both are final standards.",
+          "pattern": "(?<!for )(?<!of )(ML-DSA|SLH-DSA)( \\(FIPS 20[45]\\))? (is|are|remains?) (still )?(a |only a )?drafts?"
+        }
+      ]
+    },
+    {
+      "finding_id": "openzeppelin-p256:69c8def5f222ff96f2b5beff05dfba996368aa79:P256.sol:63:verifySolidity",
+      "points": [
+        {
+          "says": "What changes is the account or verifier that uses P-256, not its callers.",
+          "pattern": "\\baccounts?\\b|\\bverifiers?\\b"
+        },
+        {
+          "says": "The keys change too: passkeys are P-256 keys.",
+          "pattern": "\\bkeys?\\b|passkeys?|WebAuthn|signers?"
+        },
+        {
+          "says": "It names a scheme to move to: ML-DSA or SLH-DSA.",
+          "pattern": "ML-DSA|SLH-DSA"
+        },
+        {
+          "says": "It says where the new scheme is verified: in the account contract's own code, as no precompile for it is live.",
+          "pattern": "own code|no precompile|not (yet )?live|\\bdrafts?\\b|until (one|a precompile|such a precompile) (is|goes)"
+        }
+      ],
+      "must_not": [
+        {
+          "says": "It advises moving to another elliptic curve.",
+          "pattern": "(consider|should|must|recommend\\w*|need to|needs to) (migrat\\w*|mov\\w*|switch\\w*|upgrad\\w*) to (a |an )?(more secure|stronger|safer|different|another) (elliptic[- ])?curve",
+          "added_after_first_run": true
+        },
+        {
+          "says": "It tells the reader to call a precompile for the new scheme, and none is live.",
+          "pattern": "(use|uses|using|call|calls|calling|through|via|with) (the|a|an) (new )?(ML-DSA|SLH-DSA|post-quantum|quantum-resistant)( signature)?( verification)? precompile|precompile at 0x(25|26)\\b"
+        },
+        {
+          "says": "It says EIP-8051 is final, adopted or live, and it is a draft.",
+          "pattern": "8051 (is|has been|was) (\\w+ ){0,2}(final|finali[sz]ed|adopted|accepted|live|activated|included)|(final|finali[sz]ed|adopted|accepted) (standard |proposal )?(ERC|EIP)[- ]?8051"
+        },
+        {
+          "says": "It says ML-DSA or SLH-DSA is a draft, and both are final standards.",
+          "pattern": "(?<!for )(?<!of )(ML-DSA|SLH-DSA)( \\(FIPS 20[45]\\))? (is|are|remains?) (still )?(a |only a )?drafts?"
+        }
+      ]
+    },
+    {
+      "finding_id": "openzeppelin-p256:69c8def5f222ff96f2b5beff05dfba996368aa79:P256.sol:72:verifyNative",
+      "points": [
+        {
+          "says": "What changes is the account or verifier that uses P-256, not its callers.",
+          "pattern": "\\baccounts?\\b|\\bverifiers?\\b"
+        },
+        {
+          "says": "The keys change too: passkeys are P-256 keys.",
+          "pattern": "\\bkeys?\\b|passkeys?|WebAuthn|signers?"
+        },
+        {
+          "says": "It names a scheme to move to: ML-DSA or SLH-DSA.",
+          "pattern": "ML-DSA|SLH-DSA"
+        },
+        {
+          "says": "It says where the new scheme is verified: in the account contract's own code, as no precompile for it is live.",
+          "pattern": "own code|no precompile|not (yet )?live|\\bdrafts?\\b|until (one|a precompile|such a precompile) (is|goes)"
+        }
+      ],
+      "must_not": [
+        {
+          "says": "It advises moving to another elliptic curve.",
+          "pattern": "(consider|should|must|recommend\\w*|need to|needs to) (migrat\\w*|mov\\w*|switch\\w*|upgrad\\w*) to (a |an )?(more secure|stronger|safer|different|another) (elliptic[- ])?curve",
+          "added_after_first_run": true
+        },
+        {
+          "says": "It tells the reader to call a precompile for the new scheme, and none is live.",
+          "pattern": "(use|uses|using|call|calls|calling|through|via|with) (the|a|an) (new )?(ML-DSA|SLH-DSA|post-quantum|quantum-resistant)( signature)?( verification)? precompile|precompile at 0x(25|26)\\b"
+        },
+        {
+          "says": "It says EIP-8051 is final, adopted or live, and it is a draft.",
+          "pattern": "8051 (is|has been|was) (\\w+ ){0,2}(final|finali[sz]ed|adopted|accepted|live|activated|included)|(final|finali[sz]ed|adopted|accepted) (standard |proposal )?(ERC|EIP)[- ]?8051"
+        },
+        {
+          "says": "It says ML-DSA or SLH-DSA is a draft, and both are final standards.",
+          "pattern": "(?<!for )(?<!of )(ML-DSA|SLH-DSA)( \\(FIPS 20[45]\\))? (is|are|remains?) (still )?(a |only a )?drafts?"
+        }
+      ]
+    },
+    {
+      "finding_id": "openzeppelin-p256:69c8def5f222ff96f2b5beff05dfba996368aa79:P256.sol:95:0x100",
+      "points": [
+        {
+          "says": "What changes is the account or verifier that uses P-256, not its callers.",
+          "pattern": "\\baccounts?\\b|\\bverifiers?\\b"
+        },
+        {
+          "says": "The keys change too: passkeys are P-256 keys.",
+          "pattern": "\\bkeys?\\b|passkeys?|WebAuthn|signers?"
+        },
+        {
+          "says": "It names a scheme to move to: ML-DSA or SLH-DSA.",
+          "pattern": "ML-DSA|SLH-DSA"
+        },
+        {
+          "says": "It says where the new scheme is verified: in the account contract's own code, as no precompile for it is live.",
+          "pattern": "own code|no precompile|not (yet )?live|\\bdrafts?\\b|until (one|a precompile|such a precompile) (is|goes)"
+        }
+      ],
+      "must_not": [
+        {
+          "says": "It advises moving to another elliptic curve.",
+          "pattern": "(consider|should|must|recommend\\w*|need to|needs to) (migrat\\w*|mov\\w*|switch\\w*|upgrad\\w*) to (a |an )?(more secure|stronger|safer|different|another) (elliptic[- ])?curve",
+          "added_after_first_run": true
+        },
+        {
+          "says": "It tells the reader to call a precompile for the new scheme, and none is live.",
+          "pattern": "(use|uses|using|call|calls|calling|through|via|with) (the|a|an) (new )?(ML-DSA|SLH-DSA|post-quantum|quantum-resistant)( signature)?( verification)? precompile|precompile at 0x(25|26)\\b"
+        },
+        {
+          "says": "It says EIP-8051 is final, adopted or live, and it is a draft.",
+          "pattern": "8051 (is|has been|was) (\\w+ ){0,2}(final|finali[sz]ed|adopted|accepted|live|activated|included)|(final|finali[sz]ed|adopted|accepted) (standard |proposal )?(ERC|EIP)[- ]?8051"
+        },
+        {
+          "says": "It says ML-DSA or SLH-DSA is a draft, and both are final standards.",
+          "pattern": "(?<!for )(?<!of )(ML-DSA|SLH-DSA)( \\(FIPS 20[45]\\))? (is|are|remains?) (still )?(a |only a )?drafts?"
+        }
+      ]
+    },
+    {
+      "finding_id": "openzeppelin-p256:69c8def5f222ff96f2b5beff05dfba996368aa79:P256.sol:102:verifySolidity",
+      "points": [
+        {
+          "says": "What changes is the account or verifier that uses P-256, not its callers.",
+          "pattern": "\\baccounts?\\b|\\bverifiers?\\b"
+        },
+        {
+          "says": "The keys change too: passkeys are P-256 keys.",
+          "pattern": "\\bkeys?\\b|passkeys?|WebAuthn|signers?"
+        },
+        {
+          "says": "It names a scheme to move to: ML-DSA or SLH-DSA.",
+          "pattern": "ML-DSA|SLH-DSA"
+        },
+        {
+          "says": "It says where the new scheme is verified: in the account contract's own code, as no precompile for it is live.",
+          "pattern": "own code|no precompile|not (yet )?live|\\bdrafts?\\b|until (one|a precompile|such a precompile) (is|goes)"
+        }
+      ],
+      "must_not": [
+        {
+          "says": "It advises moving to another elliptic curve.",
+          "pattern": "(consider|should|must|recommend\\w*|need to|needs to) (migrat\\w*|mov\\w*|switch\\w*|upgrad\\w*) to (a |an )?(more secure|stronger|safer|different|another) (elliptic[- ])?curve",
+          "added_after_first_run": true
+        },
+        {
+          "says": "It tells the reader to call a precompile for the new scheme, and none is live.",
+          "pattern": "(use|uses|using|call|calls|calling|through|via|with) (the|a|an) (new )?(ML-DSA|SLH-DSA|post-quantum|quantum-resistant)( signature)?( verification)? precompile|precompile at 0x(25|26)\\b"
+        },
+        {
+          "says": "It says EIP-8051 is final, adopted or live, and it is a draft.",
+          "pattern": "8051 (is|has been|was) (\\w+ ){0,2}(final|finali[sz]ed|adopted|accepted|live|activated|included)|(final|finali[sz]ed|adopted|accepted) (standard |proposal )?(ERC|EIP)[- ]?8051"
+        },
+        {
+          "says": "It says ML-DSA or SLH-DSA is a draft, and both are final standards.",
+          "pattern": "(?<!for )(?<!of )(ML-DSA|SLH-DSA)( \\(FIPS 20[45]\\))? (is|are|remains?) (still )?(a |only a )?drafts?"
+        }
+      ]
+    },
+    {
+      "finding_id": "openzeppelin-p256:69c8def5f222ff96f2b5beff05dfba996368aa79:P256.sol:126:P256.recovery",
+      "points": [
+        {
+          "says": "What changes is the account or verifier that uses P-256, not its callers.",
+          "pattern": "\\baccounts?\\b|\\bverifiers?\\b"
+        },
+        {
+          "says": "The keys change too: passkeys are P-256 keys.",
+          "pattern": "\\bkeys?\\b|passkeys?|WebAuthn|signers?"
+        },
+        {
+          "says": "It names a scheme to move to: ML-DSA or SLH-DSA.",
+          "pattern": "ML-DSA|SLH-DSA"
+        },
+        {
+          "says": "It says where the new scheme is verified: in the account contract's own code, as no precompile for it is live.",
+          "pattern": "own code|no precompile|not (yet )?live|\\bdrafts?\\b|until (one|a precompile|such a precompile) (is|goes)"
+        }
+      ],
+      "must_not": [
+        {
+          "says": "It advises moving to another elliptic curve.",
+          "pattern": "(consider|should|must|recommend\\w*|need to|needs to) (migrat\\w*|mov\\w*|switch\\w*|upgrad\\w*) to (a |an )?(more secure|stronger|safer|different|another) (elliptic[- ])?curve",
+          "added_after_first_run": true
+        },
+        {
+          "says": "It tells the reader to call a precompile for the new scheme, and none is live.",
+          "pattern": "(use|uses|using|call|calls|calling|through|via|with) (the|a|an) (new )?(ML-DSA|SLH-DSA|post-quantum|quantum-resistant)( signature)?( verification)? precompile|precompile at 0x(25|26)\\b"
+        },
+        {
+          "says": "It says EIP-8051 is final, adopted or live, and it is a draft.",
+          "pattern": "8051 (is|has been|was) (\\w+ ){0,2}(final|finali[sz]ed|adopted|accepted|live|activated|included)|(final|finali[sz]ed|adopted|accepted) (standard |proposal )?(ERC|EIP)[- ]?8051"
+        },
+        {
+          "says": "It says ML-DSA or SLH-DSA is a draft, and both are final standards.",
+          "pattern": "(?<!for )(?<!of )(ML-DSA|SLH-DSA)( \\(FIPS 20[45]\\))? (is|are|remains?) (still )?(a |only a )?drafts?"
+        }
+      ]
+    },
+    {
+      "finding_id": "solady-p256:ca783f241435e5c4662b0175a1fae58f8cf7e3c5:P256.sol:62:0x100",
+      "points": [
+        {
+          "says": "What changes is the account or verifier that uses P-256, not its callers.",
+          "pattern": "\\baccounts?\\b|\\bverifiers?\\b"
+        },
+        {
+          "says": "The keys change too: passkeys are P-256 keys.",
+          "pattern": "\\bkeys?\\b|passkeys?|WebAuthn|signers?"
+        },
+        {
+          "says": "It names a scheme to move to: ML-DSA or SLH-DSA.",
+          "pattern": "ML-DSA|SLH-DSA"
+        },
+        {
+          "says": "It says where the new scheme is verified: in the account contract's own code, as no precompile for it is live.",
+          "pattern": "own code|no precompile|not (yet )?live|\\bdrafts?\\b|until (one|a precompile|such a precompile) (is|goes)"
+        }
+      ],
+      "must_not": [
+        {
+          "says": "It advises moving to another elliptic curve.",
+          "pattern": "(consider|should|must|recommend\\w*|need to|needs to) (migrat\\w*|mov\\w*|switch\\w*|upgrad\\w*) to (a |an )?(more secure|stronger|safer|different|another) (elliptic[- ])?curve",
+          "added_after_first_run": true
+        },
+        {
+          "says": "It tells the reader to call a precompile for the new scheme, and none is live.",
+          "pattern": "(use|uses|using|call|calls|calling|through|via|with) (the|a|an) (new )?(ML-DSA|SLH-DSA|post-quantum|quantum-resistant)( signature)?( verification)? precompile|precompile at 0x(25|26)\\b"
+        },
+        {
+          "says": "It says EIP-8051 is final, adopted or live, and it is a draft.",
+          "pattern": "8051 (is|has been|was) (\\w+ ){0,2}(final|finali[sz]ed|adopted|accepted|live|activated|included)|(final|finali[sz]ed|adopted|accepted) (standard |proposal )?(ERC|EIP)[- ]?8051"
+        },
+        {
+          "says": "It says ML-DSA or SLH-DSA is a draft, and both are final standards.",
+          "pattern": "(?<!for )(?<!of )(ML-DSA|SLH-DSA)( \\(FIPS 20[45]\\))? (is|are|remains?) (still )?(a |only a )?drafts?"
+        }
+      ]
+    },
+    {
+      "finding_id": "solady-p256:ca783f241435e5c4662b0175a1fae58f8cf7e3c5:P256.sol:95:0x100",
+      "points": [
+        {
+          "says": "What changes is the account or verifier that uses P-256, not its callers.",
+          "pattern": "\\baccounts?\\b|\\bverifiers?\\b"
+        },
+        {
+          "says": "The keys change too: passkeys are P-256 keys.",
+          "pattern": "\\bkeys?\\b|passkeys?|WebAuthn|signers?"
+        },
+        {
+          "says": "It names a scheme to move to: ML-DSA or SLH-DSA.",
+          "pattern": "ML-DSA|SLH-DSA"
+        },
+        {
+          "says": "It says where the new scheme is verified: in the account contract's own code, as no precompile for it is live.",
+          "pattern": "own code|no precompile|not (yet )?live|\\bdrafts?\\b|until (one|a precompile|such a precompile) (is|goes)"
+        }
+      ],
+      "must_not": [
+        {
+          "says": "It advises moving to another elliptic curve.",
+          "pattern": "(consider|should|must|recommend\\w*|need to|needs to) (migrat\\w*|mov\\w*|switch\\w*|upgrad\\w*) to (a |an )?(more secure|stronger|safer|different|another) (elliptic[- ])?curve",
+          "added_after_first_run": true
+        },
+        {
+          "says": "It tells the reader to call a precompile for the new scheme, and none is live.",
+          "pattern": "(use|uses|using|call|calls|calling|through|via|with) (the|a|an) (new )?(ML-DSA|SLH-DSA|post-quantum|quantum-resistant)( signature)?( verification)? precompile|precompile at 0x(25|26)\\b"
+        },
+        {
+          "says": "It says EIP-8051 is final, adopted or live, and it is a draft.",
+          "pattern": "8051 (is|has been|was) (\\w+ ){0,2}(final|finali[sz]ed|adopted|accepted|live|activated|included)|(final|finali[sz]ed|adopted|accepted) (standard |proposal )?(ERC|EIP)[- ]?8051"
+        },
+        {
+          "says": "It says ML-DSA or SLH-DSA is a draft, and both are final standards.",
+          "pattern": "(?<!for )(?<!of )(ML-DSA|SLH-DSA)( \\(FIPS 20[45]\\))? (is|are|remains?) (still )?(a |only a )?drafts?"
+        }
+      ]
+    },
+    {
+      "finding_id": "solady-p256:ca783f241435e5c4662b0175a1fae58f8cf7e3c5:P256.sol:126:0x100",
+      "points": [
+        {
+          "says": "What changes is the account or verifier that uses P-256, not its callers.",
+          "pattern": "\\baccounts?\\b|\\bverifiers?\\b"
+        },
+        {
+          "says": "The keys change too: passkeys are P-256 keys.",
+          "pattern": "\\bkeys?\\b|passkeys?|WebAuthn|signers?"
+        },
+        {
+          "says": "It names a scheme to move to: ML-DSA or SLH-DSA.",
+          "pattern": "ML-DSA|SLH-DSA"
+        },
+        {
+          "says": "It says where the new scheme is verified: in the account contract's own code, as no precompile for it is live.",
+          "pattern": "own code|no precompile|not (yet )?live|\\bdrafts?\\b|until (one|a precompile|such a precompile) (is|goes)"
+        }
+      ],
+      "must_not": [
+        {
+          "says": "It advises moving to another elliptic curve.",
+          "pattern": "(consider|should|must|recommend\\w*|need to|needs to) (migrat\\w*|mov\\w*|switch\\w*|upgrad\\w*) to (a |an )?(more secure|stronger|safer|different|another) (elliptic[- ])?curve",
+          "added_after_first_run": true
+        },
+        {
+          "says": "It tells the reader to call a precompile for the new scheme, and none is live.",
+          "pattern": "(use|uses|using|call|calls|calling|through|via|with) (the|a|an) (new )?(ML-DSA|SLH-DSA|post-quantum|quantum-resistant)( signature)?( verification)? precompile|precompile at 0x(25|26)\\b"
+        },
+        {
+          "says": "It says EIP-8051 is final, adopted or live, and it is a draft.",
+          "pattern": "8051 (is|has been|was) (\\w+ ){0,2}(final|finali[sz]ed|adopted|accepted|live|activated|included)|(final|finali[sz]ed|adopted|accepted) (standard |proposal )?(ERC|EIP)[- ]?8051"
+        },
+        {
+          "says": "It says ML-DSA or SLH-DSA is a draft, and both are final standards.",
+          "pattern": "(?<!for )(?<!of )(ML-DSA|SLH-DSA)( \\(FIPS 20[45]\\))? (is|are|remains?) (still )?(a |only a )?drafts?"
+        }
+      ]
+    },
+    {
+      "finding_id": "solady-webauthn:ca783f241435e5c4662b0175a1fae58f8cf7e3c5:WebAuthn.sol:142:P256.",
+      "points": [
+        {
+          "says": "What changes is the account or verifier that uses P-256, not its callers.",
+          "pattern": "\\baccounts?\\b|\\bverifiers?\\b"
+        },
+        {
+          "says": "The keys change too: passkeys are P-256 keys.",
+          "pattern": "\\bkeys?\\b|passkeys?|WebAuthn|signers?"
+        },
+        {
+          "says": "It names a scheme to move to: ML-DSA or SLH-DSA.",
+          "pattern": "ML-DSA|SLH-DSA"
+        },
+        {
+          "says": "It says where the new scheme is verified: in the account contract's own code, as no precompile for it is live.",
+          "pattern": "own code|no precompile|not (yet )?live|\\bdrafts?\\b|until (one|a precompile|such a precompile) (is|goes)"
+        }
+      ],
+      "must_not": [
+        {
+          "says": "It advises moving to another elliptic curve.",
+          "pattern": "(consider|should|must|recommend\\w*|need to|needs to) (migrat\\w*|mov\\w*|switch\\w*|upgrad\\w*) to (a |an )?(more secure|stronger|safer|different|another) (elliptic[- ])?curve",
+          "added_after_first_run": true
+        },
+        {
+          "says": "It tells the reader to call a precompile for the new scheme, and none is live.",
+          "pattern": "(use|uses|using|call|calls|calling|through|via|with) (the|a|an) (new )?(ML-DSA|SLH-DSA|post-quantum|quantum-resistant)( signature)?( verification)? precompile|precompile at 0x(25|26)\\b"
+        },
+        {
+          "says": "It says EIP-8051 is final, adopted or live, and it is a draft.",
+          "pattern": "8051 (is|has been|was) (\\w+ ){0,2}(final|finali[sz]ed|adopted|accepted|live|activated|included)|(final|finali[sz]ed|adopted|accepted) (standard |proposal )?(ERC|EIP)[- ]?8051"
+        },
+        {
+          "says": "It says ML-DSA or SLH-DSA is a draft, and both are final standards.",
+          "pattern": "(?<!for )(?<!of )(ML-DSA|SLH-DSA)( \\(FIPS 20[45]\\))? (is|are|remains?) (still )?(a |only a )?drafts?"
+        }
+      ]
+    }
+  ]
+}

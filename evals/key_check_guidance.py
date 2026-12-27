@@ -37,6 +37,12 @@ points for those findings. For the kinds the golden set covers they are the poin
 
 That change was to the label, so its rule is ``is_no_worse`` and not ``is_better``.
 
+Issue #242 had the P-256 note name the standardised schemes and say where the new scheme
+is verified. ``p256_scheme_points.json`` holds the points for the published P-256 findings:
+the two of ``expected_points.json``, copied without change, and two for what the note gained:
+
+    python evals/key_check_guidance.py --measure p256-scheme
+
 What the measure is: a keyword check, as ``evals/guidance_quality.py`` is. It shows
 whether a text states a point in a wording that was foreseen. It cannot tell a true
 sentence from a false one that uses the same words, so the texts were also read.
@@ -73,11 +79,14 @@ CALL_POINTS_PATH = GUIDANCE_DIR / "key_call_points.json"
 CALL_BEFORE_PATH = GUIDANCE_DIR / "key_call_before.json"
 RULE_POINTS_PATH = GUIDANCE_DIR / "difficulty_rule_points.json"
 RULE_BEFORE_PATH = GUIDANCE_DIR / "difficulty_rule_before.json"
+P256_POINTS_PATH = GUIDANCE_DIR / "p256_scheme_points.json"
+P256_BEFORE_PATH = GUIDANCE_DIR / "p256_scheme_before.json"
 MEASURES: dict[str, tuple[Path, Path]] = {
     "key-check": (POINTS_PATH, BEFORE_PATH),
     "notes": (NOTE_POINTS_PATH, NOTE_BEFORE_PATH),
     "key-call": (CALL_POINTS_PATH, CALL_BEFORE_PATH),
     "difficulty-rule": (RULE_POINTS_PATH, RULE_BEFORE_PATH),
+    "p256-scheme": (P256_POINTS_PATH, P256_BEFORE_PATH),
 }
 """Each measure: the points written before a run, and the texts as they were before it."""
 DEFAULT_MEASURE = "key-check"

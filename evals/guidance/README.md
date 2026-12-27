@@ -538,7 +538,8 @@ that:
 - **No P-256 text names a scheme to move to, and 4 of the 6 end by handing the question back**
   ("Determine a suitable quantum-resistant scheme"), where 1 of the 6 did in run 4. The cause
   is a note and not the model: the step refuses a scheme its notes do not name, the P-256 note
-  names none, and the RSA note names two, which the RSA text repeats.
+  named none, and the RSA note names two, which the RSA text repeats. The P-256 note has named
+  the two since issue #242 ([below](#the-p-256-note-names-the-schemes-to-move-to)).
 - **Both `BLS12Verifier.sol` texts still say to move to another proof system** and then say to
   find out the use. The source shows two bare precompile calls, and the note they were shown
   gives both uses.
