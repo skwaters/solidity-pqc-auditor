@@ -1030,16 +1030,20 @@ def test_the_write_up_gives_the_cost_of_everything_the_work_spent(readme: str) -
         "The five runs cost $0.3282 in 202 calls: $0.0607, $0.0656, $0.0661, $0.0659 and $0.0699."
         in readme
     )
-    assert "$0.4403 in 128 calls" in readme
+    assert "$0.4779 in 138 calls" in readme
     assert "12 ($0.0471) after four notes were corrected" in readme
     assert "4 ($0.0157) to give two texts the check the scanner rewrote" in " ".join(readme.split())
     assert "22 ($0.0669) after the scanner" in " ".join(readme.split())
-    assert "and 13 ($0.0489) after the P-256 note was given the schemes to move to" in readme
+    assert (
+        "13 ($0.0489) after the P-256 note was given the schemes to move to, and 10 ($0.0376) "
+        "after that note was reworded"
+    ) in " ".join(readme.split())
     assert round(0.3246 + 0.0669, 4) == 0.3915 and 93 + 22 == 115
-    # The sum is of the unrounded amounts: $0.391482 and $0.048857.
+    # The sum is of the unrounded amounts: $0.391482, $0.048857 and $0.037597.
     assert round(0.391482 + 0.048857, 4) == 0.4403 and 115 + 13 == 128
-    assert round(0.3282 + 0.4403, 4) == 0.7685
-    assert "Together, $0.7685." in readme
+    assert round(0.391482 + 0.048857 + 0.037597, 4) == 0.4779 and 128 + 10 == 138
+    assert round(0.3282 + 0.4779, 4) == 0.8061
+    assert "Together, $0.8061." in readme
 
 
 # --- Added after seeded faults -------------------------------------------------------------
