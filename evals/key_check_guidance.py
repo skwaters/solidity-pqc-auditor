@@ -43,6 +43,12 @@ the two of ``expected_points.json``, copied without change, and two for what the
 
     python evals/key_check_guidance.py --measure p256-scheme
 
+Issue #244 reworded that note so that one sentence says who changes, to which scheme and
+with new keys. The points are the same file. ``p256_account_before.json`` holds the texts
+issue #242 left, which that rewording was to improve on:
+
+    python evals/key_check_guidance.py --measure p256-account
+
 What the measure is: a keyword check, as ``evals/guidance_quality.py`` is. It shows
 whether a text states a point in a wording that was foreseen. It cannot tell a true
 sentence from a false one that uses the same words, so the texts were also read.
@@ -81,12 +87,14 @@ RULE_POINTS_PATH = GUIDANCE_DIR / "difficulty_rule_points.json"
 RULE_BEFORE_PATH = GUIDANCE_DIR / "difficulty_rule_before.json"
 P256_POINTS_PATH = GUIDANCE_DIR / "p256_scheme_points.json"
 P256_BEFORE_PATH = GUIDANCE_DIR / "p256_scheme_before.json"
+P256_ACCOUNT_BEFORE_PATH = GUIDANCE_DIR / "p256_account_before.json"
 MEASURES: dict[str, tuple[Path, Path]] = {
     "key-check": (POINTS_PATH, BEFORE_PATH),
     "notes": (NOTE_POINTS_PATH, NOTE_BEFORE_PATH),
     "key-call": (CALL_POINTS_PATH, CALL_BEFORE_PATH),
     "difficulty-rule": (RULE_POINTS_PATH, RULE_BEFORE_PATH),
     "p256-scheme": (P256_POINTS_PATH, P256_BEFORE_PATH),
+    "p256-account": (P256_POINTS_PATH, P256_ACCOUNT_BEFORE_PATH),
 }
 """Each measure: the points written before a run, and the texts as they were before it."""
 DEFAULT_MEASURE = "key-check"

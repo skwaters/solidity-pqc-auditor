@@ -1301,7 +1301,7 @@ def test_the_sixth_run_s_smaller_model_lost_six_points_on_six_findings(
         assert not any(point.found_in(new[key]) for point in checks)
     note = {note.note_id: note.text for note in load_reference_notes()}["note-p256-general"]
     assert "What has to change is the account contract that calls it" in note
-    assert "A P-256 verifier cannot be turned into a verifier for another scheme." in note
+    assert "A P-256 verifier cannot be turned into a verifier for another scheme" in note
     assert "No check for contradiction fired on any of the four." in readme
     assert "Only the texts of the model that ships were read in full." in readme
 

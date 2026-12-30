@@ -17,6 +17,7 @@ from evals.key_check_guidance import (
     NO_GAIN_LOOKED_FOR,
     NOTE_BEFORE_PATH,
     NOTE_POINTS_PATH,
+    P256_ACCOUNT_BEFORE_PATH,
     P256_BEFORE_PATH,
     P256_POINTS_PATH,
     POINTS_PATH,
@@ -454,8 +455,10 @@ def test_the_measures_are_the_key_check_and_the_note_fixes() -> None:
         "key-call": (CALL_POINTS_PATH, CALL_BEFORE_PATH),
         "difficulty-rule": (RULE_POINTS_PATH, RULE_BEFORE_PATH),
         "p256-scheme": (P256_POINTS_PATH, P256_BEFORE_PATH),
+        "p256-account": (P256_POINTS_PATH, P256_ACCOUNT_BEFORE_PATH),
     }
     assert DEFAULT_MEASURE == "key-check"
+    assert P256_ACCOUNT_BEFORE_PATH.name == "p256_account_before.json"
     assert P256_POINTS_PATH.name == "p256_scheme_points.json"
     assert P256_BEFORE_PATH.name == "p256_scheme_before.json"
     assert RULE_POINTS_PATH.name == "difficulty_rule_points.json"
@@ -1283,3 +1286,27 @@ def test_the_write_up_of_the_p256_note_gives_both_runs_and_their_cost() -> None:
     assert "The six pages the note cites were read again on 27 December 2026." in section
     assert "Run 6 is from today's prompt for 14 of the 20 findings." in section
     assert "No prompt changed." in section
+
+
+# --- Issue #244: one sentence of the P-256 note says who changes, to which scheme ----------
+
+
+def test_the_texts_before_the_note_was_reworded_are_the_ten_that_issue_242_left() -> None:
+    points = load_points(P256_POINTS_PATH)
+    before = load_before(P256_ACCOUNT_BEFORE_PATH)
+    assert set(before) == {expected.finding_id for expected in points.findings}
+    assert score_texts(before, points) == KeyCheckScore(
+        findings=10,
+        written=10,
+        points=40,
+        points_made=35,
+        every_point_made=6,
+        checked_for_contradiction=10,
+        contradictions=0,
+    )
+    kept = json.loads(P256_ACCOUNT_BEFORE_PATH.read_text(encoding="utf-8"))
+    assert kept["recorded_on"] == "2026-12-30"
+    assert kept["recorded_from"].endswith("at commit e41024c, before issue #244")
+    # They are other texts than the ones issue #242 kept as its own "before".
+    older = load_before(P256_BEFORE_PATH)
+    assert all(before[found] != text for found, text in older.items())

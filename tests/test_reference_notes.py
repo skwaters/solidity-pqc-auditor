@@ -212,24 +212,35 @@ NOTES_CORRECTED = dict.fromkeys(
 def test_the_p256_note_names_the_schemes_to_move_to_and_where_they_are_verified() -> None:
     notes = {note.note_id: note for note in load_reference_notes()}
     p256, rsa = notes["note-p256-general"], notes["note-rsa-general"]
-    named = "The standardised schemes are ML-DSA (FIPS 204) and SLH-DSA (FIPS 205)."
-    assert named in p256.text and named in rsa.text
-    assert (
-        "No precompile for a post-quantum signature is live on Ethereum mainnet (EIP-8051, for "
-        "ML-DSA, is a draft), so the account contract verifies the new scheme in its own code."
-    ) in p256.text
-    # What the note said before is still there, in the same order.
+    assert "The standardised schemes are ML-DSA (FIPS 204) and SLH-DSA (FIPS 205)." in rsa.text
+    # Issue #244: one sentence says who changes, to which scheme and with new keys.
+    who_changes = (
+        "What has to change is the account contract that calls it: it has to verify a "
+        "standardised post-quantum scheme, such as ML-DSA (FIPS 204) or SLH-DSA (FIPS 205), and "
+        "its key holders need new keys."
+    )
+    where_verified = (
+        "The account contract verifies the new scheme in its own code, because no precompile "
+        "for a post-quantum signature is live on Ethereum mainnet (EIP-8051, for ML-DSA, is a "
+        "draft)."
+    )
+    # The sentences of the note, in their order, and nothing after the last.
     kept = [
         "P-256 (secp256r1) is the curve of passkeys and WebAuthn.",
         "moving to another curve does not help.",
-        "A P-256 verifier cannot be turned into a verifier for another scheme.",
-        "What has to change is the account contract that calls it",
-        named,
+        "Verification runs in the P256VERIFY precompile at 0x100 or in contract code.",
+        "A P-256 verifier cannot be turned into a verifier for another scheme, so it is not the "
+        "verifier that is updated.",
+        who_changes,
+        where_verified,
         "The contracts that call that account do not change.",
     ]
     places = [p256.text.index(sentence) for sentence in kept]
     assert places == sorted(places)
-    assert p256.text.endswith(kept[-1])
+    assert p256.text.endswith(" ".join(kept[2:]))
+    # The schemes are named once, in the sentence that says who changes.
+    assert p256.text.count("ML-DSA (FIPS 204)") == 1 and p256.text.count("SLH-DSA") == 1
+    assert "The standardised schemes are" not in p256.text
     assert p256.sources == [
         "https://eips.ethereum.org/EIPS/eip-7951",
         "https://github.com/ethereum/RIPs/blob/master/RIPS/rip-7212.md",
@@ -238,8 +249,9 @@ def test_the_p256_note_names_the_schemes_to_move_to_and_where_they_are_verified(
         "https://csrc.nist.gov/pubs/fips/205/final",
         "https://eips.ethereum.org/EIPS/eip-8051",
     ]
+    # Issue #244 reworded the note and stated nothing new, so no page was read again for it.
     assert p256.checked_on == "2026-12-27"
-    # Every page the new statements rest on is one the RSA note or the signer note cites too.
+    # Every page the statements of issue #242 rest on is one the RSA or the signer note cites.
     assert set(p256.sources[3:5]) <= set(rsa.sources)
     assert p256.sources[5] in notes["note-signer-key-or-contract"].sources
     # It names no scheme that is not a final standard.
