@@ -43,19 +43,26 @@ python evals/guidance_quality.py
 | Run 4, gpt-4o | 41 of 46 | 16 of 20 | 0 of 19 |
 | Run 6, gpt-4o-mini | 32 of 46 | 9 of 20 | 0 of 19 |
 | Run 6, gpt-4o | 42 of 46 | 16 of 20 | 0 of 19 |
+| Run 7, gpt-4o-mini | 39 of 46 | 15 of 20 | 0 of 19 |
+| Run 7, gpt-4o | 40 of 46 | 14 of 20 | 0 of 19 |
 
 "Contradictions" counts findings, out of the 19 that have a check. Every run wrote guidance for
 all 20 findings. Runs 1 to 4 needed no retry: 40 calls for 40 answers. Run 6 asked twice for
-one answer of each model: 42 calls for 40 answers.
+one answer of each model: 42 calls for 40 answers. Run 7 asked twice for two answers of
+gpt-4o-mini and for none of gpt-4o: 42 calls for 40 answers.
 
 Runs 1 to 4 were made on 23 December 2026. Run 6 is the same measure made again on 27 December
-2026, from the prompts of today ([below](#run-6-the-measure-made-again-from-todays-prompts)).
+2026 ([below](#run-6-the-measure-made-again-from-todays-prompts)), and run 7 again on 30
+December 2026, from the prompts of today
+([below](#run-7-the-measure-made-again-after-the-p-256-note-changed-twice)).
 There is no run 5 in the table: `fifth_run.json` is the run that asked one call for the reason
 and the guidance together, and its prompt did not ship.
 
 Run 4 decided what ships. Guidance is written by the router's reasoning model (gpt-4o by
 default) for every finding, whichever model classified the line, because the smaller model
 contradicted itself in run 2 and scored lower in runs 3 and 4. It scored lower again in run 6.
+In run 7 it scored one point lower by the count, and its P-256 texts say what their note rules
+out.
 
 ## What changed between runs, and why
 
@@ -730,6 +737,95 @@ $0.037597. No answer was refused.
 Run 6 is still from today's prompt for 14 of the 20 findings: the 6 golden P-256 findings are
 shown a note it was not.
 
+## Run 7: the measure made again after the P-256 note changed twice
+
+Issues #242 and #244 changed the note that 6 of the 20 golden findings are shown. Both were
+measured on the 10 published P-256 findings and neither on the golden set, so run 6 was from
+today's prompt for 14 of the 20. Run 7 (issue #246) is the same measure made again: the same
+20 findings, usage labels, 46 points and checks, both models. No prompt, note or check was
+changed for it. It was fixed beforehand that the run is made once and reported whatever it
+scores, and that a false statement found by the reading is reported and fixed in another
+issue.
+
+| Guidance | Points made | Every point made | Contradictions |
+| --- | --- | --- | --- |
+| Run 6, gpt-4o, 27 December | 42 of 46 | 16 of 20 | 0 of 19 |
+| Run 7, gpt-4o, 30 December | 40 of 46 | 14 of 20 | 0 of 19 |
+| Run 6, gpt-4o-mini, 27 December | 32 of 46 | 9 of 20 | 0 of 19 |
+| Run 7, gpt-4o-mini, 30 December | 39 of 46 | 15 of 20 | 0 of 19 |
+
+**The model that ships, gpt-4o, scored two points lower, and the reading found a false
+statement.** Two findings lost a point each and none gained one.
+
+- **`P256.sol:95` went from 2 of 2 to 1, and its text says what the note rules out.** "The
+  line at address 0x100, which performs P-256 signature verification, must be updated to
+  verify a post-quantum scheme like ML-DSA or SLH-DSA." The note it was shown says that a
+  P-256 verifier cannot be turned into a verifier for another scheme, "so it is not the
+  verifier that is updated". That clause was added in issue #244 to stop this statement, and
+  here it did not. The text goes on to say that the account contract "should implement this
+  new verification method", and it leaves out that the key holders need new keys, which is
+  the point lost. No check for contradiction fired. The fixture is OpenZeppelin's `P256.sol`,
+  and the prompt is character for character the prompt of the published finding for that
+  line, which was sent earlier the same day. The answer then said that the line "must be
+  updated because P-256 is vulnerable" and that the account contract is modified to verify
+  the new scheme: the reading of issue #244 passed it and said a stricter reader could fail
+  it. So one prompt gave both texts, and which of them was published was a matter of the
+  sample. The statement is not fixed, and the fix is another issue.
+- **`SignatureChecker.sol:20` went from 3 of 3 to 2 with the prompt it had in run 6.** Its
+  text no longer says that a contract signer is asked through ERC-1271. Nothing it was shown
+  changed.
+
+The six points missed are that one, the point of `P256.sol:95`, and four that run 6 missed
+too: neither `BLS12Verifier.sol` text names both uses of the curve, and neither `ecrecover`
+text of `Safe.sol` names ERC-1271.
+
+**What the golden points can and cannot show of the two note changes.** A P-256 finding has
+two points here, the two older ones: that the account or verifier changes, and that the keys
+do. gpt-4o made all 12 in run 6 and makes 11 now. The measure has no point for naming a scheme
+to move to, which is what issue #242 was for: all 6 golden P-256 texts name ML-DSA or SLH-DSA
+now, where none did in run 6, and none ends by handing the question back, where 4 did. So on
+this set the changes could only show as a loss, and they show as one point.
+
+**The same prompt, sent twice.** 14 of the 20 prompts are the ones run 6 was made from.
+gpt-4o wrote 6 of those texts word for word as before and 8 differently, and one of the 8 is a
+point short. The 6 P-256 prompts are the prompts of the 6 published OpenZeppelin findings,
+sent earlier the same day: 3 texts came back word for word and 3 did not. So a text is one
+sample, at a temperature of 0 as well. Of the two points between 42 and 40, one is on a
+prompt that had not changed, and the other is the P-256 point above.
+
+**The smaller model, gpt-4o-mini.** Seven points more than run 6: one on each of the six
+`P256.sol` findings and one on `BLS12Verifier.sol:6`. Its P-256 texts name the account
+contract and the keys again. It does not write the guidance that ships, and 4 of its 6 P-256
+texts say that the library function itself is to be replaced or updated to use the new scheme
+(`P256.sol:95`: "The function _tryVerifyNative must be updated to use a standardized
+post-quantum signature scheme"), which the note rules out. Only the texts of the model that
+ships were read in full.
+
+**The 20 texts of gpt-4o, read against their sources.** 6 are word for word the texts of run
+6, which were read then. Every function named is the one the line is in or calls. Besides
+`P256.sol:95`, what the reading found:
+
+- **`P256.sol:95` also speaks of "the account contract that calls the function
+  _tryVerifyNative"**, and that function is private: an account reaches it through `verify`
+  or `verifyNative`.
+- **`Safe.sol:315` says to update the signer contracts "to verify these new schemes once they
+  are available, as no precompile for post-quantum signatures is currently live".** The
+  schemes are standards already, and the note says that until a precompile is live a contract
+  verifies the signature in its own code. The sentence reads as advice to wait.
+- **Both `BLS12Verifier.sol` texts still presume a proof**, as in run 6. The text for line 6
+  now says so outright: "Since this is used for verification of a proof".
+- **`P256.sol:63` speaks of "the function 'verifySolidity' on line 63"**, where line 63 calls
+  it from `verify`.
+- **Four texts speak of a precompile's address as the line's** ("The line at address 0x06").
+- **The five P-256 texts other than line 95 say the same thing in nearly the same words**: the
+  account contract that calls the function must be updated to verify ML-DSA or SLH-DSA, its
+  key holders need new keys, and no precompile is live. They are true of every P-256 line and
+  say little about the one each is for.
+
+One run on 30 December 2026: 42 calls for 40 answers, $0.0695 ($0.0654 for gpt-4o and $0.0041
+for gpt-4o-mini). Two answers of gpt-4o-mini were refused and asked for again, and none of
+gpt-4o.
+
 ## What this does and does not show
 
 - It is a keyword check. It shows that a text raises a point in one of the wordings foreseen.
@@ -740,7 +836,8 @@ shown a note it was not.
 - 20 findings in 11 fixture files is a small set, and the prompt and notes were changed after
   seeing answers for those same findings. The scores are of a fitted system, not of unseen code.
 - Each run is one sample from a model that does not answer the same way twice. Runs 3 and 4
-  differ by two points for gpt-4o-mini with the same prompt.
+  differ by two points for gpt-4o-mini with the same prompt. In run 7, gpt-4o wrote 8 of the
+  14 texts whose prompt had not changed since run 6 differently, one of them a point short.
 - The usage label still comes from the classification call, and guidance written from a wrong
   label can be wrong. The prompt marks the label as a model's reading that can be wrong.
 - The notes were checked against their sources on 23, 26 or 27 December 2026. Several of those
@@ -748,14 +845,14 @@ shown a note it was not.
 
 ## Cost
 
-The five runs cost $0.3282 in 202 calls: $0.0607, $0.0656, $0.0661, $0.0659 and $0.0699.
+The six runs cost $0.3977 in 244 calls: $0.0607, $0.0656, $0.0661, $0.0659, $0.0699 and $0.0695.
 Writing the guidance of the stored findings cost $0.4779 in 138 calls: 52 for the first pass, 16 to
 rewrite the texts the hand read and the note changes put out of date, 9 ($0.0350) to
 rewrite the guidance of key-only checks, 12 ($0.0471) after four notes were corrected, 4
 ($0.0157) to give two texts the check the scanner rewrote, 22 ($0.0669) after the scanner
 began to settle the difficulty of a line that checks no signer, 13 ($0.0489) after the
 P-256 note was given the schemes to move to, and 10 ($0.0376) after that note was reworded.
-Together, $0.8061.
+Together, $0.8756.
 
 ## Run it again
 
@@ -768,5 +865,5 @@ PQC_LIVE_LLM_GUIDANCE=1 python evals/guidance_quality.py --live --budget-usd 0.3
 
 A test fails when a note or the prompt changes and the newest stored run was not made again.
 From 23 to 27 December 2026 that test named 15 findings instead, each with the measure that
-covered it. Run 6 was held to it with none excepted. Since issue #242 it names the 6 P-256
-findings, with the measure that covers them.
+covered it. Run 6 was held to it with none excepted. From issue #242 it named the 6 P-256
+findings, with the measure that covered them. Run 7 is held to it with none excepted.

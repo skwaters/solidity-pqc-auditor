@@ -12,7 +12,7 @@ Two kinds of guidance are scored against the same points:
 * the guidance step's: written by ``llm.guidance`` for the same findings, with the usage
   label of that same stored run, by each of the router's two models.
 
-Print the scores of the five stored runs (no call is made):
+Print the scores of the six stored runs (no call is made):
 
     python evals/guidance_quality.py
 
@@ -121,18 +121,19 @@ FOURTH_RUN_PATH = GUIDANCE_DIR / "fourth_run.json"
 SAME_CALL_RUN_PATH = GUIDANCE_DIR / "fifth_run.json"
 MAX_RATIONALE_CHARS = 400
 # The same measure made again on 27 December 2026, after the prompt had changed for 15 of
-# the 20 findings (issue #240). It is the run made from the prompts of today.
+# the 20 findings (issue #240).
 SIXTH_RUN_PATH = GUIDANCE_DIR / "sixth_run.json"
 # The same measure made again on 30 December 2026, after the P-256 note changed twice
-# (issue #246). It is listed with the stored runs once it has been made.
+# (issue #246). It is the run made from the prompts of today.
 SEVENTH_RUN_PATH = GUIDANCE_DIR / "seventh_run.json"
-# The first four runs were made with earlier prompts and notes. They are kept as a record.
+# The first five runs were made with earlier prompts and notes. They are kept as a record.
 STORED_RUNS = (
     FIRST_RUN_PATH,
     SECOND_RUN_PATH,
     THIRD_RUN_PATH_GUIDANCE,
     FOURTH_RUN_PATH,
     SIXTH_RUN_PATH,
+    SEVENTH_RUN_PATH,
 )
 LIVE_FLAG = "PQC_LIVE_LLM_GUIDANCE"
 DEFAULT_GUIDANCE_BUDGET_USD = 0.30
@@ -387,7 +388,7 @@ def render_run(run: GuidanceRun) -> str:
     return run.model_dump_json(indent=2) + "\n"
 
 
-def load_guidance_run(path: Path = SIXTH_RUN_PATH) -> GuidanceRun:
+def load_guidance_run(path: Path = SEVENTH_RUN_PATH) -> GuidanceRun:
     """Load a stored run: by default the newest, made from the prompts of today.
 
     Raises:
