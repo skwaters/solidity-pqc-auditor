@@ -890,8 +890,8 @@ def test_published_answers_agree_with_the_findings_page_on_the_same_line(
 
 
 def test_published_file_records_what_its_run_cost(stored: ClassifiedFindings) -> None:
-    # The day of the last refresh: a sample took a corpus answer rewritten then (issue #234).
-    assert stored.generated_on == "2026-12-27"
+    # The day of the last refresh: six samples took corpus answers rewritten then (issue #244).
+    assert stored.generated_on == "2026-12-30"
     # 10 calls classified the 7 findings ($0.0098). 9 more wrote their guidance, 1 rewrote
     # the guidance of the key-only check the scanner read (issue #228), and 2 rewrote it
     # again after the note on a token's own permit changed, once in each run (issue #234).

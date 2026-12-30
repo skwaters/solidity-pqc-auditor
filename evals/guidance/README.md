@@ -465,10 +465,12 @@ The rule is met. The one point gained is on `BLS12Verifier.sol:6`, whose text no
 the replacement depends on what the call is for. The scores of the three measures above are
 as they were.
 
-The table and the reading below are of the texts as that run left them. Issue #242 has since
-rewritten the 10 P-256 texts among the 21, and by these points the published texts now make 35
-of 42, so the command prints "now is worse"
-([what they gained and lost](#the-p-256-note-names-the-schemes-to-move-to)).
+The table and the reading below are of the texts as that run left them. Issues #242 and #244
+have since rewritten the 10 P-256 texts among the 21. By these points the published texts made
+35 of 42 after the first and make 39 of 42 now, with every point for 18 of the 21 where the
+texts before made it for 19, so the command prints "now is worse"
+([what the first rewrite gained and lost](#the-p-256-note-names-the-schemes-to-move-to),
+[what the second won back](#one-sentence-of-the-p-256-note-says-who-changes-and-to-which-scheme)).
 
 All 21 texts were read against their sources. Every function and line they name is in the
 source, and none says something the source contradicts.
@@ -618,7 +620,7 @@ ends with "Determine a suitable quantum-resistant scheme", where 6 did.
   `WebAuthn.sol:142` say "the contract code" without saying whose. The Solady text for
   `P256.sol:62` leaves out the keys. The texts are two or three sentences, and what the note
   gained took the room. Scored by the 42 points of the difficulty rule above, which hold the
-  older points alone, the published texts went from 40 to 35, and that command now prints "now
+  older points alone, the published texts went from 40 to 35, and that command printed "now
   is worse".
 - **One text of the second run says what the note rules out.** The Solady text for
   `P256.sol:62` says the function "must be updated to verify a post-quantum signature scheme",
@@ -643,6 +645,91 @@ second run was refused and asked for again.
 The 6 golden P-256 findings are now shown another note than run 6 was. Run 6 is from today's
 prompt for 14 of the 20 findings.
 
+The texts this section reads are the ones its two runs left. `p256_account_before.json` keeps
+them, and the next section rewrote them.
+
+## One sentence of the P-256 note says who changes and to which scheme
+
+The section above ends with what the 10 texts lost. The note said who changes and that the
+keys are new in one sentence, and named the schemes and where they are verified in two later
+ones. A text is two or three sentences, and the later ones took the room. Issue #244 reworded
+the note and stated nothing new in it:
+
+- One sentence now says all of it: "What has to change is the account contract that calls it:
+  it has to verify a standardised post-quantum scheme, such as ML-DSA (FIPS 204) or SLH-DSA
+  (FIPS 205), and its key holders need new keys."
+- The sentence on where the new scheme is verified has the account contract as its subject.
+- The sentence that a P-256 verifier cannot be turned into a verifier for another scheme goes
+  on: "so it is not the verifier that is updated". That is for the one text that said the
+  function "must be updated to verify a post-quantum signature scheme".
+
+No source was added or dropped and no page was read again, so the note keeps the day its
+pages were last read, 27 December 2026. Nothing in the prompt or in the step's checks changed.
+
+The points are those of the section above, `p256_scheme_points.json`, without change.
+`p256_account_before.json` keeps the 10 texts, committed with the reworded note before any
+call. The rule, set in the issue: the rewritten texts ship only if they make more points than
+before, make every point for no fewer findings, contradict nothing, and a reading of each
+against its source and the note finds no false statement. A text that tells the reader to
+update the P-256 verifier itself to verify the new scheme counts as one. If the first run
+fails that, the cause is fixed and one more run is made, and if the second fails too, nothing
+ships.
+
+```bash
+python evals/key_check_guidance.py --measure p256-account
+```
+
+| Guidance | Points made | Every point made | Contradictions |
+| --- | --- | --- | --- |
+| Before | 35 of 40 | 6 of 10 | 0 of 10 |
+| After | 39 of 40 | 9 of 10 | 0 of 10 |
+
+One run was made, and it met the rule.
+
+**What the texts won back.** All 10 name the account contract, where 7 named the account or
+the verifier. 9 say that the key holders need new keys, where 8 did. All 10 still name ML-DSA
+or SLH-DSA and say where it is verified. The Solady text for `P256.sol:62` no longer says that
+the function must be updated: it says that "the account contract that calls this function
+must be updated". One text, for the Solady `P256.sol:126`, says that "contracts calling this
+account do not need changes", where none did.
+
+**What they did not, and what the reading of the 10 found.**
+
+- **`WebAuthn.sol:142` gained the account and lost the keys.** It is the one text short of a
+  point. It still says that "the P256.verifySignature function must be replaced with a
+  verification of a post-quantum scheme", where line 142 is a call of that function from the
+  WebAuthn library, and it places the new verification "in the account contract's code". By
+  the 42 points of the difficulty rule above the published texts make 39, with every point for
+  18 of the 21 where the texts before that rule made it for 19. The finding short of one is
+  this one, so that command still prints "now is worse".
+- **One text says a line "must be updated", which the note now says of the account alone.**
+  The OpenZeppelin text for `P256.sol:95` opens: "The line at address 0x100, which performs
+  P-256 signature verification, must be updated". 0x100 is the address of the precompile and
+  not of the line. The text goes on to say that it is the account contract that is modified to
+  verify the new scheme, so it does not tell the reader to make the verifier verify one, and
+  by the terms of the rule it passes. A stricter reader could fail it. It also speaks of "the
+  account contract that calls the function _tryVerifyNative", and that function is private: an
+  account reaches it through `verify` or `verifyNative`.
+- **Every text opens "Yes, this code has to change", and 9 then say that what is updated is
+  the account contract.** The opening is the scanner's answer for a P-256 line, which the
+  prompt states as fact. For a line inside a verifier library the two sit badly together: the
+  library is not what gets rewritten. The cause is in how that answer is worded for such a
+  line and not in the note, and it was not changed here.
+- **The texts are closer to the note and to each other.** 5 of the 10 hold the same sentence
+  from "must be updated to verify a post-quantum scheme like ML-DSA or SLH-DSA, and key
+  holders need new keys", and 4 end with the same sentence on where it is verified. They say
+  what the note says about any P-256 line and little about the line each one is for.
+- **Two wordings a reader would stop at are still there.** The text for `P256.sol:63` speaks
+  of "the function 'verifySolidity' on line 63", where line 63 calls it from `verify`. The
+  Solady text for `P256.sol:126` speaks of "the line at 0x100".
+- **No text says what a passkey holder's device has to support**, as before.
+
+One run with gpt-4o on 30 December 2026: 10 calls for 10 answers, $0.0376, rounded from
+$0.037597. No answer was refused.
+
+Run 6 is still from today's prompt for 14 of the 20 findings: the 6 golden P-256 findings are
+shown a note it was not.
+
 ## What this does and does not show
 
 - It is a keyword check. It shows that a text raises a point in one of the wordings foreseen.
@@ -662,12 +749,13 @@ prompt for 14 of the 20 findings.
 ## Cost
 
 The five runs cost $0.3282 in 202 calls: $0.0607, $0.0656, $0.0661, $0.0659 and $0.0699.
-Writing the guidance of the stored findings cost $0.4403 in 128 calls: 52 for the first pass, 16 to
+Writing the guidance of the stored findings cost $0.4779 in 138 calls: 52 for the first pass, 16 to
 rewrite the texts the hand read and the note changes put out of date, 9 ($0.0350) to
 rewrite the guidance of key-only checks, 12 ($0.0471) after four notes were corrected, 4
 ($0.0157) to give two texts the check the scanner rewrote, 22 ($0.0669) after the scanner
-began to settle the difficulty of a line that checks no signer, and 13 ($0.0489) after the
-P-256 note was given the schemes to move to. Together, $0.7685.
+began to settle the difficulty of a line that checks no signer, 13 ($0.0489) after the
+P-256 note was given the schemes to move to, and 10 ($0.0376) after that note was reworded.
+Together, $0.8061.
 
 ## Run it again
 
