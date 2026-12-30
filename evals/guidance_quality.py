@@ -123,6 +123,9 @@ MAX_RATIONALE_CHARS = 400
 # The same measure made again on 27 December 2026, after the prompt had changed for 15 of
 # the 20 findings (issue #240). It is the run made from the prompts of today.
 SIXTH_RUN_PATH = GUIDANCE_DIR / "sixth_run.json"
+# The same measure made again on 30 December 2026, after the P-256 note changed twice
+# (issue #246). It is listed with the stored runs once it has been made.
+SEVENTH_RUN_PATH = GUIDANCE_DIR / "seventh_run.json"
 # The first four runs were made with earlier prompts and notes. They are kept as a record.
 STORED_RUNS = (
     FIRST_RUN_PATH,

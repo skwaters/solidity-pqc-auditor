@@ -17,6 +17,7 @@ from evals.guidance_quality import (
     POINTS_PATH,
     SAME_CALL_RUN_PATH,
     SECOND_RUN_PATH,
+    SEVENTH_RUN_PATH,
     SIXTH_RUN_PATH,
     STORED_RUNS,
     THIRD_RUN_PATH_GUIDANCE,
@@ -448,6 +449,12 @@ def test_the_sixth_run_has_a_name_of_its_own_beside_the_same_call_run() -> None:
     assert SIXTH_RUN_PATH.name == "sixth_run.json"
     assert SIXTH_RUN_PATH.parent == FOURTH_RUN_PATH.parent == SAME_CALL_RUN_PATH.parent
     assert SIXTH_RUN_PATH not in (FOURTH_RUN_PATH, SAME_CALL_RUN_PATH)
+
+
+def test_the_seventh_run_has_a_name_of_its_own() -> None:
+    assert SEVENTH_RUN_PATH.name == "seventh_run.json"
+    assert SEVENTH_RUN_PATH.parent == SIXTH_RUN_PATH.parent
+    assert SEVENTH_RUN_PATH not in (FOURTH_RUN_PATH, SAME_CALL_RUN_PATH, SIXTH_RUN_PATH)
 
 
 def _score(**overrides: int) -> GuidanceScore:
